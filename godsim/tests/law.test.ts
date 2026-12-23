@@ -33,7 +33,7 @@ test('sancionar, reformar, suspender y derogar deja registro y respeta incompati
 test('un proyecto impulsado pasa por las instituciones antes de regir', () => {
   const sim = legalCase('republica'), k = big(sim); sim.send({ k: 'ley', r: k.id, op: 'sancion', law: 'f_obras', now: false }); sim.flush();
   const b = k.legal.bills.find((q) => q.law === 'f_obras')!; expect(b).toBeTruthy(); expect(has(k, 'f_obras')).toBe(false); expect(b.path).toContain('senado');
-  for (let i = 0; i < TPY * 2 && !b.res; i++) sim.step(); expect(b.res).not.toBe(''); expect(b.votes.length).toBeGreaterThan(0); if (b.res === 'aprobada') expect(b.votes.at(-1)!.yes).toBeGreaterThan(b.votes.at(-1)!.no);
+  for (let i = 0; i < TPY * 2 && !b.res; i++) sim.step(); expect(b.res).not.toBe(''); expect(b.votes.length).toBeGreaterThan(0); { const v = b.votes.filter((q) => q.i !== 'tribunado' && q.i !== 'ancianos').at(-1)!; if (b.res === 'aprobada') expect(v.yes).toBeGreaterThan(v.no); } // Los tribunos sólo vetan y los ancianos sólo aconsejan.
 });
 
 test('sin impuestos no se recauda y con ellos el grano sale de alguien', () => {

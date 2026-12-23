@@ -72,6 +72,7 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 | `factions`, `constitution` | bandos, apoyo, sucesión, elecciones, conjuras y revoluciones |
 | `crime`, `justice` | delito, denuncia, investigación, juicio, apelación y pena |
 | `property`, `family`, `credit`, `change` | parcelas, casas, herencia, matrimonio, deudas y condición de las personas |
+| `city` | autonomía, concejo, alcaldía, oficiales, arcas, ordenanzas y fuero de cada ciudad |
 | `taxes`, `empire` | liquidación, cobro, sueldos, gasto, remesas, conquista y provincias |
 
 - Unidad de cuenta: la medida de grano; una de oro vale veinte.
@@ -82,6 +83,19 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - El jugador usa las órdenes `ley` (como proyecto o por imposición) y `regimen`.
 - `sim/cases.ts` arma las siete situaciones que usan las pruebas y el diálogo de Mundo nuevo.
 
+## Gobierno de cada ciudad
+
+- `Settlement.city` guarda concejo, oficiales, arcas, ordenanzas, fuero, cuentas y actas. `cityMonth` lo mueve una vez por mes.
+- `autonomyParts` suma lo que el régimen, las leyes y la situación dan o quitan. Por debajo de 30 la corona nombra al alcalde, y también hasta 45 si rige `gob_prov`; desde 45 la ciudad vota su derecho civil; desde 55 los vecinos eligen al alcalde.
+- `hasIn(sim, pueblo, id)` mira primero el fuero de la ciudad, después el estatuto de la provincia y al final el reino. Todo sistema que actúa en un pueblo debe usar `hasIn` y no `has`.
+- `ruled(pueblo, id)` dice si una ordenanza rige y además se pudo pagar ese mes.
+
+## Edición del jugador
+
+- `sim/edit.ts` define las órdenes `editar`, `cargo`, `ordenanza` y `fuero`. Son serializables, como el resto.
+- Los límites (`PERSON_BARS`, `TOWN_FIELDS`, `ageRange`…) y los impedimentos (`postLock`, `landLock`, `techLock`) viven ahí. `ui/edit.ts` los lee, así un control nunca ofrece algo que la orden rechaza.
+- Un campo nuevo editable: agregarlo a la tabla de límites y, si necesita efectos, un caso en `editPerson`, `editTown`, `editKing` o `editLand`.
+
 ## Rendimiento
 
 - Trabajo escalonado por id: animales cada 3 días, vegetación en 60 franjas, revisiones mensuales y anuales repartidas.
@@ -89,7 +103,7 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - El terreno se pinta una vez en un lienzo y sólo se repintan los tiles sucios.
 - Medido en Chromium sin GPU, mapa 192×144, año 225 y 1.650 habitantes: 57 cuadros por segundo a ×1, 35 a ×10 y 22 a ×30.
 - Valle de prueba, costo de un año simulado: unos 0,2 s con 100 habitantes, 0,4 con 500, 1 con 2.000 y 5 con 10.000. Con 10.000 y sin GPU el navegador dibuja entre 17 y 24 cuadros por segundo a ×1.
-- Imperio de 10.000 habitantes con leyes, juicios e impuestos: unos 110 ms por día simulado en Node y alrededor de 30 cuadros por segundo a ×1 en Chromium sin GPU.
+- Imperio de 10.000 habitantes con leyes, juicios e impuestos: unos 118 ms por día simulado en Node y alrededor de 30 cuadros por segundo a ×1 en Chromium sin GPU.
 - `Sim.advance(ms)` reparte un día entre varios cuadros sin cambiar el resultado (lo verifica `tests/determinism.test.ts`). Guardar o dar una orden completa antes el día a medias.
 - El dibujo de personas usa sellos ya pintados y filas en vez de ordenar; con más de 1.500 habitantes dibuja hasta 4 figuras por casilla.
 
@@ -127,4 +141,5 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - **Técnica**: entrada en `politics/tech.ts` y consultar su id donde tenga efecto.
 - **Poder**: entrada en `POWERS` y su caso en `castPower`; la interfaz lo muestra sola.
 - **Ley**: entrada en `law/catalog.ts` y consultar su id donde tenga efecto; la interfaz y la agenda la toman solas.
+- **Ordenanza**: entrada en `CITY_LAWS` (`law/city.ts`) y consultar `ruled` donde tenga efecto; el concejo y la pestaña Gobierno la toman solos.
 - **Capa**: entrada en `LAYERS` y su color en `Overlay.update`.

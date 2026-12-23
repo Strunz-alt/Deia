@@ -17,7 +17,7 @@ export interface LegalFact { t: number; k: 'ley' | 'gobierno' | 'juicio' | 'cris
 export interface Fiscal { due: number; /** Lo exigido por cada impuesto personal; lo cobrado se reparte en esa proporción. */ direct: Record<string, number>; paid: Record<string, number>; evaded: number; stolen: number; spent: Record<string, number>; unpaid: number }
 export interface Legal {
   laws: LawRec[]; past: OldLaw[]; bills: Bill[]; done: Bill[]; inst: Institution[]; fac: Faction[]; hist: LegalFact[];
-  /** Fin del mandato en curso, 0 si es vitalicio; fin de los poderes de emergencia. */ term: number; emergency: number; /** Sucesor designado. */ heir: number;
+  /** Fin del mandato en curso, 0 si es vitalicio; fin de los poderes de emergencia. */ term: number; emergency: number; /** Sucesor designado. */ heir: number; /** 1 si al sucesor lo eligió el jugador: vale con cualquier regla de sucesión. */ heirFix: number;
   stab: number; corr: number; trust: number; /** Capacidad administrativa y carga de las leyes vigentes. */ cap: number; load: number; gini: number; crime: number; impunity: number; evasion: number; /** Presión fiscal real, 0-1. */ burden: number;
   fy: Fiscal; last: Fiscal; /** Tributo pendiente con el señor. */ trib: number; /** Último proyecto oficial. */ lastBill: number; lastPlot: number;
 }
@@ -33,8 +33,26 @@ export interface Case {
   /** Autor real, que la justicia puede no descubrir. */ author: number; victim: number; suspect: number; accuser: number; wit: number[];
   ev: number; tries: number; stage: Stage; guard: number; judge: number; how: string; yes: number; no: number; loss: number; pen: string[]; note: string; fine: number; ref: number; appealed: boolean;
 }
+
+/** Ordenanza de una ciudad. `ok`: este mes hubo fondos para cumplirla; sin fondos no tiene efecto. */
+export interface Ordinance { id: string; t: number; by: number; yes: number; no: number; p: number; how: 'concejo' | 'divina'; ok: boolean }
+/** Norma civil propia que se aparta de la del reino: `on` la adopta, si no la excluye. */
+export interface Fuero { on: boolean; t: number; how: 'concejo' | 'divina'; yes: number; no: number }
+/** Gobierno propio de una ciudad (law/city.ts). El alcalde y los jueces siguen en `mayor` y `judges`. */
+export interface City {
+  council: number[]; /** Tesorero y alguacil, que designa el concejo. */ clerk: number; chief: number;
+  /** Arcas municipales: grano y oro. */ chest: number; coin: number;
+  ord: Ordinance[]; fuero: Record<string, Fuero>;
+  /** Autonomía frente al reino, 0-100, y la que fijó el jugador (-1 si la decide la política). */ auto: number; charter: number;
+  /** Apoyo de los vecinos a su gobierno; próxima elección; última; hasta cuándo está intervenida tras una conquista. */ support: number; term: number; voted: number; held: number;
+  /** Cuentas del ejercicio en curso y del anterior, en medidas de grano. */ inc: Record<string, number>; out: Record<string, number>; inc0: Record<string, number>; out0: Record<string, number>;
+  /** Mes en que la ciudad pagó el sueldo de su alcalde. */ paid: number; hist: { t: number; s: string }[];
+}
+export const blankCity = (): City => ({ council: [], clerk: 0, chief: 0, chest: 0, coin: 0, ord: [], fuero: {}, auto: 45, charter: -1, support: 55, term: 0, voted: 0, held: 0, inc: {}, out: {}, inc0: {}, out0: {}, paid: 0, hist: [] });
+/** ¿La ciudad tiene en marcha y con fondos esta ordenanza? */
+export const ruled = (s: { city: City }, id: string): boolean => s.city.ord.some((o) => o.id === id && o.ok);
 export const blankFiscal = (): Fiscal => ({ due: 0, direct: {}, paid: {}, evaded: 0, stolen: 0, spent: {}, unpaid: 0 });
-export const blankLegal = (): Legal => ({ laws: [], past: [], bills: [], done: [], inst: [], fac: [], hist: [], term: 0, emergency: 0, heir: 0, stab: 60, corr: 5, trust: 50, cap: 6, load: 0, gini: 0, crime: 0, impunity: 0, evasion: 0, burden: 0, fy: blankFiscal(), last: blankFiscal(), trib: 0, lastBill: 0, lastPlot: 0 });
+export const blankLegal = (): Legal => ({ laws: [], past: [], bills: [], done: [], inst: [], fac: [], hist: [], term: 0, emergency: 0, heir: 0, heirFix: 0, stab: 60, corr: 5, trust: 50, cap: 6, load: 0, gini: 0, crime: 0, impunity: 0, evasion: 0, burden: 0, fy: blankFiscal(), last: blankFiscal(), trib: 0, lastBill: 0, lastPlot: 0 });
 /** Situación jurídica y bienes de una persona. `civ`: 0 forastero, 1 ciudadano, 2 noble, 3 liberto. */
-export const blankCivic = () => ({ civ: 1, master: 0, grain: 0, inc: 0, due: 0, owe: [] as [number, number][], lots: [] as [number, number][], jail: 0, forced: 0, exiled: 0, held: 0, wives: [] as number[], tutor: 0, corvee: 0, unpaid: 0, loot: 0, record: 0, office: '' });
-export const blankCivil = (nres: number) => ({ fisc: new Array<number>(nres).fill(0), tithe: 0, hoard: 0, parcels: [] as Parcel[], statute: null as string[] | null, status: 'propia' as 'propia' | 'provincia' | 'municipio', judges: [] as number[] });
+export const blankCivic = () => ({ civ: 1, master: 0, grain: 0, inc: 0, due: 0, owe: [] as [number, number][], lots: [] as [number, number][], jail: 0, forced: 0, exiled: 0, held: 0, wives: [] as number[], tutor: 0, corvee: 0, unpaid: 0, loot: 0, record: 0, office: '', fix: '' as import('../sim/state').Job | '' });
+export const blankCivil = (nres: number) => ({ fisc: new Array<number>(nres).fill(0), tithe: 0, hoard: 0, parcels: [] as Parcel[], statute: null as string[] | null, status: 'propia' as 'propia' | 'provincia' | 'municipio', judges: [] as number[], city: blankCity() });

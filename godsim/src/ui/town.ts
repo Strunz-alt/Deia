@@ -13,12 +13,13 @@ import { RESCOL } from '../render/palette';
 import type { Sim } from '../sim/sim';
 import { R, RES, type Building, type Settlement } from '../sim/state';
 import { fishCap } from '../world/deposits';
+import { cityTab } from './city';
 import { publicGoods } from './law';
 import { bar, esc, link, row, sec, sw } from './html';
 import { kingLink, relg, settLink, who } from './inspector';
 
-export type TownTab = 'resumen' | 'trabajo' | 'economia' | 'obras' | 'gente';
-const TABS: [TownTab, string][] = [['resumen', 'Resumen'], ['trabajo', 'Trabajo'], ['economia', 'Economía'], ['obras', 'Obras'], ['gente', 'Gente']];
+export type TownTab = 'resumen' | 'trabajo' | 'economia' | 'obras' | 'gente' | 'gobierno';
+const TABS: [TownTab, string][] = [['resumen', 'Resumen'], ['gobierno', 'Gobierno'], ['trabajo', 'Trabajo'], ['economia', 'Economía'], ['obras', 'Obras'], ['gente', 'Gente']];
 const n1 = (v: number) => (Math.abs(v) < 0.005 ? '0' : Math.abs(v) < 1 ? v.toFixed(2).replace('.', ',') : Math.abs(v) < 10 ? v.toFixed(1).replace('.', ',') : String(Math.round(v)));
 const costText = (l: [number, number][]) => l.map(([r, n]) => `${sw(RESCOL[r])}${n1(Math.ceil(n * 10) / 10)} de ${RES[r].toLowerCase()}`).join(', ');
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -28,8 +29,8 @@ export const foodDays = (s: Settlement) => Math.round(foodYears(s) * TPY);
 export function town(sim: Sim, id: number, tab: TownTab): string {
   const s = sim.setts.get(id)!, k = sim.king(s.kingdom), ev = () => sec('Anales', `<ol class="bio">${sim.st.events.filter((e) => e.set === id).slice(-14).reverse().map((e) => `<li><time>${yearOf(e.t)}</time>${esc(e.s)}</li>`).join('')}</ol>`);
   if (s.dead) return `<header><small>Ruinas · fundado en el año ${yearOf(s.founded)}</small><h2>${esc(s.name)}</h2><p>Deshabitado desde el año ${yearOf(s.dead)}. Llegó a tener ${s.peak} habitantes.</p></header><dl>${row('Fundó', who(sim, s.founder))}${row('Perteneció a', kingLink(k))}</dl>${ev()}`;
-  const head = `<header><small>${k?.capital === id ? 'Sede del reino · ' : ''}${STAGES[s.stage]} · fundado en el año ${yearOf(s.founded)}</small><h2>${esc(s.name)}</h2><p>${s.pop} habitantes.${s.crises.length ? ` <span class="warn">${s.crises.map((c) => CRISES[c.k].name).join(', ')}.</span>` : ''}</p></header><div class="sub" role="group" aria-label="Secciones del pueblo">${TABS.map(([t, n]) => `<button data-act="tab" data-id="${t}" aria-pressed="${t === tab}">${n}</button>`).join('')}</div>`;
-  return head + { resumen: () => overview(sim, s) + ev(), trabajo: () => labour(sim, s), economia: () => economy(sim, s) + publicGoods(sim, s), obras: () => works(sim, s), gente: () => people(sim, s) }[tab]();
+  const head = `<header><small>${k?.capital === id ? 'Sede del reino · ' : ''}${STAGES[s.stage]} · fundado en el año ${yearOf(s.founded)}</small><h2>${esc(s.name)}</h2><p>${s.pop} habitantes.${s.crises.length ? ` <span class="warn">${s.crises.map((c) => CRISES[c.k].name).join(', ')}.</span>` : ''}</p></header><div class="sub six" role="group" aria-label="Secciones del pueblo">${TABS.map(([t, n]) => `<button data-act="tab" data-id="${t}" aria-pressed="${t === tab}">${n}</button>`).join('')}</div>`;
+  return head + { resumen: () => overview(sim, s) + ev(), trabajo: () => labour(sim, s), economia: () => economy(sim, s) + publicGoods(sim, s), obras: () => works(sim, s), gente: () => people(sim, s), gobierno: () => cityTab(sim, s) }[tab]();
 }
 
 /** Lectura corta de cómo anda la economía. */

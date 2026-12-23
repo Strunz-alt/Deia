@@ -16,6 +16,7 @@ import { cityComfort } from '../entities/life';
 import { setGoals } from './planning';
 import { survey } from './sources';
 import { has } from '../law/legal';
+import { ruled } from '../law/types';
 import { blankEconomy, drop, dropAll, load, put, refreshStores, take, unload } from './storage';
 
 export const MIN_DIST = 13;
@@ -68,7 +69,7 @@ export function foundSettlement(sim: Sim, x: number, y: number, founder: Person,
 /** Un pueblo abandonado deja ruinas y bienes desparramados. Sus edificios desaparecen. */
 export function leaveRuin(sim: Sim, s: Settlement): void {
   const st = sim.st, at: number[] = []; for (let r = 0; r < NRES; r++) if (s.stock[r] > 5) { drop(sim, s.x + (r % 3) - 1, s.y + ((r / 3) | 0) % 3 - 1, r, s.stock[r] * 0.5); s.stock[r] = 0; }
-  if (s.fisc[R.FOOD] + s.tithe > 5) drop(sim, s.x, s.y, R.FOOD, (s.fisc[R.FOOD] + s.tithe) * 0.5); s.fisc.fill(0); s.tithe = 0; s.parcels = []; s.judges = [];
+  { const left = s.fisc[R.FOOD] + s.tithe + s.city.chest; if (left > 5) drop(sim, s.x, s.y, R.FOOD, left * 0.5); s.city.chest = 0; } s.fisc.fill(0); s.tithe = 0; s.parcels = []; s.judges = [];
   for (const b of buildingsOf(sim, s)) { sim.buildings.delete(b.id); const i = sim.idx(b.x, b.y); sim.w.bld[i] = 0; sim.touch(i); if (b.lvl && b.type !== 'campamento' && at.length < 60) at.push(i); b.inv.forEach((n, r) => drop(sim, b.x, b.y, r, n)); }
   st.buildings = st.buildings.filter((b) => b.set !== s.id); s.bld = []; sim.rebuilt(s.id);
   if (at.length > 2) { st.ruins.push({ set: s.id, name: s.name, x: s.x, y: s.y, t: sim.tick, at }); if (st.ruins.length > 60) for (const i of st.ruins.shift()!.at) sim.touch(i); }
@@ -162,8 +163,8 @@ export function startMigration(sim: Sim, p: Person, s: Settlement): void {
   let best: Settlement | null = null, bs = s.hungry > 50 ? -20 : 12;
   for (const t of sim.st.settlements) {
     if (t.dead || t === s || t.hungry > 30 || sim.atWar(t.kingdom, s.kingdom) || t.kingdom === p.exiled) continue;
-    const d = Math.hypot(t.x - s.x, t.y - s.y); if (d > 60) continue; const law = sim.king(t.kingdom), abroad = t.kingdom !== s.kingdom, door = !abroad ? 0 : has(law, 'hospitalidad') ? 14 : has(law, 'extranjeria') ? (t.stock[0] < t.pop ? -60 : -8) : 0;
-    const crowd = (q: Settlement) => Math.max(0, q.pop - cityComfort(sim, q)), sc = Math.min(40, t.stock[0] / Math.max(1, t.pop) * 25) + (t.housing > t.pop ? 14 : -20) - Math.max(0, t.pop - 80) * 0.05 - Math.min(60, crowd(t) * 0.3) + Math.min(30, crowd(s) * 0.2) - d * 0.7 + (t.sp === p.sp ? 14 : -34) + (t.culture === p.culture ? 6 : 0) + (t.kingdom === s.kingdom ? 5 : 0) + door;
+    const d = Math.hypot(t.x - s.x, t.y - s.y); if (d > 60) continue; const law = sim.king(t.kingdom), abroad = t.kingdom !== s.kingdom, door = !abroad ? 0 : has(law, 'hospitalidad') ? 14 : has(law, 'extranjeria') ? (t.stock[0] < t.pop ? -60 : -8) : 0, gate = ruled(t, 'puertas_ab') ? 10 : ruled(t, 'puertas_cer') ? -45 : 0;
+    const crowd = (q: Settlement) => Math.max(0, q.pop - cityComfort(sim, q)), sc = Math.min(40, t.stock[0] / Math.max(1, t.pop) * 25) + (t.housing > t.pop ? 14 : -20) - Math.max(0, t.pop - 80) * 0.05 - Math.min(60, crowd(t) * 0.3) + Math.min(30, crowd(s) * 0.2) - d * 0.7 + (t.sp === p.sp ? 14 : -34) + (t.culture === p.culture ? 6 : 0) + (t.kingdom === s.kingdom ? 5 : 0) + door + gate;
     if (sc > bs) { bs = sc; best = t; }
   }
   if (!best) return;

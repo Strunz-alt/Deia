@@ -1,5 +1,5 @@
 import type { WorldData } from '../world/world';
-import type { Case, Debt, Legal, Parcel } from '../law/types';
+import type { Case, City, Debt, Legal, Parcel } from '../law/types';
 import type { GenOptions } from '../world/worldgen';
 
 /** Recursos almacenables. El orden es el índice usado en stock, precios y carga. */
@@ -46,7 +46,7 @@ export interface Person {
   /** Parte pública de lo que produjo y todavía no entregó: [recurso, cantidad]. */ owe: [number, number][]; /** Cosecha que lleva encima, por dueño de la parcela. */ lots: [number, number][];
   /** Hasta cuándo está preso, con trabajos forzados o retenido. */ jail: number; forced: number; held: number; /** Reino que lo desterró. */ exiled: number;
   /** Otras esposas, si la ley lo admite. */ wives: number[]; tutor: number; /** Días de prestación que debe. */ corvee: number; /** Meses sin cobrar del Estado. */ unpaid: number;
-  /** Grano equivalente que robó al Estado y condenas que tuvo. */ loot: number; record: number; /** Cargo público. */ office: string;
+  /** Grano equivalente que robó al Estado y condenas que tuvo. */ loot: number; record: number; /** Cargo público. */ office: string; /** Oficio que fijó el jugador; '' si lo reparte el pueblo. */ fix: Job | '';
 }
 
 export interface Animal {
@@ -83,7 +83,7 @@ export interface Settlement {
   needs: [string, number][]; next: { t: string; lack: [number, number][] }[]; crises: { k: string; t: number }[]; lastCrisis: Record<string, number>;
   /** Campamento que pide escolta. */ escort: number; sold: number; bought: number;
   /** Bienes del Estado guardados acá, grano del templo y grano guardado en las casas. */ fisc: number[]; tithe: number; hoard: number;
-  parcels: Parcel[]; /** Derecho civil que una provincia conserva; null si rige el del reino. */ statute: string[] | null; status: 'propia' | 'provincia' | 'municipio'; judges: number[];
+  parcels: Parcel[]; /** Derecho civil que una provincia conserva; null si rige el del reino. */ statute: string[] | null; status: 'propia' | 'provincia' | 'municipio'; judges: number[]; /** Gobierno municipal propio. */ city: City;
 }
 
 export type Government = 'tribu' | 'monarquia' | 'republica' | 'oligarquia' | 'imperio' | 'ciudad-estado' | 'confederacion' | 'democracia' | 'teocracia' | 'dictadura';

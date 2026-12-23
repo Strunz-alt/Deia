@@ -5,7 +5,7 @@ import { NRES, type State } from '../sim/state';
 import { enrich } from '../world/deposits';
 import { LAW } from '../law/catalog';
 import { GOV_LAWS } from '../law/legal';
-import { blankCivic, blankCivil, blankLegal } from '../law/types';
+import { blankCity, blankCivic, blankCivil, blankLegal } from '../law/types';
 
 /** Las cinco leyes que existían antes del sistema jurídico. */
 const OLD_LAWS: Record<string, string> = { 'Ley del talión': 'talion', 'Tolerancia de cultos': 'tolerancia', 'Leva general': 'leva_extra', 'Tierras comunales': 'prop_comunal', 'Mecenazgo del saber': 'mecenazgo' };
@@ -38,6 +38,11 @@ export function migrate(st: State): State {
       delete o.tax; delete o.laws;
     }
     st.version = 3;
+  }
+  if (st.version === 3) {
+    // La versión 4 da gobierno propio a cada ciudad. El primer concejo se vota al mes siguiente de abrir la partida.
+    for (const s of st.settlements) s.city ??= blankCity(); for (const p of [...st.people, ...st.graves]) p.fix ??= ''; for (const k of st.kingdoms) k.legal.heirFix ??= 0;
+    st.version = 4;
   }
   return st;
 }

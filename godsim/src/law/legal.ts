@@ -19,8 +19,8 @@ export const has = (k: Kingdom | undefined, id: string): boolean => !!k && inFor
 export const rate = (k: Kingdom | undefined, id: string): number => (k ? inForce(k).get(id)?.p ?? 0 : 0);
 export const exempt = (k: Kingdom, id: string, f: FactionKind): boolean => !!inForce(k).get(id)?.ex.includes(f);
 export const active = (k: Kingdom): LawRec[] => k.legal.laws.filter((l) => !l.off);
-/** Una provincia puede conservar su derecho civil: ahí manda su estatuto y no la ley del reino. */
-export const hasIn = (sim: Sim, s: Settlement, id: string): boolean => (s.statute && LAW[id].branch === 'civil' ? s.statute.includes(id) : has(sim.king(s.kingdom), id));
+/** En lo civil manda primero el fuero de la ciudad, después el estatuto de la provincia y al final la ley del reino. */
+export const hasIn = (sim: Sim, s: Settlement, id: string): boolean => (s.city.fuero[id] ? s.city.fuero[id].on : s.statute && LAW[id].branch === 'civil' ? s.statute.includes(id) : has(sim.king(s.kingdom), id));
 
 export const fact = (sim: Sim, k: Kingdom, kind: LegalFact['k'], text: string): void => { k.legal.hist.push({ t: sim.tick, k: kind, s: prose(text) }); if (k.legal.hist.length > 400) k.legal.hist.splice(0, 60); };
 export const allowed = (sim: Sim, k: Kingdom, d: LawDef): boolean => (!d.tech || hasTech(k, d.tech)) && k.pop >= (d.pop ?? 0) && sim.livingSetts(k.id).length >= (d.towns ?? 1) && (d.with ?? []).every((w) => has(k, w));
@@ -79,7 +79,7 @@ const GOV_BANS: Partial<Record<Government, string[]>> = {
 export function installRegime(sim: Sim, k: Kingdom, gov: Government, quiet = false): void {
   for (const id of GOV_BANS[gov] ?? []) if (k.legal.laws.some((l) => l.id === id)) repeal(sim, k, id, 'por el cambio de régimen', quiet);
   for (const [id, p] of GOV_LAWS[gov]) { const d = LAW[id]; if (d.tech && !hasTech(k, d.tech)) continue; const cur = k.legal.laws.find((l) => l.id === id); if (!cur) enact(sim, k, id, { p, auth: 'constitución', quiet }); }
-  const m = k.legal.laws.find((l) => l.id === 'mandato' && !l.off); k.legal.term = m ? sim.tick + Math.round(m.p * TPY) : 0; k.legal.heir = 0;
+  const m = k.legal.laws.find((l) => l.id === 'mandato' && !l.off); k.legal.term = m ? sim.tick + Math.round(m.p * TPY) : 0; k.legal.heir = k.legal.heirFix = 0;
 }
 
 // ------------------------------------------------------------------ personas

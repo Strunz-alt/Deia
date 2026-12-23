@@ -28,7 +28,7 @@ export function termsMonth(sim: Sim, k: Kingdom, c: Ctx): void {
   const lg = k.legal, r = sim.person(k.ruler);
   if (has(k, 'poderes_emerg') && lg.emergency < sim.tick - 240 && (c.war || c.hungry > 20 || c.stab < 28)) { lg.emergency = sim.tick + 60; const e = sim.log('ley', `${k.name} entra en estado de emergencia: durante medio año se gobierna por decreto. Motivo: ${c.war ? 'la guerra' : c.hungry > 20 ? 'el hambre' : 'la agitación interna'}.`, 2, { k: [k.id], set: k.capital }); fact(sim, k, 'gobierno', e.s); }
   if (!has(k, 'mandato')) { lg.term = 0; return; } const years = lg.laws.find((l) => l.id === 'mandato')!.p; if (!lg.term) { lg.term = sim.tick + Math.round(years * TPY); return; }
-  if (sim.tick < lg.term || lg.emergency > sim.tick || !r) return; lg.term = sim.tick + Math.round(years * TPY); const again = has(k, 'reeleccion'), w = ruleOf(k) === 'elect' ? elect(sim, k, again ? 0 : r.id) : again ? r : designate(sim, k); if (!w) return;
+  if (sim.tick < lg.term || lg.emergency > sim.tick || !r) return; lg.term = sim.tick + Math.round(years * TPY); const again = has(k, 'reeleccion'), w = ruleOf(k) === 'elect' ? elect(sim, k, again ? 0 : r.id) : again ? r : (lg.heirFix ? sim.person(lg.heir) : undefined) ?? designate(sim, k); if (!w) return;
   if (w === r) { sim.log('coronacion', `${fullName(r)} renueva su mandato al frente de ${k.name}.`, 1, { k: [k.id], who: [r.id], set: k.capital }); return; }
   r.title = ''; r.job = 'ninguno'; r.task = null; sim.bio(r, `Terminó su mandato en ${k.name}.`); crown(sim, k, w, 'es elegido al terminar el mandato anterior'); lg.term = sim.tick + Math.round(years * TPY);
 }

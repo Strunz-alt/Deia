@@ -16,6 +16,8 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **10. Sociedad**: 19 oficios con experiencia, cupos que el jugador puede fijar, guardias por turnos, milicia, levas, escuadras con jefe y órdenes a los ejércitos.
 - [x] **11. Valle de prueba** con 100, 500, 2.000 o 10.000 habitantes, desde el juego o con `npm run valle`.
 - [x] **12. Orden jurídico, político y tributario**: 151 leyes en cinco ramas que otros sistemas consultan, proyectos que se votan, 10 regímenes, 11 instituciones, 9 bandos, delitos con investigación y juicio, propiedad, deudas, impuestos que se entregan a pie, provincias y reformas. Siete situaciones de arranque en Mundo nuevo.
+- [x] **13. Ciudades autónomas**: cada una con concejo votado, alcaldía, tesorería, alguacilazgo, arcas, 11 ordenanzas que votan y pagan, y fuero propio en 31 leyes civiles. El grado de autonomía sale del régimen y las leyes del reino; la conquista las interviene.
+- [x] **14. Edición directa**: aptitudes, personalidad, rasgos, oficio, cargos y bienes de una persona; recursos, arcas y autoridades de una ciudad; recursos, saberes, régimen, leyes, mandatarios y funcionarios de un reino; yacimientos y fertilidad de una casilla.
 - [x] Arte y animación nuevos: figuras con contorno y sombrero de oficio, techos con el color del reino, árboles con volumen, acantilados y olas; caminata a saltos, embestidas, destellos de golpe, caídas, talas, rebotes de obra, banderas, fuego, nubes y tornado.
 
 ## Límites del orden jurídico
@@ -27,6 +29,13 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - La gente vota según bando, vínculos y conveniencia; no hay campañas ni partidos organizados.
 - Los reinos chicos cosechan poco y suelen dejar sueldos impagos. Es una crisis fiscal frecuente que falta suavizar.
 
+## Límites de las ciudades y la edición
+
+- El fuero de una ciudad abarca el derecho civil. Penas, impuestos del reino, ciudadanía y guerra siguen siendo del reino.
+- Las ordenanzas son once y fijas. Las ciudades no firman tratados entre sí ni tienen ejército propio.
+- La edición es de a uno: no hay cambios en lote ni deshacer. Para volver atrás hay que guardar antes.
+- Lo editado no queda congelado (salvo la autonomía, el oficio y la sucesión): la simulación lo sigue moviendo.
+
 ## Falta de la visión original
 
 - [ ] Sonido y música.
@@ -34,7 +43,6 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [ ] Exploración naval con flotas propias (hoy sólo se cruza el mar para colonizar o comerciar).
 - [ ] Más capas: rutas comerciales y alianzas dibujadas en el mapa.
 - [ ] Obras de arte, libros y monumentos con autor.
-- [ ] Edición directa de una persona o de un reino.
 
 ## Equilibrio por ajustar
 

@@ -7,7 +7,7 @@ import { atWarAny } from '../politics/kingdom';
 import type { Sim } from '../sim/sim';
 import { P, R, S, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { cash, has, isSlave, transfer } from './legal';
-import type { Case } from './types';
+import { ruled, type Case } from './types';
 
 export type CrimeCat = 'personas' | 'bienes' | 'estado' | 'sacros' | 'civil';
 export interface CrimeDef { name: string; cat: CrimeCat; /** Gravedad, 0-10. */ sev: number }
@@ -59,8 +59,8 @@ const DEEDS: Record<string, (sim: Sim, p: Person, s: Settlement, k: Kingdom, q: 
   ritos: (_sim, p) => (p.pers[P.PIE] < 35 ? { x: p.x, y: p.y } : null),
 };
 
-/** Guardias por cada cien adultos, 0-1: cuatro bastan para disuadir. */
-export const watch = (sim: Sim, s: Settlement): number => { let g = 0; for (const p of sim.mem(s.id)) if (p.job === 'guardia' && !p.dead && !p.army) g++; return Math.min(1, (g / Math.max(1, s.adults)) * 25); };
+/** Guardias por cada cien adultos, 0-1: cuatro bastan para disuadir. Suman el alguacil y la ronda de vecinos. */
+export const watch = (sim: Sim, s: Settlement): number => { let g = 0; for (const p of sim.mem(s.id)) if (p.job === 'guardia' && !p.dead && !p.army) g++; const c = s.city.chief ? sim.person(s.city.chief) : undefined; return Math.min(1, (g / Math.max(1, s.adults)) * 25 + (c ? c.skills[S.COMBAT] / 1200 : 0) + (ruled(s, 'ronda') ? 0.22 : 0)); };
 export const deterrence = (sim: Sim, s: Settlement, k: Kingdom): number => { const v = sim.watched.get(s.id) ?? watch(sim, s); sim.watched.set(s.id, v); return Math.min(0.88, v * 0.45 + (1 - k.legal.impunity) * 0.3 + (has(k, 'publicidad') ? 0.1 : 0)); };
 
 /** Revisión mensual de cada adulto: la necesidad, la ambición y la ira empujan; la vigilancia y el castigo frenan. */

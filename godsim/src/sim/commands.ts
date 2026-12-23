@@ -17,6 +17,7 @@ import { makePeace } from '../politics/diplomacy';
 import { B, BIOMES, SEA_LEVEL, isWater, walkable } from '../world/biomes';
 import { classify, inMap, settleTile } from '../world/world';
 import type { Sim } from './sim';
+import { appoint, edit, fuero, ordinance, type EditCommand } from './edit';
 
 /**
  * Toda intervención del jugador es una orden serializable. La interfaz no toca el estado:
@@ -33,7 +34,8 @@ export type Command =
   /** Cambia una ley del reino `r`: como proyecto que se vota o, con `now`, por imposición. */
   | { k: 'ley'; r: number; op: BillOp; law: string; p?: number; ex?: FactionKind[]; now: boolean }
   | { k: 'regimen'; r: number; gov: Government }
-  | { k: 'guerra'; a: number; b: number } | { k: 'paz'; a: number; b: number };
+  | { k: 'guerra'; a: number; b: number } | { k: 'paz'; a: number; b: number }
+  | EditCommand;
 
 export function disc(sim: Sim, x: number, y: number, r: number, fn: (i: number, d: number, x: number, y: number) => void): void {
   for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d = Math.sqrt(dx * dx + dy * dy); if (d <= r + 0.4 && inMap(sim.w, x + dx, y + dy)) fn(sim.idx(x + dx, y + dy), d, x + dx, y + dy); }
@@ -93,6 +95,7 @@ export function runCommand(sim: Sim, c: Command): void {
       refreshInstitutions(sim, k); break;
     }
     case 'regimen': { const k = sim.king(c.r); if (k && !k.dead && k.gov !== c.gov) { setGov(sim, k, c.gov, 'así lo quiso una voluntad superior'); refreshInstitutions(sim, k); } break; }
+    case 'editar': edit(sim, c); break; case 'cargo': appoint(sim, c); break; case 'ordenanza': ordinance(sim, c); break; case 'fuero': fuero(sim, c); break;
     case 'guerra': { const a = sim.king(c.a), b = sim.king(c.b); if (a && b) startWar(sim, a, b, 'divina'); break; }
     case 'paz': for (const q of sim.st.wars) if (!q.end && ((q.a.includes(c.a) && q.d.includes(c.b)) || (q.a.includes(c.b) && q.d.includes(c.a)))) makePeace(sim, q); break;
   }

@@ -1,6 +1,6 @@
 import { plague } from '../history/prose';
 import { MONTH_TEMP, TPY, monthOf } from '../core/calendar';
-import { startEpidemic } from '../entities/life';
+import { cityComfort, startEpidemic } from '../entities/life';
 import { droughtAt, rainAt } from '../world/environment';
 import { hasTech } from '../politics/tech';
 import { settlementPolitics } from '../politics/kingdom';
@@ -9,12 +9,14 @@ import { NRES, R, type Person, type Settlement } from '../sim/state';
 import { nearestFresh } from '../world/world';
 import { HOUSE_CAP, buildingsOf, burnBuilding, destroyBuilding, maxHp, working } from './buildings';
 import { claimLand, leaveRuin, releaseLand, tryExpand } from './expansion';
-import { assignJobs, chooseMayor, payWages } from './labor';
+import { assignJobs, payWages } from './labor';
 import { assess, planWorks, setGoals, updatePrices } from './planning';
 import { survey } from './sources';
 import { updateCrises, updateStage } from './status';
 import { refreshStores } from './storage';
 import { civicMonth } from '../law';
+import { cityMonth } from '../law/city';
+import { ruled } from '../law/types';
 
 /**
  * Consejo mensual de un pueblo. Cada paso es independiente y vive en su propio módulo:
@@ -34,7 +36,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
 
   upkeep(sim, s); refreshStores(sim, s); spoil(sim, s);
   if (month % 2 === 0 || !s.near.trees.length) survey(sim, s);
-  fieldsMonth(sim, s); homes(sim, s, m); chooseMayor(sim, s, adults);
+  fieldsMonth(sim, s); homes(sim, s, m); cityMonth(sim, s, adults, cityComfort(sim, s));
   setGoals(sim, s); updatePrices(sim, s); planWorks(sim, s); setGoals(sim, s); assess(sim, s);
   assignJobs(sim, s, adults); civicMonth(sim, s, adults); if (month % 3 === 1) payWages(sim, s, adults);
   epidemics(sim, s, m); updateCrises(sim, s, thirsty); updateStage(sim, s);
@@ -45,7 +47,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
 
 function epidemics(sim: Sim, s: Settlement, m: Person[]): void {
   // El hacinamiento y la falta de agua limpia multiplican el riesgo.
-  const filth = (s.pop > s.housing * 1.2 ? 2 : 1) * (s.stock[R.WATER] < s.pop * 0.05 ? 1.6 : 1);
+  const filth = (s.pop > s.housing * 1.2 ? 2 : 1) * (s.stock[R.WATER] < s.pop * 0.05 ? 1.6 : 1) * (ruled(s, 'limpieza') ? 0.5 : 1);
   if (s.pop > 45 && !sim.st.diseases.some((d) => d.id === s.plague && !d.end) && sim.rng.chance(Math.min(0.004, 0.00022 * (s.pop / 60) * filth))) startEpidemic(sim, s);
   if (s.plague) {
     const d = sim.st.diseases.find((q) => q.id === s.plague);

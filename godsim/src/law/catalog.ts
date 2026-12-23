@@ -187,8 +187,8 @@ L('colonizacion', 'Ley de colonización', 'Las expediciones salen antes y con ay
 L('tierras_conq', 'Administración de tierras conquistadas', 'Los campos de un pueblo tomado pasan al Estado y a los soldados que lo tomaron.', { [mi]: 3, [ar]: 1 }, (c) => c.conquered * 18 + (c.war ? 6 : -6));
 L('ciud_conq', 'Ciudadanía de los conquistados', 'La gente de los pueblos tomados recibe la ciudadanía.', { [cm]: 1, [ar]: -2, [co]: 1 }, (c) => c.conquered * 24 - 5);
 L('provincia', 'Estatuto de provincia', 'Los pueblos conquistados se rigen como provincias: conservan su derecho civil y lo van perdiendo de a poco.', { [ar]: 1, [go]: 1 }, (c) => c.conquered * 20 - 4, { cost: 2 });
-L('gob_prov', 'Gobierno provincial', 'La capital nombra un gobernador en cada pueblo. Si es capaz, sube la lealtad; si es corrupto, roba.', { [ar]: 2, [go]: 2, [cm]: -1 }, (c) => c.towns * 2.5 - 5, { cost: 2, inst: ['gobernadores'], towns: 3 });
-L('autonomia', 'Autonomía municipal', 'Los pueblos leales eligen a su alcalde, retienen sus impuestos y ganan lealtad.', { [cm]: 2, [co]: 1, [go]: -2 }, (c) => c.towns * 1.5 + (c.stab < 40 ? 12 : -4), { towns: 3 });
+L('gob_prov', 'Gobierno provincial', 'La capital nombra al alcalde de cada ciudad con poca autonomía. Si es capaz, sube la lealtad; si es corrupto, roba.', { [ar]: 2, [go]: 2, [cm]: -1 }, (c) => c.towns * 2.5 - 5, { cost: 2, inst: ['gobernadores'], towns: 3 });
+L('autonomia', 'Autonomía municipal', 'Las ciudades ganan autonomía: votan a su alcalde y su propio derecho civil. Las más leales pasan a ser municipios y retienen sus impuestos.', { [cm]: 2, [co]: 1, [go]: -2 }, (c) => c.towns * 1.5 + (c.stab < 40 ? 12 : -4), { towns: 3 });
 L('integracion', 'Integración cultural', 'La cultura oficial se difunde el triple de rápido en los pueblos conquistados, que al principio se resienten.', { [go]: 1, [ar]: 1 }, (c) => c.conquered * 14 + c.plural * 8 - 4);
 L('prohib_secesion', 'Prohibición de secesión', 'Los pueblos se animan menos a separarse, pero toda secesión es guerra.', { [go]: 3, [mi]: 1, [cm]: -1 }, (c) => (c.stab < 50 ? 10 : 0) + c.towns);
 G = 'Poder exterior';

@@ -6,6 +6,7 @@ import { meetKingdoms } from '../politics/diplomacy';
 import { TPY, monthOf } from '../core/calendar';
 import { has, rate } from '../law/legal';
 import { deliverRemit, duty, tolls } from '../law/taxes';
+import { marketFee } from '../law/city';
 import type { Sim } from '../sim/sim';
 import { NRES, R, S, type Army, type Person, type Settlement, type Task } from '../sim/state';
 import { CART, depot, drop, dropAll, laden, load, put, take, unload } from './storage';
@@ -83,7 +84,7 @@ export function stepTrade(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   }
   if (t.ph === TR.DEAL) {
     if (--t.t > 0) return; if (!dst || p.carry < 0) return home();
-    { const kin = dst.kingdom === s.kingdom; p.carryN = tolls(sim, s, dst, p.carry, p.carryN); if (dst.stock[p.carry] < dst.cap[p.carry]) { p.carryN = duty(sim, dst, kin ? 't_mercado' : 't_arancel', p.carry, p.carryN); if (sim.ofType(dst, 'puerto').length) p.carryN = duty(sim, dst, 't_puerto', p.carry, p.carryN); } }
+    { const kin = dst.kingdom === s.kingdom; p.carryN = tolls(sim, s, dst, p.carry, p.carryN); if (dst.stock[p.carry] < dst.cap[p.carry]) { p.carryN = duty(sim, dst, kin ? 't_mercado' : 't_arancel', p.carry, p.carryN); if (sim.ofType(dst, 'puerto').length) p.carryN = duty(sim, dst, 't_puerto', p.carry, p.carryN); p.carryN = marketFee(dst, p.carry, p.carryN); } }
     const r = p.carry, n = Math.min(Math.max(0, dst.cap[r] - dst.stock[r]), p.carryN), value = n * dst.price[r];
     dst.stock[r] += n; dst.bought += n; p.carryN -= n; if (p.carryN < 0.01) { p.carryN = 0; p.carry = -1; } refresh(p, dst);
     // Pago: primero en oro, luego en especie, con el bien que más falte en casa.

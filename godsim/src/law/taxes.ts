@@ -120,7 +120,7 @@ function payroll(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void {
   const fy = k.legal.fy, first = has(k, 'presupuesto') ? ['guardia', 'justicia', 'ejército', 'administración', 'corte'] : ['corte', 'administración', 'guardia', 'ejército', 'justicia'], order = has(k, 'f_militar') ? ['ejército', ...first.filter((q) => q !== 'ejército')] : first;
   let food = Math.max(0, s.fisc[R.FOOD] - reserve(k, s)); const coin = has(k, 'moneda_oficial');
   for (const what of order) for (const p of adults) {
-    if (PUBLIC[p.job] !== what) continue; const w = wageOf(p); let left = w; const inGold = (n: number) => { const a = Math.min(n / GOLD, s.fisc[R.GOLD]); s.fisc[R.GOLD] -= a; const b = Math.min(n / GOLD - a, k.treasury); k.treasury -= b; p.gold += a + b; return (a + b) * GOLD; };
+    if (PUBLIC[p.job] !== what || (p.id === s.mayor && s.city.paid === sim.tick)) continue; const w = wageOf(p); let left = w; const inGold = (n: number) => { const a = Math.min(n / GOLD, s.fisc[R.GOLD]); s.fisc[R.GOLD] -= a; const b = Math.min(n / GOLD - a, k.treasury); k.treasury -= b; p.gold += a + b; return (a + b) * GOLD; };
     if (coin) left -= inGold(w * 0.4); const g = Math.min(left, food); food -= g; s.fisc[R.FOOD] -= g; p.grain += g; left -= g; if (left > 0.01) left -= inGold(left);
     p.inc += w - left; p.pay = ((w - left) * 12) / GOLD; add(fy.spent, what, w - left);
     if (left > w * 0.5) { p.unpaid = Math.min(24, p.unpaid + 1); fy.unpaid += left; if (p.unpaid > 2) { p.loyal = Math.max(0, p.loyal - 1.2); p.happy = Math.max(0, p.happy - 1.2); } } else { p.unpaid = Math.max(0, p.unpaid - 2); if (coin && p.job === 'soldado') p.loyal = Math.min(100, p.loyal + 0.3); }

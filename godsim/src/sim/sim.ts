@@ -22,8 +22,8 @@ import type { Animal, Building, BuildingType, Culture, Drop, EventType, HistEven
 /** Efecto visual efímero: sale de la simulación hacia el render y nunca vuelve a entrar. */
 export interface Fx { k: 'rayo' | 'explosion' | 'golpe' | 'milagro' | 'humo' | 'temblor' | 'flecha' | 'ola'; x: number; y: number; x2?: number; y2?: number; r?: number }
 
-/** 2: economía física (nuevos recursos, capas de frutos y peces, obras con materiales). 3: orden jurídico, propiedad y hacienda. Ver persistence/migrate.ts. */
-export const VERSION = 3;
+/** 2: economía física (nuevos recursos, capas de frutos y peces, obras con materiales). 3: orden jurídico, propiedad y hacienda. 4: gobierno de las ciudades y edición. Ver persistence/migrate.ts. */
+export const VERSION = 4;
 const NONE: Building[] = [], NO_CASES: Case[] = [];
 
 export class Sim {

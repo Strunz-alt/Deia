@@ -44,6 +44,6 @@ export function legalMonth(sim: Sim, k: Kingdom): Ctx {
 /** Apoyo conjunto de los bandos, ponderado por influencia. */
 export const backing = (k: Kingdom): number => (k.legal.fac.length ? k.legal.fac.reduce((a, f) => a + f.support * f.infl, 0) : 55);
 export function legalYear(sim: Sim, k: Kingdom): void {
-  fiscalYear(sim, k); provincesYear(sim, k); if (has(k, 'estamental') && Math.floor(sim.tick / TPY) % 5 === k.id % 5) ennoble(sim, k); if (has(k, 'suc_imperial')) k.legal.heir = designate(sim, k)?.id ?? 0; if (k.id === sim.livingKings()[0]?.id) pruneCases(sim);
+  fiscalYear(sim, k); provincesYear(sim, k); if (has(k, 'estamental') && Math.floor(sim.tick / TPY) % 5 === k.id % 5) ennoble(sim, k); { const h = sim.person(k.legal.heir); if (k.legal.heirFix && (!h || sim.kingOf(h) !== k)) k.legal.heir = k.legal.heirFix = 0; if (has(k, 'suc_imperial') && !k.legal.heirFix) k.legal.heir = designate(sim, k)?.id ?? 0; } if (k.id === sim.livingKings()[0]?.id) pruneCases(sim);
 }
 export { hasTaxes, payrollOf };

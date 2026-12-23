@@ -42,7 +42,7 @@ export function createKingdom(sim: Sim, founder: Person, s: Settlement, gov: Gov
   };
   // Quien se separa conserva las leyes que ya tenía.
   if (from) k.legal.laws = active(from).map((l) => ({ ...l, ex: [...l.ex] }));
-  sim.st.kingdoms.push(k); sim.kings.set(k.id, k); s.kingdom = k.id; s.status = 'propia'; s.statute = null; installRegime(sim, k, gov, true); fact(sim, k, 'gobierno', from ? `${k.name} se separa de ${from.name} y conserva sus leyes.` : `${k.name} se rige por la costumbre de sus mayores.`);
+  sim.st.kingdoms.push(k); sim.kings.set(k.id, k); s.kingdom = k.id; s.status = 'propia'; s.statute = null; s.city.held = 0; installRegime(sim, k, gov, true); fact(sim, k, 'gobierno', from ? `${k.name} se separa de ${from.name} y conserva sus leyes.` : `${k.name} se rige por la costumbre de sus mayores.`);
   sim.log('reino', `Nace ${k.name}` + (from ? `, tras separarse de ${from.name}.` : '.'), from ? 3 : 4, { k: from ? [k.id, from.id] : [k.id], set: s.id, who: [founder.id] });
   crown(sim, k, founder, from ? 'encabeza la secesión' : 'es reconocido como guía');
   return k;
@@ -82,7 +82,7 @@ export function onRulerDeath(sim: Sim, p: Person, killer?: Person): void {
 export function succession(sim: Sim, k: Kingdom, prev?: Person): void {
   const all = subjects(sim, k); if (!all.length) return;
   if (!prev) prev = sim.anyone(k.rulers.at(-1)?.id ?? 0);
-  const rule = ruleOf(k); if (rule === 'imperial') { const h = sim.person(k.legal.heir); k.legal.heir = 0; if (h && !h.dead && sim.kingOf(h) === k && h.id !== prev?.id) { crown(sim, k, h, `recibe el mando que ${prev ? fullName(prev) : 'el gobierno anterior'} le había confiado`); const setts = sim.livingSetts(k.id), r = prev?.children.map((c) => sim.person(c)).find((q) => q && q !== h && sim.adult(q) && q.pers[P.AMB] > 70 && sim.kingOf(q) === k); if (r && setts.length >= 3 && k.legit < 40 && sim.rng.chance(0.4)) civilWar(sim, k, r, setts); return; } }
+  const rule = ruleOf(k); if (rule === 'imperial' || k.legal.heirFix) { const h = sim.person(k.legal.heir); k.legal.heir = k.legal.heirFix = 0; if (h && !h.dead && sim.kingOf(h) === k && h.id !== prev?.id) { crown(sim, k, h, `recibe el mando que ${prev ? fullName(prev) : 'el gobierno anterior'} le había confiado`); const setts = sim.livingSetts(k.id), r = prev?.children.map((c) => sim.person(c)).find((q) => q && q !== h && sim.adult(q) && q.pers[P.AMB] > 70 && sim.kingOf(q) === k); if (r && setts.length >= 3 && k.legit < 40 && sim.rng.chance(0.4)) civilWar(sim, k, r, setts); return; } }
   if (rule !== 'elect' && prev) {
     const inK = (q?: Person): q is Person => !!q && !q.dead && sim.kingOf(q) === k;
     const kids = prev.children.map((c) => sim.person(c)).filter(inK).sort((a, b) => a.born - b.born || a.id - b.id);
@@ -243,7 +243,7 @@ export function rebel(sim: Sim, s: Settlement, k: Kingdom, m = sim.mem(s.id).fil
   sim.log('rebelion', `${s.name} se alza contra ${k.name}. Pesan ${why}`.replace('Pesan', 'La causa:') + '.', 4, { set: s.id, k: [k.id], who: [lead.id] });
   const nk = createKingdom(sim, lead, s, s.pop > 60 && hasTech(k, 'comercio') ? 'ciudad-estado' : SPECIES[s.sp] && s.pop < 40 ? 'tribu' : 'monarquia', k);
   s.loyalty = 75; s.conquered = 0; for (const p of m) if (!p.master && p.civ === 0) p.civ = 1; fact(sim, k, 'revuelta', `${s.name} se separa del reino. La causa: ${why}.`);
-  for (const o of sim.livingSetts(k.id)) if (o.id !== k.capital && o.loyalty < 34 && Math.hypot(o.x - s.x, o.y - s.y) < 34 && sim.rng.chance(0.6)) { o.kingdom = nk.id; o.loyalty = 65; o.conquered = 0; o.statute = null; o.status = 'propia'; sim.log('rebelion', `${o.name} se suma a la rebelión de ${s.name}.`, 3, { set: o.id, k: [nk.id, k.id] }); }
+  for (const o of sim.livingSetts(k.id)) if (o.id !== k.capital && o.loyalty < 34 && Math.hypot(o.x - s.x, o.y - s.y) < 34 && sim.rng.chance(0.6)) { o.kingdom = nk.id; o.loyalty = 65; o.conquered = 0; o.statute = null; o.status = 'propia'; o.city.held = 0; sim.log('rebelion', `${o.name} se suma a la rebelión de ${s.name}.`, 3, { set: o.id, k: [nk.id, k.id] }); }
   k.legit = clamp(k.legit - 6);
   const r = sim.person(k.ruler);
   if (r && (has(k, 'prohib_secesion') || r.pers[P.AGR] + r.pers[P.AMB] > 78 || power(sim, k) > power(sim, nk) * 2.2)) startWar(sim, nk, k, 'independencia');
