@@ -1,0 +1,39 @@
+import { hashSeed } from '../core/rng';
+import { SPECIES } from '../entities/species';
+import type { Shape } from '../world/worldgen';
+import type { SaveMeta } from '../persistence/storage';
+import { esc } from './html';
+
+export interface NewWorld { name: string; seed: number; w: number; h: number; shape: Shape; land: number; warmth: number; popCap: number; species: number[] }
+const A = ['Ald', 'Bre', 'Cor', 'Dru', 'Esk', 'Fal', 'Gor', 'Hel', 'Il', 'Kar', 'Lor', 'Mor', 'Nar', 'Or', 'Per', 'Quel', 'Rav', 'Sel', 'Tor', 'Ul', 'Var', 'Zer'], Z = ['adia', 'andar', 'aria', 'enor', 'eth', 'imar', 'ion', 'odia', 'orn', 'una', 'uvia', 'ystra'];
+const any = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)];
+export const randomName = () => any(A) + any(Z);
+export const randomSeed = () => `${any(A)}${any(Z)}-${Math.floor(Math.random() * 900 + 100)}`.toLowerCase();
+export const SIZES: [string, number, number][] = [['Pequeño', 128, 96], ['Mediano', 192, 144], ['Grande', 256, 192], ['Enorme', 320, 224]];
+
+export const newWorldHtml = (cancel: boolean) => `<form id="new-form"><h2>Mundo nuevo</h2>
+<div class="two"><label>Nombre<input name="name" maxlength="28" value="${randomName()}"></label>
+<label>Semilla<span class="inline"><input name="seed" maxlength="40" value="${randomSeed()}"><button type="button" data-act="reseed">Otra</button></span></label></div>
+<fieldset><legend>Tamaño</legend><div class="seg">${SIZES.map(([n, w, h], i) => `<label><input type="radio" name="size" value="${i}"${i === 1 ? ' checked' : ''}><span>${n}<small>${w}×${h}</small></span></label>`).join('')}</div></fieldset>
+<fieldset><legend>Forma</legend><div class="seg">${[['continentes', 'Continentes'], ['pangea', 'Pangea'], ['archipielago', 'Archipiélago']].map(([v, n], i) => `<label><input type="radio" name="shape" value="${v}"${i ? '' : ' checked'}><span>${n}</span></label>`).join('')}</div></fieldset>
+<div class="two"><label>Tierra emergida <output>45 %</output><input type="range" name="land" min="20" max="75" value="45" data-unit=" %"></label>
+<label>Clima <output>0 °C</output><input type="range" name="warmth" min="-12" max="12" value="0" data-unit=" °C"></label></div>
+<label>Población máxima aproximada <output>2200 hab.</output><input type="range" name="cap" min="600" max="3600" step="200" value="2200" data-unit=" hab."></label>
+<fieldset><legend>Pueblos fundadores</legend><div class="checks">${SPECIES.map((s, i) => `<label><input type="checkbox" name="sp" value="${i}"${i === 2 ? '' : ' checked'}> ${s.plural}</label>`).join('')}</div><small>Podés dejarlo vacío y poblar el mundo a mano con las herramientas de Vida.</small></fieldset>
+<footer>${cancel ? '<button type="button" data-act="close">Cancelar</button>' : ''}<button class="go">Crear mundo</button></footer></form>`;
+
+export function readNewWorld(f: HTMLFormElement): NewWorld {
+  const d = new FormData(f), s = (k: string) => String(d.get(k) ?? ''), [, w, h] = SIZES[+s('size')], seed = s('seed').trim() || randomSeed();
+  return { name: s('name').trim() || randomName(), seed: /^\d{1,10}$/.test(seed) ? +seed >>> 0 : hashSeed(seed), w, h, shape: s('shape') as Shape, land: +s('land') / 100, warmth: +s('warmth'), popCap: +s('cap'), species: d.getAll('sp').map(Number) };
+}
+
+export const savesHtml = (list: SaveMeta[] | null, armed: string) => `<h2>Partidas</h2>
+<div class="acts"><button data-act="save-new"${list ? '' : ' disabled'}>Guardar en una ranura nueva</button><button data-act="export">Exportar a un archivo</button><button data-act="import">Abrir un archivo</button></div>
+${list ? list.length ? `<ul class="saves">${list.map((m) => `<li><div><b>${esc(m.name)}</b>${m.auto ? '<em>automática</em>' : ''}<small>Año ${m.year}, ${m.pop} habitantes. ${new Date(m.at).toLocaleString('es')}</small></div><button data-act="load" data-id="${esc(m.id)}">Cargar</button>${m.auto ? '' : `<button data-act="over" data-id="${esc(m.id)}">${armed === 'o' + m.id ? '¿Reemplazar?' : 'Reemplazar'}</button>`}<button data-act="del" data-id="${esc(m.id)}">${armed === 'd' + m.id ? '¿Borrar?' : 'Borrar'}</button></li>`).join('')}</ul>` : '<p class="mute">Todavía no guardaste ninguna partida.</p>' : '<p class="warn">Este navegador no permite guardar aquí. Exportá la partida a un archivo para conservarla.</p>'}
+<footer><button data-act="close">Cerrar</button></footer>`;
+
+export const helpHtml = () => `<h2>Cómo se juega</h2>
+<p>No controlás a nadie. Moldeás la tierra, soltás pueblos y animales, y mirás qué historia hacen. Cada persona del mapa tiene necesidades, familia y biografía: tocala para conocerla.</p>
+<dl><div class="kv"><dt>Arrastrar</dt><dd>mover el mapa</dd></div><div class="kv"><dt>Rueda o pellizco</dt><dd>acercar y alejar</dd></div><div class="kv"><dt>W A S D o flechas</dt><dd>mover el mapa</dd></div><div class="kv"><dt>Espacio</dt><dd>pausar y seguir</dd></div><div class="kv"><dt>1 a 5</dt><dd>velocidad del tiempo</dd></div><div class="kv"><dt>[ y ]</dt><dd>achicar y agrandar el pincel</dd></div><div class="kv"><dt>Botón derecho</dt><dd>mover el mapa con una herramienta activa</dd></div><div class="kv"><dt>Escape</dt><dd>soltar la herramienta o cerrar el panel</dd></div></dl>
+<p>Un año tiene 12 meses de 10 días. A ×1 pasa en unos 20 segundos; a ×30, en menos de uno si el equipo acompaña.</p>
+<footer><button data-act="close">Entendido</button></footer>`;

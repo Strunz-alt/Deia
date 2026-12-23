@@ -1,0 +1,220 @@
+import { SEASONS, dateText, seasonOf } from '../core/calendar';
+import { genesis } from '../sim/genesis';
+import type { Sim } from '../sim/sim';
+import { LAYERS, type Layer } from '../render/overlay';
+import { Renderer, type Pick } from '../render/renderer';
+import { TS } from '../render/terrain';
+import * as store from '../persistence/storage';
+import { bindCharts } from './charts';
+import { helpHtml, newWorldHtml, randomSeed, readNewWorld, savesHtml, type NewWorld } from './dialogs';
+import { $, esc } from './html';
+import { Input } from './input';
+import { inspect } from './inspector';
+import { Minimap } from './minimap';
+import { PANELS, controls, newPanelState, panel, type PanelId } from './panels';
+import { GROUPS, toolById, type Tool } from './tools';
+
+type Target = Pick | { kind: 'reino' | 'religion'; id: number };
+type View = { panel: PanelId } | { target: Target };
+
+/** Ticks por segundo a ×1. */
+const RATE = 6;
+const SPEEDS = [1, 2, 5, 10, 30];
+/** Milisegundos por cuadro que la simulación puede ocupar antes de ceder al dibujo. */
+const BUDGET = 22;
+const AUTOSAVE_MS = 30_000, REFRESH_MS = 600, AUTO = 'auto';
+
+/** Une simulación, dibujo e interfaz. Es el único lugar que conoce a los tres. */
+export class App {
+  private sim!: Sim; private r!: Renderer; private input!: Input; private mini = new Minimap($<HTMLCanvasElement>('#mini'));
+  private speed = 1; private paused = false; private acc = 0; private last = 0;
+  private group = ''; private tool: Tool | null = null; private radius = 0; private lastTile = -1;
+  private view: View | null = null; private stack: View[] = []; private ps = newPanelState(); private html = ''; private kings = '';
+  private follow = 0; private seen = 0; private nextUi = 0; private nextFeed = 0; private holding = false;
+  private savedAt = 0; private saving = false; private canSave = true; private armed = ''; private slots: store.SaveMeta[] | null = null;
+
+  async start(): Promise<void> {
+    this.buildChrome(); this.bind();
+    let sim: Sim | null = null; try { if ((await store.list()).some((m) => m.id === AUTO)) sim = await store.load(AUTO); } catch { this.canSave = await store.list().then(() => true, () => false); }
+    if (sim) { this.use(sim); this.toast(`Retomaste ${sim.st.name} en el año ${sim.year}.`); this.setPaused(true); }
+    else { this.use(genesis({ name: 'Mundo de prueba', seed: Math.floor(Math.random() * 2 ** 32), w: 128, h: 96, shape: 'continentes', land: 0.45, warmth: 0, popCap: 1200 }, []), true); this.openDialog(newWorldHtml(false)); }
+    this.last = performance.now(); requestAnimationFrame(this.frame);
+  }
+
+  /** Cambia de mundo. `preview`: es sólo el fondo del diálogo inicial y no debe guardarse. */
+  private preview = false;
+  private use(sim: Sim, preview = false): void {
+    const old = this.r as Renderer | undefined; this.preview = preview; this.sim = sim; this.r = new Renderer($<HTMLCanvasElement>('#map'), sim);
+    if (old) { this.r.layer = old.layer; this.r.night = old.night; this.r.labels = old.labels; this.r.weather = old.weather; }
+    this.mini.reset(); this.acc = 0; this.follow = 0; this.stack = []; this.show(null); this.seen = sim.st.events.length; $('#feed').textContent = ''; this.savedAt = performance.now();
+    const s = sim.livingSetts().sort((a, b) => b.pop - a.pop)[0] ?? sim.st.people[0]; if (s) this.r.cam.centerTile(s.x, s.y, innerWidth < 700 ? 2.2 : 3); else this.r.cam.centerTile(sim.w.w / 2, sim.w.h / 2, this.r.cam.minZ * 1.3);
+    this.refresh(true);
+  }
+
+  // ------------------------------------------------------------------ bucle
+  // Con un diálogo abierto el tiempo se detiene.
+  private frame = (now: number): void => {
+    const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; const { sim, r } = this, rate = this.paused ? 0 : RATE * this.speed;
+    if (rate && !this.preview && !$<HTMLDialogElement>('#dlg').open) { this.acc = Math.min(this.acc + dt * rate, 12); const t0 = performance.now(); while (this.acc >= 1) { sim.step(); this.acc--; if (performance.now() - t0 > BUDGET) { this.acc = Math.min(this.acc, 1); break; } } }
+    sim.flush(); this.input.update(dt);
+    if (this.follow) { const p = sim.person(this.follow); if (!p) { this.follow = 0; this.toast('Murió la persona que seguías.'); } else { const k = 1 - Math.exp(-dt * 5), c = r.cam; c.x += ((p.x + 0.5) * TS - c.x) * k; c.y += ((p.y + 0.5) * TS - c.y) * k; c.clamp(); } }
+    r.draw(dt, now, rate); this.mini.draw(r, now);
+    if (now > this.nextUi) { this.nextUi = now + REFRESH_MS; this.refresh(false); }
+    if (now > this.nextFeed) this.pumpFeed(now);
+    if (now - this.savedAt > AUTOSAVE_MS) void this.autosave();
+    requestAnimationFrame(this.frame);
+  };
+
+  private async autosave(): Promise<void> {
+    if (this.preview || this.saving || !this.canSave) return; this.saving = true; this.savedAt = performance.now();
+    try { await store.save(this.sim, AUTO, true); } catch { this.canSave = false; this.toast('No se pudo guardar automáticamente. Exportá la partida desde Partidas.'); }
+    this.saving = false; this.savedAt = performance.now();
+  }
+
+  // --------------------------------------------------------------- interfaz
+  private buildChrome(): void {
+    $('#speed').innerHTML = `<button id="pause" data-act="pause">Pausa</button>${SPEEDS.map((s) => `<button data-speed="${s}">×${s}</button>`).join('')}`;
+    $('#groups').innerHTML = `<button data-group="">Observar</button>${GROUPS.map((g) => `<button data-group="${g.id}">${g.name}</button>`).join('')}`;
+    $('#tabs').innerHTML = PANELS.map(([id, n]) => `<button data-panel="${id}">${n}</button>`).join('');
+    $('#layer').innerHTML = LAYERS.map((l) => `<option value="${l.id}" title="${l.desc}">${l.name}</option>`).join('');
+    $('#toggles').innerHTML = [['labels', 'Nombres'], ['night', 'Noche'], ['weather', 'Clima']].map(([k, n]) => `<button data-toggle="${k}" aria-pressed="true">${n}</button>`).join('');
+    this.marks();
+  }
+  private marks(): void {
+    const on = (q: string, f: (b: HTMLElement) => boolean) => document.querySelectorAll<HTMLElement>(q).forEach((b) => b.setAttribute('aria-pressed', String(f(b))));
+    on('[data-speed]', (b) => !this.paused && +b.dataset.speed! === this.speed); on('#pause', () => this.paused); $('#pause').textContent = this.paused ? 'Seguir' : 'Pausa';
+    on('[data-group]', (b) => b.dataset.group === this.group); on('[data-tool]', (b) => b.dataset.tool === this.tool?.id); on('[data-panel]', (b) => !!this.view && 'panel' in this.view && this.view.panel === b.dataset.panel);
+    document.body.classList.toggle('armed', !!this.tool);
+  }
+  private setPaused(p: boolean): void { this.paused = p; this.marks(); }
+
+  private setGroup(id: string): void {
+    const same = this.group === id && id !== ''; this.group = same ? '' : id; this.tool = null; this.r.brush = null; const g = GROUPS.find((q) => q.id === this.group), t = $('#tray'); t.hidden = !g;
+    if (g) t.innerHTML = `<div class="tools">${g.tools.map((q) => `<button data-tool="${q.id}" title="${esc(q.desc)}">${q.icon ? `<img src="${q.icon}" alt="">` : q.swatch ? `<i class="sw" style="background:${q.swatch}"></i>` : ''}${q.name}</button>`).join('')}</div><p id="tool-desc">Elegí una herramienta y usala sobre el mapa.</p><label id="size" hidden>Radio <output></output><input type="range" min="0" max="24"></label>`;
+    this.marks();
+  }
+  private setTool(id: string): void {
+    this.tool = this.tool?.id === id ? null : toolById(id); this.follow = 0; const t = this.tool; $('#tool-desc').textContent = t ? t.desc : 'Elegí una herramienta y usala sobre el mapa.';
+    $('#size').hidden = !t || !t.radius; if (t) this.setRadius(t.radius); else this.r.brush = null; this.marks();
+  }
+  private setRadius(r: number): void { this.radius = Math.max(0, Math.min(24, r)); const s = document.getElementById('size'); if (s) { $<HTMLInputElement>('input', s).value = String(this.radius); $('output', s).textContent = String(this.radius); } if (this.r.brush) this.r.brush.r = this.radius; }
+
+  private show(v: View | null, push = true): void {
+    if (v && this.view && push) { this.stack.push(this.view); if (this.stack.length > 40) this.stack.shift(); } if (!v) this.stack = [];
+    this.view = v; this.html = ''; const side = $('#side'); side.hidden = !v; document.body.classList.toggle('sided', !!v); $('#back').hidden = !this.stack.length;
+    this.r.selected = v && 'target' in v && v.target.kind !== 'reino' && v.target.kind !== 'religion' ? (v.target as Pick) : null;
+    this.drawControls(); this.drawBody(true); $('#side-body').scrollTop = 0; this.marks();
+  }
+  private drawControls(): void { this.kings = this.sim.livingKings().map((k) => k.id).join(); $('#controls').innerHTML = this.view && 'panel' in this.view ? controls(this.sim, this.view.panel, this.ps) : ''; }
+  private drawBody(force: boolean): void {
+    if (!this.view) return; const b = $('#side-body'); if (!force && (this.holding || !!getSelection()?.toString() || b.querySelector('figure:hover'))) return;
+    const h = 'panel' in this.view ? panel(this.sim, this.view.panel, this.ps) : inspect(this.sim, this.view.target); if (h === this.html) return; this.html = h;
+    const top = b.scrollTop, f = document.activeElement, i = f && b.contains(f) ? [...b.querySelectorAll('button')].indexOf(f as HTMLButtonElement) : -1; b.innerHTML = h; b.scrollTop = top; if (i >= 0) b.querySelectorAll('button')[i]?.focus({ preventScroll: true });
+  }
+  private refresh(force: boolean): void {
+    const { sim } = this, st = sim.st; $('#wname').textContent = st.name; $('#date').textContent = dateText(sim.tick); $('#season').textContent = `. ${SEASONS[seasonOf(sim.tick)]}`;
+    const wars = st.wars.filter((w) => !w.end).length; $('#counts').innerHTML = [['Habitantes', st.people.length], ['Poblados', sim.livingSetts().length], ['Reinos', sim.livingKings().length], ['Guerras', wars], ['Animales', st.animals.length]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    if (this.view && 'panel' in this.view && !$('#controls').contains(document.activeElement) && this.kings !== sim.livingKings().map((k) => k.id).join()) this.drawControls();
+    this.drawBody(force);
+  }
+
+  private pumpFeed(now: number): void {
+    const ev = this.sim.st.events; if (this.seen > ev.length) this.seen = ev.length; if (this.seen === ev.length) return;
+    const fresh = ev.slice(this.seen).filter((e) => e.imp >= (this.speed >= 10 ? 4 : 3)); this.seen = ev.length; if (!fresh.length) return; this.nextFeed = now + 900;
+    const e = fresh.reduce((a, b) => (b.imp > a.imp ? b : a)), f = $('#feed'), d = document.createElement('button'); d.className = `note i${e.imp}`; d.dataset.ev = String(e.id); d.innerHTML = `<time>Año ${Math.floor(e.t / 120) + 1}</time>${esc(e.s)}`; f.append(d); while (f.children.length > 3) f.firstElementChild!.remove(); setTimeout(() => d.remove(), 9000);
+  }
+  private toastT = 0;
+  private toast(s: string): void { const t = $('#toast'); t.textContent = s; t.hidden = false; clearTimeout(this.toastT); this.toastT = window.setTimeout(() => (t.hidden = true), 3800); }
+
+  // ---------------------------------------------------------------- diálogos
+  private openDialog(html: string): void { const d = $<HTMLDialogElement>('#dlg'); d.innerHTML = html; if (!d.open) d.showModal(); }
+  private closeDialog(): void { if (this.preview) return; $<HTMLDialogElement>('#dlg').close(); this.armed = ''; }
+  private async openSaves(): Promise<void> { try { this.slots = await store.list(); } catch { this.slots = null; } this.openDialog(savesHtml(this.slots, this.armed)); }
+  private async busy<T>(f: () => T | Promise<T>): Promise<T | null> {
+    $('#busy').hidden = false; await new Promise((ok) => setTimeout(ok, 40));
+    try { return await f(); } catch (e) { this.toast(e instanceof Error ? e.message : 'Algo falló.'); return null; } finally { $('#busy').hidden = true; this.last = performance.now(); }
+  }
+  private async create(o: NewWorld): Promise<void> {
+    const { species, ...g } = o, sim = await this.busy(() => genesis(g, species)); if (!sim) return; this.use(sim); this.closeDialog(); this.setPaused(false); void this.autosave();
+    if (sim.st.people.length < species.length * 5) this.toast('Alguno de los pueblos no encontró dónde vivir. Podés soltarlo a mano desde Vida.'); else if (!species.length) { this.setGroup('vida'); this.toast('El mundo está vacío. Soltá un pueblo donde quieras.'); }
+  }
+  private async open(f: () => Promise<Sim>): Promise<void> { const sim = await this.busy(f); if (!sim) return; this.use(sim); this.closeDialog(); this.setPaused(true); void this.autosave(); this.toast(`${sim.st.name}, año ${sim.year}.`); }
+
+  // ---------------------------------------------------------------- acciones
+  private go(v: string): void {
+    const [kind, n] = v.split(':'), id = +n, { sim } = this; this.show({ target: { kind, id } as Target });
+    const s = kind === 'persona' ? sim.person(id) : kind === 'asentamiento' ? sim.setts.get(id) : kind === 'reino' ? sim.setts.get(sim.king(id)?.capital ?? 0) : undefined; if (s) { this.follow = 0; this.center(s.x, s.y); }
+  }
+  private center(x: number, y: number): void { const c = this.r.cam; c.centerTile(x, y, Math.max(c.z, 1.8)); if (innerWidth < 700 && this.view) { c.y += (c.vh * 0.25) / c.z; c.clamp(); } }
+
+  private act(b: HTMLElement): void {
+    const a = b.dataset.act!, id = b.dataset.id ?? '', { sim } = this, t = this.view && 'target' in this.view ? this.view.target : null, p = t?.kind === 'persona' ? sim.anyone(t.id) : undefined;
+    const power = (q: 'curacion' | 'inmortalidad' | 'maldicion' | 'resurreccion') => { if (p) { sim.send({ k: 'poder', p: q, x: p.x, y: p.y, r: 0, id: p.id }); sim.flush(); this.drawBody(true); } };
+    const twice = (k: string, f: () => Promise<unknown>) => { if (this.armed !== k) { this.armed = k; this.openDialog(savesHtml(this.slots, k)); return; } this.armed = ''; void f().then(() => this.openSaves(), () => this.toast('No se pudo completar.')); };
+    switch (a) {
+      case 'pause': this.setPaused(!this.paused); break;
+      case 'new': this.openDialog(newWorldHtml(true)); break;
+      case 'saves': this.armed = ''; void this.openSaves(); break;
+      case 'help': this.openDialog(helpHtml()); break;
+      case 'close': this.closeDialog(); break;
+      case 'reseed': $<HTMLInputElement>('#dlg [name=seed]').value = randomSeed(); break;
+      case 'close-side': this.show(null); break;
+      case 'back': { const v = this.stack.pop(); if (v) this.show(v, false); break; }
+      case 'more': this.ps.limit += 200; this.drawBody(true); break;
+      case 'follow': if (p) { this.follow = p.id; const c = this.r.cam; c.tz = Math.max(c.tz, 3.5); if (this.tool) this.setGroup(''); this.toast(`Siguiendo a ${p.name}. Mové el mapa para soltar.`); } break;
+      case 'heal': power('curacion'); break; case 'immortal': power('inmortalidad'); break; case 'curse': power('maldicion'); break; case 'revive': power('resurreccion'); break;
+      case 'war': case 'peace': sim.send({ k: a === 'war' ? 'guerra' : 'paz', a: +b.dataset.a!, b: +b.dataset.b! }); sim.flush(); this.drawBody(true); break;
+      case 'save-new': void this.busy(() => store.save(sim, 'm' + Date.now())).then(() => this.openSaves()); break;
+      case 'over': twice('o' + id, () => store.save(sim, id)); break;
+      case 'del': twice('d' + id, () => store.remove(id)); break;
+      case 'load': void this.open(() => store.load(id)); break;
+      case 'export': void this.busy(() => store.exportFile(sim)); break;
+      case 'import': $<HTMLInputElement>('#file').click(); break;
+    }
+  }
+
+  private cast(sx: number, sy: number, first: boolean): void {
+    const t = this.tool; if (!t || (!first && !t.drag)) return; const { sim, r } = this, [x, y] = r.cam.toTile(sx, sy); if (x < 0 || y < 0 || x >= sim.w.w || y >= sim.w.h) return;
+    const i = sim.idx(x, y); if (!first && i === this.lastTile) return; this.lastTile = i;
+    const c = t.cast(sim, x, y, t.radius ? this.radius : 0, r.pick(sx, sy)); if (typeof c === 'string') this.toast(c); else sim.send(c);
+  }
+
+  // ----------------------------------------------------------------- eventos
+  private bind(): void {
+    const map = $<HTMLCanvasElement>('#map'), side = $('#side'), mini = $<HTMLCanvasElement>('#mini');
+    this.input = new Input(map, {
+      view: () => this.r, armed: () => !!this.tool, panned: () => { this.follow = 0; },
+      hover: (sx, sy, on) => { if (!on || !this.tool) { this.r.brush = null; return; } const [x, y] = this.r.cam.toTile(sx, sy); this.r.brush = { x, y, r: this.tool.radius ? this.radius : 0, color: this.tool.color }; },
+      stroke: (sx, sy, first) => this.cast(sx, sy, first),
+      tap: (sx, sy) => { this.show({ target: this.r.pick(sx, sy) }, false); },
+      key: (k) => {
+        if (k === ' ') this.setPaused(!this.paused); else if (k >= '1' && k <= '5') { this.speed = SPEEDS[+k - 1]; this.setPaused(false); } else if (k === 'escape') { if (this.tool || this.group) this.setGroup(''); else this.show(null); }
+        else if (k === '[') this.setRadius(this.radius - 1); else if (k === ']') this.setRadius(this.radius + 1); else if (k === '+' || k === '=') this.r.cam.zoomAt(1.3); else if (k === '-') this.r.cam.zoomAt(1 / 1.3); else return false; return true;
+      },
+    });
+    document.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return; const d = b.dataset;
+      if (d.go) this.go(d.go); else if (d.ev) { const v = this.sim.st.events.find((q) => q.id === +d.ev!); if (v && v.x >= 0) { this.follow = 0; this.center(v.x, v.y); } if (b.classList.contains('note')) b.remove(); }
+      else if (d.act) this.act(b); else if (d.speed) { this.speed = +d.speed; this.setPaused(false); } else if (d.group !== undefined) this.setGroup(d.group); else if (d.tool) this.setTool(d.tool);
+      else if (d.panel) { const cur = this.view && 'panel' in this.view && this.view.panel === d.panel; this.stack = []; this.view = null; this.show(cur ? null : { panel: d.panel as PanelId }); }
+      else if (d.toggle) { const k = d.toggle as 'labels' | 'night' | 'weather'; this.r[k] = !this.r[k]; b.setAttribute('aria-pressed', String(this.r[k])); }
+    });
+    const field = (e: Event) => {
+      const t = e.target as HTMLInputElement, f = this.ps.filter, p = this.ps.people; this.ps.limit = 160;
+      if (t.id === 'f-text') f.text = t.value; else if (t.id === 'f-imp') f.minImp = +t.value; else if (t.id === 'f-type') f.type = t.value as typeof f.type; else if (t.id === 'f-king') f.kingdom = +t.value; else if (t.id === 'p-text') p.text = t.value; else if (t.id === 'p-sort') p.sort = t.value as typeof p.sort; else if (t.id === 't-king') this.ps.tech = +t.value; else return;
+      this.drawBody(true); $('#side-body').scrollTop = 0;
+    };
+    $('#controls').addEventListener('input', field);
+    side.addEventListener('pointerdown', () => { this.holding = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { this.holding = false; }, 0));
+    $('#tray').addEventListener('input', (e) => this.setRadius(+(e.target as HTMLInputElement).value));
+    $('#layer').addEventListener('change', (e) => { this.r.layer = (e.target as HTMLSelectElement).value as Layer; });
+    const jump = (e: PointerEvent) => { if (!e.buttons) return; const q = mini.getBoundingClientRect(); this.follow = 0; this.r.cam.centerTile(((e.clientX - q.left) / q.width) * this.sim.w.w, ((e.clientY - q.top) / q.height) * this.sim.w.h); }; mini.addEventListener('pointerdown', jump); mini.addEventListener('pointermove', jump);
+    const dlg = $<HTMLDialogElement>('#dlg'); dlg.addEventListener('cancel', (e) => { if (this.preview) e.preventDefault(); });
+    dlg.addEventListener('submit', (e) => { e.preventDefault(); void this.create(readNewWorld(e.target as HTMLFormElement)); });
+    dlg.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.type === 'range') $('output', t.parentElement!).textContent = t.value + t.dataset.unit; });
+    $('#file').addEventListener('change', (e) => { const t = e.target as HTMLInputElement, f = t.files?.[0]; t.value = ''; if (f) void this.open(() => store.importFile(f)); });
+    new ResizeObserver(() => this.r?.resize()).observe(map);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) void this.autosave(); else this.last = performance.now(); });
+    bindCharts($('#side-body'));
+  }
+}

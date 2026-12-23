@@ -171,5 +171,8 @@ export function nomad(sim: Sim, p: Person): void {
 /** Fin de una exploración con intención de fundar. */
 export function settleHere(sim: Sim, p: Person): void {
   if (siteScore(sim, p.sp, p.x, p.y) < 20 || p.set) return;
+  // Si otros de su especie fundaron cerca mientras viajaba, se les une en vez de abrir un pueblo rival.
+  const kin = sim.st.settlements.find((s) => !s.dead && s.sp === p.sp && !(p.culture && s.culture !== p.culture) && Math.max(Math.abs(s.x - p.x), Math.abs(s.y - p.y)) <= 32);
+  if (kin && goTo(sim, p, kin.x, kin.y)) { p.task = { k: 'migrar', x: kin.x, y: kin.y, ph: 0, t: 0, id: kin.id, a: 0, b: 0 }; return; }
   foundSettlement(sim, p.x, p.y, p, 0);
 }

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>GODSIM</title>
+<meta name="claude:search" content="Juego de dios en pixel art, en español: un simulador de mundos vivos con civilizaciones autónomas. Se genera un mapa con semilla, se modela el terreno, se sueltan pueblos, animales, dones y desastres, y se observa cómo surgen reinos, guerras, religiones y dinastías. Cada persona tiene biografía, y una crónica cuenta la historia por siglos.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/src/ui/style.css">
+</head>
+<body>
+<canvas id="map" aria-label="Mapa del mundo"></canvas>
+<header id="top">
+  <div id="when"><b id="wname"></b><span><span id="date"></span><span id="season" class="long"></span></span></div>
+  <div id="speed" role="group" aria-label="Velocidad"></div>
+  <dl id="counts"></dl>
+  <div id="menu"><button data-act="new" aria-label="Mundo nuevo"><span class="long">Mundo </span>nuevo</button><button data-act="saves">Partidas</button><button data-act="help" aria-label="Ayuda">?</button></div>
+</header>
+<nav id="dock" aria-label="Herramientas"><div id="groups"></div><div id="tray" hidden></div></nav>
+<div id="tabs" role="group" aria-label="Paneles"></div>
+<aside id="side" hidden><div id="side-head"><button id="back" data-act="back" hidden>Volver</button><div id="controls"></div><button data-act="close-side" aria-label="Cerrar panel" class="x">×</button></div><div id="side-body" tabindex="-1"></div></aside>
+<div id="view"><label>Capa<select id="layer"></select></label><div id="toggles"></div></div>
+<canvas id="mini" aria-label="Minimapa"></canvas>
+<div id="feed" aria-live="polite"></div>
+<div id="toast" role="status" hidden></div>
+<div id="busy" hidden><p>Modelando la tierra…</p></div>
+<dialog id="dlg"></dialog>
+<input id="file" type="file" accept=".godsim,.json,application/gzip" hidden>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
