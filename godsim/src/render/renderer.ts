@@ -15,21 +15,34 @@ import { TS, Terrain } from './terrain';
 export interface Pick { kind: 'persona' | 'animal' | 'edificio' | 'asentamiento' | 'tile'; id: number }
 export interface Brush { x: number; y: number; r: number; color: string }
 interface Pos { x: number; y: number; face: number; moving: number; seen: number }
+interface Seen { p: Person; q: Pos; x: number; y: number }
 interface Live extends Fx { t: number; life: number }
 
-/** Dibuja la simulación. Sólo lee estado; sus posiciones suavizadas y partículas son propias. */
-const MIRROR = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
-/** Espejar cada figura con transformaciones cuesta más que dibujarla: se guarda ya dada vuelta. */
-function mirrored(s: HTMLCanvasElement): HTMLCanvasElement {
-  let m = MIRROR.get(s); if (!m) { m = document.createElement('canvas'); m.width = s.width; m.height = s.height; const c = m.getContext('2d')!; c.translate(s.width, 0); c.scale(-1, 1); c.drawImage(s, 0, 0); MIRROR.set(s, m); }
-  return m;
+type Img = ImageBitmap | HTMLCanvasElement;
+const BMP = new WeakMap<HTMLCanvasElement, Img[]>(), OFF = typeof OffscreenCanvas !== 'undefined';
+/** Figura lista para estampar miles de veces: imagen inmutable (más barata que un lienzo), su espejo y la sombra ya pintada bajo los pies. */
+function stamp(s: HTMLCanvasElement, face = 1, shade = false): Img {
+  let m = BMP.get(s);
+  if (!m) {
+    const make = (flip: boolean, dark: boolean): Img => {
+      const h = s.height + (dark ? 1 : 0), c = OFF ? new OffscreenCanvas(s.width, h) : Object.assign(document.createElement('canvas'), { width: s.width, height: h }), x = c.getContext('2d') as CanvasRenderingContext2D;
+      if (dark) { x.fillStyle = 'rgba(20,15,25,.22)'; x.fillRect(0, s.height, s.width, 1); }
+      if (flip) { x.translate(s.width, 0); x.scale(-1, 1); } x.drawImage(s, 0, 0); return 'transferToImageBitmap' in c ? c.transferToImageBitmap() : c as HTMLCanvasElement;
+    };
+    BMP.set(s, (m = [make(false, false), make(true, true), make(false, true)]));
+  }
+  return m[!shade ? 0 : face < 0 ? 1 : 2];
 }
 
+/** Dibuja la simulación. Sólo lee estado; sus posiciones suavizadas y partículas son propias. */
 export class Renderer {
   cam: Camera; terrain: Terrain; overlay: Overlay; layer: Layer = 'ninguna'; night = true; labels = true; weather = true;
   selected: Pick | null = null; brush: Brush | null = null; clock = 20;
   private cx: CanvasRenderingContext2D; private pos = new Map<number, Pos>(); private apos = new Map<number, Pos>(); private live: Live[] = []; private frame = 0; private dpr = 1; private run = true;
-  private vis: { p: Person; x: number; y: number }[] = [];
+  private vis: Seen[] = []; private rows: (Seen | { y: number; f: () => void })[][] = [];
+  /** Figuras ya dibujadas en cada casilla en este cuadro (cuadro × 8 + cuántas). */
+  private heap = new Float64Array(0);
+  private row(y: number) { const i = Math.max(0, Math.round(y)); return (this.rows[i] ??= []); }
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor(public canvas: HTMLCanvasElement, public sim: Sim) {
@@ -61,7 +74,7 @@ export class Renderer {
     cx.imageSmoothingEnabled = cam.z < 0.9;
 
     // ---- Cosas y seres, ordenados por profundidad.
-    const items: { y: number; f: () => void }[] = [], inV = (x: number, y: number) => x >= x0 && y >= y0 && x <= x1 && y <= y1;
+    const items: { y: number; f: () => void }[] = [], rows = this.rows, inV = (x: number, y: number) => x >= x0 && y >= y0 && x <= x1 && y <= y1;
     const k = 1 - Math.exp(-dt * Math.max(7, Math.min(30, rate * 1.1))), step = Math.floor(now / 170);
     if (z > 0.35) {
       for (const s of st.settlements) if (!s.dead && x1 > s.x - 9 && x0 < s.x + 9 && y1 > s.y - 9 && y0 < s.y + 9) {
@@ -69,7 +82,7 @@ export class Renderer {
       }
       for (const b of st.buildings) if (inV(b.x, b.y)) {
         const s = sim.setts.get(b.set), spr = buildingSprite(b.type, Math.min(3, b.lvl), s?.sp ?? 0, kcol(sim.king(s?.kingdom ?? 0)?.color ?? 0), working(b) ? Math.min(0.99, Math.floor(b.prog / b.need * 5) / 5) : 1);
-        items.push({ y: b.y * TS + 7, f: () => { cx.drawImage(spr, b.x * TS - 2, b.y * TS - 6); if (z > 1) this.details(b, now); if ((['herreria', 'horno', 'molino', 'taberna'].includes(b.type) || (b.type === 'casa' && b.id % 3 === 0)) && b.lvl && !this.calm && z > 1.4) this.smoke(b.x * TS + 7, b.y * TS - 5, now + b.id * 431); } });
+        items.push({ y: b.y * TS + 7, f: () => { cx.drawImage(stamp(spr), b.x * TS - 2, b.y * TS - 6); if (z > 1) this.details(b, now); if ((['herreria', 'horno', 'molino', 'taberna'].includes(b.type) || (b.type === 'casa' && b.id % 3 === 0)) && b.lvl && !this.calm && z > 1.4) this.smoke(b.x * TS + 7, b.y * TS - 5, now + b.id * 431); } });
       }
     }
     if (z > 0.8) { for (const d of st.drops) if (inV(d.x, d.y)) items.push({ y: d.y * TS + 6, f: () => dropPile(cx, d, TS) }); for (const r of st.ruins) if (r.x > x0 - 12 && r.x < x1 + 12 && r.y > y0 - 12 && r.y < y1 + 12) for (const i of r.at) this.rubble(i, items); }
@@ -78,14 +91,17 @@ export class Renderer {
       const jx = (hash2(a.id, 1) - 0.5) * 6, jy = (hash2(a.id, 2) - 0.5) * 5, px = q.x * TS + 4 + jx, py = q.y * TS + 7 + jy;
       items.push({ y: py, f: () => { this.sprite(spr, px, py, q.face, baby); if (a.owner) { cx.fillStyle = kcol(sim.king(sim.setts.get(a.owner)?.kingdom ?? 0)?.color ?? 0); cx.fillRect(px - 1, py - spr.height * baby - 1, 2, 1); } } });
     }
-    this.vis.length = 0;
+    this.vis.length = 0; const crowd = st.people.length > 1500; if (this.heap.length !== w.w * w.h) this.heap = new Float64Array(w.w * w.h);
     for (const p of st.people) {
-      if (!inV(p.x, p.y)) continue; const q = this.ease(this.pos, p.id, p.x, p.y, k), px = q.x * TS + 4 + (hash2(p.id, 5) - 0.5) * 6, py = q.y * TS + 7 + (hash2(p.id, 6) - 0.5) * 5;
-      this.vis.push({ p, x: px, y: py });
+      if (p.dead || !inV(p.x, p.y)) continue; const q = this.ease(this.pos, p.id, p.x, p.y, k), px = q.x * TS + 4 + (hash2(p.id, 5) - 0.5) * 6, py = q.y * TS + 7 + (hash2(p.id, 6) - 0.5) * 5;
+      const v = { p, q, x: px, y: py }; this.vis.push(v);
+      // En una casilla llena, del quinto en adelante no se distingue a nadie: no se dibuja.
+      if (crowd) { const at = p.y * w.w + p.x, n = Math.max(0, this.heap[at] - this.frame * 8); if (n >= 4 && !p.army && !(this.selected?.kind === 'persona' && this.selected.id === p.id)) continue; this.heap[at] = this.frame * 8 + Math.min(4, n + 1); }
       if (z <= 0.6) { cx.fillStyle = kcol(sim.kingOf(p)?.color ?? 7); cx.fillRect(px - 1.5, py - 3, 3, 3); continue; }
-      items.push({ y: py, f: () => this.person(p, q, px, py, step) });
+      this.row(py).push(v);
     }
-    items.sort((a, b) => a.y - b.y); for (const it of items) it.f();
+    for (const it of items) this.row(it.y).push(it); // Orden por filas de un píxel: con miles de figuras, ordenar todo cuesta más que dibujar.
+    for (const l of rows) if (l?.length) { for (const it of l) if ('f' in it) it.f(); else this.person(it.p, it.q, it.x, it.y, step); l.length = 0; }
     if (this.frame % 240 === 0) { for (const m of [this.pos, this.apos]) for (const [id, q] of m) if (this.frame - q.seen > 120) m.delete(id); }
 
     this.fires(inV, now); this.effects(dt); if (this.weather) this.storms(now, dt);
@@ -95,8 +111,8 @@ export class Renderer {
   }
 
   private sprite(s: HTMLCanvasElement, x: number, y: number, face: number, sc = 1): void {
-    const { cx } = this, W = s.width * sc, H = s.height * sc; if (this.cam.z > 1.3) { cx.fillStyle = 'rgba(20,15,25,.22)'; cx.fillRect(x - W / 2 + 0.5, y - 0.6, W - 1, 1.1); }
-    cx.drawImage(face < 0 ? mirrored(s) : s, x - W / 2, y - H, W, H);
+    const { cx } = this, W = s.width * sc, H = s.height * sc;
+    cx.drawImage(stamp(s, face, true), x - W / 2, y - H, W, H + sc);
   }
   private person(p: Person, q: Pos, x: number, y: number, step: number): void {
     const { cx, sim } = this, col = kcol(sim.kingOf(p)?.color ?? 7), sea = isDeepWater(sim.w.biome[sim.idx(p.x, p.y)]);

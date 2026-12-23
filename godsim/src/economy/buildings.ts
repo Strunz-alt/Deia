@@ -154,15 +154,21 @@ export function burnBuilding(sim: Sim, id: number, dmg: number, cause = 'fuego')
   if (s && lost > 25) sim.log('economia', `${s.name} pierde un depósito por ${cause}: ${name.toLowerCase()}, con ${Math.round(lost)} unidades adentro.`, 2, { set: s.id, x: b.x, y: b.y });
 }
 
-/** Mejor tile para un campo nuevo: fértil, llano y cercano. */
-export function findField(sim: Sim, s: Settlement): number {
-  const w = sim.w, core = Math.max(3, Math.sqrt(s.pop) * 0.3); let best = -1, bs = 20;
+/** Los `n` mejores tiles para campos nuevos: fértiles, llanos, cercanos y pegados a otros campos. */
+export function findFields(sim: Sim, s: Settlement, n: number): number[] {
+  const w = sim.w, core = Math.max(3, Math.sqrt(s.pop) * 0.3), far = Math.min(3.2, 48 / s.radius), at: number[] = [], sc: number[] = [], where = new Map<number, number>(), out: number[] = [];
   for (let dy = -s.radius; dy <= s.radius; dy++) for (let dx = -s.radius; dx <= s.radius; dx++) {
     const x = s.x + dx, y = s.y + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (d < core || !inMap(w, x, y)) continue;
     const i = sim.idx(x, y);
     if (w.owner[i] !== s.id || w.bld[i] || w.crop[i] || w.road[i] || !farmable(w.biome[i]) || w.oreN[i]) continue;
     let nb = 0; if (x > 0 && w.crop[i - 1]) nb++; if (x < w.w - 1 && w.crop[i + 1]) nb++; if (y > 0 && w.crop[i - w.w]) nb++; if (y < w.h - 1 && w.crop[i + w.w]) nb++;
-    const sc = w.fert[i] - d * Math.min(3.2, 48 / s.radius) + nb * 7 - w.trees[i] / 12; if (sc > bs) { bs = sc; best = i; }
+    where.set(i, at.length); at.push(i); sc.push(w.fert[i] - d * far + nb * 7 - w.trees[i] / 12);
   }
-  return best;
+  // Cada campo elegido mejora a sus vecinos: así crecen en parcelas y no salpicados.
+  while (out.length < n) {
+    let k = -1, bs = 20; for (let j = 0; j < sc.length; j++) if (sc[j] > bs) { bs = sc[j]; k = j; } if (k < 0) break;
+    const i = at[k], x = i % w.w; sc[k] = -1e9; out.push(i);
+    for (const q of [x > 0 ? i - 1 : -1, x < w.w - 1 ? i + 1 : -1, i - w.w, i + w.w]) { const j = where.get(q); if (j !== undefined) sc[j] += 7; }
+  }
+  return out;
 }

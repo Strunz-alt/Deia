@@ -27,3 +27,10 @@ test('misma semilla + misma bitácora de órdenes = misma historia', () => {
 });
 
 test('rechaza archivos que no son partidas', () => { expect(() => fromText('{"x":1}')).toThrow(); expect(() => fromText('hola')).toThrow(); });
+
+test('un día repartido en tandas da el mismo resultado que de una vez', () => {
+  const a = make('tandas'); settle(a); run(a, 600); const b = restore(snapshot(a)); run(a, 40); for (let d = 0; d < 40; d++) while (!b.advance(0));
+  expect(fingerprint(b)).toBe(fingerprint(a));
+  // Una orden que llega a mitad de un día espera a que termine.
+  const o = { k: 'poder', p: 'rayo', x: 50, y: 40, r: 1 } as const; a.step(); a.send(o); a.flush(); b.advance(0); b.send(o); b.flush(); expect(b.tick).toBe(a.tick); expect(fingerprint(b)).toBe(fingerprint(a));
+});

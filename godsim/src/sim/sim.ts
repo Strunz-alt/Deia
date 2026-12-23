@@ -176,28 +176,40 @@ export class Sim {
   /** Aplica las órdenes pendientes aunque el tiempo esté detenido. */
   flush(): void {
     if (!this.queue.length) return;
+    this.finish(); // Las órdenes entran entre un día y otro, nunca a mitad de uno.
     this.rng.s = this.st.rng; this.reindex();
     const q = this.queue; this.queue = [];
     for (const c of q) { this.journal.push({ t: this.st.tick, c }); runCommand(this, c); }
     this.bury(); this.reindex(); this.st.rng = this.rng.s;
   }
 
-  /** Avanza un día. Único punto de entrada del tiempo. */
-  step(): void {
-    this.flush();
+  // ---- Un día puede repartirse en varias tandas: el orden, el azar y el resultado son los mismos.
+  private today: Generator<void, void> | null = null;
+  /** Avanza un día entero (o termina el que estaba a medias y corre el siguiente). */
+  step(): void { this.finish(); this.flush(); this.today = this.day(); this.finish(); }
+  /** Trabaja hasta `ms` milisegundos en el día en curso. Devuelve `true` si lo terminó. */
+  advance(ms: number): boolean {
+    if (!this.today) { this.flush(); this.today = this.day(); }
+    const end = performance.now() + ms; do { if (this.today.next().done) { this.today = null; return true; } } while (performance.now() < end); return false;
+  }
+  /** Completa el día a medias. Obligatorio antes de guardar o de aplicar órdenes. */
+  finish(): void { if (!this.today) return; while (!this.today.next().done); this.today = null; }
+
+  private *day(): Generator<void, void> {
     const st = this.st; st.tick++; this.rng.s = st.rng;
     this.reindex();
     environmentTick(this);
-    updateAnimals(this);
+    updateAnimals(this); yield;
     // Se itera por longitud inicial: los nacidos hoy actúan mañana.
     for (let i = 0, n = st.people.length; i < n; i++) {
       const p = st.people[i]; if (p.dead) continue;
       updatePerson(this, p);
       if (!p.dead && (st.tick + p.id) % 10 === 0) monthlyPerson(this, p);
+      if (i % 64 === 63) yield;
     }
     updateExpeditions(this);
-    updateArmies(this);
-    for (let i = 0, n = st.settlements.length; i < n; i++) { const s = st.settlements[i]; if (!s.dead && (st.tick + s.id) % 10 === 0) settlementMonth(this, s); }
+    updateArmies(this); yield;
+    for (let i = 0, n = st.settlements.length; i < n; i++) { const s = st.settlements[i]; if (!s.dead && (st.tick + s.id) % 10 === 0) { settlementMonth(this, s); yield; } }
     for (let i = 0, n = st.kingdoms.length; i < n; i++) {
       const k = st.kingdoms[i]; if (k.dead) continue;
       if ((st.tick + k.id) % 10 === 0) kingdomMonth(this, k);

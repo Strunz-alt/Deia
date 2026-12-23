@@ -3,7 +3,7 @@ import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import { NRES, R, type BuildingType, type Settlement } from '../sim/state';
 import { coastal } from '../world/world';
-import { BUILDINGS, buildingName, buildingsOf, costOf, destroyBuilding, findField, lacking, planBuilding, upgrade, working, type Cost } from './buildings';
+import { BUILDINGS, buildingName, buildingsOf, costOf, destroyBuilding, findFields, lacking, planBuilding, upgrade, working, type Cost } from './buildings';
 import { foodYears } from './labor';
 import { shortage, herdCap, mineable, unknownNeeds } from './jobs';
 import { campLoad, knows, oreDistance, outpost, riskAt } from './sources';
@@ -45,7 +45,7 @@ export function planWorks(sim: Sim, s: Settlement): void {
   const k = sim.king(s.kingdom)!, all = buildingsOf(sim, s), open = all.filter(working).length, fy = foodYears(s), w = sim.w;
   if (hasTech(k, 'agricultura') && sim.tick - s.alarm > 20) {
     const goal = Math.round(s.pop * (fy < 0.4 ? 0.8 : fy < 1 ? 0.65 : 0.5) * (s.pop > 300 ? 1.35 : 1)), step = 5 + Math.floor(s.pop / 60);
-    for (let n = 0; n < step && s.fields.length < goal; n++) { const i = findField(sim, s); if (i < 0) break; w.crop[i] = 1; w.trees[i] = 0; w.grass[i] = 0; w.berry[i] = 0; s.fields.push(i); sim.touch(i); }
+    for (const i of findFields(sim, s, Math.min(step, Math.ceil(goal - s.fields.length)))) { w.crop[i] = 1; w.trees[i] = 0; w.grass[i] = 0; w.berry[i] = 0; s.fields.push(i); sim.touch(i); }
   }
   s.next = []; if (sim.tick - s.alarm < 20) return;
   const count = (t: BuildingType) => { let n = 0; for (const b of all) if (b.type === t) n++; return n; }, can = (t: BuildingType) => !BUILDINGS[t].tech || hasTech(k, BUILDINGS[t].tech!), list: Project[] = [];

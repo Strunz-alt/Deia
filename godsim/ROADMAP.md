@@ -36,6 +36,6 @@ Estado: **primera versión jugable terminada y economía física en funcionamien
 
 ## Técnica
 
-- [ ] Mover la simulación a un Web Worker y agrupar el dibujo de multitudes: con 10.000 habitantes a la vista el juego anda, pero a unos 5 cuadros por segundo sin placa gráfica.
+- [ ] Mover la simulación a un Web Worker: con 10.000 habitantes a la vista el juego anda a unos 20 cuadros por segundo sin placa gráfica, y al guardar se nota un tirón.
 - [ ] Reproducir una bitácora de órdenes desde la interfaz.
 - [ ] Pruebas automáticas de interfaz (hoy se verifica con un guion de navegador manual).

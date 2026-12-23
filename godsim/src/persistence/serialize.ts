@@ -4,7 +4,7 @@ import { WORLD_LAYERS } from '../world/world';
 import { LATE_LAYERS, migrate } from './migrate';
 
 /** Copia independiente del estado, apta para IndexedDB (conserva los arreglos tipados). */
-export const snapshot = (sim: Sim): State => structuredClone(sim.st);
+export const snapshot = (sim: Sim): State => { sim.finish(); return structuredClone(sim.st); };
 export const restore = (st: State): Sim => {
   if (!st || typeof st !== 'object' || !st.w || !Array.isArray(st.people)) throw new Error('El archivo no es una partida de GODSIM.');
   if (st.version > VERSION) throw new Error('La partida es de una versión más nueva del juego.');
@@ -18,6 +18,7 @@ const un64 = (s: string) => { const b = atob(s), u = new Uint8Array(b.length); f
 
 /** Texto JSON para exportar a archivo. */
 export function toText(sim: Sim): string {
+  sim.finish();
   const w: Record<string, unknown> = { w: sim.st.w.w, h: sim.st.w.h };
   for (const l of WORLD_LAYERS) { const a = sim.st.w[l]; w[l] = { t: a.constructor.name, b: b64(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)) }; }
   return JSON.stringify({ ...sim.st, w });

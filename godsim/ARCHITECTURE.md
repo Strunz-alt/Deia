@@ -65,7 +65,9 @@ Regla: **ningún bien aparece en un depósito si alguien no lo sacó de su fuent
 - Vecindad con rejilla de celdas de 8×8; caminos con A* acotado y descarte por regiones conexas.
 - El terreno se pinta una vez en un lienzo y sólo se repintan los tiles sucios.
 - Medido en Chromium sin GPU, mapa 192×144, año 225 y 1.650 habitantes: 57 cuadros por segundo a ×1, 35 a ×10 y 22 a ×30.
-- Valle de prueba, costo de un año simulado: unos 0,2 s con 100 habitantes, 0,4 con 500, 1 con 2.000 y 5 con 10.000. Con 10.000 y sin GPU el navegador dibuja unos 5 cuadros por segundo a ×1.
+- Valle de prueba, costo de un año simulado: unos 0,2 s con 100 habitantes, 0,4 con 500, 1 con 2.000 y 5 con 10.000. Con 10.000 y sin GPU el navegador dibuja entre 17 y 24 cuadros por segundo a ×1.
+- `Sim.advance(ms)` reparte un día entre varios cuadros sin cambiar el resultado (lo verifica `tests/determinism.test.ts`). Guardar o dar una orden completa antes el día a medias.
+- El dibujo de personas usa sellos ya pintados y filas en vez de ordenar; con más de 1.500 habitantes dibuja hasta 4 figuras por casilla.
 
 **No** se simulan con menos detalle las zonas fuera de cámara: la historia dependería de dónde se mira y se perdería la reproducibilidad.
 
@@ -83,7 +85,7 @@ Regla: **ningún bien aparece en un depósito si alguien no lo sacó de su fuent
 ## Riesgos conocidos
 
 - `Math.pow` y `Math.exp` pueden diferir en el último bit entre motores. Una semilla es idéntica en un mismo navegador; entre navegadores distintos podría divergir. Las partidas guardadas no dependen de esto.
-- La simulación corre en el hilo de la interfaz. Con más de unos 3.000 habitantes convendría un Web Worker; la separación por órdenes ya lo permite.
+- La simulación corre en el hilo de la interfaz. El día se reparte entre cuadros, pero guardar con miles de habitantes produce un tirón; un Web Worker lo evitaría y la separación por órdenes ya lo permite.
 - `State.version` rechaza partidas de versiones más nuevas; las viejas pasan por `persistence/migrate.ts`. Todo campo nuevo del estado necesita su valor por defecto ahí.
 
 ## Agregar contenido

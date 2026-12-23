@@ -59,7 +59,7 @@ export class App {
   // Con un diálogo abierto el tiempo se detiene.
   private frame = (now: number): void => {
     const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; const { sim, r } = this, rate = this.paused ? 0 : RATE * this.speed;
-    if (rate && !this.preview && !$<HTMLDialogElement>('#dlg').open) { this.acc = Math.min(this.acc + dt * rate, 12); const t0 = performance.now(); while (this.acc >= 1) { sim.step(); this.acc--; if (performance.now() - t0 > BUDGET) { this.acc = Math.min(this.acc, 1); break; } } }
+    if (rate && !this.preview && !$<HTMLDialogElement>('#dlg').open) { this.acc = Math.min(this.acc + dt * rate, 12); this.simulate(dt * rate); }
     sim.flush(); this.input.update(dt);
     if (this.follow) { const p = sim.person(this.follow); if (!p) { this.follow = 0; this.toast('Murió la persona que seguías.'); } else { const k = 1 - Math.exp(-dt * 5), c = r.cam; c.x += ((p.x + 0.5) * TS - c.x) * k; c.y += ((p.y + 0.5) * TS - c.y) * k; c.clamp(); } }
     r.draw(dt, now, rate); this.mini.draw(r, now);
@@ -68,6 +68,21 @@ export class App {
     if (now - this.savedAt > AUTOSAVE_MS) void this.autosave();
     requestAnimationFrame(this.frame);
   };
+
+  /**
+   * Reparte los días pendientes entre cuadros. Si un día cuesta mucho, cada cuadro hace sólo la parte
+   * que le toca, para que la imagen no se trabe; si ni así alcanza, baja la velocidad real.
+   */
+  private cost = 1; private spent = 0;
+  private simulate(days: number): void {
+    const { sim } = this, t0 = performance.now(), share = this.acc > 2 ? BUDGET : Math.min(BUDGET, Math.max(4, this.cost * days * 1.3));
+    while (this.acc >= 1) {
+      const t = performance.now(), left = share - (t - t0); if (left <= 0) break;
+      const done = sim.advance(left); this.spent += performance.now() - t; if (!done) break;
+      this.cost += (this.spent - this.cost) * 0.2; this.spent = 0; this.acc--;
+    }
+    if (performance.now() - t0 >= BUDGET) this.acc = Math.min(this.acc, 2.5);
+  }
 
   private async autosave(): Promise<void> {
     if (this.preview || this.saving || !this.canSave) return; this.saving = true; this.savedAt = performance.now();
