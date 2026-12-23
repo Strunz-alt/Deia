@@ -1,6 +1,6 @@
 # GODSIM
 
-Simulador de mundos vivos: se genera un mundo, se sueltan pueblos y se observa qué historia hacen. No se controla a nadie; se modela la tierra y se interviene con dones y desastres.
+Simulador de mundos vivos: se genera un mundo, se sueltan pueblos y se observa qué historia hacen. Se modela la tierra, se interviene con dones y desastres, y se puede jugar con cualquier persona del mundo.
 
 ```bash
 npm install

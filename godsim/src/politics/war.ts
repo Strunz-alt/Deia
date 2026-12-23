@@ -1,3 +1,4 @@
+import { led, manual, say } from '../player/me';
 import { fightBeast } from '../myth/creatures';
 import { battleCast, magicOn } from '../magic/spells';
 import { TPY, roman } from '../core/calendar';
@@ -144,7 +145,7 @@ export function updateArmies(sim: Sim): void {
     }
     const men = a.men.map((id) => sim.person(id)!);
     if (sim.tick % 5 === a.id % 5) {
-      const fm = chooseForm(sim, a, gen, men); a.form = fm; if (sim.tick - a.lastFight > TPY) a.duel = 0;
+      a.form = led(sim, a) ? a.formFix ?? a.form : chooseForm(sim, a, gen, men); if (sim.tick - a.lastFight > TPY) a.duel = 0;
       const i = sim.idx(gen.x, gen.y), own = sim.setts.get(sim.w.owner[i]);
       if (own && sim.atWar(own.kingdom, a.kingdom)) { // Vivir sobre el terreno enemigo.
         for (const p of men) { const j = sim.idx(p.x, p.y); if (sim.w.crop[j] > 60) { a.food += 2; sim.w.crop[j] = 1; sim.touch(j); } }
@@ -160,13 +161,18 @@ export function updateArmies(sim: Sim): void {
     if (a.state === 'reunion') {
       const near = men.filter((p) => home && Math.max(Math.abs(p.x - home.x), Math.abs(p.y - home.y)) < 5).length;
       if (near >= men.length * 0.8 || sim.tick - a.since > 70) { a.state = 'marcha'; a.since = sim.tick; gen.path = null; }
+    } else if (a.state === 'marcha' && led(sim, a)) {
+      // Con el personaje al mando, la hueste va adonde él camina; sitia lo que tenga delante.
+      for (const q of st.settlements) { const d = Math.max(Math.abs(gen.x - q.x), Math.abs(gen.y - q.y)); if (!q.dead && sim.atWar(q.kingdom, a.kingdom) && d <= (q.walls > 0 ? 6 : 3)) { a.target = q.id; a.state = 'asedio'; a.since = sim.tick; say(sim, `${q.walls > 0 ? 'Empieza el sitio de' : 'Tus tropas entran en'} ${q.name}. Quedate cerca hasta que caiga.`); break; } }
+    } else if (a.state === 'marcha' && a.post) {
+      if (sim.tick - a.since > TPY * 2) { a.post = undefined; retreat(sim, a, ''); }
     } else if (a.state === 'marcha') {
       if (!t || !sim.atWar(t.kingdom, a.kingdom)) { const w = war; const n = w && pickTarget(sim, k, gen.x, gen.y, w.a.includes(k.id) ? w.d : w.a); if (n) { a.target = n.id; gen.path = null; } else retreat(sim, a, ''); continue; }
       const d = Math.max(Math.abs(gen.x - t.x), Math.abs(gen.y - t.y));
       if (d <= (t.walls > 0 ? 6 : 3)) { a.state = 'asedio'; a.since = sim.tick; gen.path = null; if (t.walls > 0) sim.log('batalla', `${k.name} pone sitio a ${t.name}.`, 2, { set: t.id, k: [k.id, t.kingdom], who: [gen.id] }); }
       else if (sim.tick - a.since > TPY * 2) retreat(sim, a, '');
     } else if (a.state === 'asedio') {
-      if (!t || !sim.atWar(t.kingdom, a.kingdom)) { a.state = 'marcha'; a.since = sim.tick; continue; }
+      if (!t || !sim.atWar(t.kingdom, a.kingdom) || (led(sim, a) && Math.max(Math.abs(gen.x - t.x), Math.abs(gen.y - t.y)) > 11)) { a.state = 'marcha'; a.since = sim.tick; continue; }
       t.alarm = sim.tick; a.morale -= 0.05;
       const close = men.filter((p) => Math.max(Math.abs(p.x - t.x), Math.abs(p.y - t.y)) < 8);
       if (t.walls > 0) { t.walls = Math.max(0, t.walls - close.filter((p) => !ranged(p)).length * ENGINES[a.engine].wall); bombard(sim, a, t, gen); if (!t.walls) sim.log('batalla', `Ceden las murallas de ${t.name}.`, 2, { set: t.id, k: [k.id, t.kingdom] }); }
@@ -187,7 +193,7 @@ export const armyRank = (n: number): string => (n >= 150 ? 'Ejército' : n >= 60
 export function orderArmy(sim: Sim, a: Army, op: 'retirar' | 'objetivo', set = 0): void {
   if (a.state === 'golpe') return; // Ya no obedece.
   if (op === 'retirar') { if (a.state !== 'retirada') retreat(sim, a, ''); return; }
-  const t = sim.sett(set); if (!t || !sim.atWar(t.kingdom, a.kingdom)) return; a.target = t.id; a.state = 'marcha'; a.since = sim.tick; const g = sim.person(a.general); if (g) g.path = null;
+  const t = sim.sett(set); if (!t || !sim.atWar(t.kingdom, a.kingdom)) return; a.target = t.id; a.post = undefined; a.state = 'marcha'; a.since = sim.tick; const g = sim.person(a.general); if (g) g.path = null;
 }
 /** Convoyes: cada mes, la base manda víveres a pie a las huestes que se quedan cortas. */
 function supply(sim: Sim): void {
@@ -208,7 +214,7 @@ function plunder(sim: Sim, a: Army, gen: Person, own: Settlement, men: Person[])
   }
 }
 
-function retreat(sim: Sim, a: Army, why: string): void {
+export function retreat(sim: Sim, a: Army, why: string): void {
   if (why) { const k = sim.king(a.kingdom)!, t = sim.setts.get(a.target); sim.log('batalla', `La hueste de ${k.name} ${why} ${t ? `de los campos de ${t.name}` : ''}: vuelven ${a.men.length} de ${a.size0}.`.replace('  ', ' '), 2, { k: [k.id], set: t?.id, who: [a.general] }); }
   a.state = 'retirada'; a.since = sim.tick; const g = sim.person(a.general); if (g) g.path = null; for (const id of a.men) { const p = sim.person(id); if (p) p.path = null; }
 }
@@ -232,7 +238,7 @@ export function soldierStep(sim: Sim, p: Person): void {
   if (a.state !== 'retirada' && fightStep(sim, p, a.kingdom, 9, undefined, a.state === 'asedio' ? t : undefined)) return; p.charge = 0; if (sim.st.creatures.length && fightBeast(sim, p, 4)) return;
   if (gen && gen !== p && a.state !== 'asedio') { const lead = sim.person(superior(sim, a, p.id)); follow(sim, p, lead && lead !== p && !lead.dead ? lead : gen, 1 + (p.id % 3)); return; }
   if (a.state === 'asedio' && t) { const ring = t.walls > 0 ? 5 : 1 + (p.id % 3); if (Math.max(Math.abs(p.x - t.x), Math.abs(p.y - t.y)) > ring) { if (p.path) walk(sim, p); else if (!stepToward(sim, p, t.x, t.y)) goTo(sim, p, t.x, t.y, true); } return; }
-  const dst = a.state === 'retirada' ? home : t; if (!dst) return;
+  const dst = a.state === 'retirada' ? home : a.state === 'marcha' && a.post ? a.post : t; if (!dst) return; if (dst === a.post && Math.max(Math.abs(p.x - dst.x), Math.abs(p.y - dst.y)) <= 1) return;
   if (!p.path && !goTo(sim, p, dst.x, dst.y, hasTech(sim.king(a.kingdom), 'navegacion')) ) { if (a.state === 'retirada') disbandArmy(sim, a); else if (a.state === 'golpe') { a.state = 'retirada'; a.since = sim.tick; } else retreat(sim, a, ''); return; }
   // El general espera a los rezagados.
   if (a.state === 'marcha' && sim.tick % 4 === 0) { let far = 0; for (const id of a.men) { const q = sim.person(id); if (q && Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) > 7) far++; } a.battle = far > a.men.length * 0.35 ? 1 : 0; }
@@ -247,16 +253,17 @@ function bombard(sim: Sim, a: Army, t: Settlement, gen: Person): void {
 }
 const isArcher = (_sim: Sim, p: Person, _kid: number) => ranged(p);
 const formOf = (sim: Sim, p: Person): number => (p.army ? sim.st.armies.find((x) => x.id === p.army)?.form ?? 0 : 0);
-/** Antes de que choquen las líneas, los dos jefes pueden medirse a solas. El resultado pesa en el ánimo de todos. */
-function captains(sim: Sim, p: Person, f: Person): void {
+/** Antes de que choquen las líneas, los dos jefes pueden medirse a solas. El resultado pesa en el ánimo de todos. Quien juega sólo pelea si desafía (`dare`). */
+export function captains(sim: Sim, p: Person, f: Person, dare = false): void {
+  if (!dare && (manual(sim, p.id) || manual(sim, f.id))) return;
   const a = sim.st.armies.find((x) => x.id === p.army), b = sim.st.armies.find((x) => x.id === f.army); if (!a || !b || a.general !== p.id || b.general !== f.id || a.duel || b.duel) return; a.duel = b.duel = 1;
-  if (p.pers[P.COU] + f.pers[P.COU] < 95) return; const win = sim.rng.chance(force(p) / (force(p) + force(f))), [w, l, wa, la] = win ? [p, f, a, b] : [f, p, b, a]; const dead = sim.rng.chance(0.4);
+  if (!dare && p.pers[P.COU] + f.pers[P.COU] < 95) return; const win = sim.rng.chance(force(p) / (force(p) + force(f))), [w, l, wa, la] = win ? [p, f, a, b] : [f, p, b, a]; const dead = sim.rng.chance(0.4);
   hurt(sim, l, dead ? 999 : l.hp * 0.6, 'un duelo de capitanes', w.id); wa.morale = Math.min(100, wa.morale + 14); la.morale -= dead ? 18 : 10; w.fame += 12;
   sim.bio(w, `Venció a ${fullName(l)} en duelo, delante de las dos huestes.`); sim.log('batalla', `Duelo de capitanes: ${fullName(w)} ${dead ? 'mata' : 'derrota'} a ${fullName(l)} ante las dos huestes.`, 3, { x: p.x, y: p.y, who: [w.id, l.id], k: [wa.kingdom, la.kingdom] });
 }
 
 /** Reino por el que alguien está peleando ahora, 0 si no pelea. */
-const sideOf = (sim: Sim, q: Person): number => (q.army ? sim.st.armies.find((x) => x.id === q.army)?.kingdom ?? 0 : q.task?.k === 'defender' ? sim.sett(q.set)?.kingdom ?? 0 : 0);
+export const sideOf = (sim: Sim, q: Person): number => (q.army ? sim.st.armies.find((x) => x.id === q.army)?.kingdom ?? 0 : q.task?.k === 'defender' ? sim.sett(q.set)?.kingdom ?? 0 : 0);
 /** Busca al combatiente enemigo más próximo y actúa. Devuelve true si está peleando. */
 export function fightStep(sim: Sim, p: Person, kid: number, range: number, inside?: Settlement, siege?: Settlement): boolean {
   let foe: Person | null = null, bd = 99;
@@ -276,7 +283,7 @@ export function fightStep(sim: Sim, p: Person, kid: number, range: number, insid
   return true;
 }
 
-function strike(sim: Sim, p: Person, f: Person, mult: number): void {
+export function strike(sim: Sim, p: Person, f: Person, mult: number): void {
   const { rng, w } = sim, i = sim.idx(f.x, f.y), kf = f.army ? sim.st.armies.find((x) => x.id === f.army)?.kingdom ?? 0 : sim.sett(f.set)?.kingdom ?? 0;
   const ka = p.army ? sim.st.armies.find((x) => x.id === p.army)?.kingdom ?? 0 : sim.sett(p.set)?.kingdom ?? 0;
   const archer = isArcher(sim, p, ka), home = !f.army ? sim.sett(f.set) : undefined;
@@ -291,7 +298,7 @@ function strike(sim: Sim, p: Person, f: Person, mult: number): void {
   if (f.dead) toll(sim, p, f);
 }
 /** Cuenta una baja: botín, marcador de la guerra, hartazgo y moral. */
-function toll(sim: Sim, p: Person, f: Person): void {
+export function toll(sim: Sim, p: Person, f: Person): void {
   const ka = p.army ? sim.st.armies.find((x) => x.id === p.army)?.kingdom ?? 0 : sim.sett(p.set)?.kingdom ?? 0, kf = f.army ? sim.st.armies.find((x) => x.id === f.army)?.kingdom ?? 0 : sim.sett(f.set)?.kingdom ?? 0, b = battleFor(sim, ka, kf, f.x, f.y); strip(p, f);
   const war = sim.st.wars.find((x) => x.id === b?.war), sideA = war?.a.includes(ka);
   if (b) { if (sideA) b.lossD++; else b.lossA++; }

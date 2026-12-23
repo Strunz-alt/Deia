@@ -12,6 +12,7 @@ import { walkable } from '../world/biomes';
 import { inMap } from '../world/world';
 import { M, MYTHS } from './bestiary';
 import { fightBeast, near, spawnCreature } from './creatures';
+import { manual } from '../player/me';
 
 const far = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 const WHO = ['Halcones', 'Lobos', 'Cuervos', 'Hijos', 'Guardianes', 'Errantes', 'Faroles', 'Leones', 'Martillos', 'Zorros'], OF = ['del Alba', 'de la Bruma', 'del Camino Largo', 'de Hierro', 'del Último Fuego', 'de la Luna Rota', 'del Norte', 'sin Rey', 'del Juramento', 'de Ceniza'];
@@ -24,9 +25,9 @@ const bold = (sim: Sim, s: Settlement, k: Kingdom): Person[] => sim.mem(s.id).fi
 /** Arma una partida en un pueblo. Falla si no hay al menos tres voluntarios. */
 /** Por qué un pueblo no puede reunir una partida ahora, o ''. */
 export function partyLock(sim: Sim, s: Settlement | undefined): string { const k = s && sim.king(s.kingdom); return !s || s.dead || !k ? 'Esa ciudad ya no existe.' : bold(sim, s, k).length < 3 ? `En ${s.name} no hay tres personas libres y valientes para salir de aventuras.` : ''; }
-export function formParty(sim: Sim, s: Settlement): Party | null {
-  const k = sim.king(s.kingdom); if (!k) return null; const { rng } = sim, l = bold(sim, s, k).sort((a, b) => b.skills[S.COMBAT] + b.pers[P.COU] + (b.magic ? 60 : 0) - a.skills[S.COMBAT] - a.pers[P.COU] - (a.magic ? 60 : 0) || a.id - b.id); if (l.length < 3) return null;
-  const men = l.slice(0, 3 + rng.int(4)), lead = men.reduce((a, b) => (b.skills[S.LEAD] + b.pers[P.COU] * 0.4 + b.fame > a.skills[S.LEAD] + a.pers[P.COU] * 0.4 + a.fame ? b : a));
+export function formParty(sim: Sim, s: Settlement, boss?: Person): Party | null {
+  const k = sim.king(s.kingdom); if (!k) return null; const { rng } = sim, l = bold(sim, s, k).sort((a, b) => b.skills[S.COMBAT] + b.pers[P.COU] + (b.magic ? 60 : 0) - a.skills[S.COMBAT] - a.pers[P.COU] - (a.magic ? 60 : 0) || a.id - b.id).filter((p) => p !== boss); if (l.length < (boss ? 2 : 3)) return null;
+  const men = boss ? [boss, ...l.slice(0, 2 + rng.int(4))] : l.slice(0, 3 + rng.int(4)), lead = boss ?? men.reduce((a, b) => (b.skills[S.LEAD] + b.pers[P.COU] * 0.4 + b.fame > a.skills[S.LEAD] + a.pers[P.COU] * 0.4 + a.fame ? b : a));
   let name = ''; for (let i = 0; i < 12; i++) { name = `Los ${rng.pick(WHO)} ${rng.pick(OF)}`; if (!sim.st.parties.some((q) => q.name === name)) break; }
   const a: Party = { id: sim.id(), name, leader: lead.id, men: men.map((p) => p.id), from: s.id, goal: 'descanso', aim: 0, x: s.x, y: s.y, since: sim.tick, food: 0, gold: 0, fame: 0, slain: 0, dug: 0 }; sim.st.parties.push(a);
   for (const p of men) { p.party = a.id; p.task = null; p.path = null; setJob(sim, p, 'aventurero'); if (p.skills[S.COMBAT] < 18) p.skills[S.COMBAT] = 18; arm(sim, p, s); sim.bio(p, `Se sumó a ${name.replace('Los', 'los')}, ${p === lead ? 'al frente de la partida' : `que encabeza ${fullName(lead)}`}.`); }
@@ -43,9 +44,13 @@ function quest(sim: Sim, a: Party, men: Person[]): boolean {
     const odds = (power * 26) / (d.hp * (0.6 + d.rank * 0.35)), v = odds < 0.75 - Math.min(0.3, a.fame / 120) ? 0 : (d.rank + (k && has(k, 'recompensas') ? 1.5 : 0) + c.kills * 0.2) / (1 + D / 22) * rng.float(0.7, 1.3); if (v > best) { best = v; go = ['cazar', c.id, c.x, c.y]; } }
   for (const p of sim.st.people) if (p.party < 0 && !p.dead) { const D = far(p.x, p.y, s.x, s.y), v = D > 60 || reg[sim.idx(p.x, p.y)] !== here ? 0 : (3.4 / (1 + D / 22)) * rng.float(0.7, 1.3); if (v > best) { best = v; go = ['brujo', p.id, p.x, p.y]; } }
   for (const q of sim.st.ruins) { const D = far(q.x, q.y, s.x, s.y); if (q.dug || D > 70 || near(sim, q.x, q.y, 4) || reg[sim.idx(q.x, q.y)] !== here) continue; const v = ((1.2 + lead.pers[P.CUR] / 70) / (1 + D / 28)) * rng.float(0.7, 1.3); if (v > best) { best = v; go = ['ruina', q.set, q.x, q.y]; } }
-  if (!go || s.stock[R.FOOD] < men.length * 6) return false; [a.goal, a.aim, a.x, a.y] = go; a.since = sim.tick; a.food = take(s, R.FOOD, men.length * 4); for (const p of men) { arm(sim, p, s); p.path = null; p.task = null; } return true;
+  if (!go || s.stock[R.FOOD] < men.length * 6) return false; setOut(sim, a, men, go); return true;
 }
-const home = (sim: Sim, a: Party) => { const s = sim.sett(a.from); a.goal = 'volver'; a.aim = 0; a.since = sim.tick; if (s) { a.x = s.x; a.y = s.y; } const l = sim.person(a.leader); if (l) l.path = null; };
+/** La partida carga víveres, se arma y sale hacia su aventura. */
+export function setOut(sim: Sim, a: Party, men: Person[], go: [Party['goal'], number, number, number]): void {
+  const s = sim.sett(a.from); [a.goal, a.aim, a.x, a.y] = go; a.since = sim.tick; if (s) a.food += take(s, R.FOOD, men.length * 4); for (const p of men) { if (s) arm(sim, p, s); p.path = null; p.task = null; }
+}
+export const home = (sim: Sim, a: Party) => { const s = sim.sett(a.from); a.goal = 'volver'; a.aim = 0; a.since = sim.tick; if (s) { a.x = s.x; a.y = s.y; } const l = sim.person(a.leader); if (l) l.path = null; };
 
 /** Decisiones de cada partida, cada pocos días. El paso a paso lo da `partyStep`. */
 export function updateParties(sim: Sim): void {
@@ -56,6 +61,7 @@ export function updateParties(sim: Sim): void {
     let s = sim.sett(a.from); if (!s) { const t = near(sim, lead.x, lead.y, 60); if (!t) { dissolve(sim, a); continue; } a.from = t.id; s = t; for (const p of men) { p.set = t.id; p.home = 0; } }
     if (a.goal !== 'descanso' && !feedGroup(men, a)) { if (a.goal !== 'volver') home(sim, a); }
     const weak = men.filter((p) => p.hp > SPECIES[p.sp].hp * 0.45).length < men.length * 0.5;
+    if (a.goal === 'descanso' && manual(sim, a.leader)) continue; // Decide quien juega.
     if (a.goal === 'descanso') {
       if (men.length < 2 || sim.king(s.kingdom)?.capital === undefined || men.every((p) => sim.age(p) > SPECIES[p.sp].life * 0.62)) { dissolve(sim, a, ' después de tantos caminos'); continue; }
       if (sim.tick - a.since > 40 && !weak && sim.tick - s.alarm > 20 && sim.rng.chance(0.25)) { if (!quest(sim, a, men) && sim.tick - a.since > 500) dissolve(sim, a, ': ya no quedan aventuras cerca'); } continue;

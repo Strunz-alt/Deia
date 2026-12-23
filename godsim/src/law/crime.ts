@@ -1,3 +1,4 @@
+import { manual } from '../player/me';
 import { fullName, hurt, relate } from '../entities/life';
 import { ANIMALS } from '../entities/species';
 import { burnBuilding, buildingsOf } from '../economy/buildings';
@@ -65,6 +66,7 @@ export const deterrence = (sim: Sim, s: Settlement, k: Kingdom): number => { con
 
 /** Revisión mensual de cada adulto: la necesidad, la ambición y la ira empujan; la vigilancia y el castigo frenan. */
 export function temptation(sim: Sim, p: Person, s: Settlement, k: Kingdom): void {
+  if (manual(sim, p.id)) return;
   const { rng } = sim, need = Math.max(0, (p.hunger - 60) / 50) + s.hungry / 35 + (p.grain < 0.5 && s.stock[R.FOOD] < s.pop * 0.4 ? 0.4 : 0), sad = Math.max(0, (45 - p.happy) / 45), greed = (p.pers[P.AMB] + 100 - p.pers[P.LOY]) / 200, anger = p.pers[P.AGR] / 100, yoke = isSlave(p) ? 0.4 : 0;
   if (!rng.chance(0.0036 * (0.15 + need * 1.3 + sad * 1.1 + greed * 0.6 + anger * 0.5 + yoke) * (1 - deterrence(sim, s, k)))) return;
   const own = s.parcels.length > 0, pious = p.pers[P.PIE] / 100, w: [string, number][] = [

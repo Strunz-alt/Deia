@@ -9,7 +9,7 @@ import { has, rate } from '../law/legal';
 import { deliverRemit, duty, tolls } from '../law/taxes';
 import { marketFee } from '../law/city';
 import type { Sim } from '../sim/sim';
-import { NRES, R, S, type Army, type Person, type Settlement, type Task } from '../sim/state';
+import { NRES, R, S, type Army, type Kingdom, type Person, type Settlement, type Task } from '../sim/state';
 import { CART, depot, drop, dropAll, laden, load, put, take, unload } from './storage';
 
 /** Lo que el pueblo se guarda para sí. Por un pueblo hermano hambriento se ajusta el cinturón. */
@@ -22,9 +22,19 @@ export const TR = { GO: 0, DEAL: 1, BACK: 2, LOAD: 5, SUPPLY: 6, TAX: 7 } as con
  * depósito y camina (o navega) hasta el destino. No hay teletransporte de bienes.
  */
 export function startTrade(sim: Sim, p: Person, s: Settlement): boolean {
-  const k = sim.king(s.kingdom); if (!k) return false;
-  const fair = has(k, 'ferias') && (monthOf(sim.tick) === 4 || monthOf(sim.tick) === 9), safe = has(k, 'prot_mercad'), out = rate(k, 't_export'), cap = (hasTech(k, 'moneda') ? 20 : 12) * (1 + p.skills[S.TRADE] / 150) * (has(k, 'moneda_oficial') ? 1.2 : 1) * (fair ? 1.35 : 1) * (ruled(s, 'arbitraje') ? 1.2 : 1);
-  let best: Settlement | null = null, br = -1, bs = 2.5;
+  let b: Deal | null = null; for (const o of deals(sim, p, s, () => sim.rng.next() * 3)) if (o.sc > (b?.sc ?? 2.5)) b = o; return !!b && beginTrade(sim, p, s, b.to, b.r);
+}
+export interface Deal { to: number; r: number; /** Conveniencia según precios, impuestos y distancia. */ sc: number; d: number }
+const loadCap = (sim: Sim, p: Person, s: Settlement, k: Kingdom): number => (hasTech(k, 'moneda') ? 20 : 12) * (1 + p.skills[S.TRADE] / 150) * (has(k, 'moneda_oficial') ? 1.2 : 1) * (fairNow(sim, k) ? 1.35 : 1) * (ruled(s, 'arbitraje') ? 1.2 : 1);
+const fairNow = (sim: Sim, k: Kingdom): boolean => has(k, 'ferias') && (monthOf(sim.tick) === 4 || monthOf(sim.tick) === 9);
+export function beginTrade(sim: Sim, p: Person, s: Settlement, to: number, r: number): boolean {
+  const k = sim.king(s.kingdom); if (!k) return false; const [x, y] = depot(sim, s, p, r); if (!goTo(sim, p, x, y)) return false;
+  p.task = mkTask('comerciar', x, y, 2, to, r); p.task.ph = TR.LOAD; p.task.b = Math.round(loadCap(sim, p, s, k) * 10); return true;
+}
+/** Negocios posibles hoy desde un pueblo: adónde y con qué. */
+export function deals(sim: Sim, p: Person, s: Settlement, noise: () => number): Deal[] {
+  const k = sim.king(s.kingdom), list: Deal[] = []; if (!k) return list;
+  const fair = fairNow(sim, k), safe = has(k, 'prot_mercad'), out = rate(k, 't_export'), cap = loadCap(sim, p, s, k);
   for (const t of sim.st.settlements) {
     if (t === s || t.dead) continue;
     const d = Math.hypot(t.x - s.x, t.y - s.y); if (d > (fair ? 100 : 75)) continue;
@@ -35,11 +45,10 @@ export function startTrade(sim: Sim, p: Person, s: Settlement): boolean {
     let want = 0; for (let q = 0; q < NRES; q++) if (q !== R.WATER && q !== R.GOLD && t.stock[q] > reserve(t, q) + 3) want = Math.max(want, s.price[q] - t.price[q]);
     for (let r = 0; r < NRES; r++) {
       const aid = kin && t.hungry > 18 && (r === R.FOOD || r === R.BREAD); if (r === R.GOLD || r === R.WATER || s.stock[r] - reserve(s, r, aid) < cap * 0.5 || t.stock[r] >= t.cap[r] * 0.95) continue;
-      const sc = (t.price[r] * (1 - tax) - s.price[r] + want * 0.5 * (1 - tax)) * cap - d * 0.16 + (aid ? 60 : 0) + sim.rng.next() * 3; if (sc > bs) { bs = sc; best = t; br = r; }
+      const sc = (t.price[r] * (1 - tax) - s.price[r] + want * 0.5 * (1 - tax)) * cap - d * 0.16 + (aid ? 60 : 0) + noise(); list.push({ to: t.id, r, sc, d });
     }
   }
-  if (!best) return false; const [x, y] = depot(sim, s, p, br); if (!goTo(sim, p, x, y)) return false;
-  p.task = mkTask('comerciar', x, y, 2, best.id, br); p.task.ph = TR.LOAD; p.task.b = Math.round(cap * 10); return true;
+  return list;
 }
 /** Convoy de víveres desde la base hasta un ejército en campaña. */
 export function startConvoy(sim: Sim, p: Person, s: Settlement, a: Army): boolean {

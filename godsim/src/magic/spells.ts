@@ -8,6 +8,7 @@ import { buildingsOf, burnBuilding, maxHp, nearestBuilding } from '../economy/bu
 import { has } from '../law/legal';
 import type { Sim } from '../sim/sim';
 import { P, R, S, type Kingdom, type Person, type Settlement } from '../sim/state';
+import { manual } from '../player/me';
 import { ignite } from '../world/environment';
 
 export interface School { id: string; name: string; mage: [string, string]; dark?: boolean; /** Color de sus conjuros. */ color: string; /** En la guerra. */ war: string; /** En la ciudad, una vez por mes. */ peace: string; fit: (p: Person) => number }
@@ -55,7 +56,7 @@ export function magicMonth(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]
     if (!p.magic) { if (!p.master && !ban && p.job !== 'gobernante' && p.office !== 'juez' && sim.age(p) < SPECIES[p.sp].life * 0.6 && rng.chance(school ? 0.28 : 0.06)) awaken(sim, p); continue; }
     p.mana = Math.min(p.gift, p.mana + (tower ? 32 : 14) * (lic ? 1.25 : 1)); if (p.gift < 100 && rng.chance((tower ? 0.03 : 0) + (school && p.gift < 60 ? 0.08 : 0))) p.gift++;
     if (ban && !SCHOOL[p.magic].dark) { if (rng.chance(0.02)) { p.loyal = Math.max(0, p.loyal - 14); sim.bio(p, 'Lo persiguen por su don y esconde lo que sabe.'); } continue; }
-    if (p.mana < 24 || !rng.chance(0.7)) continue; const g = p.gift / 100; p.mana -= 20; let say = '';
+    if (manual(sim, p.id) || p.mana < 24 || !rng.chance(0.7)) continue; const g = p.gift / 100; p.mana -= 20; let say = '';
     switch (p.magic) {
       case 'fuego': if (nearestBuilding(sim, s, 'herreria', s.x, s.y) && s.stock[R.IRON] >= 1) { s.stock[R.IRON]--; s.stock[R.INGOTS] += 1.5 + g * 2; say = 'fragua'; } break;
       case 'hielo': s.stock[R.FOOD] += Math.min(s.pop * 0.05, s.stock[R.FOOD] * 0.02 * (0.5 + g)); say = 'granero'; break;

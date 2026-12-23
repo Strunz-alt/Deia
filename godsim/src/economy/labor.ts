@@ -113,7 +113,7 @@ export function assignJobs(sim: Sim, s: Settlement, adults: Person[]): void {
   for (const p of idle) setJob(sim, p, 'ninguno');
 }
 /** Cargos y armas no están abiertos a esclavos; con ciudadanía restringida, tampoco a forasteros. */
-const mayHold = (k: Kingdom, p: Person, job: Job): boolean => !(p.master ? ['guardia', 'soldado', 'funcionario', 'sacerdote', 'investigador', 'comerciante', 'médico', 'juez', 'jurista', 'filósofo', 'hechicero', 'aventurero'] : p.civ === 0 && has(k, 'ciud_restr') ? (has(k, 'ciud_militar') ? ['funcionario'] : ['funcionario', 'guardia', 'soldado']) : []).includes(job);
+export const mayHold = (k: Kingdom, p: Person, job: Job): boolean => !(p.master ? ['guardia', 'soldado', 'funcionario', 'sacerdote', 'investigador', 'comerciante', 'médico', 'juez', 'jurista', 'filósofo', 'hechicero', 'aventurero'] : p.civ === 0 && has(k, 'ciud_restr') ? (has(k, 'ciud_militar') ? ['funcionario'] : ['funcionario', 'guardia', 'soldado']) : []).includes(job);
 export function setJob(sim: Sim, p: Person, job: Job): void {
   if (p.job === job) return; if (p.job !== 'ninguno') { if (p.past.at(-1)?.j !== p.job) p.past.push({ j: p.job, t: sim.tick }); if (p.past.length > 8) p.past.shift(); }
   p.job = job; if (p.task?.k === 'trabajar' && p.task.ph < 2) { p.task = null; p.path = null; }

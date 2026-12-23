@@ -23,6 +23,8 @@ import { classify, inMap, settleTile } from '../world/world';
 import type { Sim } from './sim';
 import { carry, era, norm, preach, relocate, townDeed, treaty, wed, type RealmCommand } from '../divine/realm';
 import { appoint, command, edit, fuero, ordinance, type EditCommand } from './edit';
+import { playerCommand } from '../player/control';
+import type { PlayerCommand } from '../player/types';
 
 /**
  * Toda intervención del jugador es una orden serializable. La interfaz no toca el estado:
@@ -44,7 +46,7 @@ export type Command =
   | { k: 'ley'; r: number; op: BillOp; law: string; p?: number; ex?: FactionKind[]; now: boolean }
   | { k: 'regimen'; r: number; gov: Government }
   | { k: 'guerra'; a: number; b: number } | { k: 'paz'; a: number; b: number }
-  | EditCommand | RealmCommand;
+  | EditCommand | RealmCommand | PlayerCommand;
 
 export function disc(sim: Sim, x: number, y: number, r: number, fn: (i: number, d: number, x: number, y: number) => void): void {
   for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d = Math.sqrt(dx * dx + dy * dy); if (d <= r + 0.4 && inMap(sim.w, x + dx, y + dy)) fn(sim.idx(x + dx, y + dy), d, x + dx, y + dy); }
@@ -115,6 +117,7 @@ export function runCommand(sim: Sim, c: Command): void {
     case 'trato': treaty(sim, c.op, c.a, c.b); break; case 'villa': townDeed(sim, c.op, c.s, c.r); break; case 'mover': carry(sim, c.ids, c.beasts, c.x, c.y); break; case 'mudar': relocate(sim, c.id, c.s); break;
     case 'casar': wed(sim, c.a, c.b); break; case 'predicar': preach(sim, c.rel, c.s); break; case 'norma': norm(sim, c.id, c.on); break; case 'era': era(sim, c.v); break;
     case 'guerra': treaty(sim, 'guerra', c.a, c.b); break;
+    case 'jugar': case 'andar': case 'tocar': case 'actuar': case 'votar': case 'piloto': playerCommand(sim, c); break;
     case 'paz': for (const q of sim.st.wars) if (!q.end && ((q.a.includes(c.a) && q.d.includes(c.b)) || (q.a.includes(c.b) && q.d.includes(c.a)))) makePeace(sim, q); break;
   }
 }

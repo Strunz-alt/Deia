@@ -1,4 +1,5 @@
 import { TPY } from '../core/calendar';
+import { closeVote, holdVote } from '../player/ballots';
 import type { Sim } from '../sim/sim';
 import type { Kingdom } from '../sim/state';
 import { CATALOG, LAW, type Ctx } from './catalog';
@@ -9,7 +10,7 @@ import { PERSONAL } from './taxes';
 import type { Bill, BillOp, FactionKind } from './types';
 
 export const OPS: Record<BillOp, string> = { sancion: 'Sancionar', derogacion: 'Derogar', reforma: 'Reformar', suspension: 'Suspender', restitucion: 'Restablecer' };
-const RESULT: Record<BillOp, string> = { sancion: 'sanción', derogacion: 'derogación', reforma: 'reforma', suspension: 'suspensión', restitucion: 'restitución' };
+export const RESULT: Record<BillOp, string> = { sancion: 'sanción', derogacion: 'derogación', reforma: 'reforma', suspension: 'suspensión', restitucion: 'restitución' };
 /** Presenta un proyecto. Recorrerá las instituciones una por una; nada rige todavía. */
 export function propose(sim: Sim, k: Kingdom, o: { law: string; op: BillOp; p?: number; ex?: FactionKind[]; by: number; fac: FactionKind; why: string }): Bill | null {
   const d = LAW[o.law], lg = k.legal, cur = lg.laws.find((l) => l.id === o.law); if (!d || lg.bills.some((b) => b.law === o.law)) return null;
@@ -19,14 +20,15 @@ export function propose(sim: Sim, k: Kingdom, o: { law: string; op: BillOp; p?: 
   lg.bills.push(b); lg.lastBill = sim.tick; return b;
 }
 const finish = (sim: Sim, k: Kingdom, b: Bill, res: Bill['res']) => { b.res = res; b.end = sim.tick; k.legal.bills = k.legal.bills.filter((q) => q !== b); k.legal.done.push(b); if (k.legal.done.length > 60) k.legal.done.shift(); };
-const NAMES: Record<string, string> = { corona: 'quien gobierna', senado: 'el Senado', asamblea: 'la asamblea popular', magistrados: 'los magistrados', tribunado: 'los tribunos', ancianos: 'el consejo de ancianos', sacerdotes: 'el consejo sacerdotal' };
+export const NAMES: Record<string, string> = { corona: 'quien gobierna', senado: 'el Senado', asamblea: 'la asamblea popular', magistrados: 'los magistrados', tribunado: 'los tribunos', ancianos: 'el consejo de ancianos', sacerdotes: 'el consejo sacerdotal' };
 
 /** Avanza los proyectos en trámite: un cuerpo por vez. */
 export function billsMonth(sim: Sim, k: Kingdom, c: Ctx): void {
   for (const b of [...k.legal.bills]) {
     if (sim.tick < b.due) continue; const i = b.path[b.step];
     if (!i) { apply(sim, k, b); continue; }
-    const v = deliberate(sim, k, b, i, c); b.votes.push({ i, yes: v.yes, no: v.no }); b.step++; b.due = sim.tick + (k.legal.emergency > sim.tick ? 10 : 20); const d = LAW[b.law];
+    if (holdVote(sim, k, b, i)) continue; // Falta el voto de quien juega.
+    const v = deliberate(sim, k, b, i, c); closeVote(sim, k, b, i, v); b.votes.push({ i, yes: v.yes, no: v.no }); b.step++; b.due = sim.tick + (k.legal.emergency > sim.tick ? 10 : 20); const d = LAW[b.law];
     if (v.veto) { finish(sim, k, b, 'vetada'); fact(sim, k, 'ley', `${NAMES[i][0].toUpperCase() + NAMES[i].slice(1)} vetan la ${RESULT[b.op]} de «${d.name}».`); mood(k, b, -3); continue; }
     if (i === 'ancianos' || i === 'tribunado') continue; // Los ancianos aconsejan; los tribunos sólo vetan.
     if (v.yes <= v.no) { finish(sim, k, b, i === 'corona' ? 'vetada' : 'rechazada'); fact(sim, k, 'ley', `${NAMES[i][0].toUpperCase() + NAMES[i].slice(1)} rechaza la ${RESULT[b.op]} de «${d.name}»${i === 'corona' ? '' : `: ${v.yes} a favor, ${v.no} en contra`}.`.replace('magistrados rechaza', 'magistrados rechazan')); mood(k, b, -4); continue; }

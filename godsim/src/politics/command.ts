@@ -1,3 +1,4 @@
+import { manual } from '../player/me';
 import { force } from '../entities/gear';
 import { prose } from '../history/prose';
 import { TPY } from '../core/calendar';
@@ -111,7 +112,7 @@ export function militaryMonth(sim: Sim, k: Kingdom): void {
   const bad = all.filter(([p, f]) => p.rank >= 3 && f < 27 && !p.rankFix && !p.army).sort((a, b) => a[1] - b[1])[0];
   if (bad && rng.chance(0.03 + r.skills[S.LORE] / 1500 + distrust(sim, k) * 0.05)) { dismiss(sim, k, bad[0]); return; }
   if (m.last && sim.tick - m.last < TPY * 2) return;
-  const min = off.some((p) => p.rank >= 3) ? 3 : 2, c = all.filter(([p]) => p.rank >= min || p.pers[P.AMB] > 75).map(([p, f]) => [p, 31 - f + (p.pers[P.AMB] - 55) * 0.3 + p.rank] as [Person, number]).sort((a, b) => b[1] - a[1] || a[0].id - b[0].id)[0];
+  const min = off.some((p) => p.rank >= 3) ? 3 : 2, c = all.filter(([p]) => !manual(sim, p.id) && (p.rank >= min || p.pers[P.AMB] > 75)).map(([p, f]) => [p, 31 - f + (p.pers[P.AMB] - 55) * 0.3 + p.rank] as [Person, number]).sort((a, b) => b[1] - a[1] || a[0].id - b[0].id)[0];
   if (c && c[1] > 4 && rng.chance(Math.min(0.2, 0.01 + c[1] * 0.006) * (has(k, 'limite_const') ? 0.6 : 1))) m.plot = { head: c[0].id, in: [], t: sim.tick, heat: 10, why: motive(sim, k, c[0]) };
 }
 /** El motivo que más le pesa. */
@@ -213,7 +214,7 @@ export function military(sim: Sim, k: Kingdom, op: MilOp, id = 0): void {
   if (op === 'ascender') { const s = p!.rank + 1; if (s === 3) for (const q of troops(sim, k)) if (q.set === p!.set && q.rank === 3) { q.rankFix = 0; setRank(sim, k, q, 2); } setRank(sim, k, p!, s, 'por una voluntad superior'); p!.rankFix = 1; } else { setRank(sim, k, p!, p!.rank - 1, 'por una voluntad superior'); p!.rankFix = p!.rank ? 1 : -1; } musterRoll(sim, k);
 }
 /** Pone a alguien al frente de las armas del reino o de una plaza, aunque no fuera soldado. */
-export function enlist(sim: Sim, k: Kingdom, p: Person, r: 3 | 4): void {
-  if (p.job !== 'soldado') { setJob(sim, p, 'soldado'); p.fix = 'soldado'; } for (const q of troops(sim, k)) if (q !== p && q.rank === r && (r === 4 || q.set === p.set)) { q.rankFix = 0; setRank(sim, k, q, r - 1); } setRank(sim, k, p, r, 'por una voluntad superior'); p.rankFix = 1; musterRoll(sim, k);
+export function enlist(sim: Sim, k: Kingdom, p: Person, r: 3 | 4, why = 'por una voluntad superior'): void {
+  if (p.job !== 'soldado') { setJob(sim, p, 'soldado'); p.fix = 'soldado'; } for (const q of troops(sim, k)) if (q !== p && q.rank === r && (r === 4 || q.set === p.set)) { q.rankFix = 0; setRank(sim, k, q, r - 1); } setRank(sim, k, p, r, why); p.rankFix = 1; musterRoll(sim, k);
 }
 export function discharge(sim: Sim, k: Kingdom, p: Person): void { setRank(sim, k, p, 0, 'por una voluntad superior'); p.rankFix = -1; if (p.fix === 'soldado') p.fix = ''; musterRoll(sim, k); }

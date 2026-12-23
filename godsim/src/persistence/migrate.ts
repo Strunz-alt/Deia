@@ -59,5 +59,7 @@ export function migrate(st: State): State {
     st.creatures ??= []; st.parties ??= [];
     st.version = 7;
   }
+  // 8: personaje en juego.
+  if (st.version === 7) { st.player ??= null; st.version = 8; }
   return st;
 }

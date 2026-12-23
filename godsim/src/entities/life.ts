@@ -1,3 +1,4 @@
+import { manual } from '../player/me';
 import { blankGear } from './gear';
 import { plague } from '../history/prose';
 import { TPY } from '../core/calendar';
@@ -84,7 +85,7 @@ export function relate(a: Person, id: number, dv: number): number {
 export const relLabel = (v: number) => (v >= 70 ? 'Amistad íntima' : v >= 30 ? 'Amistad' : v > -30 ? 'Conocidos' : v > -70 ? 'Rivalidad' : 'Enemistad');
 
 /** Afinidad entre dos personalidades, -1..1. */
-function affinity(a: Person, b: Person): number {
+export function affinity(a: Person, b: Person): number {
   let d = 0; for (let k = 0; k < 5; k++) d += Math.abs(a.pers[k] - b.pers[k]);
   return 0.55 - d / 190 + (a.religion && a.religion === b.religion ? 0.12 : a.religion && b.religion ? -0.12 : 0) + (a.culture === b.culture ? 0.08 : -0.1) + (a.sp === b.sp ? 0 : -0.15) - (a.pers[P.AGR] + b.pers[P.AGR] - 100) / 260;
 }
@@ -108,12 +109,13 @@ const kin = (a: Person, b: Person) => a.id === b.mother || a.id === b.father || 
 const sameSex = (p: Person) => p.id % 20 === 7;
 
 function courtship(sim: Sim, p: Person, age: number): void {
+  if (manual(sim, p.id)) return;
   const { rng } = sim, m = sim.mem(p.set), d = SPECIES[p.sp]; if (m.length < 2) return;
   for (let k = 0; k < 5; k++) {
     // El último intento mira a los pueblos vecinos del mismo reino: quien se casa afuera, se muda.
     let q = rng.pick(m);
     if (k === 4) { const s = sim.sett(p.set)!, near = sim.st.settlements.filter((o) => !o.dead && o !== s && o.kingdom === s.kingdom && Math.hypot(o.x - s.x, o.y - s.y) < 40); if (!near.length) return; const o = sim.mem(rng.pick(near).id); if (!o.length) return; q = rng.pick(o); if (q.army || q.exp || sim.king(s.kingdom)?.ruler === q.id) return; }
-    if (q === p || q.dead || q.spouse || q.jail > sim.tick || p.jail > sim.tick || q.sp !== p.sp || sameSex(q) !== sameSex(p) || (q.sex === p.sex) !== sameSex(p) || kin(p, q)) continue;
+    if (q === p || q.dead || q.spouse || manual(sim, q.id) || q.jail > sim.tick || p.jail > sim.tick || q.sp !== p.sp || sameSex(q) !== sameSex(p) || (q.sex === p.sex) !== sameSex(p) || kin(p, q)) continue;
     const qa = sim.age(q); if (qa < d.adult || Math.abs(qa - age) > d.life * 0.2) continue;
     const v = p.rel.find((r) => r.id === q.id)?.v ?? 0;
     if (!rng.chance(0.22 + matchScore(sim, sim.sett(p.set)!, p, q, affinity(p, q)) * 0.5 + v / 150)) continue;

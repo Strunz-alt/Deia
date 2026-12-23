@@ -27,6 +27,7 @@ interfaz ──Command──▶ Sim.step() ──▶ State ──(sólo lectura)
 | `politics` | técnica, reinos, diplomacia, guerra, religión y cultura |
 | `magic` | escuelas de magia, conjuros en combate y vida arcana de la ciudad (`spells`) |
 | `myth` | bestiario, comportamiento de las criaturas y partidas de aventureros |
+| `player` | jugar con una persona: control, acciones por oficio y por cargo, votaciones |
 | `divine` | poderes (`powers`) y órdenes sobre reinos, ciudades y personas (`realm`) |
 | `history` | redacción y crónica por siglos |
 | `persistence` | serialización, IndexedDB, archivos |
@@ -132,6 +133,17 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - `ui/icons.ts` dibuja por código los íconos, los escudos de los reinos y los retratos, que son las mismas figuras del mapa. En las pruebas, sin documento, devuelve imágenes vacías.
 - Las herramientas políticas encienden la capa de fronteras y los vínculos entre capitales, y al soltarlas vuelve la vista anterior.
 
+## Jugar con un personaje
+
+El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, destino, presa, acción sostenida, esperas, fervor, votaciones pendientes y bitácora. Todo se guarda y se repite con la semilla.
+
+- **Órdenes** (`player/control.ts`): `jugar`, `piloto`, `andar`, `tocar`, `actuar` y `votar`. La interfaz no toca el estado.
+- **Decisión**: `manual(sim, p)` saca a la persona de la decisión automática (`ai/people.ts`) y de las que tomaría por su cargo; `playerDay` mueve y ejecuta. En piloto automático vuelve a decidir sola.
+- **Acciones** (`Action`): `show` (si le corresponde), `lock` (por qué no puede ahora), `pick` (opciones), `aim` (qué se señala) y `run`. Cada familia está en su archivo: `work`, `magic`, `faith`, `war`, `rule`. `still.ts` lleva las que duran varios días.
+- **Votaciones** (`ballots.ts`): si el personaje integra el cuerpo que decide, la votación queda abierta hasta 30 días y espera su voto. Los demás votan como siempre.
+- **Interfaz**: `ui/play.ts` dibuja el panel, el apuntado, los votos y la sucesión; `Renderer.mark` marca al personaje, su alcance, su destino y su presa.
+- **Pruebas**: `tests/player.test.ts` cubre cada oficio y cargo; `tests/player-fuzz.test.ts` juega al azar con 122 personajes y revisa mensajes, coherencia y guardado.
+
 ## Edición del jugador
 
 - `sim/edit.ts` define las órdenes `editar`, `cargo`, `ordenanza` y `fuero`. Son serializables, como el resto.
@@ -188,3 +200,4 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - **Criatura**: entrada en `MYTHS` (`myth/bestiary.ts`), dos cuadros en `render/art/myths.ts` y su conducta especial, si la tiene, en `updateCreatures`. La barra y el bestiario la toman solos.
 - **Capa**: entrada en `LAYERS` y su color en `Overlay.update`.
 - **Herramienta de la barra**: entrada en `ui/tools.ts`, ícono en `DRAW` de `ui/icons.ts` y, si hace falta, orden nueva en `divine/realm.ts`. `tests/realm.test.ts` recorre todos los casilleros.
+- **Acción de personaje**: entrada en el archivo de su familia dentro de `player/`; el panel la muestra sola. Necesita un ícono de `ui/icons.ts`.

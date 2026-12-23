@@ -1,3 +1,5 @@
+import { castFor, swayOf } from '../player/ballots';
+import { manual } from '../player/me';
 import type { Sim } from '../sim/sim';
 import { P, S, type Kingdom, type Person } from '../sim/state';
 import type { Ctx } from './catalog';
@@ -67,10 +69,11 @@ export function pathOf(sim: Sim, k: Kingdom, sacred: boolean): InstKind[] {
 }
 /** Un cuerpo resuelve: cada integrante vota lo que piensa. Devuelve si pasa y si hubo veto. */
 export function deliberate(sim: Sim, k: Kingdom, b: Bill, i: InstKind, c: Ctx): { yes: number; no: number; veto: boolean } {
-  const m = membersOf(sim, k, i), o = b.votes.find((v) => v.i === 'ancianos'), advice = o && i !== 'ancianos' ? ((o.yes - o.no) / Math.max(1, o.yes + o.no)) * 9 : 0; let yes = 0, no = 0, veto = false;
+  const m = membersOf(sim, k, i), o = b.votes.find((v) => v.i === 'ancianos'), advice = o && i !== 'ancianos' ? ((o.yes - o.no) / Math.max(1, o.yes + o.no)) * 9 : 0, mine = castFor(sim, b.id, i), sway = swayOf(sim, mine); let yes = 0, no = 0, veto = false;
   const was = k.legal.laws.find((l) => l.id === b.law)?.ex ?? [], gain = b.op === 'reforma' ? b.ex.filter((f) => !was.includes(f)) : [], lose = b.op === 'reforma' ? was.filter((f) => !b.ex.includes(f)) : [];
   for (const p of m) {
-    let v = stance(sim, k, p, b.law, b.op, b.p, c, b.by) + advice; if (gain.length || lose.length) { const f = factionOf(sim, k, p); v += gain.includes(f) ? 35 : lose.includes(f) ? -35 : gain.length ? -6 : 8; }
+    if (mine && mine.vote !== null && manual(sim, p.id)) { if (mine.vote === 2) veto = true; if (mine.vote === 1) yes++; else if (mine.vote) no++; continue; } if (mine && i !== 'corona' && manual(sim, p.id)) continue; /* No votó a tiempo. */
+    let v = stance(sim, k, p, b.law, b.op, b.p, c, b.by) + advice + sway; if (gain.length || lose.length) { const f = factionOf(sim, k, p); v += gain.includes(f) ? 35 : lose.includes(f) ? -35 : gain.length ? -6 : 8; }
     if (i === 'corona') v += c.stab < 40 && b.fac !== 'gobernantes' ? (40 - c.stab) * 1.1 : 0; // Con el pueblo en la calle, quien gobierna cede.
     if (i === 'corona' && gain.length) v += Math.max(0, 50 - (k.legal.fac.find((f) => f.k === gain[0])?.support ?? 50)) * 1.2 + 6;
     if (i === 'tribunado' || (i === 'magistrados' && has(k, 'veto_mag'))) { if (v < -34 && sim.rng.chance(0.2 + p.pers[P.COU] / 250)) veto = true; }

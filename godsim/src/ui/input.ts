@@ -9,6 +9,8 @@ export interface InputHost {
   /** Terminó un trazo con la herramienta. */ release(): void;
   panned(): void;
   key(k: string): boolean;
+  /** Rumbo del teclado; true si lo toma el personaje en vez de la cámara. */ steer(dx: number, dy: number): boolean;
+  /** Botón derecho: mirar qué hay ahí. */ look(sx: number, sy: number): void;
 }
 const PAN_KEYS: Record<string, [number, number]> = { w: [0, 1], a: [1, 0], s: [0, -1], d: [-1, 0], arrowup: [0, 1], arrowleft: [1, 0], arrowdown: [0, -1], arrowright: [-1, 0] };
 
@@ -34,7 +36,7 @@ export class Input {
     });
     const up = (e: PointerEvent) => {
       const p = this.pts.get(e.pointerId); if (!p) return; this.pts.delete(e.pointerId);
-      if (e.type === 'pointerup' && this.moved <= 8) { if (this.mode === 'pan' && e.button === 0) h.tap(p.x, p.y); else if (this.mode === 'paint' && e.pointerType !== 'mouse') h.stroke(p.x, p.y, true); }
+      if (e.type === 'pointerup' && this.moved <= 8) { if (e.button === 2) h.look(p.x, p.y); else if (this.mode === 'pan' && e.button === 0) h.tap(p.x, p.y); else if (this.mode === 'paint' && e.pointerType !== 'mouse') h.stroke(p.x, p.y, true); }
       if (this.mode === 'paint') h.release();
       if (!this.pts.size) this.mode = ''; else { this.mode = 'pan'; this.moved = 99; }
     };
@@ -48,5 +50,5 @@ export class Input {
     });
     addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase())); addEventListener('blur', () => this.keys.clear());
   }
-  update(dt: number): void { if (!this.keys.size) return; let x = 0, y = 0; for (const k of this.keys) { x += PAN_KEYS[k][0]; y += PAN_KEYS[k][1]; } this.h.view().cam.pan(x * dt * 620, y * dt * 620); this.h.panned(); }
+  update(dt: number): void { let x = 0, y = 0; for (const k of this.keys) { x += PAN_KEYS[k][0]; y += PAN_KEYS[k][1]; } if (this.h.steer(Math.sign(-x), Math.sign(-y)) || !this.keys.size) return; this.h.view().cam.pan(x * dt * 620, y * dt * 620); this.h.panned(); }
 }

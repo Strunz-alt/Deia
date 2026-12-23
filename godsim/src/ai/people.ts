@@ -17,6 +17,8 @@ import { nearestBuilding } from '../economy/buildings';
 import { inMap, nearestFresh } from '../world/world';
 import { goTo, stepToward, walk } from './move';
 import { has } from '../law/legal';
+import { bandStep, playerDay } from '../player/control';
+import { manual } from '../player/me';
 
 export const mkTask = (k: TaskKind, x: number, y: number, t = 0, id = 0, a = 0): Task => ({ k, x, y, ph: 0, t, id, a, b: 0 });
 
@@ -44,6 +46,7 @@ export function updatePerson(sim: Sim, p: Person): void {
   else if (isDeepWater(b) && !p.path && !p.army && !p.exp && !(p.task?.k === 'trabajar' && p.task.a === W.FISH)) { hurt(sim, p, 12, 'ahogamiento'); if (p.dead) return; escapeWater(sim, p); }
   else if (w.flood[i] && rng.chance(0.03)) { hurt(sim, p, 25, 'ahogamiento'); if (p.dead) return; }
 
+  if (sim.st.player && playerDay(sim, p)) return;
   if (p.exp) return; // La expedición mueve a sus miembros.
   if (p.army) { soldierStep(sim, p); return; }
   if (p.party) { if (p.party < 0) { renegadeStep(sim, p); return; } if (partyStep(sim, p)) return; }
@@ -51,6 +54,7 @@ export function updatePerson(sim: Sim, p: Person): void {
   if (!s && p.set) { p.set = 0; p.home = 0; p.job = 'ninguno'; p.task = null; }
 
   if (p.jail > sim.tick || p.held > sim.tick || p.task?.k === 'preso' || p.task?.k === 'retenido') { confined(sim, p, s); return; }
+  if (sim.st.player?.band.length && bandStep(sim, p)) return;
   if (s && age < d.adult * 0.35 && p.task?.k !== 'migrar') { toddler(sim, p, s); return; }
   // Lejos de casa se abandona la carga y se huye si aparece una hueste enemiga.
   if (s && p.task && (sim.tick + p.id) % 4 === 0 && (p.task.k === 'trabajar' || p.task.k === 'construir' || p.task.k === 'cazar') && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) > s.radius && sim.st.armies.length && enemyNear(sim, s, p.x, p.y, 7)) { dropAll(sim, p); p.task = null; if (goTo(sim, p, s.x, s.y)) p.task = mkTask('huir', s.x, s.y, 4); }
@@ -81,7 +85,7 @@ function toddler(sim: Sim, p: Person, s: Settlement): void {
   else p.path = null;
 }
 
-function homeSpot(sim: Sim, p: Person, s: Settlement): [number, number] { const b = p.home ? sim.buildings.get(p.home) : undefined; return b ? [b.x, b.y] : [s.x, s.y]; }
+export function homeSpot(sim: Sim, p: Person, s: Settlement): [number, number] { const b = p.home ? sim.buildings.get(p.home) : undefined; return b ? [b.x, b.y] : [s.x, s.y]; }
 
 function decide(sim: Sim, p: Person, s: Settlement | undefined, kid: boolean): void {
   const { rng, w } = sim;
@@ -112,7 +116,7 @@ function decide(sim: Sim, p: Person, s: Settlement | undefined, kid: boolean): v
 export const isFestival = (sim: Sim, s: Settlement) => { const r = s.religion ? sim.religion(s.religion) : undefined; return !!r && Math.floor((sim.tick % 120) / 10) === r.festival; };
 
 /** Resuelve hambre y sed: despensa, agua cercana o forrajeo personal. */
-function satisfy(sim: Sim, p: Person, s?: Settlement): boolean {
+export function satisfy(sim: Sim, p: Person, s?: Settlement): boolean {
   const { w, rng } = sim;
   if (p.hunger > 62 && (p.carry === R.FOOD || p.carry === R.BREAD) && p.carryN >= 1) { p.carryN--; p.hunger -= 60; if (p.thirst <= 70) return false; }
   if (p.hunger > 62 && p.grain >= 1 && s && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= s.radius) { p.grain--; p.hunger -= 60; if (p.thirst <= 70) return false; }
@@ -151,9 +155,9 @@ function socialize(sim: Sim, p: Person): void {
   }
 }
 
-function act(sim: Sim, p: Person, t: Task, s?: Settlement): void {
+export function act(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   const { w, rng } = sim, done = () => { p.task = null; p.path = null; };
-  if (s && sim.tick - s.alarm < 3 && t.k !== 'defender' && t.k !== 'huir' && t.k !== 'comerciar' && t.k !== 'migrar' && t.k !== 'comer' && p.hunger < 80 && p.thirst < 80 /* quien no da más sale igual por comida o agua */ && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= s.radius + 9) { if (laden(p)) dropAll(sim, p); return done(); }
+  if (s && sim.tick - s.alarm < 3 && !manual(sim, p.id) && t.k !== 'defender' && t.k !== 'huir' && t.k !== 'comerciar' && t.k !== 'migrar' && t.k !== 'comer' && p.hunger < 80 && p.thirst < 80 /* quien no da más sale igual por comida o agua */ && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= s.radius + 9) { if (laden(p)) dropAll(sim, p); return done(); }
   // Cualquier labor se interrumpe por una necesidad seria; la carga sigue en las manos y se entrega después.
   if ((p.thirst > 88 || p.hunger > 88) && (t.k === 'trabajar' || t.k === 'construir' || t.k === 'cazar' || t.k === 'pasear' || t.k === 'socializar') && (sim.tick + p.id) % 5 === 0) { const path = p.path, pi = p.pi; p.task = null; if (satisfy(sim, p, s) && p.task) return; p.task = t; p.path = path; p.pi = pi; }
   switch (t.k) {

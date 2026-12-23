@@ -29,6 +29,7 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **23. Edificios institucionales**: casa del concejo, juzgado, senado, escuela de magia, escuela de oficiales, casa de gremios, baños, teatro y aduana, cada uno con costo, momento en que se pide y efecto propio. Las ciudades se trazan con calles y reservan solares para los edificios públicos.
 - [x] **24. Vistas por ciudad**: pestaña Instituciones (sede, atribuciones e integrantes de cada cuerpo municipal, del reino, de justicia y de cultura) y pestaña Ejército (cadena de mando de la plaza por grado, lealtades, columnas en campaña y hechos de armas).
 - [x] **25. Naturaleza más abierta**: alrededor de la mitad de árboles y de animales que antes, sin que falten madera ni caza. Un pueblo asediado por criaturas ya no se queda encerrado hasta morir de sed.
+- [x] **26. Jugar con un personaje**: se toma a cualquier adulto y se vive su vida. Caminar, hablar, pelear, trabajar en su oficio, apuntar y lanzar conjuros, rezar, predicar y fundar credos, mandar huestes, votar leyes, juicios y mociones, gobernar, reunir partidas. Panel propio, teclado, piloto automático y sucesión al morir. Más de 90 acciones.
 - [x] Arte y animación nuevos: figuras con contorno y sombrero de oficio, techos con el color del reino, árboles con volumen, acantilados y olas; caminata a saltos, embestidas, destellos de golpe, caídas, talas, rebotes de obra, banderas, fuego, nubes y tornado.
 
 ## Límites del orden jurídico
@@ -59,6 +60,15 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - Un reino no puede domar criaturas ni llevarlas a la guerra, salvo el gólem que un encantador deja de guardia.
 - Las partidas se reúnen en su ciudad y vuelven a ella; no cambian de reino.
 - El jugador puede imponer una ley compleja aunque el reino no tenga escuela de derecho; los concejos y gobernantes no.
+
+## Límites de jugar con un personaje
+
+- Se juega con una persona por vez y sólo con adultos.
+- Se camina de casilla en casilla, al ritmo de los días del mundo: a ×1 son seis pasos por segundo.
+- Mientras el personaje predica, reza o estudia no hace otra cosa; caminar lo interrumpe.
+- Quien no alcanza a votar antes del cierre se cuenta como abstención.
+- No hay inventario de objetos: armas y armaduras se consiguen con las acciones que las dan, y el resto sale del depósito de la ciudad.
+- Nadie recuerda diálogos escritos: hablar cambia el vínculo, no abre una conversación.
 
 ## Falta de la visión original
 

@@ -1,3 +1,4 @@
+import { manual } from '../player/me';
 import { TPY } from '../core/calendar';
 import { fullName } from '../entities/life';
 import { placeName } from '../entities/names';
@@ -116,10 +117,10 @@ export function tryExpand(sim: Sim, s: Settlement): void {
   const reg = sim.regions(), sea = reg[sim.idx(t.x, t.y)] !== reg[sim.idx(s.x, s.y)];
   if (sea && !sail) return;
   if (!findPath(sim.w, s.x, s.y, t.x, t.y, sea, 1, 30000)) { s.lastExp = sim.tick - TPY * 5; return; }
-  const free = sim.mem(s.id).filter((p) => !p.dead && !p.army && !p.exp && p.id !== k.ruler && sim.adult(p) && sim.age(p) < SPECIES[p.sp].fertEnd && p.job !== 'soldado' && !p.office && p.id !== s.mayor && !p.master && p.jail <= sim.tick && p.forced <= sim.tick);
+  const free = sim.mem(s.id).filter((p) => !p.dead && !p.army && !p.exp && !manual(sim, p.id) && p.id !== k.ruler && sim.adult(p) && sim.age(p) < SPECIES[p.sp].fertEnd && p.job !== 'soldado' && !p.office && p.id !== s.mayor && !p.master && p.jail <= sim.tick && p.forced <= sim.tick);
   const lead = [...free].sort((a, b) => (b.pers[P.CUR] + b.pers[P.AMB] + b.skills[5]) - (a.pers[P.CUR] + a.pers[P.AMB] + a.skills[5]) || a.id - b.id)[0];
   if (!lead) return;
-  const men: number[] = [], add = (p?: Person) => { if (p && !p.dead && !p.army && !p.exp && p.set === s.id && !men.includes(p.id) && p.id !== k.ruler) men.push(p.id); };
+  const men: number[] = [], add = (p?: Person) => { if (p && !p.dead && !p.army && !p.exp && p.set === s.id && !men.includes(p.id) && p.id !== k.ruler && !manual(sim, p.id)) men.push(p.id); };
   const family = (p: Person) => { add(p); add(sim.person(p.spouse)); for (const c of p.children) { const q = sim.person(c); if (q && !sim.adult(q)) add(q); } };
   family(lead);
   for (let n = 0; n < 60 && men.length < Math.min(16, 9 + s.pop * 0.05); n++) { const p = rng.pick(free); if (p.spouse || rng.chance(0.3)) family(p); }
@@ -160,6 +161,7 @@ function disband(sim: Sim, men: Person[]): void { for (const p of men) { dropAll
 
 /** Una familia deja su asentamiento por otro mejor de su reino o de un reino en paz. */
 export function startMigration(sim: Sim, p: Person, s: Settlement): void {
+  if (manual(sim, p.id)) return; // Quien juega decide cuándo se muda.
   let best: Settlement | null = null, bs = s.hungry > 50 ? -20 : 12;
   for (const t of sim.st.settlements) {
     if (t.dead || t === s || t.hungry > 30 || sim.atWar(t.kingdom, s.kingdom) || t.kingdom === p.exiled) continue;

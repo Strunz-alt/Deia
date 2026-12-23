@@ -82,16 +82,17 @@ export const courtroom = (sim: Sim, s: Settlement, k: Kingdom): [number, number]
 export const trialDays = (sim: Sim, s: Settlement, k: Kingdom): number => Math.round((has(k, 'juicio_privado') ? 5 : 10) * (hasBuilding(sim, s, 'tribunal') ? 0.7 : 1) * (hasBuilding(sim, s, 'juzgado') ? 0.75 : 1) * (has(k, 'jurado') ? 1.3 : 1) / Math.max(0.5, enforcement(k)));
 
 // ------------------------------------------------------------------ sentencia
-export function sentence(sim: Sim, c: Case, j: Person, k: Kingdom): void {
+export function sentence(sim: Sim, c: Case, j: Person, k: Kingdom, forced?: { guilty: boolean; bribe: boolean }): void {
   if (c.stage !== 'juicio' && c.stage !== 'apelacion') return; const { rng } = sim, s = sim.setts.get(c.set)!, lg = k.legal, d = CRIMES[c.crime], p = sim.person(c.suspect), again = c.stage === 'apelacion';
   if (!p || p.dead || !p.set) { close(sim, c, 'impune', 'el acusado ya no está'); return; } if (p.id === k.ruler && !has(k, 'limite_const')) { close(sim, c, 'impune', 'nadie juzga a quien gobierna'); return; }
   c.judge = j.id; const real = c.author === p.id, bar = d.cat === 'civil' ? 50 : (has(k, 'presuncion') ? 62 : 42) + (has(k, 'defensa_letrada') && lawSchool(sim, s) ? 8 : 0);
   let ev = c.ev + (real ? 8 : -12) + (j.skills[S.LORE] - 30) * 0.15 + (again ? (real ? 12 : -22) : 0); c.how = 'pruebas';
   // El soborno depende del bolsillo del acusado y de la honradez y la exposición del juez.
-  const bribe = cash(p) > 14 && j.pers[P.LOY] < 48 && rng.chance((has(k, 'juicio_publico') ? 0.12 : has(k, 'juicio_privado') ? 0.45 : 0.28) * (has(k, 'resp_judicial') ? 0.4 : 1) * (1 + lg.corr / 60));
+  const bribe = forced ? forced.bribe : cash(p) > 14 && j.pers[P.LOY] < 48 && rng.chance((has(k, 'juicio_publico') ? 0.12 : has(k, 'juicio_privado') ? 0.45 : 0.28) * (has(k, 'resp_judicial') ? 0.4 : 1) * (1 + lg.corr / 60));
   if (bribe) { const n = transfer(p, j, Math.min(12, cash(p) * 0.3)); j.loot += n; ev -= 45; lg.fy.stolen += n; openCase(sim, s, k, { crime: 'corrupcion', author: j.id, x: s.x, y: s.y, loss: n, note: 'por recibir un soborno', ev: has(k, 'resp_judicial') ? 34 : has(k, 'auditoria') ? 18 : 4 }); }
   let guilty: boolean;
-  if (d.cat !== 'civil' && has(k, 'combate') && !again) { const a = sim.person(c.accuser) ?? sim.person(c.guard), pow = (q?: Person) => (q ? force(q) * 2 : 25); guilty = pow(a) + rng.next() * 40 > pow(p) + rng.next() * 40; const loser = guilty ? p : a; if (loser) hurt(sim, loser, 22, 'un duelo judicial'); c.how = 'combate'; if (p.dead) { close(sim, c, 'cerrado', 'murió en el duelo'); return; } }
+  if (forced) { guilty = forced.guilty; c.how = 'criterio del juez'; }
+  else if (d.cat !== 'civil' && has(k, 'combate') && !again) { const a = sim.person(c.accuser) ?? sim.person(c.guard), pow = (q?: Person) => (q ? force(q) * 2 : 25); guilty = pow(a) + rng.next() * 40 > pow(p) + rng.next() * 40; const loser = guilty ? p : a; if (loser) hurt(sim, loser, 22, 'un duelo judicial'); c.how = 'combate'; if (p.dead) { close(sim, c, 'cerrado', 'murió en el duelo'); return; } }
   else if (d.cat !== 'civil' && has(k, 'ordalia') && !again) { hurt(sim, p, 14, 'una ordalía'); c.how = 'ordalía'; if (p.dead) { close(sim, c, 'cerrado', 'no sobrevivió a la prueba'); return; } guilty = rng.chance(0.5 + (50 - p.hp) / 200); }
   else if (has(k, 'jurado')) { const m = sim.mem(s.id), jury: Person[] = []; for (let t = 0; t < 60 && jury.length < 7; t++) { const q = rng.pick(m); if (eligible(sim, q) && q !== p && q !== j && q.id !== c.victim && !jury.includes(q)) jury.push(q); } c.yes = c.no = 0; for (const q of jury) if (ev + rng.bell() * 22 - (q.rel.find((r) => r.id === p.id)?.v ?? 0) * 0.3 + (q.fam === p.fam ? -25 : 0) > bar) c.yes++; else c.no++; guilty = c.yes > c.no; c.how = 'jurado'; }
   else guilty = ev + rng.bell() * 14 - (j.rel.find((r) => r.id === p.id)?.v ?? 0) * 0.25 - (has(k, 'privilegios') && p.civ === 2 ? 14 : 0) + (p.civ === 0 && !has(k, 'igualdad') ? 6 : 0) > bar;

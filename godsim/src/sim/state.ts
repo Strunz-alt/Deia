@@ -1,6 +1,7 @@
 import type { WorldData } from '../world/world';
 import type { Case, City, Debt, Legal, Parcel } from '../law/types';
 import type { GenOptions } from '../world/worldgen';
+import type { Avatar } from '../player/types';
 
 /** Recursos almacenables. El orden es el índice usado en stock, precios y carga. */
 export const RES = ['Alimento', 'Madera', 'Piedra', 'Mineral de hierro', 'Carbón', 'Oro', 'Herramientas', 'Armas', 'Ladrillos', 'Cobre', 'Estaño', 'Arcilla', 'Tablas', 'Lingotes', 'Armaduras', 'Cuero', 'Lana', 'Ropa', 'Agua', 'Pan'] as const;
@@ -113,7 +114,7 @@ export interface Religion { id: number; name: string; parent: number; born: numb
 
 /** `golpe`: desobedece y marcha sobre su propia capital. */
 export type ArmyState = 'reunion' | 'marcha' | 'asedio' | 'retirada' | 'golpe';
-export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Máquina de asedio que lleva (ENGINES), 0 ninguna. */ engine: number; /** Formación (FORMS). */ form: number; /** Ya hubo duelo de capitanes en este combate. */ duel: number }
+export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Máquina de asedio que lleva (ENGINES), 0 ninguna. */ engine: number; /** Formación (FORMS). */ form: number; /** Ya hubo duelo de capitanes en este combate. */ duel: number; /** Punto del mapa que le ordenaron ocupar. */ post?: { x: number; y: number }; /** Formación impuesta por quien juega. */ formFix?: number }
 export interface Battle { id: number; war: number; x: number; y: number; name: string; start: number; last: number; lossA: number; lossD: number; winner: number; closed: boolean }
 export interface War { id: number; name: string; a: number[]; d: number[]; start: number; end: number; cause: string; causeKey: string; score: number; lossA: number; lossD: number; battles: number[]; result: string }
 
@@ -142,4 +143,5 @@ export interface State {
   /** Muestra anual: [año, población, animales, asentamientos, reinos vivos, guerras activas]. */
   stats: number[][];
   counters: { births: number; deaths: number; byCause: Record<string, number> };
+  /** Personaje que maneja quien juega. */ player: Avatar | null;
 }

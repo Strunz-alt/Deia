@@ -1,3 +1,6 @@
+import { councilVotes, holdMotion, swayOf } from '../player/ballots';
+import { manual } from '../player/me';
+import type { Ballot, Motion } from '../player/types';
 import { cityFits, lawSchool } from './tiers';
 import { TPY, monthOf } from '../core/calendar';
 import { buildingsOf, hasBuilding, maxHp } from '../economy/buildings';
@@ -177,11 +180,11 @@ function needs(sim: Sim, s: Settlement, adults: Person[], comfort: number): Need
   const b = buildingsOf(sim, s).filter((q) => q.lvl); return { pop: s.pop, food: foodYears(s), hungry: s.hungry, crime: (sim.docket(s.id).length / Math.max(20, s.pop)) * 100, crowd: s.pop / Math.max(1, comfort), wear: b.reduce((a, q) => a + q.hp / maxHp(q), 0) / Math.max(1, b.length), funds: cityFunds(s.city) / Math.max(1, s.pop * 0.02), happy: adults.reduce((a, p) => a + p.happy, 0) / Math.max(1, adults.length), trade: s.bought + s.sold, lore: 30 - adults.reduce((a, p) => a + p.skills[S.LORE], 0) / Math.max(1, adults.length), plague: s.plague > 0, courts: ['jueces_elect', 'jueces_desig', 'jueces_sacer'].some((id) => has(sim.king(s.kingdom), id)) };
 }
 /** Cada concejal vota según su bando, lo que hace falta y su trato con quien propone. */
-function vote(sim: Sim, s: Settlement, k: Kingdom, by: Person, f: (p: Person) => number): [number, number] {
-  let yes = 0, no = 0; for (const id of s.city.council) { const p = sim.person(id); if (!p) continue; const v = f(p) + (p === by ? 40 : (p.rel.find((r) => r.id === by.id)?.v ?? 0) * 0.2) + sim.rng.bell() * 24 - 4; if (v > 0) yes++; else { no++; if (p !== by) relate(by, p.id, -1); } } return [yes, no];
+function vote(sim: Sim, _s: Settlement, _k: Kingdom, by: Person, f: (p: Person) => number, mine: Ballot | null = null): [number, number] {
+  const sway = swayOf(sim, mine); let yes = 0, no = 0; for (const id of _s.city.council) { const p = sim.person(id); if (!p) continue; if (mine && manual(sim, id)) { if (mine.vote === 1) yes++; else if (mine.vote) no++; continue; } const v = f(p) + sway + (p === by ? 40 : (p.rel.find((r) => r.id === by.id)?.v ?? 0) * 0.2) + sim.rng.bell() * 24 - 4; if (v > 0) yes++; else { no++; if (p !== by) relate(by, p.id, -1); } } return [yes, no];
 }
 function session(sim: Sim, s: Settlement, k: Kingdom, adults: Person[], comfort: number): void {
-  const c = s.city, inn = c.council.map((id) => sim.person(id)).filter((p): p is Person => !!p); if (inn.length < 2) return; const { rng } = sim, by = rng.pick(inn), n = needs(sim, s, adults, comfort), taste = (d: CityLaw, p: Person) => (d.like[factionOf(sim, k, p)] ?? 0) * 7;
+  const c = s.city, inn = c.council.map((id) => sim.person(id)).filter((p): p is Person => !!p); if (inn.length < 2) return; const { rng } = sim, by = rng.pick(sim.st.player ? inn.filter((p) => !manual(sim, p.id)) : inn), n = needs(sim, s, adults, comfort), taste = (d: CityLaw, p: Person) => (d.like[factionOf(sim, k, p)] ?? 0) * 7;
   let b: CityLaw | undefined, bs = 12, op: 'alta' | 'baja' | 'tasa' = 'alta', np = 0;
   for (const d of CITY_LAWS) {
     const o = c.ord.find((q) => q.id === d.id), v = d.need(n) + taste(d, by); if (o?.how === 'divina') continue;
@@ -189,9 +192,7 @@ function session(sim: Sim, s: Settlement, k: Kingdom, adults: Person[], comfort:
     else if (sim.tick - o.t > TPY) { if (-v - 6 > bs) { bs = -v - 6; b = d; op = 'baja'; } if (d.p && v > 14 && v > bs && o.p < d.p[3] * 0.6) { bs = v; b = d; op = 'tasa'; np = o.p + d.p[4]; } else if (d.p && c.support < 35 && o.p > d.p[2] && 22 > bs) { bs = 22; b = d; op = 'tasa'; np = o.p - d.p[4]; } }
   }
   if (b) {
-    const d = b, up = op === 'baja' || (op === 'tasa' && np < c.ord.find((q) => q.id === d.id)!.p) ? -1 : 1, [yes, no] = vote(sim, s, k, by, (p) => (d.need(n) + taste(d, p)) * up);
-    if (yes <= no) { note(sim, s, `El concejo rechaza ${op === 'baja' ? 'derogar' : op === 'tasa' ? 'cambiar' : 'aprobar'} «${d.name}», ${no} a ${yes}. Lo propuso ${fullName(by)}.`); return; }
-    if (op === 'baja') dropOrdinance(sim, s, d.id, 'El concejo deroga', yes, no); else setOrdinance(sim, s, d.id, { by: by.id, yes, no, p: op === 'tasa' ? np : undefined }); return;
+    debate(sim, s, k, adults, comfort, { set: s.id, by: by.id, id: b.id, op, np }); return;
   }
   // Con autonomía suficiente también se discute el derecho civil propio.
   if (c.auto < SELF_LAW || s.pop < 50 || !rng.chance(0.3)) return; const own = Object.values(c.fuero).filter((f) => f.on).length;
@@ -199,8 +200,22 @@ function session(sim: Sim, s: Settlement, k: Kingdom, adults: Person[], comfort:
     const q = rng.pick(FUEROS), d = LAW[q], now = hasIn(sim, s, q), like = (d.like[factionOf(sim, k, by)] ?? 0) * 17 - (d.slot === 'prop' ? 20 : 0); if (c.fuero[q] || q === 'prop_estatal' || (d.tech && !hasTech(k, d.tech))) continue;
     if (!now && own < 5 + lawSchool(sim, s) * 3 && cityFits(sim, s, q) && like > best) { best = like; id = q; on = true; } else if (now && !d.slot && -like > best) { best = -like; id = q; on = false; }
   }
-  if (!id) return; const [yes, no] = vote(sim, s, k, by, (p) => (LAW[id].like[factionOf(sim, k, p)] ?? 0) * 15 * (on ? 1 : -1) - 4);
+  if (id) debate(sim, s, k, adults, comfort, { set: s.id, by: by.id, id, op: on ? 'adoptar' : 'excluir', np: 0 });
+}
+/** Presenta una moción: si quien juega tiene banca, espera su voto; si no, se vota en el acto. */
+function debate(sim: Sim, s: Settlement, k: Kingdom, adults: Person[], comfort: number, m: Motion): void { if (!holdMotion(sim, s, m)) resolveMotion(sim, s, k, adults, comfort, m, null); }
+/** Vota el concejo y se cumple lo que decida. Devuelve los votos a favor y en contra. */
+export function resolveMotion(sim: Sim, s: Settlement, k: Kingdom, adults: Person[], comfort: number, m: Motion, mine: Ballot | null): [number, number] {
+  const c = s.city, by = sim.person(m.by) ?? sim.person(c.council[0]); if (!by) return [0, 0]; const { id, op, np } = m;
+  if (op === 'alta' || op === 'baja' || op === 'tasa') {
+    const d = CITY_LAW[id], n = needs(sim, s, adults, comfort), cur = c.ord.find((q) => q.id === id); if (op === 'alta' ? cur : !cur) return [0, 0];
+    const up = op === 'baja' || (op === 'tasa' && np < cur!.p) ? -1 : 1, [yes, no] = vote(sim, s, k, by, (p) => (d.need(n) + (d.like[factionOf(sim, k, p)] ?? 0) * 7) * up, mine);
+    if (yes <= no) { note(sim, s, `El concejo rechaza ${op === 'baja' ? 'derogar' : op === 'tasa' ? 'cambiar' : 'aprobar'} «${d.name}», ${no} a ${yes}. Lo propuso ${fullName(by)}.`); return [yes, no]; }
+    if (op === 'baja') dropOrdinance(sim, s, id, 'El concejo deroga', yes, no); else setOrdinance(sim, s, id, { by: by.id, yes, no, p: op === 'tasa' ? np : undefined }); return [yes, no];
+  }
+  const on = op === 'adoptar', [yes, no] = vote(sim, s, k, by, (p) => (LAW[id].like[factionOf(sim, k, p)] ?? 0) * 15 * (on ? 1 : -1) - 4, mine);
   if (yes > no) { setFuero(sim, s, id, on, 'concejo', yes, no); if (s.pop > 80) sim.log('ley', `${s.name} se aparta de la ley del reino y ${on ? 'adopta' : 'excluye'} «${LAW[id].name}».`, 1, { set: s.id, k: [k.id] }); }
+  return [yes, no];
 }
 
 /** Vida municipal de un mes: cargos, cuentas, ordenanzas y humor de los vecinos. */
@@ -220,7 +235,7 @@ export function cityMonth(sim: Sim, s: Settlement, adults: Person[], comfort: nu
     if (!s.mayor) chooseMayor(sim, s, k, adults); const rest = adults.filter((p) => mayServe(sim, s, p) && p.id !== s.mayor && !p.office);
     if (!c.clerk) { const p = top(rest, clerkFit, 1)[0]; if (p) { c.clerk = p.id; if (p.bio.length < 45) sim.bio(p, `El concejo de ${s.name} le confió las arcas de la ciudad.`); } } if (!c.chief) { const p = top(rest.filter((q) => q.id !== c.clerk), chiefFit, 1)[0]; if (p) { c.chief = p.id; if (p.bio.length < 45) sim.bio(p, `Quedó al mando de la ronda de ${s.name} como alguacil.`); } }
   }
-  treasury(sim, s, k, adults); if (month % 3 === s.id % 3) session(sim, s, k, adults, comfort);
+  treasury(sim, s, k, adults); councilVotes(sim, s, k, adults, comfort); if (month % 3 === s.id % 3) session(sim, s, k, adults, comfort);
   const m = sim.person(s.mayor), fee = c.ord.find((o) => o.id === 'tasa_vecinal')?.p ?? 0, happy = adults.reduce((a, p) => a + p.happy, 0) / Math.max(1, adults.length), run2 = c.ord.filter((o) => CITY_LAW[o.id].cost).reduce((a, o) => a + (o.ok ? 2 : -3), 0);
   c.support = clamp(c.support + (52 + (hasBuilding(sim, s, 'concejo') ? 8 : 0) + (happy - 50) * 0.5 - s.hungry * 0.6 - fee * 16 + (m ? (m.skills[S.LEAD] - 25) / 5 - Math.min(12, m.loot) : -6) + run2 - c.support) * 0.12);
   if (c.support < 18 && sim.tick - c.voted > TPY && c.term - sim.tick > TPY / 4) { c.term = sim.tick + 10; note(sim, s, 'Los vecinos se juntan en la plaza y exigen elecciones.'); sim.log('ley', `Los vecinos de ${s.name} echan a su concejo y llaman a elecciones.`, 2, { set: s.id, k: [k.id] }); }

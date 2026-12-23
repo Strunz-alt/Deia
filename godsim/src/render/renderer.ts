@@ -51,6 +51,7 @@ const spring = (t: number) => 1 - Math.exp(-t * 9) * Math.cos(t * 17);
 export class Renderer {
   cam: Camera; terrain: Terrain; overlay: Overlay; layer: Layer = 'ninguna'; night = true; labels = true; weather = true; /** Muestra los vínculos entre capitales. */ bonds = false;
   /** Primer elegido de una herramienta de dos pasos. */ from: { x: number; y: number } | null = null;
+  /** Persona con la que se juega, con lo que está señalando. */ mark: { id: number; auto: boolean; range: { r: number; color: string } | null; goal: { x: number; y: number } | null; foe: { on: string; id: number } | null; crowd: number } | null = null;
   selected: Pick | null = null; brush: Brush | null = null; clock = 20;
   private cx: CanvasRenderingContext2D; private pos = new Map<number, Pos>(); private apos = new Map<number, Pos>(); private mpos = new Map<number, Pos>(); private live: Live[] = []; private frame = 0; private dpr = 1; private run = true;
   private vis: Seen[] = []; private avis: { a: Animal; q: Pos; x: number; y: number; s: HTMLCanvasElement; sc: number }[] = []; private bodies: Body[] = []; private falls: Fall[] = []; private sprout = new Map<number, number>(); private built = new Map<number, Built>(); private chopped = new Set<number>();
@@ -140,7 +141,7 @@ export class Renderer {
     if (this.frame % 240 === 0) { for (const [id, b] of this.built) if (this.frame - b.seen > 600) this.built.delete(id); for (const m of [this.pos, this.apos, this.mpos]) for (const [id, q] of m) if (this.frame - q.seen > 120) m.delete(id); }
 
     this.fires(inV, now); this.effects(dt); if (this.weather) { this.storms(now, dt); for (const f of this.sky) f(); this.sky.length = 0; }
-    this.selection(now); if (this.bonds) this.drawBonds(now); if (this.brush) this.drawBrush(); if (this.from) this.drawFrom(now);
+    this.selection(now); if (this.mark) this.drawMark(now); if (this.bonds) this.drawBonds(now); if (this.brush) this.drawBrush(); if (this.from) this.drawFrom(now);
     cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (this.night) this.darkness(X, Y); if (this.labels) this.names();
   }
@@ -303,6 +304,15 @@ export class Renderer {
       const s = sim.sett(b.overlord === a.id ? a.capital : b.capital), t = sim.sett(b.overlord === a.id ? b.capital : a.capital); if (!s || !t) continue; const x0 = s.x * TS + 4, y0 = s.y * TS + 4, x1 = t.x * TS + 4, y1 = t.y * TS + 4, mx = (x0 + x1) / 2 - (y1 - y0) * 0.12, my = (y0 + y1) / 2 + (x1 - x0) * 0.12;
       for (const [c, w] of [['#1c1030', 4.5], [war ? '#ff5a48' : lord ? '#ffd24a' : '#7be06a', 2.6]] as [string, number][]) { cx.strokeStyle = c; cx.lineWidth = w * z; cx.setLineDash(war ? [6 * z, 4 * z] : []); cx.lineDashOffset = -run; cx.beginPath(); cx.moveTo(x0, y0); cx.quadraticCurveTo(mx, my, x1, y1); cx.stroke(); } cx.setLineDash([]);
     }
+  }
+  /** El personaje en juego: aro, flecha, alcance del conjuro, destino y presa. */
+  private drawMark(now: number): void {
+    const { cx, sim, mark: m } = this; if (!m) return; const p = sim.person(m.id), q = this.pos.get(m.id); if (!p) return; const x = (q?.x ?? p.x) * TS + 4 + (hash2(p.id, 5) - 0.5) * 6, y = (q?.y ?? p.y) * TS + 7 + (hash2(p.id, 6) - 0.5) * 5, z = Math.max(1, 1.6 / this.cam.z), bob = this.calm ? 0 : Math.sin(now / 220) * 1.2;
+    cx.lineWidth = 1.4 * z; cx.strokeStyle = m.auto ? '#c9ced8' : '#ffd24a'; cx.beginPath(); cx.ellipse(x, y, 5.5, 3, 0, 0, 7); cx.stroke(); const top = y - 17 - bob; cx.fillStyle = '#1c1030'; cx.beginPath(); cx.moveTo(x - 4 * z, top - 5 * z); cx.lineTo(x + 4 * z, top - 5 * z); cx.lineTo(x, top + z); cx.fill(); cx.fillStyle = cx.strokeStyle; cx.beginPath(); cx.moveTo(x - 2.6 * z, top - 4.1 * z); cx.lineTo(x + 2.6 * z, top - 4.1 * z); cx.lineTo(x, top - 0.4 * z); cx.fill();
+    const R = (r: number, c: string) => { cx.strokeStyle = c; cx.lineWidth = 1.2 * z; cx.setLineDash([5 * z, 4 * z]); cx.strokeRect((p.x - r) * TS, (p.y - r) * TS, (2 * r + 1) * TS, (2 * r + 1) * TS); cx.setLineDash([]); }; if (m.range) R(m.range.r, m.range.color);
+    if (m.crowd) { cx.strokeStyle = 'rgba(255,226,107,.55)'; cx.lineWidth = z; cx.beginPath(); cx.arc(x, y, m.crowd * TS * (this.calm ? 1 : ((now / 1800) % 1)), 0, 7); cx.stroke(); }
+    if (m.goal) { const gx = m.goal.x * TS + 4, gy = m.goal.y * TS + 4; cx.fillStyle = '#1c1030'; cx.fillRect(gx - 0.9, gy - 9, 1.8, 10); cx.fillStyle = '#ffd24a'; cx.beginPath(); cx.moveTo(gx + 0.9, gy - 9); cx.lineTo(gx + 7, gy - 6.8); cx.lineTo(gx + 0.9, gy - 4.6); cx.fill(); }
+    if (m.foe) { const c = m.foe.on === 'criatura' ? sim.st.creatures.find((o) => o.id === m.foe!.id) : sim.person(m.foe.id), o = m.foe.on === 'criatura' ? this.mpos.get(m.foe.id) : this.pos.get(m.foe.id); if (c) { cx.strokeStyle = '#ff5a48'; cx.lineWidth = 1.4 * z; cx.beginPath(); cx.arc((o?.x ?? c.x) * TS + 4, (o?.y ?? c.y) * TS + 4, 8 - bob * 0.5, 0, 7); cx.stroke(); } }
   }
   private drawFrom(now: number): void {
     const { cx, from: f, brush: b } = this; if (!f) return; const z = Math.max(1, 1.8 / this.cam.z), x = f.x * TS + 4, y = f.y * TS + 4; cx.strokeStyle = '#fff7da'; cx.lineWidth = 2 * z; cx.beginPath(); cx.arc(x, y, (10 + (this.calm ? 0 : Math.sin(now / 200))) * z, 0, 7); cx.stroke();
