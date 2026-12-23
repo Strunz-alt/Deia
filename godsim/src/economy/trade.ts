@@ -1,3 +1,4 @@
+import { ruled } from '../law/types';
 import { goTo, walk } from '../ai/move';
 import { mkTask, refresh } from '../ai/people';
 import { infect } from '../entities/life';
@@ -22,7 +23,7 @@ export const TR = { GO: 0, DEAL: 1, BACK: 2, LOAD: 5, SUPPLY: 6, TAX: 7 } as con
  */
 export function startTrade(sim: Sim, p: Person, s: Settlement): boolean {
   const k = sim.king(s.kingdom); if (!k) return false;
-  const fair = has(k, 'ferias') && (monthOf(sim.tick) === 4 || monthOf(sim.tick) === 9), safe = has(k, 'prot_mercad'), out = rate(k, 't_export'), cap = (hasTech(k, 'moneda') ? 20 : 12) * (1 + p.skills[S.TRADE] / 150) * (has(k, 'moneda_oficial') ? 1.2 : 1) * (fair ? 1.35 : 1);
+  const fair = has(k, 'ferias') && (monthOf(sim.tick) === 4 || monthOf(sim.tick) === 9), safe = has(k, 'prot_mercad'), out = rate(k, 't_export'), cap = (hasTech(k, 'moneda') ? 20 : 12) * (1 + p.skills[S.TRADE] / 150) * (has(k, 'moneda_oficial') ? 1.2 : 1) * (fair ? 1.35 : 1) * (ruled(s, 'arbitraje') ? 1.2 : 1);
   let best: Settlement | null = null, br = -1, bs = 2.5;
   for (const t of sim.st.settlements) {
     if (t === s || t.dead) continue;

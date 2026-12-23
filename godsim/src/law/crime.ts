@@ -60,7 +60,7 @@ const DEEDS: Record<string, (sim: Sim, p: Person, s: Settlement, k: Kingdom, q: 
 };
 
 /** Guardias por cada cien adultos, 0-1: cuatro bastan para disuadir. Suman el alguacil y la ronda de vecinos. */
-export const watch = (sim: Sim, s: Settlement): number => { let g = 0; for (const p of sim.mem(s.id)) if (p.job === 'guardia' && !p.dead && !p.army) g++; const c = s.city.chief ? sim.person(s.city.chief) : undefined; return Math.min(1, (g / Math.max(1, s.adults)) * 25 + (c ? c.skills[S.COMBAT] / 1200 : 0) + (ruled(s, 'ronda') ? 0.22 : 0)); };
+export const watch = (sim: Sim, s: Settlement): number => { let g = 0; for (const p of sim.mem(s.id)) if (p.job === 'guardia' && !p.dead && !p.army) g++; const c = s.city.chief ? sim.person(s.city.chief) : undefined; return Math.min(1, (g / Math.max(1, s.adults)) * 25 + (c ? c.skills[S.COMBAT] / 1200 : 0) + (ruled(s, 'ronda') ? 0.22 : 0) + (has(sim.king(s.kingdom), 'toque_queda') ? 0.12 : 0) + (s.thought === 'legista' ? 0.08 : 0)); };
 export const deterrence = (sim: Sim, s: Settlement, k: Kingdom): number => { const v = sim.watched.get(s.id) ?? watch(sim, s); sim.watched.set(s.id, v); return Math.min(0.88, v * 0.45 + (1 - k.legal.impunity) * 0.3 + (has(k, 'publicidad') ? 0.1 : 0)); };
 
 /** Revisión mensual de cada adulto: la necesidad, la ambición y la ira empujan; la vigilancia y el castigo frenan. */

@@ -1,3 +1,7 @@
+import { partyMonth } from '../myth/parties';
+import { magicMonth } from '../magic/spells';
+import { has } from '../law/legal';
+import { customs, schoolMonth } from '../law/schools';
 import { plague } from '../history/prose';
 import { MONTH_TEMP, TPY, monthOf } from '../core/calendar';
 import { cityComfort, startEpidemic } from '../entities/life';
@@ -38,6 +42,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
   if (month % 2 === 0 || !s.near.trees.length) survey(sim, s);
   fieldsMonth(sim, s); homes(sim, s, m); cityMonth(sim, s, adults, cityComfort(sim, s));
   setGoals(sim, s); updatePrices(sim, s); planWorks(sim, s); setGoals(sim, s); assess(sim, s);
+  const own = sim.king(s.kingdom); if (own) { schoolMonth(sim, s, own, adults); customs(sim, s, own, adults); magicMonth(sim, s, own, adults); partyMonth(sim, s, own); }
   assignJobs(sim, s, adults); civicMonth(sim, s, adults); if (month % 3 === 1) payWages(sim, s, adults);
   epidemics(sim, s, m); updateCrises(sim, s, thirsty); updateStage(sim, s);
   if (month === 0) { if (s.left >= 10) sim.log('migracion', `${s.left} habitantes abandonan ${s.name}${s.hungry > 25 ? ' empujados por el hambre' : ''}.`, 2, { set: s.id }); s.left = 0; }
@@ -47,7 +52,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
 
 function epidemics(sim: Sim, s: Settlement, m: Person[]): void {
   // El hacinamiento y la falta de agua limpia multiplican el riesgo.
-  const filth = (s.pop > s.housing * 1.2 ? 2 : 1) * (s.stock[R.WATER] < s.pop * 0.05 ? 1.6 : 1) * (ruled(s, 'limpieza') ? 0.5 : 1);
+  const filth = (s.pop > s.housing * 1.2 ? 2 : 1) * (s.stock[R.WATER] < s.pop * 0.05 ? 1.6 : 1) * (ruled(s, 'limpieza') ? 0.5 : 1) * (has(sim.king(s.kingdom), 'sanidad') ? 0.67 : 1);
   if (s.pop > 45 && !sim.st.off.includes('pestes') && !sim.st.diseases.some((d) => d.id === s.plague && !d.end) && sim.rng.chance(Math.min(0.004, 0.00022 * (s.pop / 60) * filth))) startEpidemic(sim, s);
   if (s.plague) {
     const d = sim.st.diseases.find((q) => q.id === s.plague);

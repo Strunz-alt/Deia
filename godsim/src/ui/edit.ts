@@ -1,3 +1,5 @@
+import { MAGIC, SCHOOL } from '../magic/spells';
+import { THOUGHTS } from '../law/schools';
 import { ARMS } from '../entities/gear';
 import { SPECIES } from '../entities/species';
 import { fullName } from '../entities/life';
@@ -49,6 +51,7 @@ function person(sim: Sim, p: Person): string {
   ${sec('Rasgos', `<div class="acts">${Object.entries(TRAITS).map(([t, d]) => `<button data-act="ed" data-id="trait" data-i="${t}" data-n="${p.traits.includes(t) ? 0 : 1}" aria-pressed="${p.traits.includes(t)}" title="${esc(cap(d.d))}">${cap(t)}</button>`).join('')}</div>` + mute(Object.entries(TRAITS).filter(([t]) => p.traits.includes(t)).map(([t, d]) => `${cap(t)}: ${d.d}.`).join(' ') || 'Tocá uno para dárselo.'))}
   ${sec('Cargos', `<div class="acts">${open.map((o) => `<button data-act="${o.on ? 'unpost' : 'post'}" data-id="${o.q}" data-at="${o.at}" data-n="${p.id}" aria-pressed="${o.on}">${POST_NAMES[o.q]}</button>`).join('')}</div>` + (shut.length ? `<details class="fold" data-key="noposts"><summary>No puede ocupar<span>${shut.length}</span></summary>${shut.map((o) => `<div class="kv"><dt>${POST_NAMES[o.q]}</dt><dd>${cap(o.no)}.</dd></div>`).join('')}</details>` : ''))}
   ${sec('Estado', bars(sim, p, PERSON_BARS))}
+  ${sim.adult(p) ? sec('Magia', choice('magic', 'Escuela', p.magic, [['', 'Ninguna'], ...MAGIC.map((m) => [m.id, m.name] as [string, string])]) + mute(p.magic ? `En la guerra: ${SCHOOL[p.magic].war} En la ciudad: ${SCHOOL[p.magic].peace}` : 'Elegí una escuela y despierta su don.')) : ''}
   ${sec('Bienes', choice('arm', 'Tipo de arma', p.arm, ARMS.map((a, i) => [i, a.name] as [number, string])) + nums(sim, p, PERSON_GOODS) + mute(ARMS[p.arm].desc))}`;
 }
 
@@ -56,7 +59,7 @@ function person(sim: Sim, p: Person): string {
 function town(sim: Sim, s: Settlement): string {
   const pool = sim.mem(s.id).filter((p) => !p.dead), c = s.city;
   return `<header><small>Modo edición · ciudad</small><h2>${esc(s.name)}</h2><p>Los nombramientos valen en el acto. Los vecinos pueden cambiarlos en la próxima elección.</p></header>
-  ${sec('Ciudad', text('name', 'Nombre', s.name) + bars(sim, s, TOWN_FIELDS) + mute(`Autonomía ${gradeOf(c.auto)}. ${c.charter >= 0 ? 'La fijaste vos: el reino no la mueve.' : 'Hoy sale del régimen y las leyes del reino.'}`) + (c.charter >= 0 ? '<div class="acts"><button data-act="ed" data-id="auto" data-n="-1">Que la decida el reino</button></div>' : ''))}
+  ${sec('Ciudad', text('name', 'Nombre', s.name) + bars(sim, s, TOWN_FIELDS) + choice('thought', 'Escuela filosófica', s.thought, [['', 'Ninguna'], ...THOUGHTS.map((t) => [t.id, t.name] as [string, string])]) + mute(`Autonomía ${gradeOf(c.auto)}. ${c.charter >= 0 ? 'La fijaste vos: el reino no la mueve.' : 'Hoy sale del régimen y las leyes del reino.'}`) + (c.charter >= 0 ? '<div class="acts"><button data-act="ed" data-id="auto" data-n="-1">Que la decida el reino</button></div>' : ''))}
   ${sec('Autoridades', CITY_POSTS.map((q) => post(sim, q, s.id, pool)).join(''))}
   ${sec('Leyes propias', '<div class="acts"><button data-act="tab" data-id="gobierno">Ordenanzas y fuero de la ciudad</button></div>')}
   ${sec('Arcas y templo', nums(sim, s, TOWN_FUNDS))}

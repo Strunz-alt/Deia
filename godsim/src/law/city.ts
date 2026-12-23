@@ -1,3 +1,4 @@
+import { cityFits, lawSchool } from './tiers';
 import { TPY, monthOf } from '../core/calendar';
 import { buildingsOf, maxHp } from '../economy/buildings';
 import { foodYears } from '../economy/labor';
@@ -52,6 +53,14 @@ export const CITY_LAWS: CityLaw[] = [
   { id: 'limpieza', name: 'Limpieza y desagües', desc: 'Calles y pozos limpios: baja el riesgo de epidemia y la ciudad aloja un 15 % más de gente sin hacinarse.', cost: 0.004, like: { comunes: 1, artesanos: 1 }, need: (n) => (n.crowd - 0.9) * 26 + (n.plague ? 26 : 0) - 3 },
   { id: 'escuela', name: 'Escuela municipal', desc: 'Cada mes un grupo de jóvenes gana Erudición y la ciudad aporta conocimiento al reino.', cost: 0.005, like: { sacerdotes: 1, comerciantes: 1, aristocratas: 1 }, need: (n) => (n.lore - 12) * 0.8 + (n.funds > 5 ? 9 : -8) + (n.pop > 100 ? 3 : -10) },
   { id: 'fiesta', name: 'Fiesta patronal', desc: 'Una vez al año la ciudad paga comida y música: sube el ánimo y la lealtad de todos.', cost: 0.003, like: { comunes: 1, sacerdotes: 1, campesinos: 1 }, need: (n) => (50 - n.happy) * 0.5 + (n.funds > 3 ? 8 : -10) },
+  { id: 'pregonero', name: 'Pregonero', desc: 'Una voz en la plaza cuenta lo que decide el concejo: suben el apoyo y la lealtad.', cost: 0.001, like: { comunes: 1, campesinos: 1 }, need: (n) => (n.funds > 1 ? 7 : -8) },
+  { id: 'huertos', name: 'Huertos comunales', desc: 'La ciudad cultiva sus baldíos: entra algo de alimento a la despensa todos los meses, salvo en invierno.', cost: 0.002, like: { campesinos: 2, comunes: 1 }, need: (n) => (0.6 - n.food) * 30 },
+  { id: 'bomberos', name: 'Cuadrilla contra el fuego', desc: 'Baldes y guardias nocturnas: el fuego daña la mitad los edificios.', cost: 0.002, like: { artesanos: 2, aristocratas: 1 }, need: (n) => (n.pop > 90 ? 8 : -6) + (n.crowd - 0.9) * 10 },
+  { id: 'hospicio', name: 'Hospicio', desc: 'Enfermos y heridos reciben cuidado todos los meses y se curan antes.', cost: 0.005, like: { sacerdotes: 2, comunes: 1 }, need: (n) => (n.plague ? 34 : 0) + (n.funds > 4 ? 7 : -6) },
+  { id: 'milicia', name: 'Milicia vecinal', desc: 'Los vecinos practican con armas: cualquiera llega a defender la ciudad con algo de oficio.', cost: 0.003, like: { militares: 1, comunes: 1, aristocratas: -1 }, need: (n) => n.crime * 2 + (n.funds > 3 ? 7 : -5) },
+  { id: 'carta', name: 'Carta de derechos', desc: 'La ciudad fija por escrito qué no puede hacerle el reino: su autonomía y el apoyo al concejo crecen mes a mes.', cost: 0, like: { comunes: 2, comerciantes: 2, gobernantes: -2 }, need: (n) => (n.pop > 80 ? 12 : -4) },
+  { id: 'arbitraje', name: 'Arbitraje mercantil', desc: 'Juristas resuelven en el día las disputas entre mercaderes: las caravanas que salen cargan un 20 % más.', cost: 0.002, like: { comerciantes: 3, artesanos: 1 }, need: (n) => (n.trade > 3 ? 15 : 0) },
+  { id: 'edificacion', name: 'Código de edificación', desc: 'Las obras siguen reglas: el fuego y los golpes dañan un 25 % menos y entra un 10 % más de gente sin hacinarse.', cost: 0.002, like: { artesanos: 2, aristocratas: 1 }, need: (n) => (n.crowd - 0.8) * 24 + (0.8 - n.wear) * 30 },
   { id: 'puertas_ab', name: 'Puertas abiertas', desc: 'La ciudad recibe bien a quien llega: atrae más familias de otros pueblos.', slot: 'puertas', cost: 0.001, like: { comerciantes: 2, artesanos: 1, campesinos: -1 }, need: (n) => (n.food > 0.8 && n.crowd < 0.9 ? 12 : -16) },
   { id: 'puertas_cer', name: 'Puertas cerradas', desc: 'La ciudad rechaza a casi todos los recién llegados de otros pueblos.', slot: 'puertas', cost: 0.001, like: { campesinos: 1, comunes: 1, comerciantes: -2 }, need: (n) => (n.crowd - 1.25) * 26 + (n.food < 0.2 ? 14 : 0) - 8 },
 ];
@@ -139,6 +148,7 @@ function treasury(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void {
   const over = c.chest - s.pop * 0.8; if (over > 0) { const n = over * 0.2; c.chest -= n; s.stock[R.FOOD] += n; s.prod[R.FOOD] += n; add(c.out, 'despensa', n); }
 }
 /** Cumple una ordenanza este mes. Devuelve si hubo con qué. */
+const l0 = (l: Person[]) => { const j = l.filter((p) => p.job === 'jurista'); return j.length ? j : l; };
 function run(sim: Sim, s: Settlement, k: Kingdom, o: Ordinance, adults: Person[]): boolean {
   const c = s.city, d = CITY_LAW[o.id], bill = d.cost * s.pop; if (cityFunds(c) < bill) return d.cost === 0; const { rng } = sim, some = (n: number, l: Person[]) => (l.length ? Array.from({ length: Math.min(n, l.length) }, () => rng.pick(l)) : []);
   /** Reparte el costo como jornal entre quienes hacen la tarea. */
@@ -152,6 +162,12 @@ function run(sim: Sim, s: Settlement, k: Kingdom, o: Ordinance, adults: Person[]
     case 'escuela': { const kids = sim.mem(s.id).filter((p) => !p.dead && sim.age(p) > 6 && sim.age(p) < 24), t = top(adults.filter((p) => !p.army), (p) => p.skills[S.LORE], 1); if (!kids.length || !t.length) return true; wages(t); const n = 2 + Math.floor(s.pop / 40); for (const p of some(n, kids)) p.skills[S.LORE] = Math.min(100, p.skills[S.LORE] + 0.8 + t[0].skills[S.LORE] / 100); k.know += n * 0.08; k.knowTotal += n * 0.08; return true; }
     case 'fiesta': { if (monthOf(sim.tick) !== s.id % 12) return true; const cost = s.pop * 0.03; if (cityFunds(c) < cost) return false; const q = pay(c, cost, o.id); s.stock[R.FOOD] += q.grain; s.stock[R.GOLD] += q.gold; for (const p of sim.mem(s.id)) if (!p.dead) { p.happy = Math.min(100, p.happy + 7); p.loyal = Math.min(100, p.loyal + 1.5); } c.support = clamp(c.support + 4); return true; }
     case 'puertas_ab': case 'puertas_cer': return wages(some(1, adults));
+    case 'pregonero': for (const p of adults) p.loyal = Math.min(100, p.loyal + 0.25); c.support = clamp(c.support + 0.5); return wages(some(1, adults));
+    case 'huertos': if (monthOf(sim.tick) < 9) s.stock[R.FOOD] += s.pop * 0.03; return wages(some(1 + Math.floor(s.pop / 120), adults.filter((p) => !p.army)));
+    case 'hospicio': { for (const p of sim.mem(s.id)) if (!p.dead && (p.sick || p.hp < 60)) { p.hp = Math.min(100, p.hp + 7); if (p.sick && rng.chance(0.18)) { p.immune.push(p.sick); p.sick = 0; p.sickT = 0; } } const l = adults.filter((p) => p.job === 'médico' || p.job === 'sacerdote'); return wages(some(1 + Math.floor(s.pop / 150), l.length ? l : adults)); }
+    case 'milicia': for (const p of some(3 + Math.floor(s.pop / 25), adults.filter((q) => !q.master && !q.army))) if (p.skills[S.COMBAT] < 38) p.skills[S.COMBAT]++; return wages(some(1, adults.filter((p) => p.job === 'soldado' || p.job === 'guardia')));
+    case 'carta': c.auto = clamp(c.auto + 0.25); c.support = clamp(c.support + 0.6); return true;
+    case 'arbitraje': case 'edificacion': return wages(some(1 + Math.floor(s.pop / 200), l0(adults)));
     default: return true;
   }
 }
@@ -169,7 +185,7 @@ function session(sim: Sim, s: Settlement, k: Kingdom, adults: Person[], comfort:
   let b: CityLaw | undefined, bs = 12, op: 'alta' | 'baja' | 'tasa' = 'alta', np = 0;
   for (const d of CITY_LAWS) {
     const o = c.ord.find((q) => q.id === d.id), v = d.need(n) + taste(d, by); if (o?.how === 'divina') continue;
-    if (!o) { if (v > bs && (!d.cost || cityFunds(c) > d.cost * s.pop * 4) && !(d.slot && c.ord.some((q) => CITY_LAW[q.id].slot === d.slot))) { bs = v; b = d; op = 'alta'; } }
+    if (!o) { if (v > bs && cityFits(sim, s, d.id) && (!d.cost || cityFunds(c) > d.cost * s.pop * 4) && !(d.slot && c.ord.some((q) => CITY_LAW[q.id].slot === d.slot))) { bs = v; b = d; op = 'alta'; } }
     else if (sim.tick - o.t > TPY) { if (-v - 6 > bs) { bs = -v - 6; b = d; op = 'baja'; } if (d.p && v > 14 && v > bs && o.p < d.p[3] * 0.6) { bs = v; b = d; op = 'tasa'; np = o.p + d.p[4]; } else if (d.p && c.support < 35 && o.p > d.p[2] && 22 > bs) { bs = 22; b = d; op = 'tasa'; np = o.p - d.p[4]; } }
   }
   if (b) {
@@ -181,7 +197,7 @@ function session(sim: Sim, s: Settlement, k: Kingdom, adults: Person[], comfort:
   if (c.auto < SELF_LAW || s.pop < 50 || !rng.chance(0.3)) return; const own = Object.values(c.fuero).filter((f) => f.on).length;
   let id = '', on = true, best = 26; for (let t = 0; t < 6; t++) {
     const q = rng.pick(FUEROS), d = LAW[q], now = hasIn(sim, s, q), like = (d.like[factionOf(sim, k, by)] ?? 0) * 17 - (d.slot === 'prop' ? 20 : 0); if (c.fuero[q] || q === 'prop_estatal' || (d.tech && !hasTech(k, d.tech))) continue;
-    if (!now && own < 5 && like > best) { best = like; id = q; on = true; } else if (now && !d.slot && -like > best) { best = -like; id = q; on = false; }
+    if (!now && own < 5 + lawSchool(sim, s) * 3 && cityFits(sim, s, q) && like > best) { best = like; id = q; on = true; } else if (now && !d.slot && -like > best) { best = -like; id = q; on = false; }
   }
   if (!id) return; const [yes, no] = vote(sim, s, k, by, (p) => (LAW[id].like[factionOf(sim, k, p)] ?? 0) * 15 * (on ? 1 : -1) - 4);
   if (yes > no) { setFuero(sim, s, id, on, 'concejo', yes, no); if (s.pop > 80) sim.log('ley', `${s.name} se aparta de la ley del reino y ${on ? 'adopta' : 'excluye'} «${LAW[id].name}».`, 1, { set: s.id, k: [k.id] }); }

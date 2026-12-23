@@ -1,3 +1,4 @@
+import { realmRoom } from './tiers';
 import { TPY, monthOf } from '../core/calendar';
 import type { Sim } from '../sim/sim';
 import { S, type Kingdom, type Person, type Settlement } from '../sim/state';
@@ -33,7 +34,7 @@ function grant(sim: Sim, p: Person, k: Kingdom, why: string): void { p.civ = 1; 
 export function legalMonth(sim: Sim, k: Kingdom): Ctx {
   const lg = k.legal, setts = sim.livingSetts(k.id), r = sim.person(k.ruler); refreshInstitutions(sim, k);
   let off = 0, seats = 0; for (const s of setts) { seats += s.judges.length * 0.8 + (s.mayor ? 1.5 : 0) + (hasBuilding(sim, s, 'ayuntamiento') ? 3 : 0) + (hasBuilding(sim, s, 'tesoreria') ? 2.5 : 0); for (const p of sim.mem(s.id)) if (p.job === 'funcionario' && !p.dead) off += 0.7 + p.skills[S.LORE] / 80; }
-  lg.cap = 6 + (r ? r.skills[S.LEAD] / 9 : 0) + off + seats + (k.techs.escritura !== undefined ? 4 : 0) + (k.techs.matematicas !== undefined ? 3 : 0) + (k.techs.imprenta !== undefined ? 6 : 0); lg.load = load(sim, k);
+  lg.cap = 6 + Math.min(12, realmRoom(sim, k)[3] * 0.6) + (r ? r.skills[S.LEAD] / 9 : 0) + off + seats + (k.techs.escritura !== undefined ? 4 : 0) + (k.techs.matematicas !== undefined ? 3 : 0) + (k.techs.imprenta !== undefined ? 6 : 0); lg.load = load(sim, k);
   if (monthOf(sim.tick) % 3 === k.id % 3) { const j = courtStats(sim, k); lg.crime = (j.crimes / Math.max(20, k.pop)) * 50; lg.impunity += ((j.solved + j.free ? j.free / (j.solved + j.free) : 0.3) - lg.impunity) * 0.3; }
   lg.trust = clamp(lg.trust + (52 + (has(k, 'publicidad') ? 7 : 0) + (has(k, 'juicio_publico') ? 5 : has(k, 'juicio_privado') ? -5 : 0) + (has(k, 'resp_judicial') ? 4 : 0) + (has(k, 'igualdad') ? 5 : has(k, 'privilegios') ? -6 : 0) + (has(k, 'presuncion') ? 3 : 0) - lg.impunity * 24 - lg.corr * 0.3 - lg.crime * 0.4 - lg.trust) * 0.04);
   fiscalMonth(sim, k); const c = census(sim, k); demands(sim, k);

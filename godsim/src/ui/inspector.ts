@@ -1,3 +1,4 @@
+import { SCHOOL, mageName } from '../magic/spells';
 import { gearList } from '../entities/gear';
 import { TPY, dateText, yearOf } from '../core/calendar';
 import { BUILDINGS, HOUSE_CAP, buildingName, maxHp, supplied, working } from '../economy/buildings';
@@ -53,6 +54,7 @@ function person(sim: Sim, p: Person): string {
   ${legalStatus(sim, p)}
   ${sec('Familia', `<dl>${row('Madre', who(sim, p.mother, 'desconocida'))}${row('Padre', who(sim, p.father, 'desconocido'))}${row('Pareja', who(sim, p.spouse, 'ninguna'))}${row(`Hijos (${p.children.length})`, p.children.map((c) => who(sim, c)).join(', ') || 'ninguno')}${row(`Hermanos (${kin.size})`, [...kin].map((c) => who(sim, c)).join(', ') || 'ninguno')}</dl>`)}
   ${sec('Personalidad', (p.traits.length ? `<p class="tags">${p.traits.map((t) => `<b>${esc(t)}</b>`).join('')}</p>` : '') + PERS.map((n, i) => bar(n, p.pers[i])).join(''))}
+  ${p.magic ? sec('Magia', `<p>${mageName(p)}, escuela de ${SCHOOL[p.magic].name.toLowerCase()}.</p>` + bar('Don', p.gift) + bar('Maná', p.mana, Math.max(1, p.gift)) + `<p class="mute">${SCHOOL[p.magic].war} ${SCHOOL[p.magic].peace}</p>`) : p.gift ? `<p class="mute">Nació con un don arcano que todavía duerme.</p>` : ''}
   ${sec('Habilidades', SKILLS.map((n, i) => bar(n, p.skills[i])).join(''))}
   ${sec('Vínculos', rel.map((r) => `<div class="kv"><dt>${relLabel(r.v)}</dt><dd>${who(sim, r.id)} <span class="mute">${r.v > 0 ? '+' : ''}${r.v}</span></dd></div>`).join(''))}
   ${sec('Biografía', `<ol class="bio">${p.bio.map((b) => `<li><time title="${dateText(b.t)}">${yearOf(b.t)}</time>${esc(b.s)}</li>`).join('')}</ol>`)}`;

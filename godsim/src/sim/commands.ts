@@ -8,7 +8,7 @@ import { destroyBuilding } from '../economy/buildings';
 import { ASSIGNABLE, assignJobs } from '../economy/labor';
 import { LAW } from '../law/catalog';
 import { refreshInstitutions } from '../law/institutions';
-import { allowed, amend, enact, repeal, suspend } from '../law/legal';
+import { possible, amend, enact, repeal, suspend } from '../law/legal';
 import { propose } from '../law/reform';
 import type { BillOp, FactionKind } from '../law/types';
 import { setGov } from '../politics/kingdom';
@@ -95,7 +95,7 @@ export function runCommand(sim: Sim, c: Command): void {
     case 'ley': {
       const k = sim.king(c.r), d = LAW[c.law]; if (!k || k.dead || !d) break; const o = { p: c.p, ex: c.ex, by: k.ruler, auth: 'voluntad divina', why: 'una voluntad que nadie discute' };
       if (!c.now) { propose(sim, k, { law: c.law, op: c.op, p: c.p, ex: c.ex, by: k.ruler, fac: 'gobernantes', why: 'una inspiración que nadie sabe explicar' }); break; }
-      if (c.op === 'sancion') { if (allowed(sim, k, d)) enact(sim, k, c.law, o); } else if (c.op === 'derogacion') repeal(sim, k, c.law, 'por voluntad divina'); else if (c.op === 'reforma') amend(sim, k, c.law, o); else suspend(sim, k, c.law, c.op === 'suspension', o);
+      if (c.op === 'sancion') { if (possible(sim, k, d)) enact(sim, k, c.law, o); } else if (c.op === 'derogacion') repeal(sim, k, c.law, 'por voluntad divina'); else if (c.op === 'reforma') amend(sim, k, c.law, o); else suspend(sim, k, c.law, c.op === 'suspension', o);
       refreshInstitutions(sim, k); break;
     }
     case 'regimen': { const k = sim.king(c.r); if (k && !k.dead && k.gov !== c.gov) { setGov(sim, k, c.gov, 'así lo quiso una voluntad superior'); refreshInstitutions(sim, k); } break; }

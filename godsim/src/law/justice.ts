@@ -1,3 +1,4 @@
+import { lawSchool } from './tiers';
 import { force } from '../entities/gear';
 import { TPY } from '../core/calendar';
 import { fullName, hurt, kill, relate } from '../entities/life';
@@ -84,7 +85,7 @@ export const trialDays = (sim: Sim, s: Settlement, k: Kingdom): number => Math.r
 export function sentence(sim: Sim, c: Case, j: Person, k: Kingdom): void {
   if (c.stage !== 'juicio' && c.stage !== 'apelacion') return; const { rng } = sim, s = sim.setts.get(c.set)!, lg = k.legal, d = CRIMES[c.crime], p = sim.person(c.suspect), again = c.stage === 'apelacion';
   if (!p || p.dead || !p.set) { close(sim, c, 'impune', 'el acusado ya no está'); return; } if (p.id === k.ruler && !has(k, 'limite_const')) { close(sim, c, 'impune', 'nadie juzga a quien gobierna'); return; }
-  c.judge = j.id; const real = c.author === p.id, bar = d.cat === 'civil' ? 50 : has(k, 'presuncion') ? 62 : 42;
+  c.judge = j.id; const real = c.author === p.id, bar = d.cat === 'civil' ? 50 : (has(k, 'presuncion') ? 62 : 42) + (has(k, 'defensa_letrada') && lawSchool(sim, s) ? 8 : 0);
   let ev = c.ev + (real ? 8 : -12) + (j.skills[S.LORE] - 30) * 0.15 + (again ? (real ? 12 : -22) : 0); c.how = 'pruebas';
   // El soborno depende del bolsillo del acusado y de la honradez y la exposición del juez.
   const bribe = cash(p) > 14 && j.pers[P.LOY] < 48 && rng.chance((has(k, 'juicio_publico') ? 0.12 : has(k, 'juicio_privado') ? 0.45 : 0.28) * (has(k, 'resp_judicial') ? 0.4 : 1) * (1 + lg.corr / 60));

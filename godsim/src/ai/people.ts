@@ -1,3 +1,5 @@
+import { fightBeast } from '../myth/creatures';
+import { partyStep, renegadeStep } from '../myth/parties';
 import { arm } from '../entities/gear';
 import { W, startWork, stepWork, stepBuild, stepHunt, waterSource } from '../economy/jobs';
 import { depot, dropAll, laden, take } from '../economy/storage';
@@ -13,7 +15,7 @@ import { P, R, type Person, type Settlement, type Task, type TaskKind } from '..
 import { B, isDeepWater, isFresh } from '../world/biomes';
 import { nearestBuilding } from '../economy/buildings';
 import { inMap, nearestFresh } from '../world/world';
-import { goTo, walk } from './move';
+import { goTo, stepToward, walk } from './move';
 import { has } from '../law/legal';
 
 export const mkTask = (k: TaskKind, x: number, y: number, t = 0, id = 0, a = 0): Task => ({ k, x, y, ph: 0, t, id, a, b: 0 });
@@ -44,6 +46,7 @@ export function updatePerson(sim: Sim, p: Person): void {
 
   if (p.exp) return; // La expedición mueve a sus miembros.
   if (p.army) { soldierStep(sim, p); return; }
+  if (p.party) { if (p.party < 0) { renegadeStep(sim, p); return; } if (partyStep(sim, p)) return; }
   const s = sim.sett(p.set);
   if (!s && p.set) { p.set = 0; p.home = 0; p.job = 'ninguno'; p.task = null; }
 
@@ -175,6 +178,7 @@ function act(sim: Sim, p: Person, t: Task, s?: Settlement): void {
         if (!p.weapon || !p.armor) arm(sim, p, s);
       }
       if (p.hunger > 60) refresh(p, s);
+      if (sim.st.creatures.length && fightBeast(sim, p, 10, 0, (x, y) => stepToward(sim, p, x, y, 1.1))) return;
       if (!fightStep(sim, p, s.kingdom, 11, s) && (Math.abs(p.x - s.x) > 4 || Math.abs(p.y - s.y) > 4)) { if (!p.path) goTo(sim, p, s.x, s.y); walk(sim, p); }
       return;
     }

@@ -133,3 +133,5 @@ dd .sw, small .sw { margin-left: 3px; }
 
 .acts button:has(.ico), .war .acts button { display: inline-flex; align-items: center; gap: 7px; }
 @media (prefers-reduced-motion: reduce) { #side { animation: none; } .slot img, .rule i::after { transition: none; } }
+
+.tier { font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 9px; margin-left: 8px; vertical-align: 1px; color: #14202e; background: #a9c4a0; } .tier.t2 { background: #f0c75e; } .tier.t3 { background: #e08a6a; }

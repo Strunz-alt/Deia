@@ -19,7 +19,7 @@ export const fullName = (p: Person) => `${p.name} ${p.fam}`;
 const clamp = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
 /** Rasgos innatos: [nombre, probabilidad]. Los divinos (inmortal, bendito, maldito) los otorga el jugador. */
-const INNATE: [string, number][] = [['genio', 0.014], ['fortachón', 0.03], ['enfermizo', 0.04], ['longevo', 0.025], ['estéril', 0.03], ['carismático', 0.03], ['ágil', 0.03]];
+const INNATE: [string, number][] = [['genio', 0.014], ['fortachón', 0.03], ['enfermizo', 0.04], ['longevo', 0.025], ['estéril', 0.03], ['carismático', 0.03], ['ágil', 0.03], ['don arcano', 0.02]];
 
 export interface NewPerson { sp: number; x: number; y: number; ageYears?: number; sex?: 0 | 1; mother?: Person; father?: Person; set?: number; culture?: number; religion?: number; fam?: string }
 
@@ -38,6 +38,7 @@ export function createPerson(sim: Sim, o: NewPerson): Person {
     task: null, path: null, pi: 0, mp: 0, army: 0, unit: 0, cd: 0, sick: 0, sickT: 0, immune: [], home: ma?.home ?? 0, preg: 0, pregBy: 0, exp: 0,
     bio: [], title: '', fame: 0, kills: 0, dead: 0, cause: '', ...blankCivic(),
   };
+  if (traits.includes('don arcano')) p.gift = Math.min(95, 28 + rng.int(48) + Math.round(Math.max(ma?.gift ?? 0, pa?.gift ?? 0) * 0.2));
   sim.st.people.push(p); sim.people.set(p.id, p);
   return p;
 }
@@ -184,7 +185,7 @@ function sickness(sim: Sim, p: Person): void {
 /** Habitantes que una ciudad aloja sin hacinamiento, según su saneamiento y construcción. */
 export function cityComfort(sim: Sim, s: Settlement): number {
   const k = sim.king(s.kingdom), n = (t: 'pozo' | 'hospital' | 'taberna' | 'templo' | 'mercado' | 'ayuntamiento') => buildingsOf(sim, s, t).filter((b) => b.lvl).length;
-  return (ruled(s, 'limpieza') ? 1.15 : 1) * (80 + (hasTech(k, 'construccion') ? 30 : 0) + (hasTech(k, 'ingenieria') ? 50 : 0) + (hasTech(k, 'arquitectura') ? 60 : 0) + (hasTech(k, 'medicina') ? 40 : 0) + n('pozo') * 60 + n('hospital') * 120 + n('taberna') * 70 + n('templo') * 50 + n('mercado') * 30 + n('ayuntamiento') * 60);
+  return (ruled(s, 'limpieza') ? 1.15 : 1) * (ruled(s, 'edificacion') ? 1.1 : 1) * (80 + (hasTech(k, 'construccion') ? 30 : 0) + (hasTech(k, 'ingenieria') ? 50 : 0) + (hasTech(k, 'arquitectura') ? 60 : 0) + (hasTech(k, 'medicina') ? 40 : 0) + n('pozo') * 60 + n('hospital') * 120 + n('taberna') * 70 + n('templo') * 50 + n('mercado') * 30 + n('ayuntamiento') * 60);
 }
 
 /** Revisión mensual de cada persona: edad, familia, salud, ánimo y rencores. */

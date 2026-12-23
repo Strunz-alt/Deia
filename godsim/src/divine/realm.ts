@@ -21,7 +21,8 @@ export type TownDeed = 'ceder' | 'independencia' | 'revuelta' | 'capital';
 /** Reglas del mundo que se pueden apagar. */
 export const NORMS: Record<string, [string, string]> = {
   guerras: ['Guerras', 'Los reinos se declaran la guerra por su cuenta.'], rebeliones: ['Rebeliones', 'Hay golpes, secesiones y guerras civiles.'], colonias: ['Colonización', 'Los pueblos envían colonos a fundar ciudades.'],
-  hambre: ['Hambre y sed', 'La gente necesita comer y beber.'], vejez: ['Vejez', 'La edad mata.'], pestes: ['Epidemias', 'Las ciudades sucias enferman.'], desastres: ['Clima cambiante', 'Sequías, tormentas y cambios de era espontáneos.'],
+  hambre: ['Hambre y sed', 'La gente necesita comer y beber.'], vejez: ['Vejez', 'La edad mata.'], magia: ['Magia', 'Nacen personas con don y los hechiceros lanzan conjuros.'], criaturas: ['Criaturas fantásticas', 'Aparecen seres míticos, buenos y malos.'],
+  pestes: ['Epidemias', 'Las ciudades sucias enferman.'], desastres: ['Clima cambiante', 'Sequías, tormentas y cambios de era espontáneos.'],
 };
 export const ERAS: [string, number, string][] = [['Edad glacial', -9, 'Los hielos avanzan.'], ['Edad fría', -4, 'Inviernos largos.'], ['Edad templada', 0, 'El clima con el que nació el mundo.'], ['Edad cálida', 4, 'Retroceden los hielos.'], ['Edad del sol', 9, 'El calor seca la tierra.']];
 export type RealmCommand =

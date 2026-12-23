@@ -36,6 +36,7 @@ L('veto_mag', 'Derecho de veto de magistrados', 'Un magistrado o tribuno puede f
 L('tribunado', 'Tribunado popular', 'La gente común elige tribunos. Con derecho de veto, frenan lo que perjudica a campesinos, artesanos y comunes.', { [cm]: 3, [ca]: 2, [at]: 2, [ar]: -3, [go]: -1 }, (c) => (c.stab < 40 ? 24 : 0) + (c.gini > 0.55 ? 10 : 0), { inst: ['tribunado'] });
 L('censura', 'Censura pública', 'Una vez por año pierde su cargo, sea senador, magistrado, juez o recaudador, quien robó o fue condenado.', { [cm]: 1, [ar]: -1 }, (c) => c.corr * 0.9 - 8, { inst: ['senado', 'magistrados'] });
 L('poderes_emerg', 'Poderes extraordinarios de emergencia', 'Con guerra, hambre o revuelta se gobierna por decreto durante medio año, sin votaciones.', { [mi]: 2, [go]: 2, [cm]: -1, [ar]: -1 }, (c) => (c.war ? 18 : 0) + (c.stab < 35 ? 16 : 0) - 6, { inst: ['corona'] });
+L('codificacion', 'Código de leyes', 'Los juristas ordenan todas las normas en un solo libro: administrarlas cuesta un 20 % menos.', { [cm]: 1, [co]: 1, [go]: 1 }, (c) => (c.stab > 40 ? 9 : 0), { tech: 'escritura' });
 L('limite_const', 'Limitación constitucional del gobernante', 'Ninguna ley sale por decreto: siempre vota otra institución. Las conjuras pierden motivo.', { [ar]: 2, [co]: 2, [cm]: 2, [go]: -3 }, (c) => (c.legit < 40 ? 22 : -10));
 G = 'Acceso a la ciudadanía';
 L('ciud_nac', 'Ciudadanía por nacimiento', 'Quien nace en el reino es ciudadano, aunque sus padres sean forasteros.', { [cm]: 1, [co]: 1, [ar]: -1 }, (c) => c.strangers * 40 - 4);
@@ -75,6 +76,8 @@ L('apelacion', 'Derecho de apelación', 'Una condena grave puede revisarse una v
 L('resp_judicial', 'Responsabilidad judicial', 'El juez que recibe sobornos o condena a un inocente es juzgado.', { [cm]: 2, [ar]: -1 }, (c) => c.corr * 0.6 - 4);
 L('publicidad', 'Publicidad de las leyes', 'Las leyes se graban en la plaza. Baja el delito menor y nadie alega ignorancia.', { [cm]: 3, [ca]: 1, [co]: 1, [ar]: -1 }, (c) => 10 + (50 - c.trust) * 0.3, { tech: 'escritura' });
 L('presuncion', 'Presunción de inocencia', 'Hace falta más prueba para condenar: menos inocentes presos y más culpables libres. Prohíbe el tormento.', { [cm]: 1, [co]: 1, [mi]: -1 }, (c) => (c.trust < 45 ? 6 : 0) - c.impunity * 12, { tech: 'filosofia' });
+L('defensa_letrada', 'Defensa letrada', 'Un jurista defiende a cada acusado en las ciudades con escuela de derecho: hace falta más prueba para condenar y se equivoca menos la justicia.', { [cm]: 2, [co]: 1, [mi]: -1 }, (c) => (c.trust < 50 ? 10 : 1) - c.impunity * 8, { tech: 'escritura' });
+L('toque_queda', 'Toque de queda', 'De noche no se circula: la vigilancia rinde más y el ánimo de la gente baja.', { [mi]: 1, [go]: 1, [cm]: -1, [co]: -1 }, (c) => c.crime * 5 + (c.war ? 5 : -6));
 
 // ================================================================ III. Civil
 B = 'civil'; G = 'Propiedad'; D = { who: 'Titulares de parcelas', inst: ['tribunales'] };
@@ -133,7 +136,17 @@ L('ciud_militar', 'Ciudadanía por servicio militar', 'Un forastero o liberto se
 L('extranjeria', 'Extranjería regulada', 'Los forasteros pagan un cuarto más de impuestos personales y se los admite sólo si sobra comida.', { [cm]: 1, [at]: 1, [co]: -2 }, (c) => c.strangers * 30 - 3 + (c.food < 0.3 ? 8 : 0), { slot: 'forasteros' });
 L('hospitalidad', 'Derecho de hospitalidad', 'Quien llega recibe techo y comida: vienen más migrantes y se integran antes.', { [co]: 2, [sa]: 1 }, (c) => (c.food > 0.9 ? 12 : -6), { slot: 'forasteros' });
 G = 'Saber'; D = {};
+L('magia_prohib', 'Prohibición de la magia', 'Los hechiceros esconden su don y dejan de ayudar en las ciudades. La magia de sombra se persigue con más rigor.', { [sa]: 3, [ca]: 1, [cm]: -1 }, (c) => (c.trust < 40 ? 3 : -8), { slot: 'magia' });
+L('magia_licencia', 'Licencia arcana', 'Las torres llevan registro de sus hechiceros: recuperan maná más rápido y los accidentes caen a la mitad.', { [co]: 1, [at]: 1, [sa]: -1 }, (c) => (c.stab > 45 ? 6 : 0), { slot: 'magia', tech: 'escritura' });
+L('recompensas', 'Recompensa por monstruos', 'El tesoro paga a los aventureros por cada criatura maligna abatida: salen más partidas y mejor armadas.', { [cm]: 1, [ca]: 2, [mi]: 1 }, (c) => (c.reserve > 0.2 ? 7 : -2));
+L('criat_proteg', 'Criaturas protegidas', 'Nadie caza unicornios, hadas ni guardianes del bosque. Se acercan más seguido y bendicen el lugar.', { [sa]: 1, [cm]: 1, [mi]: -1 }, (c) => (c.stab > 50 ? 4 : 0));
 L('mecenazgo', 'Mecenazgo del saber', 'La experiencia cotidiana suma un 60 % más al conocimiento del reino.', { [sa]: 1, [at]: 1, [ar]: 1 }, (c) => (c.reserve > 0.5 ? 10 : 2));
+L('catedra_libre', 'Libertad de cátedra', 'Las academias enseñan lo que quieran: su influencia y su aporte al conocimiento suben a la mitad más.', { [cm]: 1, [at]: 1, [sa]: -1 }, (c) => (c.reserve > 0.4 ? 7 : 0) + (c.trust - 50) * 0.1, { tech: 'filosofia' });
+L('patentes', 'Privilegio de invención', 'Los maestros de taller publican sus métodos a cambio de protección: cada uno suma conocimiento al reino todos los meses.', { [at]: 3, [co]: 1 }, (c) => (c.stab > 50 ? 8 : 0), { tech: 'escritura' });
+L('gremios', 'Ordenanza de gremios', 'Herreros, carpinteros y artesanos se agrupan y rinden un 8 % más.', { [at]: 3, [co]: -1 }, (c) => (c.stab > 45 ? 5 : 0));
+L('descanso', 'Día de descanso', 'Un día de cada diez no se trabaja: el ánimo sube y los oficios rinden un 6 % menos.', { [cm]: 2, [ca]: 1, [es]: 1, [sa]: 1, [co]: -1 }, (c) => (c.food > 0.6 ? 5 : -14));
+L('sanidad', 'Ley de sanidad', 'Cuarentenas y pozos vigilados: las epidemias nacen y se contagian un tercio menos.', { [cm]: 1, [at]: 1 }, (c) => (c.pop > 250 ? 7 : -3), { tech: 'medicina' });
+L('instruccion', 'Instrucción militar', 'Cada adulto aprende a pelear hasta un mínimo. La gente llega mejor preparada a la leva.', { [mi]: 2, [ca]: -1 }, (c) => (c.war ? 14 : -4) + (c.agr - 55) * 0.2);
 
 // ================================================================ IV. Tributaria
 B = 'tributaria'; G = 'Impuestos directos'; const P = (n: string, d: number, a: number, b: number, s: number, u = '%') => [n, d, a, b, s, u] as LawDef['p']; D = { inst: ['funcionarios'], who: 'Adultos libres', cost: 1 };
@@ -198,6 +211,7 @@ L('recl_imperial', 'Reclutamiento imperial', 'Los ejércitos llaman gente de tod
 L('alianza', 'Derecho de alianza', 'Los pactos se logran con el doble de facilidad y sostienen también en la guerra.', { [co]: 1, [mi]: 1 }, (c) => (c.war ? 8 : 5) - (c.agr - 60) * 0.3, { towns: 1 });
 L('fronteras', 'Protección de fronteras', 'Los pueblos junto a otro reino mantienen más guardias y soldados.', { [mi]: 2, [ca]: 1 }, (c) => (c.war ? 12 : 3), { towns: 1 });
 L('botin', 'Ley de reparto de botín', 'La mitad del oro tomado se reparte entre los soldados. Sin ella, todo va al tesoro.', { [mi]: 3, [go]: -1 }, (c) => (c.war ? 10 : -2) + (c.agr - 55) * 0.3, { towns: 1 });
+L('derecho_guerra', 'Derecho de guerra', 'Las huestes propias no saquean ni queman depósitos, y los demás reinos lo aprecian.', { [cm]: 1, [sa]: 2, [mi]: -2 }, (c) => (c.trust - 55) * 0.3 - (c.agr - 50) * 0.3);
 
 export const CATALOG: readonly LawDef[] = all;
 export const LAW: Record<string, LawDef> = Object.fromEntries(all.map((l) => [l.id, l]));

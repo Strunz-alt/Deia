@@ -1,3 +1,4 @@
+import { realmFits, tierOf } from './tiers';
 import { TPY } from '../core/calendar';
 import { fullName } from '../entities/life';
 import { prose } from '../history/prose';
@@ -23,7 +24,10 @@ export const active = (k: Kingdom): LawRec[] => k.legal.laws.filter((l) => !l.of
 export const hasIn = (sim: Sim, s: Settlement, id: string): boolean => (s.city.fuero[id] ? s.city.fuero[id].on : s.statute && LAW[id].branch === 'civil' ? s.statute.includes(id) : has(sim.king(s.kingdom), id));
 
 export const fact = (sim: Sim, k: Kingdom, kind: LegalFact['k'], text: string): void => { k.legal.hist.push({ t: sim.tick, k: kind, s: prose(text) }); if (k.legal.hist.length > 400) k.legal.hist.splice(0, 60); };
-export const allowed = (sim: Sim, k: Kingdom, d: LawDef): boolean => (!d.tech || hasTech(k, d.tech)) && k.pop >= (d.pop ?? 0) && sim.livingSetts(k.id).length >= (d.towns ?? 1) && (d.with ?? []).every((w) => has(k, w));
+/** Un reino sólo sanciona por su cuenta lo que sus escuelas de derecho le permiten sostener; cambiar una ley por otra de igual dificultad no suma. */
+export const fits = (sim: Sim, k: Kingdom, d: LawDef): boolean => realmFits(sim, k, d.id) || (!!d.slot && k.legal.laws.some((l) => LAW[l.id].slot === d.slot && tierOf(l.id) >= tierOf(d.id)));
+export const allowed = (sim: Sim, k: Kingdom, d: LawDef): boolean => possible(sim, k, d) && fits(sim, k, d);
+export const possible = (sim: Sim, k: Kingdom, d: LawDef): boolean => (!d.tech || hasTech(k, d.tech)) && k.pop >= (d.pop ?? 0) && sim.livingSetts(k.id).length >= (d.towns ?? 1) && (d.with ?? []).every((w) => has(k, w));
 export const shown = (d: LawDef, p: number): string => (!d.p ? '' : d.p[5] === '%' ? `${Math.round(p * 100)} %` : `${String(Math.round(p * 100) / 100).replace('.', ',')} ${d.p[5]}`);
 
 export interface EnactOpt { p?: number; by?: number; auth?: string; ex?: FactionKind[]; quiet?: boolean; why?: string }
@@ -54,7 +58,7 @@ export function suspend(sim: Sim, k: Kingdom, id: string, on: boolean, o: EnactO
 function note(sim: Sim, k: Kingdom, text: string, o: EnactOpt, imp: number): void { const e = sim.log('ley', text, imp, { k: [k.id], set: k.capital, who: o.by ? [o.by] : [] }); fact(sim, k, 'ley', e.s); }
 
 /** Carga administrativa de todo lo vigente. Más pueblos y más gente hacen más pesada cada ley. */
-export const load = (sim: Sim, k: Kingdom): number => active(k).reduce((a, l) => a + LAW[l.id].cost, 0) * 0.5 * (0.6 + Math.sqrt(k.pop) / 40 + sim.livingSetts(k.id).length * 0.06);
+export const load = (sim: Sim, k: Kingdom): number => (has(k, 'codificacion') ? 0.8 : 1) * active(k).reduce((a, l) => a + LAW[l.id].cost, 0) * 0.5 * (0.6 + Math.sqrt(k.pop) / 40 + sim.livingSetts(k.id).length * 0.06);
 /** Qué parte de la ley llega a cumplirse, 0,25-1. */
 export const enforcement = (k: Kingdom): number => Math.max(0.25, Math.min(1, k.legal.cap / Math.max(1, k.legal.load)));
 

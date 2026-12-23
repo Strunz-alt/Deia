@@ -1,3 +1,4 @@
+import { TIER_NAMES, TIER_NOTES, realmRoom, realmUsed, tierOf } from '../law/tiers';
 import { chain, serviceRows } from './army';
 import { cityPosts } from '../law/city';
 import { TPY, yearOf } from '../core/calendar';
@@ -5,7 +6,7 @@ import { CATALOG, BRANCHES, FACTION_NAMES, INST_NAMES, LAW, type LawDef } from '
 import { CRIMES, typified } from '../law/crime';
 import { POWERS } from '../law/institutions';
 import { CELLS, courtStats, inmates } from '../law/justice';
-import { GOLD, active, allowed, civName, enforcement, shown } from '../law/legal';
+import { GOLD, active, fits, civName, enforcement, shown } from '../law/legal';
 import { housesOf, landOf, regimeOf } from '../law/property';
 import { OPS, politics } from '../law/reform';
 import { PERSONAL, payrollOf, total, treasuryOf, worth } from '../law/taxes';
@@ -22,8 +23,8 @@ import { settLink, who } from './inspector';
 
 export type KingTab = 'resumen' | 'gobierno' | 'leyes' | 'justicia' | 'ejercito' | 'tributos' | 'historia';
 /** Lo que se está mirando del reino. Es de la interfaz: no se guarda con la partida. */
-export interface LawUi { tab: KingTab; branch: Branch | 'todas'; list: 'vigentes' | 'propuestas' | 'derogadas' | 'posibles'; order: 'fecha' | 'autoridad' | 'favorece'; mode: 'impulsar' | 'imponer'; cases: 'abiertos' | 'condenas' | 'impunes' | 'civiles'; hist: 'todo' | 'ley' | 'gobierno' | 'juicio' | 'crisis' | 'revuelta' }
-export const newLawUi = (): LawUi => ({ tab: 'resumen', branch: 'todas', list: 'vigentes', order: 'fecha', mode: 'impulsar', cases: 'abiertos', hist: 'todo' });
+export interface LawUi { tab: KingTab; branch: Branch | 'todas'; tier: 'todas' | '1' | '2' | '3'; list: 'vigentes' | 'propuestas' | 'derogadas' | 'posibles'; order: 'fecha' | 'autoridad' | 'favorece'; mode: 'impulsar' | 'imponer'; cases: 'abiertos' | 'condenas' | 'impunes' | 'civiles'; hist: 'todo' | 'ley' | 'gobierno' | 'juicio' | 'crisis' | 'revuelta' }
+export const newLawUi = (): LawUi => ({ tab: 'resumen', branch: 'todas', tier: 'todas', list: 'vigentes', order: 'fecha', mode: 'impulsar', cases: 'abiertos', hist: 'todo' });
 const TABS: [KingTab, string][] = [['resumen', 'Resumen'], ['gobierno', 'Gobierno'], ['leyes', 'Leyes'], ['justicia', 'Justicia'], ['ejercito', 'Ejército'], ['tributos', 'Tributos'], ['historia', 'Historia']];
 const pick = <T extends string>(ui: LawUi, key: keyof LawUi, l: [T, string][], label: string) => `<div class="sub" role="group" aria-label="${label}">${l.map(([v, n]) => `<button data-act="lui" data-id="${key}:${v}" aria-pressed="${ui[key] === v}">${n}</button>`).join('')}</div>`;
 const TAB_ICON: Record<KingTab, string> = { resumen: 'reinos', gobierno: 'normas', leyes: 'carta', justicia: 'conflictos', ejercito: 'general', tributos: 'oro', historia: 'cronica' };
@@ -61,17 +62,19 @@ function effects(k: Kingdom, d: LawDef): string {
 }
 function lawBody(sim: Sim, k: Kingdom, d: LawDef, l: LawRec | undefined, acts: string): string {
   const need = [d.tech ? TECH_BY_ID[d.tech]?.name.toLowerCase() : '', d.pop ? `${d.pop} habitantes` : '', d.towns ? `${d.towns} pueblos` : '', ...(d.with ?? []).map((w) => `«${LAW[w].name}»`)].filter(Boolean);
-  return `<p>${esc(d.desc)}</p><dl>${row('Rama', `${BRANCHES[d.branch]}: ${d.group.toLowerCase()}`)}${row('Alcanza a', esc(d.who))}${l ? row('Aprobó', `${esc(l.auth)}, año ${yearOf(l.t)}`) + (l.by ? row('Impulsó', who(sim, l.by)) : '') + (l.ex.length ? row('Exceptúa a', names(l.ex)) : '') + (l.amended ? row('Reformas', String(l.amended)) : '') : ''}${need.length ? row('Requiere', esc(need.join(', '))) : ''}${d.inst.length ? row('La aplican', d.inst.map((i) => INST_NAMES[i].toLowerCase()).join(', ')) : ''}${d.pen ? row('Sanción', esc(d.pen)) : ''}${row('Costo', `${String(d.cost).replace('.', ',')} de carga administrativa`)}${effects(k, d)}</dl>${acts}`;
+  return `<p>${esc(d.desc)}</p><dl>${row('Dificultad', `${TIER_NAMES[tierOf(d.id)]}. ${TIER_NOTES[tierOf(d.id)]}`)}${row('Rama', `${BRANCHES[d.branch]}: ${d.group.toLowerCase()}`)}${row('Alcanza a', esc(d.who))}${l ? row('Aprobó', `${esc(l.auth)}, año ${yearOf(l.t)}`) + (l.by ? row('Impulsó', who(sim, l.by)) : '') + (l.ex.length ? row('Exceptúa a', names(l.ex)) : '') + (l.amended ? row('Reformas', String(l.amended)) : '') : ''}${need.length ? row('Requiere', esc(need.join(', '))) : ''}${d.inst.length ? row('La aplican', d.inst.map((i) => INST_NAMES[i].toLowerCase()).join(', ')) : ''}${d.pen ? row('Sanción', esc(d.pen)) : ''}${row('Costo', `${String(d.cost).replace('.', ',')} de carga administrativa`)}${effects(k, d)}</dl>${acts}`;
 }
+export const badge = (id: string): string => `<i class="tier t${tierOf(id)}">${TIER_NAMES[tierOf(id)].toLowerCase()}</i>`;
 const act = (op: string, id: string, text: string, p?: number) => `<button data-act="law" data-op="${op}" data-id="${id}"${p === undefined ? '' : ` data-n="${p}"`}>${text}</button>`;
 /** Botones para eximir a un bando o volver a cobrarle. */
 const except = (k: Kingdom, l: LawRec) => (!PERSONAL.includes(l.id) ? '' : `<p class="mute">No pagan (tocá para cambiar):</p><div class="acts">${k.legal.fac.filter((f) => f.n && f.k !== 'esclavos').map((f) => { const on = l.ex.includes(f.k); return `<button data-act="law" data-op="reforma" data-id="${l.id}" data-ex="${(on ? l.ex.filter((q) => q !== f.k) : [...l.ex, f.k]).join(',')}" aria-pressed="${on}">${FACTION_NAMES[f.k]}</button>`; }).join('')}</div>`);
 function laws(sim: Sim, k: Kingdom, ui: LawUi): string {
-  const lg = k.legal, mine = (id: string) => ui.branch === 'todas' || LAW[id].branch === ui.branch, busy = new Set(lg.bills.map((b) => b.law));
-  const head = pick(ui, 'list', [['vigentes', `Vigentes (${lg.laws.length})`], ['propuestas', `En trámite (${lg.bills.length})`], ['derogadas', 'Derogadas'], ['posibles', 'Por sancionar']], 'Qué leyes mostrar') + pick(ui, 'branch', [['todas', 'Todas'], ...(Object.entries(BRANCHES) as [Branch, string][])], 'Rama');
+  const lg = k.legal, room = realmRoom(sim, k), used = realmUsed(k), mine = (id: string) => (ui.branch === 'todas' || LAW[id].branch === ui.branch) && (ui.tier === 'todas' || tierOf(id) === Number(ui.tier)), busy = new Set(lg.bills.map((b) => b.law));
+  const head = pick(ui, 'list', [['vigentes', `Vigentes (${lg.laws.length})`], ['propuestas', `En trámite (${lg.bills.length})`], ['derogadas', 'Derogadas'], ['posibles', 'Por sancionar']], 'Qué leyes mostrar') + pick(ui, 'branch', [['todas', 'Todas'], ...(Object.entries(BRANCHES) as [Branch, string][])], 'Rama')
+    + pick(ui, 'tier', [['todas', 'Toda dificultad'], ['1', `Simples (${used[1]})`], ['2', `Medias (${used[2]} de ${room[2]})`], ['3', `Complejas (${used[3]} de ${room[3]})`]], 'Dificultad') + (ui.tier === 'todas' ? '' : mute(TIER_NOTES[Number(ui.tier)] + (ui.tier === '1' ? '' : ' El tope sube con cada escuela de derecho y con sus juristas. Lo que trae un régimen o imponés vos puede superarlo.')));
   const how = `<p class="gap">Tus cambios:</p>${pick(ui, 'mode', [['impulsar', 'Impulsar'], ['imponer', 'Imponer']], 'Cómo intervenir')}${mute(ui.mode === 'impulsar' ? 'Entran como proyecto. Las instituciones los discuten y pueden rechazarlos.' : 'Rigen en el acto, sin votación.')}`;
   const card = (l: LawRec) => { const d = LAW[l.id], n = d.p && !l.off ? `<div class="acts"><span class="step">${act('reforma', l.id, '−', Math.max(d.p[2], l.p - d.p[4]))}<output>${shown(d, l.p)}</output>${act('reforma', l.id, '+', Math.min(d.p[3], l.p + d.p[4]))}</span></div>` : '';
-    return fold('l-' + l.id, esc(d.name), `${l.off ? 'suspendida' : shown(d, l.p)}`, lawBody(sim, k, d, l, busy.has(l.id) ? mute('Hay un proyecto en trámite sobre esta ley.') : `${n}${l.off ? '' : except(k, l)}<div class="acts">${act('derogacion', l.id, 'Derogar')}${l.off ? act('restitucion', l.id, 'Restablecer') : act('suspension', l.id, 'Suspender')}</div>`)); };
+    return fold('l-' + l.id, esc(d.name) + badge(l.id), `${l.off ? 'suspendida' : shown(d, l.p)}`, lawBody(sim, k, d, l, busy.has(l.id) ? mute('Hay un proyecto en trámite sobre esta ley.') : `${n}${l.off ? '' : except(k, l)}<div class="acts">${act('derogacion', l.id, 'Derogar')}${l.off ? act('restitucion', l.id, 'Restablecer') : act('suspension', l.id, 'Suspender')}</div>`)); };
   if (ui.list === 'vigentes') {
     const list = lg.laws.filter((l) => mine(l.id)), key = (l: LawRec) => (ui.order === 'fecha' ? `Año ${yearOf(l.t)}` : ui.order === 'autoridad' ? l.auth.replace(/ \(.*/, '') : FACTION_NAMES[sides(LAW[l.id], 1)[0]] ?? 'A nadie en particular'), by = new Map<string, LawRec[]>();
     for (const l of [...list].sort((a, b) => b.t - a.t)) { const q = key(l); by.set(q, [...(by.get(q) ?? []), l]); }
@@ -84,7 +87,8 @@ function laws(sim: Sim, k: Kingdom, ui: LawUi): string {
   if (ui.list === 'derogadas') { const l = lg.past.filter((q) => mine(q.id)).reverse(); return head + (l.slice(0, 60).map((q, i) => fold(`p-${q.id}-${q.end}-${i}`, esc(LAW[q.id].name), `${yearOf(q.t)}–${yearOf(q.end)}`, `<dl>${row('Cayó', esc(q.how))}</dl>${lawBody(sim, k, LAW[q.id], q, '')}`)).join('') || mute('Ninguna ley de esta rama fue derogada.')) + more(l.length, 60); }
   const have = new Set(lg.laws.map((l) => l.id)), free = CATALOG.filter((d) => mine(d.id) && !have.has(d.id)), groups = [...new Set(free.map((d) => d.group))];
   return head + how + groups.map((g) => sec(g, free.filter((d) => d.group === g).map((d) => { const no = lacks(sim, k, d), out = lg.laws.filter((l) => (d.slot && LAW[l.id].slot === d.slot) || d.vs?.includes(l.id) || LAW[l.id].vs?.includes(d.id)).map((l) => `«${LAW[l.id].name}»`);
-    return fold('n-' + d.id, esc(d.name), no.length ? 'no se puede' : d.p ? shown(d, d.p[1]) : '', lawBody(sim, k, d, undefined, (out.length ? `<p class="warn">Reemplaza a ${esc(out.join(', '))}.</p>` : '') + (no.length || !allowed(sim, k, d) ? mute(`Falta ${esc(no.join(', '))}.`) : busy.has(d.id) ? mute('Ya hay un proyecto en trámite.') : `<div class="acts">${act('sancion', d.id, 'Sancionar')}</div>`))); }).join(''))).join('');
+    const full = !no.length && ui.mode === 'impulsar' && !fits(sim, k, d);
+    return fold('n-' + d.id, esc(d.name) + badge(d.id), no.length || full ? 'no se puede' : d.p ? shown(d, d.p[1]) : '', lawBody(sim, k, d, undefined, (out.length ? `<p class="warn">Reemplaza a ${esc(out.join(', '))}.</p>` : '') + (full ? mute(`El reino ya sostiene todas las leyes ${tierOf(d.id) === 3 ? 'complejas' : 'medias'} que permiten sus escuelas de derecho. Con «Imponer» rige igual.`) : no.length ? mute(`Falta ${esc(no.join(', '))}.`) : busy.has(d.id) ? mute('Ya hay un proyecto en trámite.') : `<div class="acts">${act('sancion', d.id, 'Sancionar')}</div>`))); }).join(''))).join('');
 }
 
 // ---------------------------------------------------------------- justicia

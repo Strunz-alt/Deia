@@ -27,7 +27,7 @@ export const WORK_NAMES: Record<number, string> = { 1: 'recoge frutos', 2: 'siem
 export const PH = { GO: 0, WORK: 1, HAUL: 2, PICK: 3, UNLOAD: 4, FETCH: 5, SITE: 6 } as const;
 
 // ------------------------------------------------------------------ rendimiento
-export const JOB_SKILL: Partial<Record<Job, number>> = { agricultor: S.FIELD, pastor: S.FIELD, pescador: S.FIELD, leñador: S.CRAFT, minero: S.CRAFT, 'albañil': S.CRAFT, herrero: S.CRAFT, carpintero: S.CRAFT, artesano: S.CRAFT, cocinero: S.CRAFT, cazador: S.COMBAT, comerciante: S.TRADE, 'médico': S.LORE, gobernante: S.LEAD, guardia: S.COMBAT, soldado: S.COMBAT, sacerdote: S.LORE, investigador: S.LORE, juez: S.LORE, funcionario: S.LORE };
+export const JOB_SKILL: Partial<Record<Job, number>> = { agricultor: S.FIELD, pastor: S.FIELD, pescador: S.FIELD, leñador: S.CRAFT, minero: S.CRAFT, 'albañil': S.CRAFT, herrero: S.CRAFT, carpintero: S.CRAFT, artesano: S.CRAFT, cocinero: S.CRAFT, cazador: S.COMBAT, comerciante: S.TRADE, 'médico': S.LORE, gobernante: S.LEAD, guardia: S.COMBAT, soldado: S.COMBAT, sacerdote: S.LORE, investigador: S.LORE, juez: S.LORE, funcionario: S.LORE, jurista: S.LORE, 'filósofo': S.LORE, hechicero: S.LORE, aventurero: S.COMBAT };
 const LEVELS: [number, string][] = [[1500, 'maestro'], [500, 'oficial'], [120, 'aprendiz'], [0, 'novato']];
 export const levelOf = (p: Person, j: Job = p.job): string => LEVELS.find(([n]) => (p.xp[j] ?? 0) >= n)![1];
 export const elder = (sim: Sim, p: Person) => sim.age(p) > SPECIES[p.sp].life * 0.82;
@@ -36,6 +36,7 @@ const learn = (sim: Sim, p: Person, k: number, days = 0) => { if (p.skills[k] < 
 export function pace(sim: Sim, p: Person, k: number, spend = true): number {
   let f = (1 + p.skills[k] / 130) * (0.85 + 0.35 * Math.min(1, (p.xp[p.job] ?? 0) / 1200));
   if (p.tool > 0) { if (spend) p.tool--; f *= hasTech(sim.kingOf(p), 'acero') ? 1.55 : 1.35; }
+  const law = sim.kingOf(p); if (has(law, 'gremios') && (p.job === 'herrero' || p.job === 'carpintero' || p.job === 'artesano')) f *= 1.08; if (has(law, 'descanso')) f *= 0.94;
   if (elder(sim, p)) f *= 0.65; return f;
 }
 /** Días de labor. A la intemperie, la helada y la falta de abrigo pesan. */
@@ -111,7 +112,7 @@ export function waterSource(sim: Sim, s: Settlement, x: number, y: number): numb
 
 /** Repone lo que gastó: herramienta, ropa. Quien tiene oro lo paga y ese oro vuelve al pueblo. */
 function equip(sim: Sim, p: Person, s: Settlement): void {
-  if (p.tool <= 0 && s.stock[R.TOOLS] >= 1 && !['sacerdote', 'soldado', 'gobernante', 'juez', 'funcionario'].includes(p.job)) { take(s, R.TOOLS, 1); p.tool = 40; pay(p, s, 0.05); }
+  if (p.tool <= 0 && s.stock[R.TOOLS] >= 1 && !['sacerdote', 'soldado', 'gobernante', 'juez', 'funcionario', 'jurista', 'filósofo', 'hechicero', 'aventurero'].includes(p.job)) { take(s, R.TOOLS, 1); p.tool = 40; pay(p, s, 0.05); }
   if (p.cloth <= 0 && s.stock[R.CLOTH] >= 1) { take(s, R.CLOTH, 1); p.cloth = 40; pay(p, s, 0.05); }
   if ((p.job === 'soldado' || p.job === 'guardia') && (!p.weapon || !p.armor || (p.weapon === 1 && sim.tick % 40 === p.id % 40))) arm(sim, p, s, p.job === 'soldado' ? 'todo' : 'arma');
 }
@@ -155,6 +156,8 @@ export function startWork(sim: Sim, p: Person, s: Settlement): void {
     case 'cazador': return hunt(sim, p, s);
     case 'comerciante': { const k = sim.king(s.kingdom)!; if (has(k, 'recaud_priv') && hasTaxes(k) && rng.chance(0.3)) { const q = toCollect(sim, s, p); if (q && at(sim, p, sim.idx(q.x, q.y), W.TAX, 4)) { p.office = 'recaudador'; return; } } if (startTrade(sim, p, s) || cart(sim, p, s)) return; return gather(sim, p, s); }
     case 'médico': { const q = patient(sim, s, p); if (q && at(sim, p, sim.idx(q.x, q.y), W.HEAL, 4, q.id)) return; const h = hasBuilding(sim, s, 'hospital'); if (at(sim, p, h ? sim.idx(h.x, h.y) : center, W.STUDY, 10)) return; break; }
+    case 'jurista': case 'filósofo': { const l = nearestBuilding(sim, s, p.job === 'jurista' ? 'esc_derecho' : 'academia', p.x, p.y) ?? nearestBuilding(sim, s, 'biblioteca', p.x, p.y); if (at(sim, p, l ? sim.idx(l.x, l.y) : center, W.STUDY, 14)) return; break; }
+    case 'hechicero': { const l = nearestBuilding(sim, s, 'torre_arcana', p.x, p.y) ?? nearestBuilding(sim, s, 'biblioteca', p.x, p.y); if (at(sim, p, l ? sim.idx(l.x, l.y) : center, W.STUDY, 14)) return; break; }
     case 'investigador': { const l = nearestBuilding(sim, s, 'biblioteca', p.x, p.y); if (at(sim, p, l ? sim.idx(l.x, l.y) : center, W.STUDY, 14)) return; break; }
     case 'juez': if (hearing(sim, p, s)) return; { const [x, y] = courtroom(sim, s, sim.king(s.kingdom)!); if (at(sim, p, sim.idx(x, y), W.STUDY, 12)) return; break; }
     case 'funcionario': if (levyRound(sim, p, s)) return; { const [x, y] = taxPoint(sim, s, p); if (at(sim, p, sim.idx(x, y), W.RULE, 12)) return; break; }
@@ -269,7 +272,7 @@ function yieldWork(sim: Sim, p: Person, t: Task, s: Settlement): 'mas' | 'suelo'
     case W.STUDY: {
       if (!k) return 'fin';
       const lib = hasBuilding(sim, s, 'biblioteca');
-      let n = (p.job === 'médico' || p.job === 'juez' ? 0.3 : 0.85) * (1 + p.skills[S.LORE] / 100) * (0.7 + p.pers[P.CUR] / 160) * (lib ? 1.8 : 1) * (hasTech(k, 'escritura') ? 1.5 : 1) * (hasTech(k, 'matematicas') ? 1.3 : 1) * (hasTech(k, 'imprenta') ? 2 : 1);
+      let n = (p.job === 'médico' || p.job === 'juez' || p.job === 'jurista' || p.job === 'hechicero' ? 0.3 : p.job === 'filósofo' ? 0.6 * (s.thought === 'naturalista' ? 1.5 : 1) * (has(k, 'catedra_libre') ? 1.5 : 1) : 0.85) * (1 + p.skills[S.LORE] / 100) * (0.7 + p.pers[P.CUR] / 160) * (lib ? 1.8 : 1) * (hasTech(k, 'escritura') ? 1.5 : 1) * (hasTech(k, 'matematicas') ? 1.3 : 1) * (hasTech(k, 'imprenta') ? 2 : 1);
       if (sim.culture(s.culture)?.values.includes('erudita')) n *= 1.2; if (sim.religion(s.religion)?.virtue === 'sabiduría') n *= 1.15;
       k.know += n; k.knowTotal += n; learn(sim, p, S.LORE, 14); p.fame = Math.min(35, p.fame + (rng.chance(0.03) ? 1 : 0)); return 'fin';
     }

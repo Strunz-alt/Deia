@@ -8,7 +8,7 @@ import { knows } from './sources';
 import { TPY } from '../core/calendar';
 
 export const STAGES = ['Campamento', 'Aldea', 'Aldea desarrollada', 'Pueblo', 'Ciudad', 'Capital'];
-const SHOPS: BuildingType[] = ['aserradero', 'horno', 'herreria', 'taller', 'molino'], CIVIC: BuildingType[] = ['templo', 'ayuntamiento', 'taberna', 'biblioteca', 'hospital'];
+const SHOPS: BuildingType[] = ['aserradero', 'horno', 'herreria', 'taller', 'molino'], CIVIC: BuildingType[] = ['templo', 'ayuntamiento', 'taberna', 'biblioteca', 'hospital', 'esc_derecho', 'academia', 'torre_arcana'];
 /** Etapa que el pueblo sostiene hoy. Exige gente e instituciones; si las pierde, retrocede. */
 export function stageOf(sim: Sim, s: Settlement): number {
   const n = (l: BuildingType[]) => l.filter((t) => hasBuilding(sim, s, t)).length, slack = (pop: number, st: number) => s.pop >= pop * (s.stage >= st ? 0.75 : 1);

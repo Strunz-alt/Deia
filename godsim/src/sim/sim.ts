@@ -1,3 +1,5 @@
+import { mythMonth, updateCreatures } from '../myth/creatures';
+import { updateParties } from '../myth/parties';
 import { TPY, yearOf } from '../core/calendar';
 import { Rng, hashSeed } from '../core/rng';
 import { ANIMALS, SPECIES } from '../entities/species';
@@ -82,7 +84,7 @@ export class Sim {
       tick: 0, rng: hashSeed('godsim:' + opts.seed), nextId: 1, popCap: opts.popCap ?? 2200, w,
       people: [], graves: [], animals: [], buildings: [], settlements: [], kingdoms: [], cultures: [], religions: [],
       armies: [], battles: [], wars: [], expeditions: [], diseases: [], storms: [], droughts: [], fires: [], lava: [], events: [], routes: [], drops: [], ruins: [], cases: [], debts: [],
-      climate: 0, climateGoal: 0, off: [], wildlife: ANIMALS.map(() => 0), extinct: ANIMALS.map(() => 0), stats: [],
+      climate: 0, climateGoal: 0, off: [], creatures: [], parties: [], wildlife: ANIMALS.map(() => 0), extinct: ANIMALS.map(() => 0), stats: [],
       counters: { births: 0, deaths: 0, byCause: {} },
     };
     const sim = new Sim(st);
@@ -219,14 +221,14 @@ export class Sim {
       if (i % 64 === 63) yield;
     }
     updateExpeditions(this);
-    updateArmies(this); yield;
+    updateArmies(this); updateCreatures(this); updateParties(this); yield;
     for (let i = 0, n = st.settlements.length; i < n; i++) { const s = st.settlements[i]; if (!s.dead && (st.tick + s.id) % 10 === 0) { settlementMonth(this, s); yield; } }
     for (let i = 0, n = st.kingdoms.length; i < n; i++) {
       const k = st.kingdoms[i]; if (k.dead) continue;
       if ((st.tick + k.id) % 10 === 0) kingdomMonth(this, k);
       if (!k.dead && (st.tick + k.id * 7) % TPY === 0) kingdomYear(this, k);
     }
-    if (st.tick % 10 === 5) warMonth(this);
+    if (st.tick % 10 === 5) warMonth(this); if (st.tick % 10 === 3) mythMonth(this);
     if (st.tick % TPY === 0) this.yearEnd();
     this.rot(); this.bury();
     st.rng = this.rng.s;

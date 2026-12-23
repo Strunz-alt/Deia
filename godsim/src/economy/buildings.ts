@@ -1,3 +1,4 @@
+import { ruled } from '../law/types';
 import { farmable, buildable } from '../world/biomes';
 import { ORE, coastal, inMap } from '../world/world';
 import type { Sim } from '../sim/sim';
@@ -29,6 +30,9 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
   puerto: { name: 'Puerto', cost: [[R.WOOD, 30], [R.PLANKS, 10]], need: 70, hp: 100, tech: 'navegacion', desc: 'Pesca embarcada y salida al mar.' },
   taberna: { name: 'Taberna', fem: true, cost: [[R.WOOD, 20], [R.STONE, 10], [R.PLANKS, 5]], need: 45, hp: 70, tech: 'comercio', rustic: true, desc: 'Mejora el ánimo del pueblo y sirve pan.' },
   templo: { name: 'Templo', cost: [[R.WOOD, 20], [R.STONE, 30]], need: 90, hp: 150, desc: 'Centro del culto y trabajo de sacerdotes.' },
+  esc_derecho: { name: 'Escuela de derecho', fem: true, cost: [[R.STONE, 26], [R.PLANKS, 18], [R.MATS, 12]], need: 110, hp: 120, tech: 'escritura', desc: 'Forma juristas. Permite a la ciudad y al reino sostener más leyes medias y sancionar leyes complejas.' },
+  academia: { name: 'Academia de filosofía', fem: true, cost: [[R.STONE, 28], [R.PLANKS, 14], [R.MATS, 14]], need: 110, hp: 120, tech: 'filosofia', desc: 'Los filósofos piensan, enseñan y dan a la ciudad una corriente que cambia el humor de su gente.' },
+  torre_arcana: { name: 'Torre arcana', fem: true, cost: [[R.STONE, 34], [R.PLANKS, 12], [R.MATS, 8], [R.GOLD, 2]], need: 130, hp: 150, tech: 'escritura', desc: 'Casa de los hechiceros. Despierta el don de los jóvenes y recupera el maná mucho más rápido.' },
   biblioteca: { name: 'Biblioteca', fem: true, cost: [[R.STONE, 20], [R.PLANKS, 16], [R.MATS, 10]], need: 90, hp: 100, tech: 'escritura', desc: 'Multiplica el trabajo de investigadores.' },
   hospital: { name: 'Hospital', cost: [[R.WOOD, 20], [R.STONE, 20], [R.MATS, 12]], need: 80, hp: 110, tech: 'medicina', desc: 'Los médicos curan el doble y se propagan menos las pestes.' },
   ayuntamiento: { name: 'Ayuntamiento', cost: [[R.WOOD, 50], [R.STONE, 60], [R.IRON, 10]], need: 120, hp: 180, tech: 'escritura', desc: 'Sede del alcalde: más lealtad y mejor reparto del trabajo.' },
@@ -152,6 +156,7 @@ export function destroyBuilding(sim: Sim, b: Building): number {
 }
 export function burnBuilding(sim: Sim, id: number, dmg: number, cause = 'fuego'): void {
   const b = sim.buildings.get(id); if (!b) { return; }
+  const o = sim.sett(b.set); if (cause === 'fuego' && o && ruled(o, 'bomberos')) dmg *= 0.5; if (o && ruled(o, 'edificacion')) dmg *= 0.75;
   b.hp -= b.lvl > 1 || b.type === 'muralla' ? dmg * 0.4 : dmg;
   if (b.hp > 0) return;
   const name = buildingName(b), s = sim.sett(b.set), lost = destroyBuilding(sim, b);

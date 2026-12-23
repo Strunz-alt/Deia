@@ -55,6 +55,8 @@ export function migrate(st: State): State {
     // La versión 7 trae tipos de arma, formaciones y máquinas, escuelas, magia, criaturas y partidas de aventureros.
     for (const p of [...st.people, ...st.graves]) { const o = blankGear(); for (const [k, v] of Object.entries(o)) (p as unknown as Record<string, unknown>)[k] ??= v; if (p.weapon && !p.arm) p.arm = 1 + (p.id % 4); if (p.armor === 1) p.armor = 2; }
     for (const a of st.armies) { const o = a as unknown as { siege?: boolean }; a.engine ??= o.siege ? 1 : 0; a.form ??= 0; a.duel ??= 0; delete o.siege; }
+    for (const s of st.settlements) s.thought ??= '';
+    st.creatures ??= []; st.parties ??= [];
     st.version = 7;
   }
   return st;

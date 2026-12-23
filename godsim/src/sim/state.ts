@@ -7,7 +7,7 @@ export const RES = ['Alimento', 'Madera', 'Piedra', 'Mineral de hierro', 'Carbó
 export const R = { FOOD: 0, WOOD: 1, STONE: 2, IRON: 3, COAL: 4, GOLD: 5, TOOLS: 6, WEAPONS: 7, MATS: 8, COPPER: 9, TIN: 10, CLAY: 11, PLANKS: 12, INGOTS: 13, ARMOR: 14, LEATHER: 15, WOOL: 16, CLOTH: 17, WATER: 18, BREAD: 19 } as const;
 export const NRES = RES.length;
 
-export const JOBS = ['ninguno', 'agricultor', 'pastor', 'cazador', 'pescador', 'leñador', 'minero', 'herrero', 'carpintero', 'albañil', 'artesano', 'comerciante', 'médico', 'cocinero', 'gobernante', 'guardia', 'soldado', 'sacerdote', 'investigador', 'juez', 'funcionario'] as const;
+export const JOBS = ['ninguno', 'agricultor', 'pastor', 'cazador', 'pescador', 'leñador', 'minero', 'herrero', 'carpintero', 'albañil', 'artesano', 'comerciante', 'médico', 'cocinero', 'gobernante', 'guardia', 'soldado', 'sacerdote', 'investigador', 'juez', 'funcionario', 'jurista', 'filósofo', 'hechicero', 'aventurero'] as const;
 export type Job = (typeof JOBS)[number];
 
 /** Ejes de personalidad, 0-100. */
@@ -60,16 +60,21 @@ export interface Animal {
 }
 
 export type BuildingType = 'casa' | 'almacen' | 'pozo' | 'herreria' | 'templo' | 'mercado' | 'biblioteca' | 'cuartel' | 'puerto' | 'muralla' | 'corral' | 'palacio'
-  | 'granero' | 'deposito' | 'armeria' | 'establo' | 'granja' | 'aserradero' | 'horno' | 'taller' | 'molino' | 'taberna' | 'hospital' | 'ayuntamiento' | 'torre' | 'campamento' | 'tribunal' | 'carcel' | 'tesoreria';
+  | 'granero' | 'deposito' | 'armeria' | 'establo' | 'granja' | 'aserradero' | 'horno' | 'taller' | 'molino' | 'taberna' | 'hospital' | 'ayuntamiento' | 'torre' | 'campamento' | 'tribunal' | 'carcel' | 'tesoreria' | 'esc_derecho' | 'academia' | 'torre_arcana';
 export interface Building { id: number; type: BuildingType; x: number; y: number; set: number; /** 0..need */ prog: number; need: number; hp: number; lvl: number; born: number;
   /** Materiales que todavía faltan llevar a la obra. */ mat: [number, number][];
   /** Recurso que explota un campamento (-1 si no lo es) y lo que tiene acopiado en el lugar. */ res: number; inv: number[]; /** Dueño, si la vivienda es de alguien. */ own?: number }
 /** Montón de bienes tirado en el suelo, a la espera de que alguien lo recoja. */
 export interface Drop { x: number; y: number; r: number; n: number; t: number }
 /** Restos de un pueblo abandonado. */
-export interface Ruin { set: number; name: string; x: number; y: number; t: number; at: number[] }
+export interface Ruin { set: number; name: string; x: number; y: number; t: number; at: number[]; /** Cuándo la exploró una partida. */ dug?: number }
+/** Criatura mítica (myth/bestiary.ts). `hx,hy` es su guarida; `aim` el pueblo que ataca o la persona de la que huye; `set` la ciudad de un gólem; `boss` el nigromante que la levantó. */
+export interface Creature { id: number; sp: number; x: number; y: number; hx: number; hy: number; hp: number; name: string; born: number; goal: 'ronda' | 'ataque' | 'huida' | 'visita'; aim: number; until: number; cd: number; gold: number; kills: number; set: number; boss: number; vx?: number; vy?: number }
+/** Partida de aventureros. */
+export interface Party { id: number; name: string; leader: number; men: number[]; from: number; goal: 'cazar' | 'ruina' | 'brujo' | 'volver' | 'descanso'; aim: number; x: number; y: number; since: number; food: number; gold: number; fame: number; slain: number; dug: number }
 
 export interface Settlement {
+  /** Escuela filosófica que sigue la academia (law/schools.ts), vacío si no hay. */ thought: string;
   id: number; name: string; x: number; y: number; kingdom: number; sp: number; culture: number; religion: number;
   founded: number; founder: number; stock: number[]; price: number[]; bld: number[]; fields: number[]; radius: number;
   walls: number; wallsMax: number; loyalty: number; pop: number; adults: number; housing: number; peak: number;
@@ -116,7 +121,7 @@ export interface Disease { id: number; name: string; lethal: number; contagion: 
 export interface Storm { id: number; kind: 'lluvia' | 'tormenta' | 'tornado' | 'nieve'; x: number; y: number; vx: number; vy: number; r: number; until: number }
 export interface Drought { x: number; y: number; r: number; until: number }
 
-export type EventType = 'fundacion' | 'reino' | 'coronacion' | 'guerra' | 'batalla' | 'tratado' | 'asesinato' | 'rebelion' | 'tecnologia' | 'epidemia' | 'catastrofe' | 'migracion' | 'caida' | 'extincion' | 'religion' | 'cultura' | 'muerte' | 'economia' | 'milagro' | 'ley' | 'justicia';
+export type EventType = 'fundacion' | 'reino' | 'coronacion' | 'guerra' | 'batalla' | 'tratado' | 'asesinato' | 'rebelion' | 'tecnologia' | 'epidemia' | 'catastrofe' | 'migracion' | 'caida' | 'extincion' | 'religion' | 'cultura' | 'muerte' | 'economia' | 'milagro' | 'ley' | 'justicia' | 'magia' | 'criatura';
 export interface HistEvent { id: number; t: number; type: EventType; s: string; imp: number; x: number; y: number; who: number[]; k: number[]; set: number }
 
 export interface Route { a: number; b: number; n: number; last: number }
@@ -129,7 +134,7 @@ export interface State {
   settlements: Settlement[]; kingdoms: Kingdom[]; cultures: Culture[]; religions: Religion[];
   armies: Army[]; battles: Battle[]; wars: War[]; expeditions: Expedition[]; diseases: Disease[];
   storms: Storm[]; droughts: Drought[]; fires: number[]; lava: { i: number; t: number }[];
-  events: HistEvent[]; routes: Route[]; drops: Drop[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
+  events: HistEvent[]; routes: Route[]; drops: Drop[]; creatures: Creature[]; parties: Party[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
   /** Anomalía climática global (°C) y su objetivo de largo plazo. */
   climate: number; climateGoal: number; /** Reglas del mundo que el jugador apagó (divine/realm.ts, NORMS). */ off: string[];
   wildlife: number[]; extinct: number[];
