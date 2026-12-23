@@ -1,4 +1,5 @@
 import type { WorldData } from '../world/world';
+import type { Case, Debt, Legal, Parcel } from '../law/types';
 import type { GenOptions } from '../world/worldgen';
 
 /** Recursos almacenables. El orden es el índice usado en stock, precios y carga. */
@@ -6,7 +7,7 @@ export const RES = ['Alimento', 'Madera', 'Piedra', 'Mineral de hierro', 'Carbó
 export const R = { FOOD: 0, WOOD: 1, STONE: 2, IRON: 3, COAL: 4, GOLD: 5, TOOLS: 6, WEAPONS: 7, MATS: 8, COPPER: 9, TIN: 10, CLAY: 11, PLANKS: 12, INGOTS: 13, ARMOR: 14, LEATHER: 15, WOOL: 16, CLOTH: 17, WATER: 18, BREAD: 19 } as const;
 export const NRES = RES.length;
 
-export const JOBS = ['ninguno', 'agricultor', 'pastor', 'cazador', 'pescador', 'leñador', 'minero', 'herrero', 'carpintero', 'albañil', 'artesano', 'comerciante', 'médico', 'cocinero', 'gobernante', 'guardia', 'soldado', 'sacerdote', 'investigador'] as const;
+export const JOBS = ['ninguno', 'agricultor', 'pastor', 'cazador', 'pescador', 'leñador', 'minero', 'herrero', 'carpintero', 'albañil', 'artesano', 'comerciante', 'médico', 'cocinero', 'gobernante', 'guardia', 'soldado', 'sacerdote', 'investigador', 'juez', 'funcionario'] as const;
 export type Job = (typeof JOBS)[number];
 
 /** Ejes de personalidad, 0-100. */
@@ -15,7 +16,7 @@ export const P = { AMB: 0, AGR: 1, SOC: 2, PIE: 3, CUR: 4, LOY: 5, COU: 6 } as c
 export const SKILLS = ['Campo', 'Oficio', 'Combate', 'Erudición', 'Comercio', 'Mando'] as const;
 export const S = { FIELD: 0, CRAFT: 1, COMBAT: 2, LORE: 3, TRADE: 4, LEAD: 5 } as const;
 
-export type TaskKind = 'comer' | 'beber' | 'descansar' | 'trabajar' | 'socializar' | 'pasear' | 'forrajear' | 'rezar' | 'huir' | 'comerciar' | 'explorar' | 'colonizar' | 'migrar' | 'defender' | 'cazar' | 'construir';
+export type TaskKind = 'comer' | 'beber' | 'descansar' | 'trabajar' | 'socializar' | 'pasear' | 'forrajear' | 'rezar' | 'huir' | 'comerciar' | 'explorar' | 'colonizar' | 'migrar' | 'defender' | 'cazar' | 'construir' | 'preso' | 'retenido';
 export interface Task { k: TaskKind; x: number; y: number; /** fase */ ph: number; /** temporizador */ t: number; /** id asociado */ id: number; a: number; b: number; /** día en que empezó */ s?: number }
 
 export interface Rel { id: number; v: number }
@@ -39,6 +40,13 @@ export interface Person {
   home: number; preg: number; pregBy: number; exp: number;
   bio: BioEntry[]; title: string; fame: number; kills: number;
   dead: number; cause: string;
+  // ---- Situación jurídica (law/types.ts, blankCivic) ----
+  /** 0 forastero, 1 ciudadano, 2 noble, 3 liberto. */ civ: number; /** Dueño, si es esclavo. */ master: number;
+  /** Grano propio guardado en casa e ingresos del año fiscal. */ grain: number; inc: number; /** Impuestos que debe, en medidas de grano. */ due: number;
+  /** Parte pública de lo que produjo y todavía no entregó: [recurso, cantidad]. */ owe: [number, number][]; /** Cosecha que lleva encima, por dueño de la parcela. */ lots: [number, number][];
+  /** Hasta cuándo está preso, con trabajos forzados o retenido. */ jail: number; forced: number; held: number; /** Reino que lo desterró. */ exiled: number;
+  /** Otras esposas, si la ley lo admite. */ wives: number[]; tutor: number; /** Días de prestación que debe. */ corvee: number; /** Meses sin cobrar del Estado. */ unpaid: number;
+  /** Grano equivalente que robó al Estado y condenas que tuvo. */ loot: number; record: number; /** Cargo público. */ office: string;
 }
 
 export interface Animal {
@@ -49,10 +57,10 @@ export interface Animal {
 }
 
 export type BuildingType = 'casa' | 'almacen' | 'pozo' | 'herreria' | 'templo' | 'mercado' | 'biblioteca' | 'cuartel' | 'puerto' | 'muralla' | 'corral' | 'palacio'
-  | 'granero' | 'deposito' | 'armeria' | 'establo' | 'granja' | 'aserradero' | 'horno' | 'taller' | 'molino' | 'taberna' | 'hospital' | 'ayuntamiento' | 'torre' | 'campamento';
+  | 'granero' | 'deposito' | 'armeria' | 'establo' | 'granja' | 'aserradero' | 'horno' | 'taller' | 'molino' | 'taberna' | 'hospital' | 'ayuntamiento' | 'torre' | 'campamento' | 'tribunal' | 'carcel' | 'tesoreria';
 export interface Building { id: number; type: BuildingType; x: number; y: number; set: number; /** 0..need */ prog: number; need: number; hp: number; lvl: number; born: number;
   /** Materiales que todavía faltan llevar a la obra. */ mat: [number, number][];
-  /** Recurso que explota un campamento (-1 si no lo es) y lo que tiene acopiado en el lugar. */ res: number; inv: number[] }
+  /** Recurso que explota un campamento (-1 si no lo es) y lo que tiene acopiado en el lugar. */ res: number; inv: number[]; /** Dueño, si la vivienda es de alguien. */ own?: number }
 /** Montón de bienes tirado en el suelo, a la espera de que alguien lo recoja. */
 export interface Drop { x: number; y: number; r: number; n: number; t: number }
 /** Restos de un pueblo abandonado. */
@@ -74,15 +82,16 @@ export interface Settlement {
   /** Necesidades en orden de urgencia, próximos proyectos con lo que les falta y crisis en curso. */
   needs: [string, number][]; next: { t: string; lack: [number, number][] }[]; crises: { k: string; t: number }[]; lastCrisis: Record<string, number>;
   /** Campamento que pide escolta. */ escort: number; sold: number; bought: number;
+  /** Bienes del Estado guardados acá, grano del templo y grano guardado en las casas. */ fisc: number[]; tithe: number; hoard: number;
+  parcels: Parcel[]; /** Derecho civil que una provincia conserva; null si rige el del reino. */ statute: string[] | null; status: 'propia' | 'provincia' | 'municipio'; judges: number[];
 }
 
-export type Government = 'tribu' | 'monarquia' | 'republica' | 'oligarquia' | 'imperio' | 'ciudad-estado' | 'confederacion';
+export type Government = 'tribu' | 'monarquia' | 'republica' | 'oligarquia' | 'imperio' | 'ciudad-estado' | 'confederacion' | 'democracia' | 'teocracia' | 'dictadura';
 export interface Relation { op: number; war: number; truce: number; ally: boolean; trade: boolean; grudge: number; met: number }
 export interface Kingdom {
   id: number; name: string; color: number; sp: number; founded: number; dead: number;
   ruler: number; base: string; rulers: { id: number; from: number; to: number }[]; dynasty: string;
-  capital: number; gov: Government; legit: number; treasury: number; tax: number;
-  laws: string[]; culture: number; religion: number;
+  capital: number; gov: Government; legit: number; treasury: number; legal: Legal; culture: number; religion: number;
   techs: Record<string, number>; research: string; know: number; knowTotal: number;
   rel: Record<number, Relation>; overlord: number; tributeTo: number; tributeUntil: number;
   exhaustion: number; pop: number; peak: number; army: number; stats: number[][];
@@ -101,7 +110,7 @@ export interface Disease { id: number; name: string; lethal: number; contagion: 
 export interface Storm { id: number; kind: 'lluvia' | 'tormenta' | 'tornado' | 'nieve'; x: number; y: number; vx: number; vy: number; r: number; until: number }
 export interface Drought { x: number; y: number; r: number; until: number }
 
-export type EventType = 'fundacion' | 'reino' | 'coronacion' | 'guerra' | 'batalla' | 'tratado' | 'asesinato' | 'rebelion' | 'tecnologia' | 'epidemia' | 'catastrofe' | 'migracion' | 'caida' | 'extincion' | 'religion' | 'cultura' | 'muerte' | 'economia' | 'milagro';
+export type EventType = 'fundacion' | 'reino' | 'coronacion' | 'guerra' | 'batalla' | 'tratado' | 'asesinato' | 'rebelion' | 'tecnologia' | 'epidemia' | 'catastrofe' | 'migracion' | 'caida' | 'extincion' | 'religion' | 'cultura' | 'muerte' | 'economia' | 'milagro' | 'ley' | 'justicia';
 export interface HistEvent { id: number; t: number; type: EventType; s: string; imp: number; x: number; y: number; who: number[]; k: number[]; set: number }
 
 export interface Route { a: number; b: number; n: number; last: number }
@@ -114,7 +123,7 @@ export interface State {
   settlements: Settlement[]; kingdoms: Kingdom[]; cultures: Culture[]; religions: Religion[];
   armies: Army[]; battles: Battle[]; wars: War[]; expeditions: Expedition[]; diseases: Disease[];
   storms: Storm[]; droughts: Drought[]; fires: number[]; lava: { i: number; t: number }[];
-  events: HistEvent[]; routes: Route[]; drops: Drop[]; ruins: Ruin[];
+  events: HistEvent[]; routes: Route[]; drops: Drop[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
   /** Anomalía climática global (°C) y su objetivo de largo plazo. */
   climate: number; climateGoal: number;
   wildlife: number[]; extinct: number[];

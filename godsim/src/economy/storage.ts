@@ -1,4 +1,5 @@
 import { SPECIES } from '../entities/species';
+import { blankCivil } from '../law/types';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import { NRES, R, type Building, type BuildingType, type Person, type Settlement } from '../sim/state';
@@ -23,7 +24,7 @@ export function refreshStores(sim: Sim, s: Settlement): void {
 /** Campos económicos de un pueblo recién fundado. */
 export const blankEconomy = () => ({
   mayor: 0, stage: 0, quota: {}, goal: new Array<number>(NRES).fill(0), cap: new Array<number>(NRES).fill(100), stores: [] as number[], ores: [] as number[], near: { trees: [] as number[], berries: [] as number[], fish: [] as number[] }, scouted: -999,
-  needs: [] as [string, number][], next: [] as Settlement['next'], crises: [] as Settlement['crises'], lastCrisis: {} as Record<string, number>, escort: 0, sold: 0, bought: 0,
+  needs: [] as [string, number][], next: [] as Settlement['next'], crises: [] as Settlement['crises'], lastCrisis: {} as Record<string, number>, escort: 0, sold: 0, bought: 0, ...blankCivil(NRES),
 });
 export const full = (s: Settlement, r: number): boolean => s.stock[r] >= s.cap[r] * 0.97;
 

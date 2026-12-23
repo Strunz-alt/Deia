@@ -4,6 +4,7 @@ import { onDuty, levelOf, shortage } from '../economy/jobs';
 import { ASSIGNABLE, WAGE, census, demand, foodYears } from '../economy/labor';
 import { ORE_RES, cheb } from '../economy/sources';
 import { CRISES, STAGES, stateOf } from '../economy/status';
+import { PUBLIC } from '../law/taxes';
 import { routesOf } from '../economy/trade';
 import { cityComfort, fullName } from '../entities/life';
 import { SPECIES } from '../entities/species';
@@ -12,6 +13,7 @@ import { RESCOL } from '../render/palette';
 import type { Sim } from '../sim/sim';
 import { R, RES, type Building, type Settlement } from '../sim/state';
 import { fishCap } from '../world/deposits';
+import { publicGoods } from './law';
 import { bar, esc, link, row, sec, sw } from './html';
 import { kingLink, relg, settLink, who } from './inspector';
 
@@ -27,7 +29,7 @@ export function town(sim: Sim, id: number, tab: TownTab): string {
   const s = sim.setts.get(id)!, k = sim.king(s.kingdom), ev = () => sec('Anales', `<ol class="bio">${sim.st.events.filter((e) => e.set === id).slice(-14).reverse().map((e) => `<li><time>${yearOf(e.t)}</time>${esc(e.s)}</li>`).join('')}</ol>`);
   if (s.dead) return `<header><small>Ruinas · fundado en el año ${yearOf(s.founded)}</small><h2>${esc(s.name)}</h2><p>Deshabitado desde el año ${yearOf(s.dead)}. Llegó a tener ${s.peak} habitantes.</p></header><dl>${row('Fundó', who(sim, s.founder))}${row('Perteneció a', kingLink(k))}</dl>${ev()}`;
   const head = `<header><small>${k?.capital === id ? 'Sede del reino · ' : ''}${STAGES[s.stage]} · fundado en el año ${yearOf(s.founded)}</small><h2>${esc(s.name)}</h2><p>${s.pop} habitantes.${s.crises.length ? ` <span class="warn">${s.crises.map((c) => CRISES[c.k].name).join(', ')}.</span>` : ''}</p></header><div class="sub" role="group" aria-label="Secciones del pueblo">${TABS.map(([t, n]) => `<button data-act="tab" data-id="${t}" aria-pressed="${t === tab}">${n}</button>`).join('')}</div>`;
-  return head + { resumen: () => overview(sim, s) + ev(), trabajo: () => labour(sim, s), economia: () => economy(sim, s), obras: () => works(sim, s), gente: () => people(sim, s) }[tab]();
+  return head + { resumen: () => overview(sim, s) + ev(), trabajo: () => labour(sim, s), economia: () => economy(sim, s) + publicGoods(sim, s), obras: () => works(sim, s), gente: () => people(sim, s) }[tab]();
 }
 
 /** Lectura corta de cómo anda la economía. */
@@ -89,5 +91,5 @@ export function workLife(sim: Sim, p: import('../sim/state').Person): string {
   const s = sim.sett(p.set); if (!s || p.dead || !sim.adult(p)) return ''; const j = p.job, xp = Object.entries(p.xp).filter(([k, v]) => k !== 'ninguno' && v! > 5).sort((a, b) => b[1]! - a[1]!);
   const t = p.task, near = t && ['trabajar', 'construir'].includes(t.k) ? sim.w.bld[sim.idx(t.x, t.y)] : 0, b = near ? sim.buildings.get(near) : undefined;
   const shift = j === 'guardia' ? (onDuty(sim, p) ? 'de guardia esta quincena' : 'descansa esta quincena') : p.army ? 'en campaña, sin descanso fijo' : ['agricultor'].includes(j) ? 'según la estación: siembra, cosecha y tareas de invierno' : 'de una entrega a la otra; para cuando lo piden el hambre, la sed o el sueño';
-  return sec('Trabajo', `<dl>${row('Oficio', esc(j === 'ninguno' ? 'sin oficio fijo' : `${j}, ${levelOf(p)}`))}${row('Estado', esc(stateOf(sim, p)))}${row('Lugar', b ? link('edificio', b.id, buildingName(b)) : t ? `${t.x}, ${t.y}` : 'ninguno ahora')}${row('Horario', shift)}${row('Paga', WAGE[j] ? (p.pay > 0.01 ? `${p.pay.toFixed(2).replace('.', ',')} de oro al año` : 'el pueblo no tuvo con qué pagarle') : 'en especie: vive de la despensa común')}${row('Antes fue', p.past.map((q) => `${esc(q.j)} hasta ${yearOf(q.t)}`).join(', ') || 'nada más')}</dl>` + xp.slice(0, 5).map(([n, v]) => bar(cap(n), Math.min(1500, v!), 1500)).join('')) + (SPECIES[p.sp].life * 0.82 < sim.age(p) ? '<p class="mute">Es una persona mayor: rinde menos y ya no la mandan a tareas pesadas.</p>' : '');
+  return sec('Trabajo', `<dl>${row('Oficio', esc(j === 'ninguno' ? 'sin oficio fijo' : `${j}, ${levelOf(p)}`))}${row('Estado', esc(stateOf(sim, p)))}${row('Lugar', b ? link('edificio', b.id, buildingName(b)) : t ? `${t.x}, ${t.y}` : 'ninguno ahora')}${row('Horario', shift)}${row('Paga', WAGE[j] ? (p.pay > 0.01 ? `${n1(p.pay)} de oro al año${PUBLIC[j] ? ', más lo que el Estado le da en grano' : ''}` : PUBLIC[j] ? 'en grano, de los depósitos del Estado' : 'el pueblo no tuvo con qué pagarle') : 'en especie: vive de la despensa común')}${row('Antes fue', p.past.map((q) => `${esc(q.j)} hasta ${yearOf(q.t)}`).join(', ') || 'nada más')}</dl>` + xp.slice(0, 5).map(([n, v]) => bar(cap(n), Math.min(1500, v!), 1500)).join('')) + (SPECIES[p.sp].life * 0.82 < sim.age(p) ? '<p class="mute">Es una persona mayor: rinde menos y ya no la mandan a tareas pesadas.</p>' : '');
 }

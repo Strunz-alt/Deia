@@ -14,6 +14,7 @@ import { assess, planWorks, setGoals, updatePrices } from './planning';
 import { survey } from './sources';
 import { updateCrises, updateStage } from './status';
 import { refreshStores } from './storage';
+import { civicMonth } from '../law';
 
 /**
  * Consejo mensual de un pueblo. Cada paso es independiente y vive en su propio módulo:
@@ -34,8 +35,8 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
   upkeep(sim, s); refreshStores(sim, s); spoil(sim, s);
   if (month % 2 === 0 || !s.near.trees.length) survey(sim, s);
   fieldsMonth(sim, s); homes(sim, s, m); chooseMayor(sim, s, adults);
-  setGoals(sim, s); updatePrices(s); planWorks(sim, s); setGoals(sim, s); assess(sim, s);
-  assignJobs(sim, s, adults); if (month % 3 === 1) payWages(sim, s, adults);
+  setGoals(sim, s); updatePrices(sim, s); planWorks(sim, s); setGoals(sim, s); assess(sim, s);
+  assignJobs(sim, s, adults); civicMonth(sim, s, adults); if (month % 3 === 1) payWages(sim, s, adults);
   epidemics(sim, s, m); updateCrises(sim, s, thirsty); updateStage(sim, s);
   if (month === 0) { if (s.left >= 10) sim.log('migracion', `${s.left} habitantes abandonan ${s.name}${s.hungry > 25 ? ' empujados por el hambre' : ''}.`, 2, { set: s.id }); s.left = 0; }
   settlementPolitics(sim, s, m);

@@ -49,7 +49,7 @@ describe('una partida de 60 años', () => {
     expect(k.ruler).not.toBe(old.id); expect(k.ruler).toBeGreaterThan(0); run(sim, 1); expect(sim.graves.has(old.id)).toBe(true);
   });
   test('la guerra moviliza personas reales y la paz las devuelve', () => {
-    const [a, b] = sim.livingKings().sort((x, y) => y.pop - x.pop); const w = startWar(sim, a, b, 'territorio')!; expect(w).toBeTruthy(); expect(sim.atWar(a.id, b.id)).toBe(true);
+    const [a, b] = sim.livingKings().sort((x, y) => y.pop - x.pop); for (const q of sim.st.wars) if (!q.end) makePeace(sim, q); const w = startWar(sim, a, b, 'territorio')!; expect(w).toBeTruthy(); expect(sim.atWar(a.id, b.id)).toBe(true);
     let peak = 0; for (let i = 0; i < 400 && !w.end; i++) { sim.step(); peak = Math.max(peak, sim.st.people.filter((p) => p.army).length); } expect(peak).toBeGreaterThan(4);
     makePeace(sim, w); expect(sim.atWar(a.id, b.id)).toBe(false); run(sim, TPY * 3); check(sim);
   });

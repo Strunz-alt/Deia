@@ -35,6 +35,9 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
   cuartel: { name: 'Cuartel', cost: [[R.WOOD, 40], [R.STONE, 30], [R.IRON, 5]], need: 75, hp: 160, tech: 'metalurgia', desc: 'Entrena soldados profesionales el doble de rápido.' },
   torre: { name: 'Torre de vigilancia', fem: true, cost: [[R.WOOD, 15], [R.STONE, 20]], need: 50, hp: 150, tech: 'arqueria', desc: 'Avista enemigos a 20 pasos y da la alarma antes.' },
   muralla: { name: 'Muralla', fem: true, cost: [[R.WOOD, 10], [R.STONE, 45], [R.MATS, 10]], need: 160, hp: 400, tech: 'fortificacion', desc: 'Los sitiadores deben derribarla antes de entrar. En nivel 2 lleva puertas fortificadas.' },
+  tribunal: { name: 'Tribunal', cost: [[R.WOOD, 24], [R.STONE, 35], [R.PLANKS, 8]], need: 85, hp: 140, tech: 'construccion', desc: 'Sede de los jueces: los juicios se resuelven un 30 % más rápido.' },
+  carcel: { name: 'Cárcel', fem: true, cost: [[R.STONE, 40], [R.WOOD, 14]], need: 75, hp: 180, tech: 'construccion', desc: 'Encierra hasta 12 condenados. Cada guardia vigila a seis; si faltan, hay fugas.' },
+  tesoreria: { name: 'Tesorería', fem: true, cost: [[R.WOOD, 24], [R.STONE, 26]], need: 65, hp: 140, tech: 'construccion', desc: 'Depósito público: recibe los impuestos y conserva mejor el grano del Estado.' },
   palacio: { name: 'Palacio', cost: [[R.PLANKS, 40], [R.STONE, 80], [R.MATS, 40], [R.GOLD, 15]], need: 260, hp: 300, tech: 'arquitectura', desc: 'Refuerza la legitimidad del gobierno.' },
   campamento: { name: 'Campamento', cost: [[R.WOOD, 14]], need: 25, hp: 45, desc: 'Puesto de extracción: acopia lo que se obtiene lejos del pueblo hasta que una carretilla lo lleva.' },
 };
@@ -138,6 +141,8 @@ export function finishBuilding(sim: Sim, b: Building): void {
 export function destroyBuilding(sim: Sim, b: Building): number {
   const st = sim.st, i = sim.idx(b.x, b.y), s = sim.setts.get(b.set); let lost = 0;
   if (s && !s.dead) lost = loseStore(sim, s, b);
+  // Con la tesorería se pierde lo que el Estado guardaba en ella.
+  if (s && !s.dead && b.type === 'tesoreria' && b.lvl) { const f = 0.6 / sim.ofType(s, 'tesoreria').length; for (let r = 0; r < NRES; r++) { const n = s.fisc[r] * f; s.fisc[r] -= n; lost += n; if (n > 1) drop(sim, b.x, b.y, r, n * 0.3); } }
   b.inv.forEach((n, r) => { if (n > 0) { lost += n; drop(sim, b.x, b.y, r, n * 0.5); } });
   sim.buildings.delete(b.id); st.buildings = st.buildings.filter((q) => q !== b);
   if (st.w.bld[i] === b.id) st.w.bld[i] = 0;

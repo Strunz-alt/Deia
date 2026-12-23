@@ -2,6 +2,7 @@ import { hashSeed } from '../core/rng';
 import { SPECIES } from '../entities/species';
 import type { Shape } from '../world/worldgen';
 import type { SaveMeta } from '../persistence/storage';
+import { CASES } from '../sim/cases';
 import { esc } from './html';
 
 export interface NewWorld { name: string; seed: number; w: number; h: number; shape: Shape; land: number; warmth: number; popCap: number; species: number[] }
@@ -21,6 +22,7 @@ export const newWorldHtml = (cancel: boolean) => `<form id="new-form"><h2>Mundo 
 <label>Población máxima aproximada <output>2200 hab.</output><input type="range" name="cap" min="600" max="10000" step="200" value="2200" data-unit=" hab."></label>
 <fieldset><legend>Pueblos fundadores</legend><div class="checks">${SPECIES.map((s, i) => `<label><input type="checkbox" name="sp" value="${i}"${i === 2 ? '' : ' checked'}> ${s.plural}</label>`).join('')}</div><small>Podés dejarlo vacío y poblar el mundo a mano con las herramientas de Vida.</small></fieldset>
 <fieldset><legend>O empezar en el valle de prueba</legend><div class="seg">${[100, 500, 2000, 10000].map((n) => `<button type="button" data-act="valley" data-id="${n}">${n.toLocaleString('es-AR')} hab.</button>`).join('')}</div><small>Un pueblo ya formado entre un bosque, una mina, una cantera, un río y tierra fértil, para mirar la economía de cerca. Con 10.000 habitantes el tiempo corre más lento.</small></fieldset>
+<fieldset><legend>O mirar un reino con sus leyes</legend><div class="seg cases">${CASES.map((c) => `<button type="button" data-act="case" data-id="${c.id}" title="${esc(c.desc)}">${c.name}<small>${c.pop.toLocaleString('es-AR')} hab.</small></button>`).join('')}</div><small>Cada uno arranca con su gobierno, sus impuestos y sus problemas. Lo que pase después lo deciden ellos.</small></fieldset>
 <footer>${cancel ? '<button type="button" data-act="close">Cancelar</button>' : ''}<button class="go">Crear mundo</button></footer></form>`;
 
 export function readNewWorld(f: HTMLFormElement): NewWorld {
@@ -37,5 +39,6 @@ export const helpHtml = () => `<h2>Cómo se juega</h2>
 <p>No controlás a nadie. Moldeás la tierra, soltás pueblos y animales, y mirás qué historia hacen. Cada persona del mapa tiene necesidades, familia y biografía: tocala para conocerla.</p>
 <dl><div class="kv"><dt>Arrastrar</dt><dd>mover el mapa</dd></div><div class="kv"><dt>Rueda o pellizco</dt><dd>acercar y alejar</dd></div><div class="kv"><dt>W A S D o flechas</dt><dd>mover el mapa</dd></div><div class="kv"><dt>Espacio</dt><dd>pausar y seguir</dd></div><div class="kv"><dt>1 a 5</dt><dd>velocidad del tiempo</dd></div><div class="kv"><dt>[ y ]</dt><dd>achicar y agrandar el pincel</dd></div><div class="kv"><dt>Botón derecho</dt><dd>mover el mapa con una herramienta activa</dd></div><div class="kv"><dt>Escape</dt><dd>soltar la herramienta o cerrar el panel</dd></div></dl>
 <p>La economía es física: nada aparece en un depósito si alguien no lo sacó de su fuente y lo cargó hasta ahí. Tocá un pueblo para ver sus reservas, obras y oficios, y para cambiar cuánta gente hace cada cosa.</p>
+<p>Cada reino tiene leyes que se votan, se cumplen a medias y se derogan. Tocá el nombre de un reino para ver su gobierno, sus leyes, sus juicios y sus cuentas. Podés impulsar una ley y esperar el voto, o imponerla.</p>
 <p>Un año tiene 12 meses de 10 días. A ×1 pasa en unos 20 segundos; a ×30, en menos de uno si el equipo acompaña.</p>
 <footer><button data-act="close">Entendido</button></footer>`;

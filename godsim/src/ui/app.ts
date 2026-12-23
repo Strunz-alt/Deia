@@ -1,6 +1,9 @@
 import { SEASONS, dateText, seasonOf } from '../core/calendar';
 import { genesis } from '../sim/genesis';
 import type { Sim } from '../sim/sim';
+import { newLawUi } from './law';
+import { legalCase } from '../sim/cases';
+import type { BillOp, FactionKind } from '../law/types';
 import { LAYERS, type Layer } from '../render/overlay';
 import { Renderer, type Pick } from '../render/renderer';
 import { TS } from '../render/terrain';
@@ -11,7 +14,7 @@ import { $, esc } from './html';
 import { Input } from './input';
 import { inspect } from './inspector';
 import type { TownTab } from './town';
-import type { Job } from '../sim/state';
+import type { Government, Job } from '../sim/state';
 import { valley } from '../sim/scenario';
 import { Minimap } from './minimap';
 import { PANELS, controls, newPanelState, panel, type PanelId } from './panels';
@@ -33,7 +36,7 @@ export class App {
   private speed = 1; private paused = false; private acc = 0; private last = 0;
   private group = ''; private tool: Tool | null = null; private radius = 0; private lastTile = -1;
   private view: View | null = null; private stack: View[] = []; private ps = newPanelState(); private html = ''; private kings = '';
-  private tab: TownTab = 'resumen';
+  private tab: TownTab = 'resumen'; private law = newLawUi();
   private follow = 0; private seen = 0; private nextUi = 0; private nextFeed = 0; private holding = false;
   private savedAt = 0; private saving = false; private canSave = true; private armed = ''; private slots: store.SaveMeta[] | null = null;
 
@@ -127,8 +130,8 @@ export class App {
   private drawControls(): void { this.kings = this.sim.livingKings().map((k) => k.id).join(); $('#controls').innerHTML = this.view && 'panel' in this.view ? controls(this.sim, this.view.panel, this.ps) : ''; }
   private drawBody(force: boolean): void {
     if (!this.view) return; const b = $('#side-body'); if (!force && (this.holding || !!getSelection()?.toString() || b.querySelector('figure:hover'))) return;
-    const h = 'panel' in this.view ? panel(this.sim, this.view.panel, this.ps) : inspect(this.sim, this.view.target, this.tab); if (h === this.html) return; this.html = h;
-    const top = b.scrollTop, f = document.activeElement, i = f && b.contains(f) ? [...b.querySelectorAll('button')].indexOf(f as HTMLButtonElement) : -1; b.innerHTML = h; b.scrollTop = top; if (i >= 0) b.querySelectorAll('button')[i]?.focus({ preventScroll: true });
+    const h = 'panel' in this.view ? panel(this.sim, this.view.panel, this.ps) : inspect(this.sim, this.view.target, this.tab, this.law); if (h === this.html) return; this.html = h;
+    const top = b.scrollTop, f = document.activeElement, i = f && b.contains(f) ? [...b.querySelectorAll('button')].indexOf(f as HTMLButtonElement) : -1; const open = new Set([...b.querySelectorAll<HTMLElement>('details[open][data-key]')].map((d) => d.dataset.key)); b.innerHTML = h; for (const d of b.querySelectorAll<HTMLDetailsElement>('details[data-key]')) if (open.has(d.dataset.key)) d.open = true; b.scrollTop = top; if (i >= 0) b.querySelectorAll('button')[i]?.focus({ preventScroll: true });
   }
   private refresh(force: boolean): void {
     const { sim } = this, st = sim.st; $('#wname').textContent = st.name; $('#date').textContent = dateText(sim.tick); $('#season').textContent = `. ${SEASONS[seasonOf(sim.tick)]}`;
@@ -184,6 +187,12 @@ export class App {
       case 'heal': power('curacion'); break; case 'immortal': power('inmortalidad'); break; case 'curse': power('maldicion'); break; case 'revive': power('resurreccion'); break;
       case 'war': case 'peace': sim.send({ k: a === 'war' ? 'guerra' : 'paz', a: +b.dataset.a!, b: +b.dataset.b! }); sim.flush(); this.drawBody(true); break;
       case 'tab': this.tab = id as TownTab; this.drawBody(true); $('#side-body').scrollTop = 0; break;
+      case 'lui': { const [key, v] = id.split(':'); Object.assign(this.law, { [key]: v }); this.drawBody(true); if (key === 'tab') $('#side-body').scrollTop = 0; break; }
+      case 'law': if (t?.kind === 'reino') {
+        const k = sim.king(t.id)!, now = this.law.mode === 'imponer', n = k.legal.bills.length; sim.send({ k: 'ley', r: t.id, op: b.dataset.op as BillOp, law: id, p: b.dataset.n === undefined ? undefined : +b.dataset.n, ex: b.dataset.ex === undefined ? undefined : (b.dataset.ex.split(',').filter(Boolean) as FactionKind[]), now }); sim.flush(); this.drawBody(true);
+        this.toast(now ? 'Hecho: rige desde hoy.' : k.legal.bills.length > n ? 'El proyecto entró en trámite.' : 'No se pudo presentar el proyecto.'); } break;
+      case 'regime': if (t?.kind === 'reino') { sim.send({ k: 'regimen', r: t.id, gov: id as Government }); sim.flush(); this.drawBody(true); } break;
+      case 'case': void this.busy(() => legalCase(id, Math.floor(Math.random() * 1e6))).then((v) => { if (!v) return; this.use(v); this.closeDialog(); this.setPaused(false); const c = v.livingKings().sort((x, y) => y.pop - x.pop)[0]; this.law = newLawUi(); this.law.tab = 'gobierno'; if (c) this.show({ target: { kind: 'reino', id: c.id } }); void this.autosave(); }); break;
       case 'quota': if (t?.kind === 'asentamiento') { sim.send({ k: 'oficio', s: t.id, job: id as Job, n: +b.dataset.n! }); sim.flush(); this.drawBody(true); } break;
       case 'quota-all': if (t?.kind === 'asentamiento') { for (const j of Object.keys(sim.sett(t.id)?.quota ?? {})) sim.send({ k: 'oficio', s: t.id, job: j as Job, n: -1 }); sim.flush(); this.drawBody(true); } break;
       case 'army': { const set = +b.dataset.n!; sim.send({ k: 'ejercito', id: +id, op: set ? 'objetivo' : 'retirar', set }); sim.flush(); this.drawBody(true); break; }
@@ -231,7 +240,7 @@ export class App {
     $('#controls').addEventListener('input', field);
     side.addEventListener('pointerdown', () => { this.holding = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { this.holding = false; }, 0));
     $('#tray').addEventListener('input', (e) => this.setRadius(+(e.target as HTMLInputElement).value));
-    $('#layer').addEventListener('change', (e) => { this.r.layer = (e.target as HTMLSelectElement).value as Layer; });
+    $('#layer').addEventListener('change', (e) => { this.r.layer = (e.target as HTMLSelectElement).value as Layer; const l = LAYERS.find((q) => q.id === this.r.layer); if (l && l.id !== 'ninguna') this.toast(l.desc); });
     const jump = (e: PointerEvent) => { if (!e.buttons) return; const q = mini.getBoundingClientRect(); this.follow = 0; this.r.cam.centerTile(((e.clientX - q.left) / q.width) * this.sim.w.w, ((e.clientY - q.top) / q.height) * this.sim.w.h); }; mini.addEventListener('pointerdown', jump); mini.addEventListener('pointermove', jump);
     const dlg = $<HTMLDialogElement>('#dlg'); dlg.addEventListener('cancel', (e) => { if (this.preview) e.preventDefault(); });
     dlg.addEventListener('submit', (e) => { e.preventDefault(); void this.create(readNewWorld(e.target as HTMLFormElement)); });

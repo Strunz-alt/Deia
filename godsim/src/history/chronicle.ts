@@ -2,7 +2,7 @@ import { TPY, roman, yearOf } from '../core/calendar';
 import type { Sim } from '../sim/sim';
 import type { EventType, HistEvent } from '../sim/state';
 
-export const EVENT_NAMES: Record<EventType, string> = { fundacion: 'Fundaciones', reino: 'Reinos y leyes', coronacion: 'Coronaciones', guerra: 'Guerras', batalla: 'Batallas', tratado: 'Tratados', asesinato: 'Asesinatos', rebelion: 'Rebeliones', tecnologia: 'Descubrimientos', epidemia: 'Epidemias', catastrofe: 'Catástrofes', migracion: 'Migraciones', caida: 'Caídas', extincion: 'Extinciones', religion: 'Religión', cultura: 'Culturas', muerte: 'Muertes y nacimientos', economia: 'Obras y comercio', milagro: 'Milagros' };
+export const EVENT_NAMES: Record<EventType, string> = { fundacion: 'Fundaciones', reino: 'Reinos', coronacion: 'Coronaciones', guerra: 'Guerras', batalla: 'Batallas', tratado: 'Tratados', asesinato: 'Asesinatos', rebelion: 'Rebeliones', tecnologia: 'Descubrimientos', epidemia: 'Epidemias', catastrofe: 'Catástrofes', migracion: 'Migraciones', caida: 'Caídas', extincion: 'Extinciones', religion: 'Religión', cultura: 'Culturas', muerte: 'Muertes y nacimientos', economia: 'Obras y comercio', milagro: 'Milagros', ley: 'Leyes y gobierno', justicia: 'Justicia' };
 export interface Chapter { century: number; title: string; intro: string; events: HistEvent[] }
 export interface Filter { minImp: number; type: EventType | ''; text: string; kingdom: number }
 

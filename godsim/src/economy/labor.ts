@@ -2,15 +2,18 @@ import { ANIMALS, SPECIES } from '../entities/species';
 import { atWarAny } from '../politics/kingdom';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
-import { JOBS, P, R, S, type Job, type Person, type Settlement } from '../sim/state';
+import { JOBS, P, R, S, type Job, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { buildingsOf, hasBuilding, working } from './buildings';
 import { JOB_SKILL, RECIPES, canMake, elder, herdCap, mineable, mountCap, shortage } from './jobs';
 import { campLoad, findOre } from './sources';
 import { full } from './storage';
+import { has, hasIn, rate } from '../law/legal';
+import { onBorder } from '../law/empire';
+import { PUBLIC, hasTaxes } from '../law/taxes';
 
 const JOB_PERS: Partial<Record<Job, number>> = { comerciante: P.SOC, soldado: P.COU, guardia: P.COU, sacerdote: P.PIE, investigador: P.CUR, cazador: P.COU, 'médico': P.SOC };
 /** Oficios que el jugador puede fijar desde el panel del pueblo. */
-export const ASSIGNABLE: Job[] = JOBS.filter((j) => j !== 'ninguno' && j !== 'gobernante');
+export const ASSIGNABLE: Job[] = JOBS.filter((j) => j !== 'ninguno' && j !== 'gobernante' && j !== 'juez');
 
 export interface Census { total: number; adults: number; elders: number; children: number; active: number; military: number; mobilized: number; militia: number; idle: number }
 /** Quién puede trabajar, quién depende de otros y quién está bajo armas. */
@@ -25,7 +28,7 @@ export function census(sim: Sim, s: Settlement): Census {
 }
 /** Años de comida guardada para todo el pueblo. */
 export const FOOD_PER_HEAD = 2.4;
-export const foodYears = (s: Settlement) => (s.stock[R.FOOD] + s.stock[R.BREAD]) / Math.max(1, s.pop * FOOD_PER_HEAD);
+export const foodYears = (s: Settlement) => (s.stock[R.FOOD] + s.stock[R.BREAD] + s.hoard * 0.6) / Math.max(1, s.pop * FOOD_PER_HEAD);
 
 /**
  * Cuántas manos pide cada oficio hoy. Sale de carencias medidas (reservas contra metas, obras
@@ -65,8 +68,12 @@ export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, 
   j.investigador = calm ? Math.max(1, Math.round(A * (hasBuilding(sim, s, 'biblioteca') ? 0.07 : 0.035) * (val.includes('erudita') ? 1.4 : 1))) : 0;
   // Armas: la guardia cuida el pueblo; el ejército profesional sólo crece si se lo puede alimentar.
   const aggr = ruler ? ruler.pers[P.AGR] : 50, fed = Math.max(0.25, Math.min(1, fy / 0.5));
-  j.guardia = A > 14 ? Math.max(1, Math.round(A * (0.035 + (alarm ? 0.035 : 0) + (war ? 0.01 : 0)))) : 0;
-  j.soldado = A > 18 ? Math.max(0, Math.round(A * ((war ? 0.14 : 0.035) + (aggr - 50) / 1500 + (val.includes('guerrera') ? 0.03 : 0) + (s.escort ? 0.02 : 0)) * fed)) : 0;
+  const edge = has(k, 'fronteras') && onBorder(sim, s), draft = rate(k, 'serv_militar'), cap = s.id === k.capital;
+  j.guardia = A > 14 ? Math.max(1, Math.round(A * (0.035 + (alarm ? 0.035 : 0) + (war ? 0.01 : 0) + (edge ? 0.012 : 0) + Math.min(0.015, k.legal.crime * 0.001)))) : 0;
+  j.soldado = A > 18 ? Math.max(0, Math.round(A * ((war ? 0.14 : 0.035) + (aggr - 50) / 1500 + (val.includes('guerrera') ? 0.03 : 0) + (s.escort ? 0.02 : 0) + (edge ? 0.015 : 0)) * fed)) : 0;
+  if (draft && A > 14) j.soldado = Math.max(j.soldado, Math.round(A * draft * Math.max(0.5, fed)));
+  // Recaudar, registrar y transportar necesita gente dedicada a eso.
+  j.funcionario = A > 18 && hasTaxes(k) ? Math.max(1, Math.round(A * (0.008 + (cap ? 0.004 : 0) + (has(k, 'auditoria') ? 0.004 : 0) + (k.legal.load > k.legal.cap ? 0.004 : 0)))) : 0;
   return j;
 }
 
@@ -75,7 +82,9 @@ export function assignJobs(sim: Sim, s: Settlement, adults: Person[]): void {
   const k = sim.king(s.kingdom)!, pool: Person[] = [], now = new Map<Job, Person[]>();
   for (const p of adults) {
     if (p.id === k.ruler || p.id === s.mayor) { setJob(sim, p, 'gobernante'); continue; } if (p.job === 'gobernante') setJob(sim, p, 'ninguno');
-    if (p.army || p.exp) continue; if (elder(sim, p)) { if (['minero', 'leñador', 'soldado', 'guardia', 'albañil'].includes(p.job)) { setJob(sim, p, 'ninguno'); continue; } if (p.job === 'ninguno') continue; }
+    if (p.army || p.exp || p.jail > sim.tick || p.held > sim.tick) continue; if (p.office === 'juez') { setJob(sim, p, 'juez'); continue; } if (p.job === 'juez') setJob(sim, p, 'ninguno');
+    if (p.forced > sim.tick) { setJob(sim, p, s.ores.length && p.id % 2 ? 'minero' : 'leñador'); continue; } if (!mayHold(k, p, p.job)) setJob(sim, p, 'ninguno');
+    if (elder(sim, p)) { if (['minero', 'leñador', 'soldado', 'guardia', 'albañil'].includes(p.job)) { setJob(sim, p, 'ninguno'); continue; } if (p.job === 'ninguno') continue; }
     pool.push(p); let l = now.get(p.job); if (!l) now.set(p.job, (l = [])); l.push(p);
   }
   const A = pool.length, j = demand(sim, s, A), fy = foodYears(s), sk = (p: Person, job: Job) => p.skills[JOB_SKILL[job]!] + Math.min(40, (p.xp[job] ?? 0) / 25);
@@ -86,16 +95,18 @@ export function assignJobs(sim: Sim, s: Settlement, adults: Person[]): void {
     // Un excedente chico se tolera: evita que la gente cambie de oficio todos los meses.
     if (extra > 0 && (goal === 0 || s.quota[job] !== undefined || extra > goal * 0.2)) { have.sort((a, b) => sk(a, job) - sk(b, job) || a.id - b.id); idle.push(...have.splice(0, extra)); }
   }
-  const auto: Job[] = fy < 0.2 ? ['agricultor', 'pescador', 'pastor', 'cazador', 'albañil', 'leñador', 'médico', 'guardia', 'soldado', 'minero', 'herrero', 'cocinero', 'carpintero', 'artesano', 'investigador', 'comerciante', 'sacerdote'] : ['albañil', 'leñador', 'agricultor', 'médico', 'herrero', 'pastor', 'pescador', 'guardia', 'minero', 'carpintero', 'cocinero', 'artesano', 'investigador', 'soldado', 'cazador', 'comerciante', 'sacerdote'];
+  const auto: Job[] = fy < 0.2 ? ['agricultor', 'pescador', 'pastor', 'cazador', 'albañil', 'leñador', 'médico', 'funcionario', 'guardia', 'soldado', 'minero', 'herrero', 'cocinero', 'carpintero', 'artesano', 'investigador', 'comerciante', 'sacerdote'] : ['albañil', 'leñador', 'agricultor', 'médico', 'funcionario', 'herrero', 'pastor', 'pescador', 'guardia', 'minero', 'carpintero', 'cocinero', 'artesano', 'investigador', 'soldado', 'cazador', 'comerciante', 'sacerdote'];
   for (const job of [...auto.filter((q) => s.quota[q] !== undefined), ...auto.filter((q) => s.quota[q] === undefined)]) {
     const lack = (j[job] ?? 0) - (now.get(job)?.length ?? 0); if (lack <= 0 || !idle.length) continue;
     const pe = JOB_PERS[job], war = job === 'soldado' || job === 'guardia', sc = new Map<number, number>();
-    for (const p of idle) sc.set(p.id, sk(p, job) + (pe !== undefined ? p.pers[pe] * 0.6 : 0) + (p.job === job ? 25 : 0) - (war ? (p.sex ? 0 : 14) + (sim.age(p) / SPECIES[p.sp].life) * 60 + (p.hp < 60 ? 60 : 0) : 0));
-    idle.sort((a, b) => sc.get(b.id)! - sc.get(a.id)! || a.id - b.id); for (const p of idle.splice(0, lack)) setJob(sim, p, job);
+    for (const p of idle) sc.set(p.id, sk(p, job) + (pe !== undefined ? p.pers[pe] * 0.6 : 0) + (p.job === job ? 25 : 0) - (war ? (p.sex ? 0 : 14) + (sim.age(p) / SPECIES[p.sp].life) * 60 + (p.hp < 60 ? 60 : 0) : 0) + (mayHold(k, p, job) ? 0 : -1e6) + (job === 'funcionario' ? p.pers[P.LOY] * 0.3 : 0));
+    idle.sort((a, b) => sc.get(b.id)! - sc.get(a.id)! || a.id - b.id); for (const p of idle.splice(0, Math.min(lack, idle.reduce((n, q) => n + (mayHold(k, q, job) ? 1 : 0), 0)))) setJob(sim, p, job);
   }
   // Sin necesidad real no se inventan puestos: quedan disponibles y hacen tareas sueltas.
   for (const p of idle) setJob(sim, p, 'ninguno');
 }
+/** Cargos y armas no están abiertos a esclavos; con ciudadanía restringida, tampoco a forasteros. */
+const mayHold = (k: Kingdom, p: Person, job: Job): boolean => !(p.master ? ['guardia', 'soldado', 'funcionario', 'sacerdote', 'investigador', 'comerciante', 'médico', 'juez'] : p.civ === 0 && has(k, 'ciud_restr') ? (has(k, 'ciud_militar') ? ['funcionario'] : ['funcionario', 'guardia', 'soldado']) : []).includes(job);
 export function setJob(sim: Sim, p: Person, job: Job): void {
   if (p.job === job) return; if (p.job !== 'ninguno') { if (p.past.at(-1)?.j !== p.job) p.past.push({ j: p.job, t: sim.tick }); if (p.past.length > 8) p.past.shift(); }
   p.job = job; if (p.task?.k === 'trabajar' && p.task.ph < 2) { p.task = null; p.path = null; }
@@ -103,17 +114,22 @@ export function setJob(sim: Sim, p: Person, job: Job): void {
 }
 
 /** Paga anual en oro, antes de contar la experiencia. */
-export const WAGE: Partial<Record<Job, number>> = { soldado: 0.5, guardia: 0.45, gobernante: 1, 'médico': 0.7, herrero: 0.6, carpintero: 0.45, artesano: 0.45, 'albañil': 0.45, cocinero: 0.35, investigador: 0.45, sacerdote: 0.4, minero: 0.35, leñador: 0.3 };
+export const WAGE: Partial<Record<Job, number>> = { soldado: 0.5, guardia: 0.45, gobernante: 1, 'médico': 0.7, herrero: 0.6, carpintero: 0.45, artesano: 0.45, 'albañil': 0.45, cocinero: 0.35, investigador: 0.45, sacerdote: 0.4, minero: 0.35, leñador: 0.3, juez: 0.8, funcionario: 0.55 };
 /** Reparto trimestral de salarios desde el oro del pueblo. Al campo se le paga en especie: come de lo que cosecha. */
 export function payWages(sim: Sim, s: Settlement, adults: Person[]): void {
-  let bill = 0; const due: [Person, number][] = []; for (const p of adults) { const w = WAGE[p.job]; if (!w) continue; const n = (w / 4) * (1 + Math.min(1, (p.xp[p.job] ?? 0) / 1500)); bill += n; due.push([p, n]); } if (!bill) return;
+  const k = sim.king(s.kingdom), state = hasTaxes(k); let bill = 0; const due: [Person, number][] = [];
+  for (const p of adults) {
+    const w = WAGE[p.job]; if (!w || (state && PUBLIC[p.job]) || p.jail > sim.tick || p.forced > sim.tick) continue;
+    // En especie, si sobra: la despensa del pueblo paga a quienes no cosechan. Lo del esclavo lo cobra su dueño.
+    if (!hasIn(sim, s, 'prop_comunal') && foodYears(s) > 0.45) { const n = Math.min((w * 5) / 4, s.stock[R.FOOD] * 0.002), q = p.master > 0 ? sim.person(p.master) : p; if (q) { s.stock[R.FOOD] -= n; q.grain += n; q.inc += n; } } if (p.master) continue; const n = (w / 4) * (1 + Math.min(1, (p.xp[p.job] ?? 0) / 1500)); bill += n; due.push([p, n]);
+  } if (!bill) return;
   const f = Math.min(1, (s.stock[R.GOLD] * 0.4) / bill); s.stock[R.GOLD] -= bill * f; s.cons[R.GOLD] += bill * f;
-  for (const [p, n] of due) { p.gold += n * f; p.pay = n * f * 4; if (f < 0.3 && p.job === 'soldado') { p.loyal = Math.max(0, p.loyal - 1.5); p.happy = Math.max(0, p.happy - 2); } }
+  for (const [p, n] of due) { p.gold += n * f; p.inc += n * f * 20; p.pay = n * f * 4; if (f < 0.3 && p.job === 'soldado') { p.loyal = Math.max(0, p.loyal - 1.5); p.happy = Math.max(0, p.happy - 2); } }
 }
 /** El más capaz para mandar, cuando el pueblo ya necesita administración. */
 export function chooseMayor(sim: Sim, s: Settlement, adults: Person[]): void {
   const k = sim.king(s.kingdom)!, m = s.mayor ? sim.person(s.mayor) : undefined; if (m && !m.dead && m.set === s.id && !m.army && !m.exp && m.id !== k.ruler) return; s.mayor = 0;
   const seat = k.ruler ? sim.person(k.ruler) : undefined; if (s.pop < 60 || (seat && seat.set === s.id && s.pop < 250)) return;
-  let b: Person | undefined, bs = 0; for (const p of adults) { if (p.army || p.exp || p.id === k.ruler) continue; const v = p.skills[S.LEAD] * 1.4 + p.pers[P.AMB] * 0.4 + p.fame * 0.4 + p.gold; if (v > bs) { bs = v; b = p; } }
+  let b: Person | undefined, bs = 0; for (const p of adults) { if (p.army || p.exp || p.id === k.ruler || p.master || p.office || p.jail > sim.tick || (p.civ === 0 && has(k, 'ciud_restr'))) continue; const v = p.skills[S.LEAD] * 1.4 + p.pers[P.AMB] * 0.4 + p.fame * 0.4 + p.gold; if (v > bs) { bs = v; b = p; } }
   if (b) { s.mayor = b.id; b.fame += 6; sim.bio(b, `Pasó a administrar ${s.name}.`); }
 }

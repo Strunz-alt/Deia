@@ -21,8 +21,8 @@ const KNOWN = ['agricultura', 'construccion', 'domesticacion', 'almacenaje', 'me
  * (nordeste), una cantera (este), un río con orillas de arcilla y tierra fértil (sur). Sirve
  * para ver el ciclo económico entero en un solo lugar.
  */
-export function valley(n = 100, o: { seed?: number; name?: string; popCap?: number } = {}): Sim {
-  const big = Math.sqrt(n / 100), w = Math.min(288, Math.round(84 + 40 * (big - 1))), h = Math.min(224, Math.round(64 + 32 * (big - 1))), seed = o.seed ?? 4242, m = emptyWorld(w, h), cx = w >> 1, cy = h >> 1;
+export function valley(n = 100, o: { seed?: number; name?: string; popCap?: number; /** Agranda el mapa sin sumar gente. */ room?: number } = {}): Sim {
+  const big = Math.sqrt((n * (o.room ?? 1)) / 100), w = Math.min(288, Math.round(84 + 40 * (big - 1))), h = Math.min(224, Math.round(64 + 32 * (big - 1))), seed = o.seed ?? 4242, m = emptyWorld(w, h), cx = w >> 1, cy = h >> 1;
   const rnd = (i: number, k: number) => hash2(i, seed + k), k = Math.max(1, Math.min(w / 84, h / 64));
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, dx = (x - cx) / k, dy = (y - cy) / k, river = Math.round(cy + 11 * k + Math.sin(x / (9 * k)) * 3 * k);
@@ -43,12 +43,12 @@ export function valley(n = 100, o: { seed?: number; name?: string; popCap?: numb
 }
 
 /** Funda un pueblo ya crecido: familias, viviendas y despensa, sin materiales de sobra. */
-export function populate(sim: Sim, x: number, y: number, n: number): Settlement {
+export function populate(sim: Sim, x: number, y: number, n: number, kingdom = 0): Settlement {
   const { rng, w } = sim, fams = Array.from({ length: Math.max(8, Math.round(n / 9)) }, () => familyName(rng, 0));
   const people = Array.from({ length: n }, (_, i) => { const kid = i % 10 < 3; return createPerson(sim, { sp: 0, x: x + rng.range(-3, 3), y: y + rng.range(-3, 3), sex: (i % 2) as 0 | 1, fam: rng.pick(fams), ageYears: kid ? 1 + rng.next() * 13 : 16 + rng.next() * rng.next() * 45 }); });
-  const s = foundSettlement(sim, x, y, people.find((p) => sim.adult(p))!, 0); for (const p of people) { p.set = s.id; p.culture = s.culture; p.skills = p.skills.map((v) => v + (sim.adult(p) ? rng.int(14) : 0)); }
+  const s = foundSettlement(sim, x, y, people.find((p) => sim.adult(p))!, kingdom); for (const p of people) { p.set = s.id; p.culture = s.culture; p.skills = p.skills.map((v) => v + (sim.adult(p) ? rng.int(14) : 0)); }
   const men = people.filter((p) => sim.adult(p) && p.sex), women = people.filter((p) => sim.adult(p) && !p.sex); for (let i = 0; i < Math.min(men.length, women.length) * 0.8; i++) marry(sim, men[i], women[i]);
-  const king = sim.king(s.kingdom)!; for (const t of KNOWN) king.techs[t] = 0; king.knowTotal = 900;
+  const king = sim.king(s.kingdom)!; if (!kingdom) { for (const t of KNOWN) king.techs[t] = 0; king.knowTotal = 900; }
   s.pop = n; s.adults = men.length + women.length; s.radius = Math.min(60, Math.round(4.5 + Math.sqrt(n) * 0.85)); claimLand(sim, s); sim.reindex();
   const add = (t: BuildingType, c: number, lvl = 1) => { for (let i = 0; i < c; i++) prebuilt(sim, s, t, lvl); };
   add('pozo', Math.ceil(n / 250)); add('granero', n > 400 ? 1 : Math.ceil(n / 130)); add('deposito', Math.ceil(n / 200)); add('almacen', Math.ceil(n / 250)); add('casa', Math.ceil(n / (n > 1500 ? 12 : n > 400 ? 8 : 5.5)), n > 1500 ? 3 : n > 400 ? 2 : 1);

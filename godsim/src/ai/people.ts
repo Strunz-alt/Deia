@@ -13,12 +13,15 @@ import { B, isDeepWater, isFresh } from '../world/biomes';
 import { nearestBuilding } from '../economy/buildings';
 import { inMap, nearestFresh } from '../world/world';
 import { goTo, walk } from './move';
+import { has } from '../law/legal';
 
 export const mkTask = (k: TaskKind, x: number, y: number, t = 0, id = 0, a = 0): Task => ({ k, x, y, ph: 0, t, id, a, b: 0 });
 
 /** Come y bebe en el asentamiento, si hay con qué. */
 export function refresh(p: Person, s: Settlement): boolean {
   if (p.thirst > 25 && s.stock[R.WATER] >= 1) { take(s, R.WATER, 1); p.thirst = 0; }
+  // Primero lo propio; después, la despensa común.
+  while (p.hunger > 30 && p.grain >= 1) { p.grain--; p.hunger = Math.max(0, p.hunger - 60); }
   while (p.hunger > 30) { const r = s.stock[R.BREAD] >= 1 ? R.BREAD : R.FOOD; if (s.stock[r] < 1) break; take(s, r, 1); p.hunger = Math.max(0, p.hunger - 60); }
   return p.hunger < 60;
 }
@@ -43,12 +46,21 @@ export function updatePerson(sim: Sim, p: Person): void {
   const s = sim.sett(p.set);
   if (!s && p.set) { p.set = 0; p.home = 0; p.job = 'ninguno'; p.task = null; }
 
+  if (p.jail > sim.tick || p.held > sim.tick || p.task?.k === 'preso' || p.task?.k === 'retenido') { confined(sim, p, s); return; }
   if (s && age < d.adult * 0.35 && p.task?.k !== 'migrar') { toddler(sim, p, s); return; }
   // Lejos de casa se abandona la carga y se huye si aparece una hueste enemiga.
   if (s && p.task && (sim.tick + p.id) % 4 === 0 && (p.task.k === 'trabajar' || p.task.k === 'construir' || p.task.k === 'cazar') && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) > s.radius && sim.st.armies.length && enemyNear(sim, s, p.x, p.y, 7)) { dropAll(sim, p); p.task = null; if (goTo(sim, p, s.x, s.y)) p.task = mkTask('huir', s.x, s.y, 4); }
   // Vigía: ninguna tarea dura para siempre.
   if (p.task) { p.task.s ??= sim.tick; if (sim.tick - p.task.s > 260 && p.task.k !== 'comerciar' && p.task.k !== 'migrar') { dropAll(sim, p); p.task = null; p.path = null; } }
   if (p.task) act(sim, p, p.task, s); else decide(sim, p, s, kid);
+}
+
+/** Encierro: va a la celda o adonde lo retienen y vive de la ración que le llega. */
+function confined(sim: Sim, p: Person, s?: Settlement): void {
+  const t = p.task; if (!s || (p.jail <= sim.tick && p.held <= sim.tick)) { if (p.jail && t?.k === 'preso') sim.bio(p, 'Cumplió su condena y salió de la cárcel.'); p.jail = 0; p.held = 0; p.task = null; p.path = null; return; }
+  if (!t || (t.k !== 'preso' && t.k !== 'retenido')) { const b = sim.ofType(s, 'carcel').find((q) => q.lvl); p.task = mkTask(p.jail > sim.tick ? 'preso' : 'retenido', b?.x ?? s.x, b?.y ?? s.y); p.path = null; return; }
+  if (p.x !== t.x || p.y !== t.y) { if (!p.path && !goTo(sim, p, t.x, t.y)) { p.x = t.x; p.y = t.y; } walk(sim, p, 0.8); }
+  if (p.hunger > 60 || p.thirst > 60) { refresh(p, s); if (p.thirst > 60) p.thirst = 30; } if (p.energy < 90) p.energy++;
 }
 
 function escapeWater(sim: Sim, p: Person): void {
@@ -85,7 +97,7 @@ function decide(sim: Sim, p: Person, s: Settlement | undefined, kid: boolean): v
   } else {
     const r = rng.next(), festive = isFestival(sim, s);
     if (r < 0.03 + p.pers[P.SOC] / 900) { socialize(sim, p); if (p.task) return; }
-    if (p.religion && r > 1 - (0.01 + p.pers[P.PIE] / 1400) * (festive ? 6 : 1)) {
+    if (p.religion && r > 1 - (0.01 + p.pers[P.PIE] / 1400) * (festive ? 6 : 1) * (has(sim.king(s.kingdom), 'deberes_rel') ? 2 : 1)) {
       const t = nearestBuilding(sim, s, 'templo', p.x, p.y), x = t?.x ?? s.x, y = t?.y ?? s.y;
       if (goTo(sim, p, x, y)) { p.task = mkTask('rezar', x, y, 5); return; }
     }
@@ -99,6 +111,7 @@ export const isFestival = (sim: Sim, s: Settlement) => { const r = s.religion ? 
 function satisfy(sim: Sim, p: Person, s?: Settlement): boolean {
   const { w, rng } = sim;
   if (p.hunger > 62 && (p.carry === R.FOOD || p.carry === R.BREAD) && p.carryN >= 1) { p.carryN--; p.hunger -= 60; if (p.thirst <= 70) return false; }
+  if (p.hunger > 62 && p.grain >= 1 && s && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= s.radius) { p.grain--; p.hunger -= 60; if (p.thirst <= 70) return false; }
   if (s) {
     const r = p.hunger > 62 && s.stock[R.BREAD] >= 1 ? R.BREAD : p.hunger > 62 && s.stock[R.FOOD] >= 1 ? R.FOOD : p.thirst > 70 && s.stock[R.WATER] >= 1 ? R.WATER : -1;
     if (r >= 0) { const [x, y] = depot(sim, s, p, r); if (goTo(sim, p, x, y)) { p.task = mkTask('comer', x, y); return true; } }
@@ -171,7 +184,8 @@ function act(sim: Sim, p: Person, t: Task, s?: Settlement): void {
       const dst = sim.sett(t.id); if (!dst) return done();
       if (!r) return;
       if (!p.path && (Math.abs(p.x - dst.x) > 2 || Math.abs(p.y - dst.y) > 2)) { if (!goTo(sim, p, dst.x, dst.y)) done(); return; }
-      if (p.set !== dst.id) { p.set = dst.id; if (!p.culture) p.culture = dst.culture; sim.bio(p, `Se estableció en ${dst.name}.`); }
+      if (p.exiled && p.exiled === dst.kingdom) return done();
+      if (p.set !== dst.id || p.exiled) { const k = sim.king(dst.kingdom); if (!p.set || p.exiled) { p.civ = p.master ? 0 : has(k, 'ciud_universal') ? 1 : 0; if (!p.culture && !p.fame && k && sim.tick - k.founded < 240) p.civ = 1; } p.set = dst.id; if (!p.culture) p.culture = dst.culture; sim.bio(p, `Se estableció en ${dst.name}.`); }
       refresh(p, dst); return done();
     }
     case 'explorar': {

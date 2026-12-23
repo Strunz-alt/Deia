@@ -6,7 +6,7 @@ import { armies } from './army';
 import { town, workLife, type TownTab } from './town';
 import { fullName, relLabel } from '../entities/life';
 import { ANIMALS, SPECIES } from '../entities/species';
-import { GOVS, LAWS } from '../politics/kingdom';
+import { GOVS } from '../politics/kingdom';
 import { TECH_BY_ID } from '../politics/tech';
 import { TABOOS, VIRTUES } from '../politics/beliefs';
 import { UNITS } from '../politics/war';
@@ -20,9 +20,10 @@ import { PER_BERRY, PER_WOOD, bushCap, fishCap } from '../world/deposits';
 import { ORE, ORE_NAMES, habitability } from '../world/world';
 import { roomOf } from '../economy/storage';
 import { droughtAt, tempNow } from '../world/environment';
+import { kingTabs, kingdomTab, legalStatus, newLawUi, type LawUi } from './law';
 import { bar, esc, lineChart, link, row, sec, sw } from './html';
 
-const TASKS: Record<string, string> = { comer: 'va a comer', beber: 'busca agua', descansar: 'descansa', socializar: 'conversa', pasear: 'pasea', forrajear: 'busca alimento silvestre', rezar: 'reza', huir: 'se refugia', comerciar: 'viaja con una caravana', explorar: 'explora en busca de un hogar', migrar: 'emigra', defender: 'defiende su pueblo', cazar: 'caza', construir: 'construye' };
+const TASKS: Record<string, string> = { comer: 'va a comer', beber: 'busca agua', descansar: 'descansa', socializar: 'conversa', pasear: 'pasea', forrajear: 'busca alimento silvestre', rezar: 'reza', huir: 'se refugia', comerciar: 'viaja con una caravana', explorar: 'explora en busca de un hogar', migrar: 'emigra', defender: 'defiende su pueblo', cazar: 'caza', construir: 'construye', preso: 'cumple condena en la cárcel', retenido: 'está bajo secuestro' };
 export const who = (sim: Sim, id: number, none = '—') => { const p = id ? sim.anyone(id) : undefined; return p ? link('persona', id, fullName(p) + (p.dead ? ' †' : '')) : id ? '<span class="mute">olvidado por la historia</span>' : none; };
 export const kingLink = (k?: Kingdom) => (k ? `${sw(kcol(k.color))}${link('reino', k.id, k.name)}${k.dead ? ' †' : ''}` : '—');
 export const settLink = (sim: Sim, id: number) => { const s = sim.setts.get(id); return s ? link('asentamiento', id, s.name + (s.dead ? ' †' : '')) : 'Sin asentamiento'; };
@@ -43,6 +44,7 @@ function person(sim: Sim, p: Person): string {
   ${p.dead ? `<div class="acts"><button data-act="revive">Resucitar</button></div>` : sec('Estado', bar('Salud', (p.hp / d.hp) * 100, 100, p.hp < d.hp * 0.4) + bar('Hambre', Math.min(100, p.hunger), 100, p.hunger > 70) + bar('Sed', Math.min(100, p.thirst), 100, p.thirst > 80) + bar('Energía', p.energy) + bar('Ánimo', p.happy, 100, p.happy < 30) + bar('Lealtad', p.loyal, 100, p.loyal < 30) + (p.sick ? `<p class="warn">Enfermedad: ${esc(sim.st.diseases.find((q) => q.id === p.sick)?.name)}</p>` : ''))}
   ${sec('Vida', `<dl>${p.dead || !sim.adult(p) ? row('Oficio', esc(p.dead ? p.title.toLowerCase() || p.job : 'todavía es niñez')) : ''}${row('Hogar', settLink(sim, p.set))}${row('Reino', kingLink(k))}${row('Cultura', esc(sim.culture(p.culture)?.name ?? '—'))}${row('Religión', relg(sim, p.religion))}${row('Posee', goods.join(', ') || 'nada')}${row('Ubicación', `${p.x}, ${p.y}`)}</dl>`)}
   ${workLife(sim, p)}
+  ${legalStatus(sim, p)}
   ${sec('Familia', `<dl>${row('Madre', who(sim, p.mother, 'desconocida'))}${row('Padre', who(sim, p.father, 'desconocido'))}${row('Pareja', who(sim, p.spouse, 'ninguna'))}${row(`Hijos (${p.children.length})`, p.children.map((c) => who(sim, c)).join(', ') || 'ninguno')}${row(`Hermanos (${kin.size})`, [...kin].map((c) => who(sim, c)).join(', ') || 'ninguno')}</dl>`)}
   ${sec('Personalidad', (p.traits.length ? `<p class="tags">${p.traits.map((t) => `<b>${esc(t)}</b>`).join('')}</p>` : '') + PERS.map((n, i) => bar(n, p.pers[i])).join(''))}
   ${sec('Habilidades', SKILLS.map((n, i) => bar(n, p.skills[i])).join(''))}
@@ -50,14 +52,15 @@ function person(sim: Sim, p: Person): string {
   ${sec('Biografía', `<ol class="bio">${p.bio.map((b) => `<li><time title="${dateText(b.t)}">${yearOf(b.t)}</time>${esc(b.s)}</li>`).join('')}</ol>`)}`;
 }
 
-export function kingdom(sim: Sim, k: Kingdom): string {
+export function kingdom(sim: Sim, k: Kingdom, ui: LawUi): string {
   const setts = sim.livingSetts(k.id).sort((a, b) => b.pop - a.pop), rels = Object.entries(k.rel).map(([id, r]) => ({ o: sim.king(+id), r })).filter((q) => q.o && !q.o.dead && q.r.met), wars = sim.st.wars.filter((w) => w.a.includes(k.id) || w.d.includes(k.id)).reverse();
   const heir = sim.person(k.ruler)?.children.map((c) => sim.person(c)).filter((p): p is Person => !!p).sort((a, b) => a.born - b.born)[0], dyn = k.gov === 'monarquia' || k.gov === 'imperio' || k.gov === 'tribu';
-  return `<header><small>${sw(kcol(k.color))} ${GOVS[k.gov].label} · desde el año ${yearOf(k.founded)}</small><h2>${esc(k.name)}</h2><p>${k.dead ? `Desapareció en el año ${yearOf(k.dead)}. Llegó a tener ${k.peak} habitantes.` : `${k.pop} habitantes en ${setts.length} ${setts.length === 1 ? 'asentamiento' : 'asentamientos'}.`}</p></header>
-  <dl>${k.dead ? '' : row('Gobierna', who(sim, k.ruler, 'nadie'))}${k.dead || !dyn ? '' : row('Sucesión', heir ? who(sim, heir.id) : 'sin hijos vivos: decidirán los hermanos o los jefes')}${dyn ? row('Dinastía', esc(k.dynasty)) : ''}${row('Capital', settLink(sim, k.capital))}${row('Cultura', esc(sim.culture(k.culture)?.name ?? '—'))}${row('Culto oficial', relg(sim, k.religion))}${row('Especie', SPECIES[k.sp].plural)}${row('Tesoro', `${Math.round(k.treasury)}`)}${row('Impuestos', `${Math.round(k.tax * 100)} %`)}${row('En armas', String(k.army))}${k.overlord ? row('Vasallo de', kingLink(sim.king(k.overlord))) : ''}${k.tributeTo ? row('Tributa a', kingLink(sim.king(k.tributeTo))) : ''}</dl>
+  const head = `<header><small>${sw(kcol(k.color))} ${GOVS[k.gov].label} · desde el año ${yearOf(k.founded)}</small><h2>${esc(k.name)}</h2><p>${k.dead ? `Desapareció en el año ${yearOf(k.dead)}. Llegó a tener ${k.peak} habitantes.` : `${k.pop} habitantes en ${setts.length} ${setts.length === 1 ? 'asentamiento' : 'asentamientos'}.`}</p></header>`;
+  if (!k.dead && ui.tab !== 'resumen') return head + kingTabs(ui) + kingdomTab(sim, k, ui);
+  return `${head}${k.dead ? '' : kingTabs(ui)}
+  <dl>${k.dead ? '' : row('Gobierna', who(sim, k.ruler, 'nadie'))}${k.dead || !dyn ? '' : row('Sucesión', heir ? who(sim, heir.id) : 'sin hijos vivos: decidirán los hermanos o los jefes')}${dyn ? row('Dinastía', esc(k.dynasty)) : ''}${row('Capital', settLink(sim, k.capital))}${row('Cultura', esc(sim.culture(k.culture)?.name ?? '—'))}${row('Culto oficial', relg(sim, k.religion))}${row('Especie', SPECIES[k.sp].plural)}${row('Tesoro', `${Math.round(k.treasury)}`)}${row('En armas', String(k.army))}${k.overlord ? row('Vasallo de', kingLink(sim.king(k.overlord))) : ''}${k.tributeTo ? row('Tributa a', kingLink(sim.king(k.tributeTo))) : ''}</dl>
   ${k.dead ? '' : sec('Estado', bar('Legitimidad', k.legit, 100, k.legit < 35) + bar('Hartazgo bélico', Math.min(100, k.exhaustion), 100, k.exhaustion > 50))}
   ${sec('Población', lineChart(k.stats.map((s) => [s[0], s[1]]), 'Población'))}
-  ${sec('Leyes', k.laws.map((l) => `<div class="kv"><dt>${esc(l)}</dt><dd>${esc(LAWS[l] ?? '')}</dd></div>`).join(''))}
   ${sec('Asentamientos', setts.map((s) => `<div class="kv"><dt>${settLink(sim, s.id)}</dt><dd>${s.pop} hab. · lealtad ${Math.round(s.loyalty)}</dd></div>`).join(''))}
   ${k.dead ? '' : sec('Relaciones', rels.map(({ o, r }) => `<div class="rel"><div>${kingLink(o)}</div><span>${sim.atWar(k.id, o!.id) ? '<b class="warn">en guerra</b>' : k.overlord === o!.id ? 'señor' : o!.overlord === k.id ? 'vasallo' : r.ally ? 'alianza' : r.trade ? 'pacto comercial' : r.op < -25 ? 'hostilidad' : 'trato distante'} · ${r.op > 0 ? '+' : ''}${Math.round(r.op)}</span><button data-act="${sim.atWar(k.id, o!.id) ? 'peace' : 'war'}" data-a="${k.id}" data-b="${o!.id}">${sim.atWar(k.id, o!.id) ? 'Imponer la paz' : 'Sembrar guerra'}</button></div>`).join('') || '<p class="mute">Todavía no conoce a otros reinos.</p>')}
   ${k.dead ? '' : armies(sim, k)}
@@ -79,10 +82,10 @@ function storeRows(sim: Sim, b: import('../sim/state').Building): string {
 }
 const here = (sim: Sim, b: import('../sim/state').Building) => sim.mem(b.set).filter((p) => !p.dead && p.x === b.x && p.y === b.y).slice(0, 12).map((p) => `<div class="kv"><dt>${esc(p.job)}</dt><dd>${who(sim, p.id)}: ${esc(stateOf(sim, p).toLowerCase())}</dd></div>`).join('') || '<p class="mute">Nadie en este momento.</p>';
 
-export function inspect(sim: Sim, s: Pick | { kind: 'reino' | 'religion'; id: number }, tab: TownTab = 'resumen'): string {
+export function inspect(sim: Sim, s: Pick | { kind: 'reino' | 'religion'; id: number }, tab: TownTab = 'resumen', law: LawUi = newLawUi()): string {
   if (s.kind === 'persona') { const p = sim.anyone(s.id); return p ? person(sim, p) : '<p>La historia ya olvidó a esta persona.</p>'; }
   if (s.kind === 'asentamiento') return sim.setts.has(s.id) ? town(sim, s.id, tab) : '';
-  if (s.kind === 'reino') { const k = sim.king(s.id); return k ? kingdom(sim, k) : ''; }
+  if (s.kind === 'reino') { const k = sim.king(s.id); return k ? kingdom(sim, k, law) : ''; }
   if (s.kind === 'religion') return religion(sim, s.id);
   if (s.kind === 'animal') {
     const a = sim.animals.get(s.id); if (!a) return '<p>El animal murió.</p>'; const d = ANIMALS[a.sp];

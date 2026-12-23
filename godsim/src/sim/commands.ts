@@ -6,7 +6,13 @@ import { SPECIES } from '../entities/species';
 import { orderArmy, startWar } from '../politics/war';
 import { destroyBuilding } from '../economy/buildings';
 import { ASSIGNABLE, assignJobs } from '../economy/labor';
-import type { Job } from './state';
+import { LAW } from '../law/catalog';
+import { refreshInstitutions } from '../law/institutions';
+import { allowed, amend, enact, repeal, suspend } from '../law/legal';
+import { propose } from '../law/reform';
+import type { BillOp, FactionKind } from '../law/types';
+import { setGov } from '../politics/kingdom';
+import type { Government, Job } from './state';
 import { makePeace } from '../politics/diplomacy';
 import { B, BIOMES, SEA_LEVEL, isWater, walkable } from '../world/biomes';
 import { classify, inMap, settleTile } from '../world/world';
@@ -24,6 +30,9 @@ export type Command =
   /** Cupo de un oficio en un pueblo: n < 0 lo devuelve al criterio de sus autoridades. */
   | { k: 'oficio'; s: number; job: Job; n: number }
   | { k: 'ejercito'; id: number; op: 'retirar' | 'objetivo'; set?: number }
+  /** Cambia una ley del reino `r`: como proyecto que se vota o, con `now`, por imposición. */
+  | { k: 'ley'; r: number; op: BillOp; law: string; p?: number; ex?: FactionKind[]; now: boolean }
+  | { k: 'regimen'; r: number; gov: Government }
   | { k: 'guerra'; a: number; b: number } | { k: 'paz'; a: number; b: number };
 
 export function disc(sim: Sim, x: number, y: number, r: number, fn: (i: number, d: number, x: number, y: number) => void): void {
@@ -77,6 +86,13 @@ export function runCommand(sim: Sim, c: Command): void {
       assignJobs(sim, s, sim.mem(s.id).filter((p) => !p.dead && sim.adult(p))); break;
     }
     case 'ejercito': { const a = sim.st.armies.find((q) => q.id === c.id); if (a) orderArmy(sim, a, c.op, c.set); break; }
+    case 'ley': {
+      const k = sim.king(c.r), d = LAW[c.law]; if (!k || k.dead || !d) break; const o = { p: c.p, ex: c.ex, by: k.ruler, auth: 'voluntad divina', why: 'una voluntad que nadie discute' };
+      if (!c.now) { propose(sim, k, { law: c.law, op: c.op, p: c.p, ex: c.ex, by: k.ruler, fac: 'gobernantes', why: 'una inspiración que nadie sabe explicar' }); break; }
+      if (c.op === 'sancion') { if (allowed(sim, k, d)) enact(sim, k, c.law, o); } else if (c.op === 'derogacion') repeal(sim, k, c.law, 'por voluntad divina'); else if (c.op === 'reforma') amend(sim, k, c.law, o); else suspend(sim, k, c.law, c.op === 'suspension', o);
+      refreshInstitutions(sim, k); break;
+    }
+    case 'regimen': { const k = sim.king(c.r); if (k && !k.dead && k.gov !== c.gov) { setGov(sim, k, c.gov, 'así lo quiso una voluntad superior'); refreshInstitutions(sim, k); } break; }
     case 'guerra': { const a = sim.king(c.a), b = sim.king(c.b); if (a && b) startWar(sim, a, b, 'divina'); break; }
     case 'paz': for (const q of sim.st.wars) if (!q.end && ((q.a.includes(c.a) && q.d.includes(c.b)) || (q.a.includes(c.b) && q.d.includes(c.a)))) makePeace(sim, q); break;
   }

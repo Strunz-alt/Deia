@@ -15,6 +15,7 @@ import { buildingsOf } from './buildings';
 import { cityComfort } from '../entities/life';
 import { setGoals } from './planning';
 import { survey } from './sources';
+import { has } from '../law/legal';
 import { blankEconomy, drop, dropAll, load, put, refreshStores, take, unload } from './storage';
 
 export const MIN_DIST = 13;
@@ -67,6 +68,7 @@ export function foundSettlement(sim: Sim, x: number, y: number, founder: Person,
 /** Un pueblo abandonado deja ruinas y bienes desparramados. Sus edificios desaparecen. */
 export function leaveRuin(sim: Sim, s: Settlement): void {
   const st = sim.st, at: number[] = []; for (let r = 0; r < NRES; r++) if (s.stock[r] > 5) { drop(sim, s.x + (r % 3) - 1, s.y + ((r / 3) | 0) % 3 - 1, r, s.stock[r] * 0.5); s.stock[r] = 0; }
+  if (s.fisc[R.FOOD] + s.tithe > 5) drop(sim, s.x, s.y, R.FOOD, (s.fisc[R.FOOD] + s.tithe) * 0.5); s.fisc.fill(0); s.tithe = 0; s.parcels = []; s.judges = [];
   for (const b of buildingsOf(sim, s)) { sim.buildings.delete(b.id); const i = sim.idx(b.x, b.y); sim.w.bld[i] = 0; sim.touch(i); if (b.lvl && b.type !== 'campamento' && at.length < 60) at.push(i); b.inv.forEach((n, r) => drop(sim, b.x, b.y, r, n)); }
   st.buildings = st.buildings.filter((b) => b.set !== s.id); s.bld = []; sim.rebuilt(s.id);
   if (at.length > 2) { st.ruins.push({ set: s.id, name: s.name, x: s.x, y: s.y, t: sim.tick, at }); if (st.ruins.length > 60) for (const i of st.ruins.shift()!.at) sim.touch(i); }
@@ -103,16 +105,17 @@ export function scout(sim: Sim, sp: number, x: number, y: number, rMin: number, 
 /** Decide y organiza una expedición colonizadora. */
 export function tryExpand(sim: Sim, s: Settlement): void {
   const k = sim.king(s.kingdom)!, { rng } = sim;
-  if (sim.tick - s.lastExp < TPY * 7 || s.pop < 42 || s.hungry > 25 || s.stock[0] < s.pop * 0.35 || sim.tick - s.alarm < TPY) return;
+  const settle = has(k, 'colonizacion');
+  if (sim.tick - s.lastExp < TPY * (settle ? 4 : 7) || s.pop < 42 || s.hungry > 25 || s.stock[0] < s.pop * 0.35 || sim.tick - s.alarm < TPY) return;
   const ruler = sim.person(k.ruler), amb = ruler ? ruler.pers[P.AMB] : 50, crowd = s.pop > s.housing || s.pop > 70 ? 1.8 : 1;
-  if (!rng.chance(0.035 * crowd * (0.5 + amb / 100))) return;
+  if (!rng.chance((settle ? 0.055 : 0.035) * crowd * (0.5 + amb / 100))) return;
   const sail = hasTech(k, 'navegacion');
   const t = scout(sim, s.sp, s.x, s.y, MIN_DIST, sail ? 80 : 38, sail ? 60 : 34);
   if (!t || t.sc < 38) { s.lastExp = sim.tick - TPY * 5; return; }
   const reg = sim.regions(), sea = reg[sim.idx(t.x, t.y)] !== reg[sim.idx(s.x, s.y)];
   if (sea && !sail) return;
   if (!findPath(sim.w, s.x, s.y, t.x, t.y, sea, 1, 30000)) { s.lastExp = sim.tick - TPY * 5; return; }
-  const free = sim.mem(s.id).filter((p) => !p.dead && !p.army && !p.exp && p.id !== k.ruler && sim.adult(p) && sim.age(p) < SPECIES[p.sp].fertEnd && p.job !== 'soldado');
+  const free = sim.mem(s.id).filter((p) => !p.dead && !p.army && !p.exp && p.id !== k.ruler && sim.adult(p) && sim.age(p) < SPECIES[p.sp].fertEnd && p.job !== 'soldado' && !p.office && p.id !== s.mayor && !p.master && p.jail <= sim.tick && p.forced <= sim.tick);
   const lead = [...free].sort((a, b) => (b.pers[P.CUR] + b.pers[P.AMB] + b.skills[5]) - (a.pers[P.CUR] + a.pers[P.AMB] + a.skills[5]) || a.id - b.id)[0];
   if (!lead) return;
   const men: number[] = [], add = (p?: Person) => { if (p && !p.dead && !p.army && !p.exp && p.set === s.id && !men.includes(p.id) && p.id !== k.ruler) men.push(p.id); };
@@ -120,7 +123,7 @@ export function tryExpand(sim: Sim, s: Settlement): void {
   family(lead);
   for (let n = 0; n < 60 && men.length < Math.min(16, 9 + s.pop * 0.05); n++) { const p = rng.pick(free); if (p.spouse || rng.chance(0.3)) family(p); }
   if (men.length < 6) return;
-  const food = take(s, R.FOOD, Math.min(s.stock[0] * 0.35, men.length * 2.5)); s.lastExp = sim.tick;
+  let food = take(s, R.FOOD, Math.min(s.stock[0] * 0.35, men.length * 2.5)); if (settle) { const n = Math.min(s.fisc[R.FOOD] * 0.4, men.length * 1.5); s.fisc[R.FOOD] -= n; food += n; k.legal.fy.spent.colonias = (k.legal.fy.spent.colonias ?? 0) + n; } s.lastExp = sim.tick;
   for (const id of men) { const p = sim.person(id)!; dropAll(sim, p); if (sim.adult(p) && s.stock[R.WOOD] > 12) load(p, R.WOOD, take(s, R.WOOD, 5)); }
   const e = { id: sim.id(), from: s.id, kingdom: k.id, x: t.x, y: t.y, leader: lead.id, men, food, start: sim.tick };
   sim.st.expeditions.push(e);
@@ -158,16 +161,16 @@ function disband(sim: Sim, men: Person[]): void { for (const p of men) { dropAll
 export function startMigration(sim: Sim, p: Person, s: Settlement): void {
   let best: Settlement | null = null, bs = s.hungry > 50 ? -20 : 12;
   for (const t of sim.st.settlements) {
-    if (t.dead || t === s || t.hungry > 30 || sim.atWar(t.kingdom, s.kingdom)) continue;
-    const d = Math.hypot(t.x - s.x, t.y - s.y); if (d > 60) continue;
-    const crowd = (q: Settlement) => Math.max(0, q.pop - cityComfort(sim, q)), sc = Math.min(40, t.stock[0] / Math.max(1, t.pop) * 25) + (t.housing > t.pop ? 14 : -20) - Math.max(0, t.pop - 80) * 0.05 - Math.min(60, crowd(t) * 0.3) + Math.min(30, crowd(s) * 0.2) - d * 0.7 + (t.sp === p.sp ? 14 : -34) + (t.culture === p.culture ? 6 : 0) + (t.kingdom === s.kingdom ? 5 : 0);
+    if (t.dead || t === s || t.hungry > 30 || sim.atWar(t.kingdom, s.kingdom) || t.kingdom === p.exiled) continue;
+    const d = Math.hypot(t.x - s.x, t.y - s.y); if (d > 60) continue; const law = sim.king(t.kingdom), abroad = t.kingdom !== s.kingdom, door = !abroad ? 0 : has(law, 'hospitalidad') ? 14 : has(law, 'extranjeria') ? (t.stock[0] < t.pop ? -60 : -8) : 0;
+    const crowd = (q: Settlement) => Math.max(0, q.pop - cityComfort(sim, q)), sc = Math.min(40, t.stock[0] / Math.max(1, t.pop) * 25) + (t.housing > t.pop ? 14 : -20) - Math.max(0, t.pop - 80) * 0.05 - Math.min(60, crowd(t) * 0.3) + Math.min(30, crowd(s) * 0.2) - d * 0.7 + (t.sp === p.sp ? 14 : -34) + (t.culture === p.culture ? 6 : 0) + (t.kingdom === s.kingdom ? 5 : 0) + door;
     if (sc > bs) { bs = sc; best = t; }
   }
   if (!best) return;
   const group = [p, sim.person(p.spouse), ...p.children.map((c) => sim.person(c)).filter((c) => c && !sim.adult(c))].filter((q): q is Person => !!q && !q.dead && q.set === s.id && !q.army && !q.exp);
   if (group.some((q) => sim.king(s.kingdom)?.ruler === q.id) || !goTo(sim, p, best.x, best.y)) return;
   for (const q of group) {
-    dropAll(sim, q); q.set = best.id; q.home = 0; q.path = null; q.job = 'ninguno'; q.happy = Math.max(q.happy, 45);
+    dropAll(sim, q); if (best.kingdom !== s.kingdom && !q.master) q.civ = has(sim.king(best.kingdom), 'ciud_universal') ? 1 : 0; if (q.office) q.office = ''; q.due = 0; q.owe = []; q.set = best.id; q.home = 0; q.path = null; q.job = 'ninguno'; q.happy = Math.max(q.happy, 45);
     q.task = { k: 'migrar', x: best.x, y: best.y, ph: 0, t: 0, id: best.id, a: 0, b: 0 };
     sim.bio(q, `Emigró de ${s.name} a ${best.name}${s.hungry > 40 ? ' huyendo del hambre' : ' en busca de una vida mejor'}.`);
     s.left++;
@@ -178,7 +181,7 @@ export function startMigration(sim: Sim, p: Person, s: Settlement): void {
 export function nomad(sim: Sim, p: Person): void {
   const { rng } = sim; let best: Settlement | null = null, bd = 45;
   for (const s of sim.st.settlements) {
-    if (s.dead) continue;
+    if (s.dead || (p.exiled && p.exiled === s.kingdom)) continue;
     const d = Math.max(Math.abs(s.x - p.x), Math.abs(s.y - p.y)) + (s.sp === p.sp ? 0 : 22) + (p.culture && s.culture !== p.culture ? 8 : 0);
     if (d < bd) { bd = d; best = s; }
   }

@@ -15,15 +15,16 @@ import { environmentTick } from '../world/environment';
 import { runCommand, type Command } from './commands';
 import { prose } from '../history/prose';
 import { Grid } from './spatial';
+import type { Case, Parcel } from '../law/types';
 import { carryCap } from '../economy/storage';
 import type { Animal, Building, BuildingType, Culture, Drop, EventType, HistEvent, Kingdom, Person, Religion, Settlement, State } from './state';
 
 /** Efecto visual efímero: sale de la simulación hacia el render y nunca vuelve a entrar. */
 export interface Fx { k: 'rayo' | 'explosion' | 'golpe' | 'milagro' | 'humo' | 'temblor' | 'flecha' | 'ola'; x: number; y: number; x2?: number; y2?: number; r?: number }
 
-/** 2: economía física (nuevos recursos, capas de frutos y peces, obras con materiales). Ver persistence/migrate.ts. */
-export const VERSION = 2;
-const NONE: Building[] = [];
+/** 2: economía física (nuevos recursos, capas de frutos y peces, obras con materiales). 3: orden jurídico, propiedad y hacienda. Ver persistence/migrate.ts. */
+export const VERSION = 3;
+const NONE: Building[] = [], NO_CASES: Case[] = [];
 
 export class Sim {
   rng: Rng;
@@ -45,6 +46,11 @@ export class Sim {
   private types = new Map<number, Map<BuildingType, Building[]>>();
   private owed = new Map<number, number>();
   private coming = new Map<number, number>();
+  /** Parcelas por pueblo y bloque, parcelas por dueño, causas abiertas y vigilancia por pueblo. */
+  plots = new Map<number, Parcel>();
+  landed = new Map<number, number>();
+  private dockets = new Map<number, Case[]>();
+  watched = new Map<number, number>();
   /** Habitantes vivos por especie. */
   spCount: number[] = SPECIES.map(() => 0);
   private regionCache: Int32Array | null = null;
@@ -75,7 +81,7 @@ export class Sim {
       version: VERSION, opts: { seed: opts.seed, w: opts.w, h: opts.h, shape: opts.shape, land: opts.land, warmth: opts.warmth }, name: opts.name ?? 'Mundo sin nombre',
       tick: 0, rng: hashSeed('godsim:' + opts.seed), nextId: 1, popCap: opts.popCap ?? 2200, w,
       people: [], graves: [], animals: [], buildings: [], settlements: [], kingdoms: [], cultures: [], religions: [],
-      armies: [], battles: [], wars: [], expeditions: [], diseases: [], storms: [], droughts: [], fires: [], lava: [], events: [], routes: [], drops: [], ruins: [],
+      armies: [], battles: [], wars: [], expeditions: [], diseases: [], storms: [], droughts: [], fires: [], lava: [], events: [], routes: [], drops: [], ruins: [], cases: [], debts: [],
       climate: 0, climateGoal: 0, wildlife: ANIMALS.map(() => 0), extinct: ANIMALS.map(() => 0), stats: [],
       counters: { births: 0, deaths: 0, byCause: {} },
     };
@@ -139,6 +145,9 @@ export class Sim {
     for (const h of this.herds.values()) h.length = 0;
     for (const a of this.st.animals) if (a.owner && a.hp > 0) { let h = this.herds.get(a.owner); if (!h) this.herds.set(a.owner, (h = [])); h.push(a); }
     this.claims.clear(); this.owed.clear(); this.coming.clear(); this.types.clear();
+    this.plots.clear(); this.landed.clear(); this.dockets.clear(); this.watched.clear();
+    for (const s of this.st.settlements) if (!s.dead) for (const q of s.parcels) { this.plots.set(s.id * 100000 + q.b, q); if (q.o > 0) this.landed.set(q.o, (this.landed.get(q.o) ?? 0) + 1); }
+    for (const c of this.st.cases) if (c.stage !== 'cerrado' && c.stage !== 'impune') { const l = this.dockets.get(c.set); if (l) l.push(c); else this.dockets.set(c.set, [c]); }
     for (const b of this.st.buildings) for (const [r, n] of b.mat) this.owe(b.set, r, n);
     for (const p of this.st.people) {
       const t = p.task; if (!t) continue;
@@ -146,6 +155,8 @@ export class Sim {
       else if (t.k === 'construir' && t.id > 0 && !t.b) { if (t.ph === 5) this.bring(t.id, t.a, Math.floor(carryCap(p, t.a))); else if (t.ph === 6 && p.carry >= 0) this.bring(t.id, p.carry, p.carryN); }
     }
   }
+  /** Causas abiertas de un pueblo al empezar el día. */
+  docket(set: number): Case[] { return this.dockets.get(set) ?? NO_CASES; }
   /** Reserva un objetivo: así no va todo el mundo al mismo árbol. */
   claim(i: number): void { this.claims.set(i, (this.claims.get(i) ?? 0) + 1); }
   claimed(i: number): number { return this.claims.get(i) ?? 0; }

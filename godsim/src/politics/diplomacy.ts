@@ -3,6 +3,7 @@ import type { Sim } from '../sim/sim';
 import { P, type Kingdom, type Relation, type War } from '../sim/state';
 import { hasTech } from './tech';
 import { startWar } from './war';
+import { has } from '../law/legal';
 
 export function relOf(k: Kingdom, id: number): Relation { return (k.rel[id] ??= { op: 0, war: 0, truce: 0, ally: false, trade: false, grudge: 0, met: 0 }); }
 
@@ -46,7 +47,7 @@ export function diplomacyYear(sim: Sim, k: Kingdom): void {
     const back = relOf(o, k.id);
     if (!r.trade && hasTech(k, 'comercio') && hasTech(o, 'comercio') && r.op > 5 && back.op > 5 && rng.chance(0.25)) { r.trade = back.trade = true; sim.log('tratado', `${k.name} y ${o.name} firman un pacto comercial.`, 2, { k: [k.id, o.id], set: k.capital }); }
     if (r.trade && (r.op < -25 || back.op < -25)) { r.trade = back.trade = false; sim.log('tratado', `Se rompe el pacto comercial entre ${k.name} y ${o.name}.`, 2, { k: [k.id, o.id], set: k.capital }); }
-    if (!r.ally && r.op > 34 && back.op > 28 && rng.chance(0.16) && k.overlord !== o.id && o.overlord !== k.id) { r.ally = back.ally = true; sim.log('tratado', `${k.name} y ${o.name} sellan una alianza.`, 3, { k: [k.id, o.id], set: k.capital }); }
+    if (!r.ally && r.op > (has(k, 'alianza') ? 26 : 34) && back.op > (has(k, 'alianza') ? 20 : 28) && rng.chance(has(k, 'alianza') ? 0.32 : 0.16) && k.overlord !== o.id && o.overlord !== k.id) { r.ally = back.ally = true; sim.log('tratado', `${k.name} y ${o.name} sellan una alianza.`, 3, { k: [k.id, o.id], set: k.capital }); }
     if (r.ally && r.op < 5) { r.ally = back.ally = false; sim.log('tratado', `La alianza entre ${k.name} y ${o.name} se disuelve.`, 2, { k: [k.id, o.id], set: k.capital }); }
 
     // ¿Guerra? Hace falta hostilidad, fuerza suficiente y no estar ya comprometido.

@@ -1,0 +1,156 @@
+import { TPY } from '../core/calendar';
+import { fullName, hurt, kill, relate } from '../entities/life';
+import { hasBuilding } from '../economy/buildings';
+import { W } from '../economy/jobs';
+import { dropAll } from '../economy/storage';
+import { succession } from '../politics/kingdom';
+import type { Sim } from '../sim/sim';
+import { P, R, S, type Kingdom, type Person, type Settlement } from '../sim/state';
+import { CRIMES, openCase, typified } from './crime';
+import { cash, citizen, eligible, enforcement, fact, has, hasIn, transfer } from './legal';
+import { housesOf, transferToState } from './property';
+import type { Case } from './types';
+
+/**
+ * Un delito recorre: hecho → denuncia → investigación (guardias que van al lugar) → juicio (un juez que
+ * dedica días a cada caso) → sentencia → ejecución. Si falta alguno de esos medios, queda impune.
+ */
+const guards = (sim: Sim, s: Settlement) => sim.mem(s.id).filter((p) => p.job === 'guardia' && !p.dead && !p.army);
+export const openCases = (sim: Sim, s: Settlement): Case[] => sim.st.cases.filter((c) => c.set === s.id && c.stage !== 'cerrado' && c.stage !== 'impune');
+const close = (sim: Sim, c: Case, stage: 'cerrado' | 'impune', note = '') => { c.stage = stage; c.at = sim.tick; if (note) c.note = c.note ? `${c.note}; ${note}` : note; if (stage === 'impune' && CRIMES[c.crime].sev > 1) { const v = sim.person(c.victim); if (v) { v.loyal = Math.max(0, v.loyal - 6 - CRIMES[c.crime].sev); v.happy = Math.max(0, v.happy - 8); } } if (c.crime === 'deuda') { const d = sim.st.debts.find((q) => q.id === c.ref); if (d) d.suit = 0; } };
+
+export function justiceMonth(sim: Sim, s: Settlement, k: Kingdom): void {
+  const { rng } = sim, lg = k.legal, G = guards(sim, s).length, list = openCases(sim, s);
+  pickJudges(sim, s, k);
+  for (const c of list) {
+    if (c.k !== k.id) { close(sim, c, 'impune', 'cambió la soberanía'); continue; }
+    const d = CRIMES[c.crime];
+    if (c.stage === 'oculto') {
+      if (!typified(k, c.crime)) { close(sim, c, 'impune', 'ninguna ley lo castiga'); continue; }
+      const v = sim.person(c.victim), who = v && !v.dead ? v : c.wit.map((w) => sim.person(w)).find((q) => q && !q.dead && q.loyal > 20);
+      const pr = 0.22 + lg.trust / 220 + c.wit.length * 0.08 + (d.sev > 6 ? 0.3 : 0) + (d.cat === 'estado' || d.cat === 'sacros' ? 0.15 : 0) + (hasIn(sim, s, 'prot_cultivos') && (c.crime === 'hurto' || c.crime === 'abigeato') ? 0.2 : 0);
+      if ((who || d.cat === 'estado') && rng.chance(pr)) { c.stage = 'denunciado'; c.accuser = who?.id ?? 0; c.at = sim.tick; c.ev += 12 + c.wit.length * 9 + (v ? 14 : 0); } else if (sim.tick - c.t > 90) close(sim, c, 'impune', who ? 'nadie se atrevió a denunciar' : 'sin denuncia');
+    } else if (c.stage === 'denunciado') {
+      if (!G) { const m = sim.person(s.mayor) ?? sim.person(k.ruler); if (m && m.set === s.id && rng.chance(0.3 * enforcement(k))) probe(sim, c, s, k, m); }
+      if (c.stage === 'denunciado' && (sim.tick - c.at > TPY * 1.5 || c.tries > 5)) close(sim, c, 'impune', G ? 'no se halló al culpable' : 'no había guardias que investigaran');
+    } else if ((c.stage === 'juicio' || c.stage === 'apelacion') && sim.tick - c.at > TPY * 2.5) close(sim, c, 'impune', 'ningún juez llegó a tratarlo');
+  }
+  prison(sim, s, k, G);
+}
+export function pruneCases(sim: Sim): void { const st = sim.st; if (st.cases.length > 1400) { let n = st.cases.length - 1000; st.cases = st.cases.filter((c) => !(n > 0 && (c.stage === 'cerrado' || c.stage === 'impune') && CRIMES[c.crime].sev < 8 && n--)); } }
+
+/** ¿Sigue alguien ocupado con esta causa? Si murió, cambió de tarea o emigró, otro puede tomarla. */
+const taken = (sim: Sim, who: number, work: number, c: Case): boolean => { const t = who ? sim.person(who)?.task : undefined; return !!t && t.k === 'trabajar' && t.a === work && t.id === c.id; };
+/** Causa que un guardia puede ir a investigar. */
+export const toProbe = (sim: Sim, s: Settlement): Case | undefined => { let b: Case | undefined; for (const c of sim.docket(s.id)) if (c.stage === 'denunciado' && !taken(sim, c.guard, W.INQUIRE, c) && (!b || CRIMES[c.crime].sev > CRIMES[b.crime].sev)) b = c; return b; };
+export function probe(sim: Sim, c: Case, s: Settlement, k: Kingdom, g: Person): void {
+  if (c.stage !== 'denunciado') return; const { rng } = sim; c.tries++; c.guard = g.id; c.ev = Math.min(100, c.ev + 7 + g.skills[S.LORE] * 0.12 + g.pers[P.CUR] * 0.09 + c.wit.length * 4);
+  if (c.ev < 46 && c.tries < 5) return;
+  const truth = sim.person(c.author), sure = rng.chance(Math.min(0.96, 0.35 + c.ev / 130)); let who = truth && !truth.dead && truth.set === s.id && sure ? truth : undefined;
+  if (!who) { if (truth && (truth.dead || truth.set !== s.id)) { close(sim, c, 'impune', 'el culpable huyó'); return; } const v = sim.person(c.victim), foe = v?.rel.filter((r) => r.v < 0).map((r) => sim.person(r.id)).find((q) => q && !q.dead && q.set === s.id && q !== truth); who = foe ?? sim.mem(s.id).find((q) => !q.dead && sim.adult(q) && q !== truth && q.id !== k.ruler && (q.civ === 0 || cash(q) < 1) && rng.chance(0.2)); }
+  if (!who || c.ev < 28) { close(sim, c, 'impune', 'las pistas no alcanzaron'); return; }
+  // El tormento arranca confesiones, verdaderas o no. Donde rige la presunción de inocencia es delito del guardia.
+  if (c.ev < 62 && g.pers[P.AGR] > 62 && CRIMES[c.crime].sev >= 4 && rng.chance(0.4)) { hurt(sim, who, 16, 'el tormento', g.id); if (who.dead) { close(sim, c, 'impune', 'el sospechoso murió'); return; } relate(who, g.id, -60); c.ev = Math.min(100, c.ev + 16); c.note = c.note ? c.note + '; confesión bajo tormento' : 'confesión bajo tormento'; if (has(k, 'presuncion')) openCase(sim, s, k, { crime: 'tortura', author: g.id, victim: who.id, x: who.x, y: who.y, ev: 20 }); }
+  c.suspect = who.id; c.stage = 'juicio'; c.at = sim.tick; c.judge = 0;
+  if (CRIMES[c.crime].sev >= 5 && !guards(sim, s).length && rng.chance(0.4)) flee(sim, c, who, k);
+}
+function flee(sim: Sim, c: Case, p: Person, k: Kingdom): void { banish(sim, p, k, `Huyó de la justicia de ${k.name}.`); close(sim, c, 'impune', 'el acusado huyó antes del juicio'); }
+export function banish(sim: Sim, p: Person, k: Kingdom, text: string): void { dropAll(sim, p); p.exiled = k.id; p.set = 0; p.home = 0; p.job = 'ninguno'; p.office = ''; p.task = null; p.path = null; p.jail = p.forced = 0; sim.bio(p, text); }
+
+// ------------------------------------------------------------------ jueces
+const PRIEST = (k: Kingdom) => has(k, 'jueces_sacer');
+export const hasCourts = (k: Kingdom): boolean => has(k, 'jueces_elect') || has(k, 'jueces_desig');
+/** Nombra jueces donde faltan. Elegidos: vota el pueblo. Designados: los elige quien gobierna. */
+function pickJudges(sim: Sim, s: Settlement, k: Kingdom): void {
+  s.judges = s.judges.filter((id) => { const p = sim.person(id), ok = !!p && !p.dead && p.set === s.id && !p.army && p.jail <= sim.tick && (PRIEST(k) ? p.job === 'sacerdote' : hasCourts(k) && p.office === 'juez'); if (!ok && p && p.office === 'juez') { p.office = ''; if (p.job === 'juez') p.job = 'ninguno'; } return ok; });
+  const want = PRIEST(k) || hasCourts(k) ? (s.pop < 70 ? 0 : Math.min(8, Math.ceil(s.pop / 450) + (sim.docket(s.id).filter((c) => c.stage === 'juicio').length > 6 ? 1 : 0))) : 0; if (s.judges.length >= want) return;
+  const m = sim.mem(s.id).filter((p) => eligible(sim, p) && !p.office && !p.army && p.id !== k.ruler && p.id !== s.mayor && !s.judges.includes(p.id) && (!PRIEST(k) || p.job === 'sacerdote') && p.record === 0); if (!m.length) return;
+  const noble = has(k, 'privilegios'), elect = has(k, 'jueces_elect'), r = sim.person(k.ruler), val = (p: Person) => (elect ? p.fame + p.skills[S.LEAD] + p.pers[P.LOY] * 0.5 + p.skills[S.LORE] * 0.5 : p.skills[S.LORE] + p.loyal * 0.6 + (r?.rel.find((q) => q.id === p.id)?.v ?? 0) * 0.3 + cash(p) * 0.2) + (noble && p.civ === 2 ? 25 : 0);
+  let best = m[0]; if (elect) { const top = [...m].sort((a, b) => val(b) - val(a) || a.id - b.id).slice(0, 3), votes = top.map(() => 0); for (const v of sim.mem(s.id)) if (eligible(sim, v)) { let bi = 0, bs = -1e9; top.forEach((q, i) => { const z = val(q) * 0.4 + (v.rel.find((o) => o.id === q.id)?.v ?? 0) + (v.job === q.job ? 12 : 0) + (v.fam === q.fam ? 30 : 0) + sim.rng.bell() * 25; if (z > bs) { bs = z; bi = i; } }); votes[bi]++; } best = top[votes.indexOf(Math.max(...votes))]; sim.bio(best, `Sus vecinos lo eligieron juez de ${s.name} con ${Math.max(...votes)} votos.`.replace('lo eligieron', best.sex ? 'lo eligieron' : 'la eligieron')); }
+  else { for (const p of m) if (val(p) > val(best)) best = p; sim.bio(best, `Fue ${best.sex ? 'nombrado' : 'nombrada'} juez de ${s.name}.`); }
+  s.judges.push(best.id); if (!PRIEST(k)) { best.office = 'juez'; best.job = 'juez'; best.task = null; best.path = null; } best.fame += 4;
+}
+/** Próximo caso para quien juzga en un pueblo: los del lugar o, desde la capital, los de pueblos sin juez. */
+export function toTry(sim: Sim, p: Person, s: Settlement, k: Kingdom): Case | undefined {
+  const ruler = p.id === k.ruler; let b: Case | undefined; const see = (q: Settlement) => { for (const c of sim.docket(q.id)) if ((c.stage === 'juicio' || (c.stage === 'apelacion' && (ruler || q.id === k.capital))) && !taken(sim, c.judge, W.JUDGE, c) && c.suspect !== p.id && c.victim !== p.id && (!b || CRIMES[c.crime].sev > CRIMES[b.crime].sev)) b = c; };
+  see(s); if (!b && s.id === k.capital) for (const q of sim.livingSetts(k.id)) if (q !== s && !q.judges.length && !sim.person(q.mayor)) see(q); return b;
+}
+export const courtroom = (sim: Sim, s: Settlement, k: Kingdom): [number, number] => { const b = (PRIEST(k) ? hasBuilding(sim, s, 'templo') : undefined) ?? hasBuilding(sim, s, 'tribunal') ?? hasBuilding(sim, s, 'ayuntamiento') ?? hasBuilding(sim, s, 'palacio'); return b ? [b.x, b.y] : [s.x, s.y]; };
+export const trialDays = (sim: Sim, s: Settlement, k: Kingdom): number => Math.round((has(k, 'juicio_privado') ? 5 : 10) * (hasBuilding(sim, s, 'tribunal') ? 0.7 : 1) * (has(k, 'jurado') ? 1.3 : 1) / Math.max(0.5, enforcement(k)));
+
+// ------------------------------------------------------------------ sentencia
+export function sentence(sim: Sim, c: Case, j: Person, k: Kingdom): void {
+  if (c.stage !== 'juicio' && c.stage !== 'apelacion') return; const { rng } = sim, s = sim.setts.get(c.set)!, lg = k.legal, d = CRIMES[c.crime], p = sim.person(c.suspect), again = c.stage === 'apelacion';
+  if (!p || p.dead || !p.set) { close(sim, c, 'impune', 'el acusado ya no está'); return; } if (p.id === k.ruler && !has(k, 'limite_const')) { close(sim, c, 'impune', 'nadie juzga a quien gobierna'); return; }
+  c.judge = j.id; const real = c.author === p.id, bar = d.cat === 'civil' ? 50 : has(k, 'presuncion') ? 62 : 42;
+  let ev = c.ev + (real ? 8 : -12) + (j.skills[S.LORE] - 30) * 0.15 + (again ? (real ? 12 : -22) : 0); c.how = 'pruebas';
+  // El soborno depende del bolsillo del acusado y de la honradez y la exposición del juez.
+  const bribe = cash(p) > 14 && j.pers[P.LOY] < 48 && rng.chance((has(k, 'juicio_publico') ? 0.12 : has(k, 'juicio_privado') ? 0.45 : 0.28) * (has(k, 'resp_judicial') ? 0.4 : 1) * (1 + lg.corr / 60));
+  if (bribe) { const n = transfer(p, j, Math.min(12, cash(p) * 0.3)); j.loot += n; ev -= 45; lg.fy.stolen += n; openCase(sim, s, k, { crime: 'corrupcion', author: j.id, x: s.x, y: s.y, loss: n, note: 'por recibir un soborno', ev: has(k, 'resp_judicial') ? 34 : has(k, 'auditoria') ? 18 : 4 }); }
+  let guilty: boolean;
+  if (d.cat !== 'civil' && has(k, 'combate') && !again) { const a = sim.person(c.accuser) ?? sim.person(c.guard), pow = (q?: Person) => (q ? q.skills[S.COMBAT] + q.hp * 0.4 + q.weapon * 15 : 25); guilty = pow(a) + rng.next() * 40 > pow(p) + rng.next() * 40; const loser = guilty ? p : a; if (loser) hurt(sim, loser, 22, 'un duelo judicial'); c.how = 'combate'; if (p.dead) { close(sim, c, 'cerrado', 'murió en el duelo'); return; } }
+  else if (d.cat !== 'civil' && has(k, 'ordalia') && !again) { hurt(sim, p, 14, 'una ordalía'); c.how = 'ordalía'; if (p.dead) { close(sim, c, 'cerrado', 'no sobrevivió a la prueba'); return; } guilty = rng.chance(0.5 + (50 - p.hp) / 200); }
+  else if (has(k, 'jurado')) { const m = sim.mem(s.id), jury: Person[] = []; for (let t = 0; t < 60 && jury.length < 7; t++) { const q = rng.pick(m); if (eligible(sim, q) && q !== p && q !== j && q.id !== c.victim && !jury.includes(q)) jury.push(q); } c.yes = c.no = 0; for (const q of jury) if (ev + rng.bell() * 22 - (q.rel.find((r) => r.id === p.id)?.v ?? 0) * 0.3 + (q.fam === p.fam ? -25 : 0) > bar) c.yes++; else c.no++; guilty = c.yes > c.no; c.how = 'jurado'; }
+  else guilty = ev + rng.bell() * 14 - (j.rel.find((r) => r.id === p.id)?.v ?? 0) * 0.25 - (has(k, 'privilegios') && p.civ === 2 ? 14 : 0) + (p.civ === 0 && !has(k, 'igualdad') ? 6 : 0) > bar;
+  if (d.cat === 'civil') { settleCivil(sim, c, s, k, guilty, p); return; }
+  if (!guilty) { close(sim, c, 'cerrado', again ? 'absuelto en apelación' : 'absuelto'); if (!real) lg.trust = Math.min(100, lg.trust + 0.3); else lg.trust = Math.max(0, lg.trust - 0.4); p.loyal = Math.min(100, p.loyal + 3); return; }
+  if (!again && !c.appealed && d.sev >= 4 && has(k, 'apelacion') && (cash(p) > 1 || citizen(p)) && rng.chance(0.55)) { c.appealed = true; c.stage = 'apelacion'; c.at = sim.tick; c.judge = 0; return; }
+  if (!real) { lg.trust = Math.max(0, lg.trust - 1.2); if (has(k, 'resp_judicial') && rng.chance(0.3)) openCase(sim, s, k, { crime: 'corrupcion', author: j.id, victim: p.id, x: s.x, y: s.y, ev: 24, note: 'por condenar a un inocente' }); }
+  punish(sim, c, s, k, p);
+}
+/** Elige las penas entre las que la ley permite y las ejecuta con los medios que hay. */
+function punish(sim: Sim, c: Case, s: Settlement, k: Kingdom, p: Person): void {
+  const { rng } = sim, d = CRIMES[c.crime], L = (id: string) => has(k, id), v = sim.person(c.victim) ?? sim.anyone(c.victim)?.children.map((q) => sim.person(q)).find((q) => !!q), pen = c.pen, noble = p.civ === 2 && L('privilegios') && !L('igualdad'); p.record++;
+  if (L('indulto') && (p.fame > 30 || (sim.person(k.ruler)?.rel.find((r) => r.id === p.id)?.v ?? 0) > 35 || p.fam === k.dynasty) && rng.chance(0.6)) { pen.push('indulto'); k.legit = Math.max(0, Math.min(100, k.legit + (p.fame > 40 && p.fam !== k.dynasty ? 2 : -2))); close(sim, c, 'cerrado', 'recibió el indulto'); famous(sim, c, s, k, p); return; }
+  if (c.crime === 'usurpacion' || c.crime === 'falsedad') { const q = s.parcels.find((o) => o.b === c.ref && o.o === p.id); if (q) { q.o = c.victim && sim.person(c.victim) ? c.victim : 0; q.by = 'restitución judicial'; pen.push('restitución'); } }
+  if (c.loss > 0.3 && (L('indemnizacion') || d.sev < 3)) { const n = v ? transfer(p, v, c.loss) : transferToState(s, p, c.loss); if (n > 0.1) pen.push('indemnización'); c.fine += n; }
+  const heavy = d.sev >= 8, mid = d.sev >= 4; let done = false;
+  if (L('composicion') && v && d.cat === 'personas' && cash(p) > d.sev * 1.2) { c.fine += transfer(p, v, d.sev * 1.5); relate(v, p.id, 25); pen.push('composición'); done = true; }
+  const body = !noble && !done;
+  if (body && c.crime === 'homicidio' && L('talion')) { pen.push('muerte'); famous(sim, c, s, k, p); close(sim, c, 'cerrado'); kill(sim, p, 'ejecución'); return; }
+  if (body && c.crime === 'lesiones' && L('talion')) { hurt(sim, p, 20, 'la pena del talión'); pen.push('talión'); done = true; if (p.dead) { close(sim, c, 'cerrado'); return; } }
+  if (heavy && L('confiscacion')) { seize(sim, s, p); pen.push('confiscación'); }
+  if (body && heavy && L('pena_muerte') && !done) { pen.push('muerte'); famous(sim, c, s, k, p); close(sim, c, 'cerrado'); kill(sim, p, 'ejecución'); return; }
+  if (body && !done && mid && L('prision') && lockUp(sim, s, p, Math.round(TPY * d.sev * 0.35))) { pen.push('prisión'); done = true; }
+  if (body && !done && mid && L('trabajos_forz')) { p.forced = sim.tick + Math.round(TPY * d.sev * 0.35); p.office = ''; p.task = null; p.path = null; pen.push('trabajos forzados'); done = true; }
+  if (body && !done && mid && L('corporales')) { hurt(sim, p, 18, 'los azotes'); p.happy = Math.max(0, p.happy - 15); pen.push('castigo corporal'); done = true; if (p.dead) { close(sim, c, 'cerrado'); return; } }
+  if (!done && d.sev >= 6 && (L('exilio') || heavy)) { pen.push('exilio'); famous(sim, c, s, k, p); const boss = p.id === k.ruler; banish(sim, p, k, `Fue ${p.sex ? 'desterrado' : 'desterrada'} de ${k.name} por ${d.name.toLowerCase()}.`); close(sim, c, 'cerrado'); if (boss) { k.ruler = 0; p.title = ''; succession(sim, k, p); } return; }
+  if (!done && (L('multa') || noble)) { const f = (1 + d.sev) * (noble ? 2.5 : 1), n = transferToState(s, p, f, 0.5); c.fine += n; k.legal.fy.paid.multa = (k.legal.fy.paid.multa ?? 0) + n; p.due += f - n; pen.push('multa'); done = true; }
+  if (!done && !pen.length) { const n = v ? transfer(p, v, 1 + d.sev) : transferToState(s, p, 1 + d.sev); c.fine += n; pen.push(n > 0.3 ? 'reparación según la costumbre' : 'reprensión pública'); p.happy = Math.max(0, p.happy - 8); }
+  if (p.office && d.sev >= 5) { p.office = ''; p.job = 'ninguno'; pen.push('pérdida del cargo'); }
+  sim.bio(p, `Fue ${p.sex ? 'condenado' : 'condenada'} por ${d.name.toLowerCase()}: ${pen.join(', ')}.`); famous(sim, c, s, k, p); close(sim, c, 'cerrado');
+}
+function famous(sim: Sim, c: Case, s: Settlement, k: Kingdom, p: Person): void { const d = CRIMES[c.crime]; if (d.sev < 8 && p.fame < 40 && !(d.sev >= 6 && s.pop < 400)) return; const e = sim.log('justicia', `En ${s.name} se condena a ${fullName(p)} por ${d.name.toLowerCase()}: ${c.pen.join(', ') || 'exilio'}.`, d.sev >= 9 && (p.fame > 40 || c.crime === 'rebelion') ? 3 : 1, { set: s.id, k: [k.id], who: [p.id, c.judge].filter(Boolean) }); fact(sim, k, 'juicio', e.s); }
+/** Los bienes y títulos pasan al Estado. */
+export function seize(sim: Sim, s: Settlement, p: Person): number { let n = transferToState(s, p, 1e6); for (const q of s.parcels) if (q.o === p.id) { q.o = -1; q.by = `confiscada a ${fullName(p)}`; q.t = sim.tick; n += 12; } for (const b of sim.ofType(s, 'casa')) if (b.own === p.id) b.own = 0; return n; }
+
+function settleCivil(sim: Sim, c: Case, s: Settlement, k: Kingdom, won: boolean, p: Person): void {
+  const a = sim.person(c.accuser); close(sim, c, 'cerrado', won ? 'gana quien demandó' : 'gana quien fue demandado'); if (!a) return; c.pen.push(won ? 'a favor de la demanda' : 'demanda rechazada');
+  if (c.crime === 'linderos') { if (won) { const q = s.parcels.find((o) => o.b === c.ref && o.o === p.id); if (q && c.note.includes('límite')) { q.o = a.id; q.by = `sentencia contra ${fullName(p)}`; q.t = sim.tick; c.pen.push('pasa el título'); } else { c.fine = transfer(p, a, 3); c.pen.push('paga el paso'); } } else transfer(a, p, 1); return; }
+  const d = sim.st.debts.find((q) => q.id === c.ref); if (!d) return; d.suit = 0; if (!won) { d.sum = 0; return; }
+  // Embargo: primero bienes, después tierra y casa; por último, la persona o la quiebra.
+  let got = transfer(p, a, d.sum); d.sum -= got; for (const q of s.parcels) if (d.sum > 0.5 && q.o === p.id) { q.o = a.id; q.by = `embargo a ${fullName(p)}`; q.t = sim.tick; d.sum -= 12; got += 12; c.pen.push('embargo de tierra'); }
+  if (d.sum > 0.5 && housesOf(sim, p)) { const b = sim.ofType(s, 'casa').find((q) => q.own === p.id); if (b) { b.own = a.id; d.sum -= 10; c.pen.push('embargo de la casa'); } }
+  d.sum = Math.max(0, d.sum); if (d.sum <= 0.5) { d.sum = 0; return; } sim.bio(p, 'No pudo pagar sus deudas y perdió lo que tenía.');
+  if (hasIn(sim, s, 'quiebra')) { d.sum = 0; c.pen.push('quiebra'); } else if (has(k, 'esclav_deudas') && !p.fame && p.id !== k.ruler && !p.master) { p.master = a.id; p.civ = 0; p.office = ''; d.sum = 0; c.pen.push('servidumbre por deudas'); sim.bio(p, `Quedó en servidumbre de ${fullName(a)} por deudas.`); } else { p.forced = Math.max(p.forced, L2(k) ? sim.tick + TPY : 0); d.missed = 0; }
+}
+const L2 = (k: Kingdom) => has(k, 'trabajos_forz');
+
+// ------------------------------------------------------------------ cárcel
+export const CELLS = 12;
+export const inmates = (sim: Sim, s: Settlement): Person[] => sim.mem(s.id).filter((p) => !p.dead && p.jail > sim.tick);
+function lockUp(sim: Sim, s: Settlement, p: Person, days: number): boolean {
+  const L = sim.ofType(s, 'carcel').filter((b) => b.lvl); if (!L.length || !guards(sim, s).length || inmates(sim, s).length >= L.length * CELLS) return false;
+  const b = L[p.id % L.length]; dropAll(sim, p); p.jail = sim.tick + days; p.office = ''; p.job = 'ninguno'; p.path = null; p.task = { k: 'preso', x: b.x, y: b.y, ph: 0, t: 0, id: b.id, a: 0, b: 0 }; return true;
+}
+/** Ración pública y fugas: cada guardia vigila a seis. */
+function prison(sim: Sim, s: Settlement, k: Kingdom, g: number): void {
+  const L = inmates(sim, s); if (!L.length) return; const jail = sim.ofType(s, 'carcel').some((b) => b.lvl), cost = Math.min(s.fisc[R.FOOD], L.length * 0.2); s.fisc[R.FOOD] -= cost; s.stock[R.FOOD] += cost; k.legal.fy.spent.justicia = (k.legal.fy.spent.justicia ?? 0) + cost;
+  for (const p of L) if (!jail || (L.length > g * 6 && sim.rng.chance(0.07 * (1 - (g * 6) / L.length) + 0.01))) { banish(sim, p, k, jail ? 'Se fugó de la cárcel.' : 'Escapó cuando cayó la cárcel.'); k.legal.trust = Math.max(0, k.legal.trust - 0.5); }
+}
+
+/** Estadística judicial del reino en los últimos dos años. */
+export function courtStats(sim: Sim, k: Kingdom): { crimes: number; solved: number; free: number; wrong: number; pending: number } {
+  const o = { crimes: 0, solved: 0, free: 0, wrong: 0, pending: 0 }; for (let n = sim.st.cases.length - 1; n >= 0; n--) { const c = sim.st.cases[n]; if (c.k !== k.id || sim.tick - c.t > TPY * 2) continue; if (CRIMES[c.crime].cat === 'civil') { if (c.stage === 'juicio') o.pending++; continue; } o.crimes++; if (c.stage === 'impune') { if (typified(k, c.crime)) o.free++; } else if (c.stage === 'cerrado') { o.solved++; if (c.pen.length && c.author !== c.suspect) o.wrong++; } else o.pending++; }
+  return o;
+}

@@ -8,6 +8,8 @@ import { foodYears } from './labor';
 import { shortage, herdCap, mineable, unknownNeeds } from './jobs';
 import { campLoad, knows, oreDistance, outpost, riskAt } from './sources';
 import { full } from './storage';
+import { has, hasIn } from '../law/legal';
+import { hasTaxes } from '../law/taxes';
 
 export const BASE_PRICE = [1, 1, 1.2, 2.2, 1.8, 7, 6, 7, 2.6, 2.4, 3.4, 1.1, 1.8, 4.2, 9, 2.4, 2, 5, 0.2, 1.1];
 const metal = (sim: Sim, s: Settlement) => hasTech(sim.king(s.kingdom), 'metalurgia');
@@ -23,7 +25,8 @@ export function setGoals(sim: Sim, s: Settlement): void {
   for (const n of s.next.slice(0, 2)) for (const [r, q] of n.lack) g[r] += q * 1.15;
   for (let r = 0; r < NRES; r++) if (r !== R.FOOD) g[r] = Math.min(g[r], s.cap[r] * 0.95);
 }
-export function updatePrices(s: Settlement): void { for (let r = 0; r < NRES; r++) { const goal = BASE_PRICE[r] * Math.max(0.3, Math.min(4, (s.goal[r] + 2) / (s.stock[r] + 2))); s.price[r] += (goal - s.price[r]) * 0.4; } }
+/** El precio sigue a la escasez. La ley puede ponerle techo o dejarlo suelto. */
+export function updatePrices(sim: Sim, s: Settlement): void { const top = hasIn(sim, s, 'precios_reg') ? 1.5 : hasIn(sim, s, 'precios_lib') ? 6 : 4, quick = hasIn(sim, s, 'precios_lib') ? 0.6 : 0.4; for (let r = 0; r < NRES; r++) { const goal = BASE_PRICE[r] * Math.max(0.3, Math.min(top, (s.goal[r] + 2) / (s.stock[r] + 2))); s.price[r] += (goal - s.price[r]) * quick; } }
 
 /** Mide las necesidades del pueblo, de 0 a 100, y las ordena por urgencia. */
 export function assess(sim: Sim, s: Settlement): void {
@@ -73,6 +76,7 @@ export function planWorks(sim: Sim, s: Settlement): void {
   add('templo', s.religion && P > 28 && count('templo') < 1 + Math.floor(P / 700) ? 30 : 0); add('biblioteca', P > 36 && count('biblioteca') < 1 + Math.floor(P / 900) ? 27 : 0);
   add('puerto', P > 24 && !count('puerto') && coastal(w, s.x, s.y, s.radius) ? 27 : 0); add('ayuntamiento', P > 70 && !count('ayuntamiento') ? 26 : 0); add('hospital', P > 60 && count('hospital') < 1 + Math.floor(P / 800) ? 24 + (s.plague ? 25 : 0) : 0);
   add('armeria', P > 40 && !count('armeria') ? 19 + (front ? 18 : 0) + (sat(R.WEAPONS) > 0.85 ? 12 : 0) : 0); add('cuartel', P > 40 && !count('cuartel') ? 18 + (front ? 20 : 0) : 0); add('torre', P > 34 && count('torre') < 1 + Math.floor(P / 250) ? 15 + (front ? 22 : 0) : 0);
+  add('tribunal', P > 110 && s.judges.length && !count('tribunal') ? 31 + Math.min(14, sim.docket(s.id).length) : 0); add('carcel', P > 70 && has(k, 'prision') && count('carcel') < 1 + Math.floor(P / 1200) ? 33 + Math.min(12, k.legal.crime) : 0); add('tesoreria', P > 80 && hasTaxes(k) && count('tesoreria') < 1 + Math.floor(P / 900) ? 32 + Math.min(14, s.fisc[R.FOOD] / 12) : 0);
   add('muralla', P > 40 && !count('muralla') ? 16 + (front ? 26 : 0) + (s.id === k.capital ? 8 : 0) : 0); add('palacio', s.id === k.capital && P > 70 && !count('palacio') ? 21 : 0);
   const wall = all.find((b) => b.type === 'muralla' && !working(b) && b.lvl < 2); if (wall && hasTech(k, 'arquitectura')) { const cost: Cost = [[R.STONE, 55], [R.MATS, 20], [R.INGOTS, 6]]; list.push({ t: 'Puertas fortificadas', score: 14 + (front ? 22 : 0), cost, run: () => (upgrade(sim, wall, cost, 180), true) }); }
 

@@ -2,15 +2,18 @@ import type { Sim } from '../sim/sim';
 import { isWater } from '../world/biomes';
 import { fishCap } from '../world/deposits';
 import { ORE, habitability } from '../world/world';
+import { parcelAt } from '../law/property';
 import { tempNow } from '../world/environment';
 import { kcol, rcol } from './palette';
 
-export type Layer = 'ninguna' | 'politica' | 'recursos' | 'poblacion' | 'temperatura' | 'religion' | 'conflictos' | 'cultura' | 'fertilidad' | 'habitabilidad';
+export type Layer = 'ninguna' | 'politica' | 'recursos' | 'poblacion' | 'temperatura' | 'religion' | 'conflictos' | 'cultura' | 'fertilidad' | 'habitabilidad' | 'propiedad';
 export const LAYERS: { id: Layer; name: string; desc: string }[] = [
   { id: 'ninguna', name: 'Natural', desc: 'Sólo el terreno.' }, { id: 'politica', name: 'Fronteras', desc: 'Territorio de cada reino.' }, { id: 'recursos', name: 'Recursos', desc: 'Yacimientos, bosques, arbustos y bancos de peces.' },
   { id: 'poblacion', name: 'Población', desc: 'Dónde está la gente en este momento.' }, { id: 'temperatura', name: 'Temperatura', desc: 'Temperatura del mes en curso.' }, { id: 'religion', name: 'Religión', desc: 'Credo mayoritario por territorio.' },
   { id: 'conflictos', name: 'Conflictos', desc: 'Reinos en guerra, batallas y rebeldía latente.' }, { id: 'cultura', name: 'Cultura', desc: 'Pueblo dominante por territorio.' }, { id: 'fertilidad', name: 'Fertilidad', desc: 'Calidad del suelo.' }, { id: 'habitabilidad', name: 'Habitabilidad', desc: 'Qué tan apto es cada lugar para vivir.' },
 ];
+LAYERS.push({ id: 'propiedad', name: 'Propiedad', desc: 'De quién es la tierra: azul privada, naranja noble, violeta del Estado, amarilla del templo, verde comunal.' });
+const TITLE = { priv: [57, 135, 229], noble: [217, 89, 38], est: [144, 133, 233], tem: [201, 133, 0], com: [25, 158, 112] } as Record<string, [number, number, number]>;
 const RES = 4;
 const rgb = (h: string): [number, number, number] => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const ramp = (t: number, stops: [number, number, number][]): [number, number, number] => { const k = Math.max(0, Math.min(0.9999, t)) * (stops.length - 1), i = Math.floor(k), f = k - i, a = stops[i], b = stops[i + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; };
@@ -41,6 +44,7 @@ export class Overlay {
       } else if (layer === 'temperatura') { c = ramp((tempNow(sim, i) + 25) / 65, HEAT); a = 165; }
       else if (layer === 'fertilidad' && !isWater(w.biome[i])) { c = ramp(w.fert[i] / 100, GREEN); a = 175; }
       else if (layer === 'habitabilidad' && !isWater(w.biome[i])) { c = ramp(habitability(w, i) / 85, GREEN); a = 175; }
+      else if (layer === 'propiedad' && w.owner[i]) { const s = sim.setts.get(w.owner[i]), q = s && parcelAt(sim, s, i); if (q) { c = q.o === -1 ? TITLE.est : q.o === -2 ? TITLE.tem : q.o === 0 ? TITLE.com : sim.person(q.o)?.civ === 2 ? TITLE.noble : TITLE.priv; a = 150; } else if (w.crop[i]) { c = TITLE.com; a = 150; } }
       else if (layer === 'recursos') { if (w.oreN[i]) { c = ORERGB[w.ore[i]] ?? [90, 90, 90]; a = w.ore[i] === ORE.STONE ? 130 : 240; } else if (w.trees[i] > 90) { c = [30, 110, 50]; a = 110; } else if (w.berry[i] > 40) { c = [200, 60, 120]; a = 150; } else if (isWater(w.biome[i])) { c = ramp(w.fish[i] / Math.max(1, fishCap(w.biome[i])), SHOAL); a = 150; } else { c = [20, 18, 26]; a = 95; } }
       else if (dens && dens[i] > 0.15) { c = ramp(Math.sqrt(dens[i] / max), HEAT); a = 190; }
       if (!c) continue;

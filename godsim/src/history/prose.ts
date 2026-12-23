@@ -2,9 +2,9 @@
  * Pule las frases generadas: artículos («contra Reino de X» -> «contra el Reino de X»),
  * tratamientos («Muere Rey Juan» -> «Muere el rey Juan») y singulares («1 muertos» -> «1 muerto»).
  */
-const ART: Record<string, string> = { Reino: 'el', Imperio: 'el', Tribu: 'la', República: 'la', Señoría: 'la', Confederación: 'la', 'Ciudad-Estado': 'la', Culto: 'el', Fe: 'la', Senda: 'la', Hijos: 'los', Orden: 'la' };
+const ART: Record<string, string> = { Reino: 'el', Imperio: 'el', Tribu: 'la', República: 'la', Señoría: 'la', Confederación: 'la', 'Ciudad-Estado': 'la', Culto: 'el', Fe: 'la', Senda: 'la', Hijos: 'los', Orden: 'la', Democracia: 'la', Teocracia: 'la', Dictadura: 'la' };
 const NOUN = new RegExp(`(^|[^\\s]+ )(${Object.keys(ART).join('|')})(?= de [A-ZÁÉÍÓÚÑ])`, 'g');
-const TM = 'Cacique|Rey|Regente|Cónsul|Síndico|Emperador|Portavoz|Profeta', TF = 'Cacica|Reina|Síndica|Emperatriz|Profetisa';
+const TM = 'Cacique|Rey|Regente|Cónsul|Síndico|Emperador|Portavoz|Profeta|Estratego|Pontífice|Dictador', TF = 'Cacica|Reina|Síndica|Emperatriz|Profetisa|Estratega|Suma Sacerdotisa|Dictadora';
 const TITLE = new RegExp(`(^|[^\\s]+ )(${TM}|${TF}) (?=[A-ZÁÉÍÓÚÑ])`, 'g');
 const TITLE_END = new RegExp(`\\bcomo (${TM}|${TF})(?![a-záéíóú])`, 'g');
 const FEM = new RegExp(`^(${TF})$`);

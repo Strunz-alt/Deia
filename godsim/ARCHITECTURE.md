@@ -23,6 +23,7 @@ interfaz ──Command──▶ Sim.step() ──▶ State ──(sólo lectura)
 | `entities` | especies, animales, nombres, ciclo de vida |
 | `ai` | decisiones de personas y animales, caminos |
 | `economy` | edificios, oficios, producción, comercio, expansión |
+| `law` | leyes, instituciones, bandos, reformas, justicia, propiedad, deudas, impuestos y provincias |
 | `politics` | técnica, reinos, diplomacia, guerra, religión y cultura |
 | `divine` | poderes |
 | `history` | redacción y crónica por siglos |
@@ -59,6 +60,28 @@ Regla: **ningún bien aparece en un depósito si alguien no lo sacó de su fuent
 - El trabajo diario no cruza el mar. Sin esa regla, un pescador elegía la orilla de enfrente y cada búsqueda de camino recorría 27.000 casillas.
 - El relevamiento de fuentes se guarda en el estado (`s.near`, `s.ores`): si se recalculara al cargar, la partida seguiría otro rumbo.
 
+## Orden jurídico
+
+Regla: **una ley sólo existe si otro sistema la consulta.** Los demás preguntan `has(k, id)`, `rate(k, id)` o `hasIn(sim, pueblo, id)` y nadie guarda copias. `tests/law.test.ts` falla si una ley del catálogo no la usa nadie (salvo tres que son la regla por defecto de su casillero).
+
+| Módulo (`law/`) | Qué resuelve |
+|---|---|
+| `catalog` | qué dice cada ley, a quién favorece, qué exige, cuánto pesa y cuándo conviene |
+| `legal` | qué rige en cada reino, historial, cumplimiento y paquete de cada régimen |
+| `institutions`, `reform` | quién integra cada cuerpo, recorrido y voto de cada proyecto, agenda del reino |
+| `factions`, `constitution` | bandos, apoyo, sucesión, elecciones, conjuras y revoluciones |
+| `crime`, `justice` | delito, denuncia, investigación, juicio, apelación y pena |
+| `property`, `family`, `credit`, `change` | parcelas, casas, herencia, matrimonio, deudas y condición de las personas |
+| `taxes`, `empire` | liquidación, cobro, sueldos, gasto, remesas, conquista y provincias |
+
+- Unidad de cuenta: la medida de grano; una de oro vale veinte.
+- Un impuesto nace al producir (`accrue`) o al liquidarse (`assess`). Recién cuenta como cobrado cuando alguien lo deja en el depósito público.
+- La administración tiene capacidad y cada ley pesa. Si no alcanza, `enforcement` baja y todo se cumple peor.
+- Un proyecto recorre las instituciones de `pathOf`. Cada integrante vota; sólo al final se llama a `enact` o `repeal`.
+- Los reinos legislan solos con `agenda`: comparan conveniencia, apoyo y costo, con una espera mínima entre proyectos.
+- El jugador usa las órdenes `ley` (como proyecto o por imposición) y `regimen`.
+- `sim/cases.ts` arma las siete situaciones que usan las pruebas y el diálogo de Mundo nuevo.
+
 ## Rendimiento
 
 - Trabajo escalonado por id: animales cada 3 días, vegetación en 60 franjas, revisiones mensuales y anuales repartidas.
@@ -66,6 +89,7 @@ Regla: **ningún bien aparece en un depósito si alguien no lo sacó de su fuent
 - El terreno se pinta una vez en un lienzo y sólo se repintan los tiles sucios.
 - Medido en Chromium sin GPU, mapa 192×144, año 225 y 1.650 habitantes: 57 cuadros por segundo a ×1, 35 a ×10 y 22 a ×30.
 - Valle de prueba, costo de un año simulado: unos 0,2 s con 100 habitantes, 0,4 con 500, 1 con 2.000 y 5 con 10.000. Con 10.000 y sin GPU el navegador dibuja entre 17 y 24 cuadros por segundo a ×1.
+- Imperio de 10.000 habitantes con leyes, juicios e impuestos: unos 110 ms por día simulado en Node y alrededor de 30 cuadros por segundo a ×1 en Chromium sin GPU.
 - `Sim.advance(ms)` reparte un día entre varios cuadros sin cambiar el resultado (lo verifica `tests/determinism.test.ts`). Guardar o dar una orden completa antes el día a medias.
 - El dibujo de personas usa sellos ya pintados y filas en vez de ordenar; con más de 1.500 habitantes dibuja hasta 4 figuras por casilla.
 
@@ -95,4 +119,5 @@ Regla: **ningún bien aparece en un depósito si alguien no lo sacó de su fuent
 - **Especie**: entrada en `entities/species.ts`, sílabas en `entities/names.ts`, colores en `render/sprites.ts`.
 - **Técnica**: entrada en `politics/tech.ts` y consultar su id donde tenga efecto.
 - **Poder**: entrada en `POWERS` y su caso en `castPower`; la interfaz lo muestra sola.
+- **Ley**: entrada en `law/catalog.ts` y consultar su id donde tenga efecto; la interfaz y la agenda la toman solas.
 - **Capa**: entrada en `LAYERS` y su color en `Overlay.update`.

@@ -1,6 +1,6 @@
 # Hoja de ruta
 
-Estado: **primera versión jugable terminada y economía física en funcionamiento**. Actualizar este archivo en cada etapa.
+Estado: **primera versión jugable terminada, con economía física y orden jurídico en funcionamiento**. Actualizar este archivo en cada etapa.
 
 ## Terminado
 
@@ -15,6 +15,16 @@ Estado: **primera versión jugable terminada y economía física en funcionamien
 - [x] **9. Ciudades que deciden**: necesidades ordenadas, proyectos según lo que se puede pagar, etapas que suben y bajan, nueve crisis, abandono, ruinas y reocupación.
 - [x] **10. Sociedad**: 19 oficios con experiencia, cupos que el jugador puede fijar, guardias por turnos, milicia, levas, escuadras con jefe y órdenes a los ejércitos.
 - [x] **11. Valle de prueba** con 100, 500, 2.000 o 10.000 habitantes, desde el juego o con `npm run valle`.
+- [x] **12. Orden jurídico, político y tributario**: 151 leyes en cinco ramas que otros sistemas consultan, proyectos que se votan, 10 regímenes, 11 instituciones, 9 bandos, delitos con investigación y juicio, propiedad, deudas, impuestos que se entregan a pie, provincias y reformas. Siete situaciones de arranque en Mundo nuevo.
+
+## Límites del orden jurídico
+
+- El catálogo de leyes es fijo: el jugador y los reinos eligen, ajustan tasas, suspenden y combinan, pero no redactan leyes nuevas.
+- Sólo los impuestos personales admiten eximir a un bando; en el resto las excepciones son leyes propias (nobleza, clero, viudas).
+- La tierra se titula por parcelas de 4×4 casillas, no casilla por casilla.
+- Las deudas son entre personas del mismo pueblo; no hay sociedades ni bancos.
+- La gente vota según bando, vínculos y conveniencia; no hay campañas ni partidos organizados.
+- Los reinos chicos cosechan poco y suelen dejar sueldos impagos. Es una crisis fiscal frecuente que falta suavizar.
 
 ## Falta de la visión original
 

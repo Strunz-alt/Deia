@@ -13,6 +13,8 @@ import { buildingsOf, burnBuilding } from '../economy/buildings';
 import { CAUSE_TEXT, makePeace, meetKingdoms, relOf } from './diplomacy';
 import { kingdomFall } from './kingdom';
 import { hasTech } from './tech';
+import { has } from '../law/legal';
+import { onConquest, spoils } from '../law/empire';
 
 export const UNITS = ['Infantería', 'Arquería', 'Caballería', 'Élite'];
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
@@ -28,7 +30,7 @@ export function startWar(sim: Sim, a: Kingdom, d: Kingdom, key: string): War | n
   for (const [side, main, foe] of [[w.a, a, d], [w.d, d, a]] as [number[], Kingdom, Kingdom][]) for (const o of sim.livingKings()) {
     if (o === a || o === d || w.a.includes(o.id) || w.d.includes(o.id)) continue;
     const bound = o.overlord === main.id && key !== 'independencia';
-    if ((bound || (relOf(o, main.id).ally && !relOf(o, foe.id).ally)) && !sim.st.wars.some((q) => !q.end && (q.a.includes(o.id) || q.d.includes(o.id))) && sim.rng.chance(bound ? 0.9 : 0.65)) side.push(o.id);
+    if ((bound || (relOf(o, main.id).ally && !relOf(o, foe.id).ally)) && !sim.st.wars.some((q) => !q.end && (q.a.includes(o.id) || q.d.includes(o.id))) && sim.rng.chance(bound || has(o, 'alianza') ? 0.9 : 0.65)) side.push(o.id);
   }
   sim.st.wars.push(w); sim.refreshWars();
   for (const x of w.a) for (const y of w.d) { const r = relOf(sim.king(x)!, y), q = relOf(sim.king(y)!, x); r.war = q.war = w.id; r.met ||= sim.tick; q.met ||= sim.tick; r.trade = q.trade = r.ally = q.ally = false; r.op = Math.min(r.op, -45); q.op = Math.min(q.op, -45); }
@@ -72,10 +74,10 @@ export function muster(sim: Sim, k: Kingdom, w: War, foes: number[]): Army | nul
   const setts = sim.livingSetts(k.id).filter((s) => sim.tick - s.alarm > 20); if (!setts.length) return null;
   const base = setts.find((s) => s.id === k.capital) ?? setts.reduce((a, b) => (b.adults > a.adults ? b : a));
   const target = pickTarget(sim, k, base.x, base.y, foes, base.stock[R.WOOD] >= 45); if (!target) return null;
-  const levy = k.laws.includes('Leva general') ? 0.24 : 0.13, men: Person[] = [];
+  const levy = has(k, 'leva_extra') ? 0.24 : 0.13, reach = has(k, 'recl_imperial') ? 1e9 : 45, men: Person[] = [];
   for (const s of setts) {
-    if (Math.hypot(s.x - base.x, s.y - base.y) > 45) continue;
-    const m = sim.mem(s.id).filter((p) => !p.dead && !p.army && !p.exp && p.hp > 55 && !p.sick && !p.preg && sim.adult(p) && sim.age(p) < SPECIES[p.sp].life * 0.7 && p.id !== k.ruler);
+    if (Math.hypot(s.x - base.x, s.y - base.y) > reach) continue;
+    const m = sim.mem(s.id).filter((p) => !p.dead && !p.army && !p.exp && p.hp > 55 && !p.sick && !p.preg && sim.adult(p) && sim.age(p) < SPECIES[p.sp].life * 0.7 && p.id !== k.ruler && !p.master && p.jail <= sim.tick && p.held <= sim.tick && p.office !== 'juez');
     const sol = m.filter((p) => p.job === 'soldado'); men.push(...sol.slice(0, Math.ceil(sol.length * 0.85)));
     men.push(...m.filter((p) => p.job !== 'soldado' && p.pers[P.COU] > 40).sort((a, b) => b.pers[P.COU] + b.skills[S.COMBAT] - a.pers[P.COU] - a.skills[S.COMBAT] || a.id - b.id).slice(0, Math.floor(s.adults * levy)));
   }
@@ -299,7 +301,7 @@ function loot(sim: Sim, s: Settlement, a: Army): void {
 function conquer(sim: Sim, a: Army, s: Settlement, gen: Person, w: War): void {
   const win = sim.king(a.kingdom)!, old = sim.king(s.kingdom)!, { rng } = sim, sideA = w.a.includes(win.id);
   s.capProg = 0; w.score += (sideA ? 1 : -1) * 22; gen.fame += 14; sim.bio(gen, `Tomó ${s.name} para ${win.name}.`);
-  const food = s.stock[R.FOOD] * 0.4, gold = s.stock[R.GOLD] * 0.5; s.stock[R.FOOD] -= food; a.food += food; s.stock[R.GOLD] -= gold; win.treasury += gold;
+  const food = s.stock[R.FOOD] * 0.4, gold = s.stock[R.GOLD] * 0.5; s.stock[R.FOOD] -= food; a.food += food; s.stock[R.GOLD] -= gold; spoils(win, a.men.map((id) => sim.person(id)).filter((p): p is Person => !!p), gold);
   a.morale = Math.min(100, a.morale + 14); relOf(old, win.id).grudge += 26; old.legit = clamp(old.legit - 9); win.legit = clamp(win.legit + 5); old.exhaustion += 12;
   const pop = sim.mem(s.id).filter((p) => !p.dead), cruel = gen.pers[P.AGR] > 72;
   const refuge = sim.livingSetts(old.id).filter((q) => q !== s).sort((x, y) => Math.hypot(x.x - s.x, x.y - s.y) - Math.hypot(y.x - s.x, y.y - s.y))[0];
@@ -316,7 +318,7 @@ function conquer(sim: Sim, a: Army, s: Settlement, gen: Person, w: War): void {
     s.dead = sim.tick; loot(sim, s, a); leaveRuin(sim, s); releaseLand(sim, s);
     sim.log('caida', `${win.name} arrasa ${s.name} hasta los cimientos. ${slain} muertos; los demás se dispersan.`, 5, { set: s.id, k: [win.id, old.id], who: [gen.id] });
   } else {
-    loot(sim, s, a); s.quota = {}; s.kingdom = win.id; s.conquered = sim.tick; s.loyalty = 45; s.walls = s.wallsMax * 0.2; s.alarm = -999;
+    loot(sim, s, a); s.quota = {}; onConquest(sim, win, old, s, a, cruel); s.kingdom = win.id; s.conquered = sim.tick; s.loyalty = 45; s.walls = s.wallsMax * 0.2; s.alarm = -999;
     for (let y = -s.radius; y <= s.radius; y++) for (let x = -s.radius; x <= s.radius; x++) { const xx = s.x + x, yy = s.y + y; if (xx >= 0 && yy >= 0 && xx < sim.w.w && yy < sim.w.h) sim.touch(sim.idx(xx, yy)); }
     sim.log('guerra', `${win.name} conquista ${s.name}, que era de ${old.name}. ${slain} muertos en el saqueo${fled ? ` y ${fled} refugiados` : ''}.`, 4, { set: s.id, k: [win.id, old.id], who: [gen.id] });
   }
