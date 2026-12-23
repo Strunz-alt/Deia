@@ -1,3 +1,4 @@
+import { wallLevel } from '../politics/defense';
 import { M, MYTHS } from '../myth/bestiary';
 import { mythScale, mythSprite } from './art/myths';
 import { ARMS } from '../entities/gear';
@@ -100,7 +101,7 @@ export class Renderer {
     const k = 1 - Math.exp(-dt * Math.max(7, Math.min(30, rate * 1.1))), step = Math.floor(now / 170);
     if (z > 0.35) {
       for (const s of st.settlements) if (!s.dead && x1 > s.x - 9 && x0 < s.x + 9 && y1 > s.y - 9 && y0 < s.y + 9) {
-        const col = kcol(sim.king(s.kingdom)?.color ?? 0); items.push({ y: s.y * TS + 7, f: () => { const b = bannerSprite(col, this.calm ? 0 : Math.floor(now / 150) & 3); cx.drawImage(b, s.x * TS + 1, s.y * TS + 8 - b.height * FINE, b.width * FINE, b.height * FINE); } }); if (s.wallsMax > 0) this.walls(s.x, s.y, s.walls / s.wallsMax, items);
+        const col = kcol(sim.king(s.kingdom)?.color ?? 0); items.push({ y: s.y * TS + 7, f: () => { const b = bannerSprite(col, this.calm ? 0 : Math.floor(now / 150) & 3); cx.drawImage(b, s.x * TS + 1, s.y * TS + 8 - b.height * FINE, b.width * FINE, b.height * FINE); } }); if (s.wallsMax > 0) this.walls(s.x, s.y, s.walls / s.wallsMax, wallLevel(s), items);
       }
       for (const b of st.buildings) if (inV(b.x, b.y)) {
         const s = sim.setts.get(b.set), col = kcol(sim.king(s?.kingdom ?? 0)?.color ?? 0), spr = buildingSprite(b.type, Math.min(3, b.lvl), s?.sp ?? 0, col, working(b) ? Math.min(0.99, Math.floor(b.prog / b.need * 6) / 6) : 1, b.type === 'casa' ? (b.id * 7 >> 2) & 3 : 0);
@@ -224,10 +225,10 @@ export class Renderer {
   }
   private leaderOf(p: Person): number { const st = this.sim.st; return (p.army ? st.armies.find((a) => a.id === p.army)?.general : st.expeditions.find((e) => e.id === p.exp)?.leader) ?? p.id; }
 
-  private walls(sx: number, sy: number, hp: number, items: { y: number; f: () => void }[]): void {
+  private walls(sx: number, sy: number, hp: number, lvl: number, items: { y: number; f: () => void }[]): void {
     const { cx, sim } = this, r = 5, seg = (x: number, y: number) => {
       if (x < 0 || y < 0 || x >= sim.w.w || y >= sim.w.h) return; const i = sim.idx(x, y), b = sim.w.biome[i]; if (b <= B.RIVER || sim.w.bld[i]) return; const gate = x === sx || y === sy, broken = hash2(x, y, 3) > hp + 0.15;
-      items.push({ y: y * TS + 5, f: () => cx.drawImage(wallSprite(gate, broken), x * TS, y * TS - 2.67, TS, 10.67) });
+      items.push({ y: y * TS + 5, f: () => cx.drawImage(wallSprite(gate, broken, lvl), x * TS, y * TS - 2.67, TS, 10.67) });
     };
     for (let k = -r; k <= r; k++) { seg(sx + k, sy - r); seg(sx + k, sy + r); if (Math.abs(k) < r) { seg(sx - r, sy + k); seg(sx + r, sy + k); } }
   }

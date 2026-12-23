@@ -21,8 +21,8 @@ const rome = (sim: Sim, cos: string): Kingdom => sim.livingKings().find((k) => s
 const put = (sim: Sim, k: Kingdom, id: string) => enact(sim, k, id, { auth: 'prueba', quiet: true });
 const adults = (sim: Sim, k: Kingdom): Person[] => sim.mem(k.capital).filter((p) => !p.dead && sim.adult(p) && p.id !== k.ruler);
 
-test('las doce cosmovisiones están completas: arma, dos leyes, oficios y medidas que existen', () => {
-  expect(COSMOS.length).toBe(12); const laws = COSMOS.flatMap((c) => c.laws); expect(new Set(laws).size).toBe(24); expect(CATALOG.filter((d) => d.cult).map((d) => d.id).sort()).toEqual([...laws].sort()); const groups = new Set(CATALOG.map((d) => d.group));
+test('las catorce cosmovisiones están completas: arma, dos leyes, oficios y medidas que existen', () => {
+  expect(COSMOS.length).toBe(14); const laws = COSMOS.flatMap((c) => c.laws); expect(new Set(laws).size).toBe(28); expect(CATALOG.filter((d) => d.cult).map((d) => d.id).sort()).toEqual([...laws].sort()); const groups = new Set(CATALOG.map((d) => d.group));
   for (const c of COSMOS) { expect(ARMS[A[c.arm]].cult).toBe(c.id); for (const l of c.laws) expect(LAW[l].cult).toBe(c.id); for (const g in c.grows) expect(DEEDS[g as keyof typeof DEEDS]).toBeTruthy(); for (const j in c.gift) expect(JOBS).toContain(j); for (const q in c.lean) expect(!!LAW[q] || groups.has(q), q).toBe(true); }
 });
 

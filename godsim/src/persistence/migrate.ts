@@ -1,3 +1,4 @@
+import { wallHp } from '../politics/defense';
 import { blankGear } from '../entities/gear';
 import { blankEconomy } from '../economy/storage';
 import { blankMil } from '../politics/command';
@@ -74,6 +75,12 @@ export function migrate(st: State): State {
     // La versión 10 da a cada cultura su cosmovisión. Las que ya existían conservan parte de su historia.
     for (const c of st.cultures) { const fit = COSMOS.filter((q) => q.sp[c.sp] > 0.1 || c.values.includes(q.value)); c.cosmos ??= fit[(c.id * 7 + st.opts.seed) % fit.length].id; c.ripe ??= Math.min(60, Math.round(((st.tick - c.born) / TPY) * 1.5)); }
     st.version = 10;
+  }
+  if (st.version === 10) {
+    // La versión 11 trae la jerarquía de normas y las revueltas de ciudad.
+    for (const k of st.kingdoms) { k.legal.consti ??= []; k.legal.struck ??= []; } for (const s of st.settlements) { s.riot ??= null; s.riots ??= []; s.unrest ??= 0; s.breached ??= false; s.fort ??= false; if (s.wallsMax > 0) { const f = s.walls / s.wallsMax; s.wallsMax = wallHp(s.wallsMax > 220 ? 3 : 2); s.walls = s.wallsMax * f; } }
+    for (const b of st.buildings) if (b.type === 'muralla' && b.lvl) b.lvl++; // La etapa 1 es ahora la empalizada.
+    st.version = 11;
   }
   return st;
 }

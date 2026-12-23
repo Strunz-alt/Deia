@@ -35,6 +35,8 @@ export const ARMS: ArmDef[] = [
   { id: 'francisca', name: 'Francisca', fem: true, dmg: 1.12, reach: 1, slow: 0, cav: 0, pierce: 0.05, split: 0.45, cult: 'germania', desc: 'Hacha de cabeza curva. Destroza escudos casi golpe por medio.' },
   { id: 'macuahuitl', name: 'Macuahuitl', dmg: 1.42, reach: 1, slow: 0, cav: 0.3, pierce: -0.3, split: 0.05, cult: 'mexica', desc: 'Madera con filos de obsidiana. Corta como nada la carne y se quiebra contra el metal.' },
   { id: 'chaska', name: 'Maza estrellada', fem: true, dmg: 1.1, reach: 1, slow: 0, cav: 0.1, pierce: 0.5, split: 0.15, cult: 'andina', desc: 'Cabeza de puntas en estrella sobre un mango corto. Abolla y parte.' },
+  { id: 'tachi', name: 'Tachi', dmg: 1.34, reach: 1, slow: 0, cav: 0.15, pierce: -0.1, split: 0, cult: 'japon', desc: 'Sable largo y curvo, forjado capa sobre capa. El corte más limpio que existe.' },
+  { id: 'yatagan', name: 'Yatagán', dmg: 1.06, reach: 1, slow: -1, cav: 0, pierce: 0.05, split: 0, cult: 'otomana', desc: 'Hoja corta de doble curva, sin guarda: pega primero y vuelve a pegar.' },
 ];
 export const A = Object.fromEntries(ARMS.map((a, i) => [a.id, i])) as Record<string, number>;
 export const METAL = ['madera', 'hierro', 'acero'];

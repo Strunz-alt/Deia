@@ -9,15 +9,15 @@ import { TREE, unit, treeSprite } from './sprites';
 
 export const TS = 8;
 const G = Object.fromEntries(Object.entries(GROUND).map(([k, v]) => [k, v.map(abgr)])) as Record<number, number[]>;
-const SNOW = abgr('#eef3f6'), SOIL = abgr('#7d6143'), SOIL2 = abgr('#6d5339'), ROAD = abgr('#a48d68'), ROAD2 = abgr('#927c5a'), FOAM = abgr('#a9c6cf'), INK = abgr('#1c1030'), CREAM = abgr('#fff8dc'), ASH = abgr('#3a332f'), RADC = abgr('#7dff5a'), CORC = abgr('#4b1f5c'), WATER = abgr('#4b829c'), BRIDGE = abgr('#9c7444');
+const SNOW = abgr('#fbfdff'), SOIL = abgr('#a8743f'), SOIL2 = abgr('#935f31'), ROAD = abgr('#e0bd84'), ROAD2 = abgr('#d0ab70'), FOAM = abgr('#e6f8ff'), INK = abgr('#1c1030'), CREAM = abgr('#fff8dc'), ASH = abgr('#3a332f'), RADC = abgr('#7dff5a'), CORC = abgr('#4b1f5c'), WATER = abgr('#5bbcf2'), BRIDGE = abgr('#c58a45');
 /** Desplazamiento suave y repetible con el que se deforman los bordes entre tiles: costas orgánicas en vez de cuadradas. */
 const WN = 128, WARP = (() => {
   const L = 32, S = WN / L, lat = (x: number, y: number, k: number) => hash2(x % L, y % L, k), o = [new Int8Array(WN * WN), new Int8Array(WN * WN)];
   o.forEach((t, k) => { for (let y = 0; y < WN; y++) for (let x = 0; x < WN; x++) { const a = (x / S) | 0, b = (y / S) | 0, f = (x % S) / S, g = (y % S) / S, top = lat(a, b, 60 + k) * (1 - f) + lat(a + 1, b, 60 + k) * f, bot = lat(a, b + 1, 60 + k) * (1 - f) + lat(a + 1, b + 1, 60 + k) * f; t[y * WN + x] = Math.round((top * (1 - g) + bot * g - 0.5) * 9); } });
   return o;
 })();
-const ORECOL: Record<number, number> = { [ORE.STONE]: abgr('#c4bfb6'), [ORE.IRON]: abgr('#b5603c'), [ORE.COAL]: abgr('#26242a'), [ORE.GOLD]: abgr('#ffd447'), [ORE.COPPER]: abgr('#3fa58a'), [ORE.TIN]: abgr('#c3ccd6'), [ORE.CLAY]: abgr('#c08255') };
-const ROCK = abgr('#8f8c8c'), ROCK2 = abgr('#565257'), PITC = abgr('#4f4741'), PIT2 = abgr('#352f2b'), STUMPC = abgr('#97744a'), BARK = abgr('#5e4128'), LEAF = abgr('#46683a'), LEAF2 = abgr('#6d8b4a'), PETAL = ['#d8d6c6', '#cdb458', '#b8768c', '#8a7cb0'].map(abgr), FRUIT = abgr('#a8485a');
+const ORECOL: Record<number, number> = { [ORE.STONE]: abgr('#e4e0ea'), [ORE.IRON]: abgr('#e0703c'), [ORE.COAL]: abgr('#26242a'), [ORE.GOLD]: abgr('#ffd447'), [ORE.COPPER]: abgr('#35c79c'), [ORE.TIN]: abgr('#dbe6f2'), [ORE.CLAY]: abgr('#e08d55') };
+const ROCK = abgr('#a9a5b5'), ROCK2 = abgr('#6d687a'), PITC = abgr('#7a6358'), PIT2 = abgr('#54423c'), STUMPC = abgr('#c99a5c'), BARK = abgr('#7d5430'), LEAF = abgr('#3f9a3a'), LEAF2 = abgr('#6cc24a'), PETAL = ['#ffffff', '#ffe04a', '#ff7fae', '#a684f0'].map(abgr), FRUIT = abgr('#f0415f');
 
 /** Altura visual de cada bioma: donde baja, se dibuja un borde de acantilado. */
 const TIER = (b: number) => (isWater(b) || b === B.LAVA ? 0 : b === B.HILLS ? 2 : b === B.MOUNTAIN || b === B.VOLCANO ? 3 : b === B.PEAK ? 4 : 1);
@@ -108,12 +108,12 @@ export class Terrain {
     for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
       const gx = X0 + x, gy = Y0 + y, j = border ? this.at(gx, gy) : i, eb = w.biome[j], g = G[eb], wet = isWater(eb), h = hash2(gx, gy, 7);
       // Manchas grandes de tono plano y apenas algún píxel suelto: superficies limpias, no ruido.
-      const n = WARP[0][(((gy * 2 + 37) & (WN - 1)) * WN) + ((gx * 2 + 11) & (WN - 1))] + (h - 0.5); let c = n > 1.9 ? g[2] : n < -1.9 ? g[1] : g[0];
+      const n = WARP[0][(((gy * 2 + 37) & (WN - 1)) * WN) + ((gx * 2 + 11) & (WN - 1))] + (h - 0.5) * 0.25; let c = n > 2.1 ? g[2] : n < -2.1 ? g[1] : g[0];
       if (wet) {
         if (border) { const near = (r: number) => !isWater(w.biome[this.at(gx - r, gy)]) || !isWater(w.biome[this.at(gx + r, gy)]) || !isWater(w.biome[this.at(gx, gy - r)]) || !isWater(w.biome[this.at(gx, gy + r)]); if (near(1)) c = eb === B.RIVER ? mix(g[2], FOAM, 0.35) : FOAM; else if (near(3)) c = mix(g[2], FOAM, 0.3); }
       } else {
         const T = w.temp[j] + mt, cold = eb !== B.LAVA && eb !== B.VOLCANO && T < -2 ? (-2 - T) / 9 : 0;
-        if (w.grass[j] < 40 && (eb === B.PLAINS || eb === B.FOREST || eb === B.SAVANNA) && n < 0.4) c = mix(c, SOIL, 0.26);
+        if (w.grass[j] < 40 && (eb === B.PLAINS || eb === B.FOREST || eb === B.SAVANNA) && n < 0.4) c = mix(c, SOIL, 0.13);
         if (bump) { // Lomas y peñascos sueltos, con cara iluminada y cara en sombra.
           const dx = x - bx, top = bump === 1 ? 3.5 + dx * dx * 0.32 : 0.5 + Math.abs(dx) * 1.5; if (y >= top && y < 7) { c = dx < 0 ? g[2] : g[1]; if (y - 1 < top) c = mix(g[2], CREAM, 0.35); if (b === B.PEAK && y < top + 2.4) c = SNOW; if (b === B.VOLCANO && Math.abs(dx) < 1 && y > 2) c = G[B.LAVA][y & 1 ? 2 : 0]; } else if (y === 7 && Math.abs(dx) < 3.4) c = mix(g[1], INK, 0.3);
         }
@@ -155,4 +155,4 @@ export class Terrain {
     }
   }
 }
-const abgrC = { ear: abgr('#dcc987'), ripe: abgr('#c4a14d'), stalk: abgr('#a5823c'), mid: abgr('#a0a852'), leaf: abgr('#7c9449'), young: abgr('#75924b') };
+const abgrC = { ear: abgr('#fff0a0'), ripe: abgr('#ffcb3d'), stalk: abgr('#dfa42e'), mid: abgr('#c6d84e'), leaf: abgr('#86c43c'), young: abgr('#8fd14f') };

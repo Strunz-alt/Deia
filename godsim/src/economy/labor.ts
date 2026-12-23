@@ -1,3 +1,4 @@
+import { standing } from '../politics/defense';
 import { cradle } from '../culture/ancient';
 import { magicOn } from '../magic/spells';
 import { ANIMALS, SPECIES } from '../entities/species';
@@ -76,7 +77,7 @@ export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, 
   const aggr = ruler ? ruler.pers[P.AGR] : 50, fed = Math.max(0.25, Math.min(1, fy / 0.5));
   const edge = has(k, 'fronteras') && onBorder(sim, s), draft = rate(k, 'serv_militar'), cap = s.id === k.capital;
   j.guardia = A > 14 ? Math.max(1, Math.round(A * (0.035 + (alarm ? 0.035 : 0) + (war ? 0.01 : 0) + (edge ? 0.012 : 0) + Math.min(0.015, k.legal.crime * 0.001)))) : 0;
-  j.soldado = A > 18 ? Math.max(0, Math.round(A * ((war ? 0.14 : 0.035) + (aggr - 50) / 1500 + (val.includes('guerrera') ? 0.03 : 0) + (s.escort ? 0.02 : 0) + (edge ? 0.015 : 0)) * fed)) : 0;
+  j.soldado = A > 18 ? Math.max(0, Math.round(A * ((war ? 0.14 : standing(sim, s, k)) + (aggr - 50) / 1500 + (val.includes('guerrera') ? 0.03 : 0) + (s.escort ? 0.02 : 0) + (edge ? 0.015 : 0)) * fed)) : 0;
   if (draft && A > 14) j.soldado = Math.max(j.soldado, Math.round(A * draft * Math.max(0.5, fed)));
   // Recaudar, registrar y transportar necesita gente dedicada a eso.
   j.funcionario = A > 18 && hasTaxes(under(sim, s)) ? Math.max(1, Math.round(A * (0.008 + (cap ? 0.004 : 0) + (has(k, 'auditoria') ? 0.004 : 0) + (k.legal.load > k.legal.cap ? 0.004 : 0)))) : 0;

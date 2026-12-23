@@ -105,7 +105,7 @@ export function partyCard(sim: Sim, a: Party | undefined): string {
 }
 export function inspect(sim: Sim, s: Pick | { kind: 'reino' | 'religion' | 'cultura'; id: number }, tab: TownTab = 'resumen', law: LawUi = newLawUi()): string {
   if (s.kind === 'persona') { const p = sim.anyone(s.id); return p ? person(sim, p) : '<p>La historia ya olvidó a esta persona.</p>'; }
-  if (s.kind === 'asentamiento') return sim.setts.has(s.id) ? town(sim, s.id, tab) : '';
+  if (s.kind === 'asentamiento') return sim.setts.has(s.id) ? town(sim, s.id, tab, law.area) : '';
   if (s.kind === 'reino') { const k = sim.king(s.id); return k ? kingdom(sim, k, law) : ''; }
   if (s.kind === 'religion') return religion(sim, s.id); if (s.kind === 'cultura') return cultureSheet(sim, s.id);
   if (s.kind === 'criatura') {

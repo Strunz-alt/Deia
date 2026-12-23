@@ -1,3 +1,4 @@
+import { clash, ordinancesMonth } from './ranks';
 import { councilVotes, holdMotion, swayOf } from '../player/ballots';
 import { manual } from '../player/me';
 import type { Ballot, Motion } from '../player/types';
@@ -91,7 +92,7 @@ export function setFuero(sim: Sim, s: Settlement, id: string, on: boolean | null
 }
 /** ¿Puede la ciudad sumar hoy esta norma? Falta saber, le choca algo que sólo decide el reino, o no tiene juristas. */
 export function mayAdopt(sim: Sim, s: Settlement, k: Kingdom, id: string): boolean {
-  const d = LAW[id]; return mayRule(k, id, s.city.auto) && (!d.tech || hasTech(k, d.tech)) && (d.with ?? []).every((q) => hasIn(sim, s, q)) && !k.legal.laws.some((l) => !l.off && !local(l.id) && ((d.slot && LAW[l.id].slot === d.slot) || d.vs?.includes(l.id) || LAW[l.id].vs?.includes(id)));
+  const d = LAW[id]; return mayRule(k, id, s.city.auto) && (!d.tech || hasTech(k, d.tech)) && (d.with ?? []).every((q) => hasIn(sim, s, q)) && !k.legal.laws.some((l) => !l.off && (!local(l.id) || k.legal.consti.includes(l.id)) && ((d.slot && LAW[l.id].slot === d.slot) || d.vs?.includes(l.id) || LAW[l.id].vs?.includes(id)));
 }
 /** Quita del fuero lo que ya coincide con el reino y lo que quedó fuera de su competencia. */
 function tidy(sim: Sim, s: Settlement, k: Kingdom): void {
@@ -195,7 +196,7 @@ function session(sim: Sim, s: Settlement, k: Kingdom, adults: Person[], comfort:
   let b: CityLaw | undefined, bs = 12, op: 'alta' | 'baja' | 'tasa' = 'alta', np = 0;
   for (const d of CITY_LAWS) {
     const o = c.ord.find((q) => q.id === d.id), v = d.need(n) + taste(d, by); if (o?.how === 'divina') continue;
-    if (!o) { if (v > bs && cityFits(sim, s, d.id) && (!d.cost || cityFunds(c) > d.cost * s.pop * 4) && !(d.slot && c.ord.some((q) => CITY_LAW[q.id].slot === d.slot))) { bs = v; b = d; op = 'alta'; } }
+    if (!o) { if (v > bs && cityFits(sim, s, d.id) && !clash(sim, s, d.id) && (!d.cost || cityFunds(c) > d.cost * s.pop * 4) && !(d.slot && c.ord.some((q) => CITY_LAW[q.id].slot === d.slot))) { bs = v; b = d; op = 'alta'; } }
     else if (sim.tick - o.t > TPY) { if (-v - 6 > bs) { bs = -v - 6; b = d; op = 'baja'; } if (d.p && v > 14 && v > bs && o.p < d.p[3] * 0.6) { bs = v; b = d; op = 'tasa'; np = o.p + d.p[4]; } else if (d.p && c.support < 35 && o.p > d.p[2] && 22 > bs) { bs = 22; b = d; op = 'tasa'; np = o.p - d.p[4]; } }
   }
   // Con autonomía, o si el reino delegó la rama, también se discute el derecho propio: penal, tributario, laboral...
@@ -245,7 +246,7 @@ export function cityMonth(sim: Sim, s: Settlement, adults: Person[], comfort: nu
     if (!s.mayor) chooseMayor(sim, s, k, adults); const rest = adults.filter((p) => mayServe(sim, s, p) && p.id !== s.mayor && !p.office);
     if (!c.clerk) { const p = top(rest, clerkFit, 1)[0]; if (p) { c.clerk = p.id; if (p.bio.length < 45) sim.bio(p, `El concejo de ${s.name} le confió las arcas de la ciudad.`); } } if (!c.chief) { const p = top(rest.filter((q) => q.id !== c.clerk), chiefFit, 1)[0]; if (p) { c.chief = p.id; if (p.bio.length < 45) sim.bio(p, `Quedó al mando de la ronda de ${s.name} como alguacil.`); } }
   }
-  treasury(sim, s, k, adults); councilVotes(sim, s, k, adults, comfort); if (month % 3 === s.id % 3) session(sim, s, k, adults, comfort);
+  treasury(sim, s, k, adults); ordinancesMonth(sim, s, k); councilVotes(sim, s, k, adults, comfort); if (month % 3 === s.id % 3) session(sim, s, k, adults, comfort);
   const m = sim.person(s.mayor), fee = c.ord.find((o) => o.id === 'tasa_vecinal')?.p ?? 0, happy = adults.reduce((a, p) => a + p.happy, 0) / Math.max(1, adults.length), run2 = c.ord.filter((o) => CITY_LAW[o.id].cost).reduce((a, o) => a + (o.ok ? 2 : -3), 0);
   c.support = clamp(c.support + (52 + (hasBuilding(sim, s, 'concejo') ? 8 : 0) + (happy - 50) * 0.5 - s.hungry * 0.6 - fee * 16 + (m ? (m.skills[S.LEAD] - 25) / 5 - Math.min(12, m.loot) : -6) + run2 - c.support) * 0.12);
   if (c.support < 18 && sim.tick - c.voted > TPY && c.term - sim.tick > TPY / 4) { c.term = sim.tick + 10; note(sim, s, 'Los vecinos se juntan en la plaza y exigen elecciones.'); sim.log('ley', `Los vecinos de ${s.name} echan a su concejo y llaman a elecciones.`, 2, { set: s.id, k: [k.id] }); }

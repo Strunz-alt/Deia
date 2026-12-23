@@ -27,7 +27,7 @@ export const exempt = (k: Lawful, id: string, f: FactionKind): boolean => !!inFo
 export const active = (k: Lawful): LawRec[] => k.legal.laws.filter((l) => !l.off);
 /** Un código terminado y todavía coherente. */
 export const codeOf = (k: Kingdom, b: Branch): Code | undefined => k.legal.codes.find((c) => c.b === b && c.done >= 1);
-interface View { laws: LawRec[]; fuero: object; statute: string[] | null; rooted: readonly string[]; codes: Code[]; prin: object; v: Lawful }
+interface View { laws: LawRec[]; consti: string[]; fuero: object; statute: string[] | null; rooted: readonly string[]; codes: Code[]; prin: object; v: Lawful }
 const views = new WeakMap<Settlement, View>();
 /**
  * Derecho que rige de verdad en una ciudad. Manda primero la norma propia, después el estatuto de la
@@ -36,13 +36,15 @@ const views = new WeakMap<Settlement, View>();
  */
 export function under(sim: Sim, s: Settlement): Lawful | undefined {
   const k = sim.king(s.kingdom); if (!k) return undefined; const f = s.city.fuero, r = s.city.rooted; let own = r.length > 0 || !!s.statute; if (!own) for (const _ in f) { own = true; break; } if (!own) return k;
-  const lg = k.legal, m = views.get(s); if (m && m.laws === lg.laws && m.fuero === f && m.statute === s.statute && m.rooted === r && m.codes === lg.codes && m.prin === lg.prin) return m.v;
+  const lg = k.legal, m = views.get(s); if (m && m.laws === lg.laws && m.consti === lg.consti && m.fuero === f && m.statute === s.statute && m.rooted === r && m.codes === lg.codes && m.prin === lg.prin) return m.v;
   const rec = (id: string, t: number, auth: string, p?: number): LawRec => ({ id, t, by: 0, auth, p: p ?? LAW[id].p?.[1] ?? 0, ex: [], amended: 0, off: 0 });
-  const laws = lg.laws.filter((l) => !l.off && !f[l.id] && !(s.statute && LAW[l.id].branch === 'civil')); if (s.statute) for (const id of s.statute) if (LAW[id] && !f[id]) laws.push(rec(id, 0, 'estatuto'));
-  for (const id in f) if (f[id].on) laws.push(rec(id, f[id].t, 'fuero', f[id].p));
+  const top = (id: string) => lg.consti.includes(id), barred = (id: string) => lg.consti.some((q) => q !== id && ((LAW[q].slot && LAW[q].slot === LAW[id].slot) || LAW[q].vs?.includes(id) || LAW[id].vs?.includes(q)) && lg.laws.some((l) => l.id === q && !l.off));
+  // Lo blindado en la constitución rige aunque la ciudad haya dicho otra cosa.
+  const laws = lg.laws.filter((l) => !l.off && (top(l.id) || (!f[l.id] && !(s.statute && LAW[l.id].branch === 'civil')))); if (s.statute) for (const id of s.statute) if (LAW[id] && !f[id] && !top(id) && !barred(id)) laws.push(rec(id, 0, 'estatuto'));
+  for (const id in f) if (f[id].on && !top(id) && !barred(id)) laws.push(rec(id, f[id].t, 'fuero', f[id].p));
   // La costumbre calla donde hay ley sobre lo mismo, donde un código completo cerró la rama y en lo penal si nadie puede ser castigado sin ley.
   for (const id of r) { const d = LAW[id]; if (!d || f[id] || laws.some((l) => l.id === id || (d.slot && LAW[l.id].slot === d.slot) || d.vs?.includes(l.id) || LAW[l.id].vs?.includes(id)) || codeOf(k, d.branch) || (d.branch === 'penal' && lg.prin.some((q) => q.id === 'legalidad'))) continue; laws.push(rec(id, 0, 'costumbre')); }
-  const v: Lawful = { legal: { laws } }; views.set(s, { laws: lg.laws, fuero: f, statute: s.statute, rooted: r, codes: lg.codes, prin: lg.prin, v }); return v;
+  const v: Lawful = { legal: { laws } }; views.set(s, { laws: lg.laws, consti: lg.consti, fuero: f, statute: s.statute, rooted: r, codes: lg.codes, prin: lg.prin, v }); return v;
 }
 export const hasIn = (sim: Sim, s: Settlement, id: string): boolean => has(under(sim, s), id);
 export const rateIn = (sim: Sim, s: Settlement, id: string): number => rate(under(sim, s), id);
@@ -66,7 +68,7 @@ export function enact(sim: Sim, k: Kingdom, id: string, o: EnactOpt = {}): void 
   loosen(k, id, 7); onEnact(sim, k, id, !!o.quiet, !!o.quiet || o.auth === 'voluntad divina');
 }
 export function repeal(sim: Sim, k: Kingdom, id: string, how: string, quiet = false): void {
-  const lg = k.legal, l = lg.laws.find((q) => q.id === id); if (!l) return; lg.laws = lg.laws.filter((q) => q !== l); lg.past.push({ ...l, end: sim.tick, how }); if (lg.past.length > 200) lg.past.shift(); loosen(k, id, 5);
+  const lg = k.legal, l = lg.laws.find((q) => q.id === id); if (!l) return; lg.laws = lg.laws.filter((q) => q !== l); if (lg.consti.includes(id)) lg.consti = lg.consti.filter((q) => q !== id); lg.past.push({ ...l, end: sim.tick, how }); if (lg.past.length > 200) lg.past.shift(); loosen(k, id, 5);
   if (!quiet) note(sim, k, `${k.name} deroga: ${LAW[id].name}, ${how}.`, {}, 2); onRepeal(sim, k, id);
   for (const q of [...lg.laws]) if (LAW[q.id].with?.includes(id)) repeal(sim, k, q.id, `sin efecto al caer «${LAW[id].name}»`, true);
 }
@@ -105,6 +107,7 @@ const GOV_BANS: Partial<Record<Government, string[]>> = {
   democracia: ['ciud_restr', 'privilegios', 'estamental', 'senado', 'poderes_emerg'], republica: ['poderes_emerg'], teocracia: ['mandato', 'reeleccion', 'tolerancia', 'asamblea'], oligarquia: ['asamblea', 'tribunado', 'igualdad', 'mandato'],
 };
 export function installRegime(sim: Sim, k: Kingdom, gov: Government, quiet = false): void {
+  if (k.legal.consti.length) k.legal.consti = []; // Un régimen nuevo no hereda lo blindado por el anterior.
   for (const id of GOV_BANS[gov] ?? []) if (k.legal.laws.some((l) => l.id === id)) repeal(sim, k, id, 'por el cambio de régimen', quiet);
   for (const [id, p] of GOV_LAWS[gov]) { const d = LAW[id]; if (d.tech && !hasTech(k, d.tech)) continue; const cur = k.legal.laws.find((l) => l.id === id); if (!cur) enact(sim, k, id, { p, auth: 'constitución', quiet }); }
   const m = k.legal.laws.find((l) => l.id === 'mandato' && !l.off); k.legal.term = m ? sim.tick + Math.round(m.p * TPY) : 0; k.legal.heir = k.legal.heirFix = 0; regimeSeats(sim, k);

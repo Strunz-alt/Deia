@@ -131,6 +131,7 @@ function punish(sim: Sim, c: Case, s: Settlement, k: Kingdom, p: Person): void {
     else if (c.crime === 'homicidio') { pen.push('muerte'); famous(sim, c, s, k, p); close(sim, c, 'cerrado'); kill(sim, p, 'ejecución'); return; } else { hurt(sim, p, 20, 'la pena de la tarifa'); pen.push('herida por herida'); done = true; if (p.dead) { close(sim, c, 'cerrado'); return; } }
   }
   if (!done && L('danda') && p.record <= 1 && d.sev < 9) { const f = (1 + d.sev) * (high ? 3 : 1), n = transferToState(s, p, f, 0.5); c.fine += n; k.legal.fy.paid.multa = (k.legal.fy.paid.multa ?? 0) + n; p.due += f - n; pen.push('multa escalonada'); done = true; }
+  if (!done && L('harae') && d.sev < 6) { const n = Math.min(cash(p) * 0.5, 0.5 + d.sev * 0.5), had = s.fisc[R.FOOD]; transferToState(s, p, n); const got = Math.max(0, s.fisc[R.FOOD] - had); s.fisc[R.FOOD] -= got; s.tithe += got; c.fine += n; p.record = Math.max(0, p.record - 1); p.happy = Math.min(100, p.happy + 3); pen.push('purificación'); done = true; }
   const body = !noble && !done;
   if (body && c.crime === 'homicidio' && L('talion')) { pen.push('muerte'); famous(sim, c, s, k, p); close(sim, c, 'cerrado'); kill(sim, p, 'ejecución'); return; }
   if (body && c.crime === 'lesiones' && L('talion')) { hurt(sim, p, 20, 'la pena del talión'); pen.push('talión'); done = true; if (p.dead) { close(sim, c, 'cerrado'); return; } }

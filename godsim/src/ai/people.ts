@@ -1,3 +1,4 @@
+import { stands } from '../politics/defense';
 import { fightBeast } from '../myth/creatures';
 import { partyStep, renegadeStep } from '../myth/parties';
 import { arm } from '../entities/gear';
@@ -93,7 +94,7 @@ function decide(sim: Sim, p: Person, s: Settlement | undefined, kid: boolean): v
   if (!s) { nomad(sim, p); return; }
   if (sim.tick - s.alarm < 14) {
     // Bajo ataque: pelean los soldados y los valientes; el resto se refugia.
-    if (!kid && p.hp > 40 && (p.job === 'soldado' || p.pers[P.COU] > 48)) { p.task = mkTask('defender', s.x, s.y); return; }
+    if (!kid && stands(sim, p, s)) { p.task = mkTask('defender', s.x, s.y); return; }
     if (goTo(sim, p, s.x, s.y)) { p.task = mkTask('huir', s.x, s.y, 8); return; }
   }
   if (p.energy < 22) { const [x, y] = homeSpot(sim, p, s); if (goTo(sim, p, x, y)) { p.task = mkTask('descansar', x, y); return; } }

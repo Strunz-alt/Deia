@@ -1,3 +1,4 @@
+import { idle, marchTo } from '../politics/revolt';
 import { cradle } from '../culture/ancient';
 import { giftOf } from '../culture/culture';
 import { openTrial } from '../player/ballots';
@@ -26,8 +27,8 @@ import { reap, rent, shareOut } from '../law/property';
 import { accrue, collect, collector, handIn, hasTaxes, owesLoad, startRemit, taxPoint, toCollect } from '../law/taxes';
 
 /** Subtareas de 'trabajar' (campo `a` de la tarea). */
-export const W = { GATHER: 1, SOW: 2, HARVEST: 3, CHOP: 4, MINE: 5, SMITH: 6, STUDY: 7, PRIEST: 8, BRICK: 9, DRILL: 10, FISH: 11, WATER: 12, COOK: 13, SMELT: 14, SAW: 15, WEAVE: 16, HEAL: 17, HERD: 18, RULE: 19, PICK: 20, CART: 21, GUARD: 22, EXPLORE: 23, HAUL: 24, TAX: 25, INQUIRE: 26, JUDGE: 27, ROAD: 28 } as const;
-export const WORK_NAMES: Record<number, string> = { 1: 'recoge frutos', 2: 'siembra', 3: 'cosecha', 4: 'tala un árbol', 5: 'pica la roca', 6: 'forja', 7: 'estudia', 8: 'oficia el culto', 9: 'cuece ladrillos', 10: 'entrena', 11: 'pesca', 12: 'saca agua', 13: 'amasa y hornea', 14: 'funde mineral', 15: 'asierra tablas', 16: 'cose ropa', 17: 'atiende a un enfermo', 18: 'cuida el ganado', 19: 'gobierna', 20: 'recoge bienes del suelo', 21: 'carga la carretilla', 22: 'monta guardia', 23: 'explora', 24: 'lleva lo que carga', 25: 'lleva o cobra impuestos', 26: 'investiga un delito', 27: 'juzga una causa', 28: 'repara caminos' };
+export const W = { GATHER: 1, SOW: 2, HARVEST: 3, CHOP: 4, MINE: 5, SMITH: 6, STUDY: 7, PRIEST: 8, BRICK: 9, DRILL: 10, FISH: 11, WATER: 12, COOK: 13, SMELT: 14, SAW: 15, WEAVE: 16, HEAL: 17, HERD: 18, RULE: 19, PICK: 20, CART: 21, GUARD: 22, EXPLORE: 23, HAUL: 24, TAX: 25, INQUIRE: 26, JUDGE: 27, ROAD: 28, SHOUT: 29 } as const;
+export const WORK_NAMES: Record<number, string> = { 29: 'protesta', 1: 'recoge frutos', 2: 'siembra', 3: 'cosecha', 4: 'tala un árbol', 5: 'pica la roca', 6: 'forja', 7: 'estudia', 8: 'oficia el culto', 9: 'cuece ladrillos', 10: 'entrena', 11: 'pesca', 12: 'saca agua', 13: 'amasa y hornea', 14: 'funde mineral', 15: 'asierra tablas', 16: 'cose ropa', 17: 'atiende a un enfermo', 18: 'cuida el ganado', 19: 'gobierna', 20: 'recoge bienes del suelo', 21: 'carga la carretilla', 22: 'monta guardia', 23: 'explora', 24: 'lleva lo que carga', 25: 'lleva o cobra impuestos', 26: 'investiga un delito', 27: 'juzga una causa', 28: 'repara caminos' };
 /** Fases de 'trabajar' y 'construir'. */
 export const PH = { GO: 0, WORK: 1, HAUL: 2, PICK: 3, UNLOAD: 4, FETCH: 5, SITE: 6 } as const;
 
@@ -130,6 +131,7 @@ const pay = (p: Person, s: Settlement, n: number) => { const m = Math.min(n, p.g
 
 export function startWork(sim: Sim, p: Person, s: Settlement): void {
   const { rng, w } = sim;
+  if (s.riot && idle(sim, s, p)) { marchTo(sim, p, s); return; } // En la calle, o bajo toque de queda.
   if (onStrike(sim, s, p)) return; // Los oficios pararon.
   if (p.energy > 0) p.energy -= 2;
   equip(sim, p, s);

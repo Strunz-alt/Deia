@@ -15,7 +15,7 @@ export function meetKingdoms(sim: Sim, a: Kingdom, b: Kingdom, dop = 0): void {
 }
 
 export const power = (sim: Sim, k: Kingdom): number => {
-  let n = 0; for (const s of sim.st.settlements) if (!s.dead && s.kingdom === k.id) n += s.adults * 0.5 + s.stock[7] * 0.8 + (s.wallsMax ? 6 : 0);
+  let n = 0; for (const s of sim.st.settlements) if (!s.dead && s.kingdom === k.id) n += s.adults * 0.5 + s.stock[7] * 0.8 + s.wallsMax / 60;
   return n * (1 + (hasTech(k, 'metalurgia') ? 0.2 : 0) + (hasTech(k, 'acero') ? 0.35 : 0) + (hasTech(k, 'estrategia') ? 0.15 : 0) + (hasTech(k, 'equitacion') ? 0.1 : 0));
 };
 

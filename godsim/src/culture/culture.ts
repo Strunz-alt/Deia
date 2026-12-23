@@ -51,7 +51,7 @@ export function culturesYear(sim: Sim): void {
     if (was < RIPE.apogeo && c.ripe >= RIPE.apogeo) say(`El ${c.name} vive su apogeo. Sus juristas proponen «${LAW[q.laws[1]].name}».`, 3);
   }
 }
-export const ARM_PLURAL: Record<string, string> = { hacha_pico: 'hachas de pico', jopesh: 'jopesh', dori: 'doris', xifos: 'xifos', gladio: 'gladios', gada: 'gadas', ge: 'ge', honda: 'hondas', arco_recurvo: 'arcos recurvos', francisca: 'franciscas', macuahuitl: 'macuahuitl', chaska: 'mazas estrelladas' };
+export const ARM_PLURAL: Record<string, string> = { hacha_pico: 'hachas de pico', jopesh: 'jopesh', dori: 'doris', xifos: 'xifos', gladio: 'gladios', gada: 'gadas', ge: 'ge', honda: 'hondas', arco_recurvo: 'arcos recurvos', francisca: 'franciscas', macuahuitl: 'macuahuitl', chaska: 'mazas estrelladas', tachi: 'tachis', yatagan: 'yataganes' };
 
 /** Etapa que pide una ley de cultura. */
 export const needRipe = (id: string): number => (COSMO[LAW[id].cult!].laws[0] === id ? RIPE.ley : RIPE.apogeo);

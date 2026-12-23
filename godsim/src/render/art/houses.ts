@@ -3,8 +3,8 @@ import type { BuildingType } from '../../sim/state';
 import { blend, canvas, fine, memo, muted, outline, tone, trim, type Cx } from './base';
 
 /** Muros, vigas y techos propios de cada especie. El color del reino apenas tiñe el tejado: quien manda se lee en las telas y banderas. */
-const WALL = ['#cdbb97', '#c4c3a6', '#a39d94', '#93734f'], BEAM = ['#5e4330', '#77734f', '#5c574f', '#463122'], ROOF = ['#8a5038', '#55704e', '#5d6672', '#6a4a30'];
-const WOOD = '#7d5a3a', DARK = '#33261f', STONE = '#8f8d8a', PALE = '#cfc8b6', LIT = '#e8c06a', GOLD = '#c9a24a', IRON = '#55565e', GLOW = '#7fd4e6', LEAF = '#56703f', HAY = '#b89a55';
+const WALL = ['#f2dcae', '#e6ecc0', '#c3bccb', '#b98a58'], BEAM = ['#7d4f30', '#8a8a48', '#6b6478', '#5b3a24'], ROOF = ['#d95f3b', '#4fa35a', '#5f7fb0', '#96603a'];
+const WOOD = '#b0773f', DARK = '#33261f', STONE = '#aeaabc', PALE = '#f1ead6', LIT = '#ffd45e', GOLD = '#ffc93d', IRON = '#55565e', GLOW = '#7fd4e6', LEAF = '#58b544', HAY = '#eec254';
 const W = 60, H = 84, B = 82, C = 30;
 type Kind = 'liso' | 'tabla' | 'piedra' | 'sillar' | 'ladrillo' | 'tronco';
 type Mat = 'paja' | 'teja' | 'tablilla' | 'pizarra';
@@ -79,7 +79,7 @@ export const FLAG: Partial<Record<BuildingType, [number, number]>> = { cuartel: 
 export const SMOKE: Partial<Record<BuildingType, [number, number][]>> = { herreria: [[14, 48]], horno: [[1, 48]], taberna: [[13, 47]], casa: [[0, 0], [12, 45], [13, 60]], banos: [[-13, 40]] };
 
 /** Tono de techo y de muro de cada variante de vivienda, para que un barrio no sea la misma casa repetida. */
-const TILE = ['', '#7a5a40', '#96603f', '#6d5a4e'], LIME = ['', '#d8cdb0', '#b9a683', '#c6b7a4'];
+const TILE = ['', '#b0713f', '#d9663c', '#8c6a86'], LIME = ['', '#fbeecb', '#e8c98d', '#efd9c4'];
 function build(b: Brush, type: BuildingType, lvl: number, sp: number, color: string, v = 0): void {
   const col = muted(color, 0.28), dye = (c: string, k = 0.2) => blend(c, col, k), rf = dye(v ? blend(ROOF[sp], TILE[v], sp ? 0.3 : 0.8) : ROOF[sp]), wl = v ? blend(WALL[sp], LIME[v], sp < 2 ? 0.8 : 0.3) : WALL[sp], bm = BEAM[sp], k: Kind = sp === 2 ? 'piedra' : sp === 3 ? 'tronco' : 'liso', mat: Mat = sp === 2 ? 'pizarra' : sp === 3 ? 'paja' : 'teja', half = sp < 2;
   switch (type) {
@@ -144,8 +144,9 @@ export function buildingSprite(type: BuildingType, lvl: number, sp: number, colo
   });
 }
 /** Tramo de muralla de un tile de ancho, sin borde a los lados para que empalme con el siguiente. */
-export const wallSprite = (gate: boolean, broken: boolean) => memo(`w${gate ? 1 : 0}${broken ? 1 : 0}`, () => {
-  const [c, x] = canvas(24, 32), y0 = 30 - B; x.translate(0, y0); const b = new Brush(x, 3), ink = '#4a474a'; if (gate) { for (const a of [0, 18]) { b.wall(a, 0, 6, 28, STONE, 'piedra'); b.r(ink, a, 1, 6, 1); } b.r(WOOD, 6, 27, 12, 4); b.r(tone(WOOD, 0.2), 6, 27, 12, 1); return fine(c); }
+export const wallSprite = (gate: boolean, broken: boolean, lvl = 2) => memo(`w${gate ? 1 : 0}${broken ? 1 : 0}${lvl}`, () => {
+  const [c, x] = canvas(24, 32), y0 = 30 - B; x.translate(0, y0); const b = new Brush(x, 3), ink = '#4a474a'; if (gate) { for (const a of [0, 18]) { if (lvl === 1) { b.r(WOOD, a, 27, 6, 27); b.r(tone(WOOD, 0.3), a, 27, 2, 27); } else b.wall(a, 0, 6, 28, STONE, 'piedra'); b.r(ink, a, 1, 6, 1); if (lvl === 3) { b.r('#d8433b', a + 1, 14, 4, 8); b.r('#ffd447', a + 2, 17, 2, 2); } } b.r(WOOD, 6, 27, 12, 4); b.r(tone(WOOD, 0.2), 6, 27, 12, 1); return fine(c); }
+  if (lvl === 1) { for (let i = 0; i < 6; i++) { const q = broken && i % 3 ? 7 + (i % 2) * 5 : 22 + (i % 2) * 2; b.r(WOOD, i * 4, q, 4, q); b.r(tone(WOOD, 0.28), i * 4, q, 1, q); b.r(tone(WOOD, -0.35), i * 4 + 3, q, 1, q); b.r(tone(WOOD, 0.35), i * 4 + 1, q + 2, 2, 2); } b.r(tone(WOOD, -0.45), 0, 8, 24, 2); return fine(c); }
   const h = broken ? 10 : 21; b.wall(0, 0, 24, h, STONE, 'piedra'); b.r(tone(STONE, 0.22), 0, h, 24, 1); b.r(ink, 0, 1, 24, 1); if (!broken) for (const a of [0, 12]) { b.r(STONE, a, 26, 8, 6); b.r(tone(STONE, 0.25), a, 26, 8, 1); b.r(tone(STONE, -0.25), a + 7, 26, 1, 6); } else { b.r(STONE, 3, 13, 6, 3); b.r(tone(STONE, -0.2), 15, 12, 4, 2); }
   return fine(c);
 });

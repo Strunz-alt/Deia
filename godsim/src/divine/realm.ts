@@ -103,7 +103,7 @@ export function carry(sim: Sim, ids: number[], beasts: number[], x: number, y: n
   for (const id of beasts) { const a = sim.animals.get(id); if (!a || a.hp <= 0) continue; const [u, v] = footing(sim, x, y, n++); a.x = u; a.y = v; }
 }
 /** Deja su ciudad por otra y se pone en camino. */
-function resettle(sim: Sim, p: Person, s: Settlement): void { dropAll(sim, p); p.set = s.id; p.home = 0; p.path = null; if (p.job !== 'gobernante') setJob(sim, p, 'ninguno'); p.task = mkTask('migrar', s.x, s.y, 0, s.id); }
+export function resettle(sim: Sim, p: Person, s: Settlement): void { dropAll(sim, p); p.set = s.id; p.home = 0; p.path = null; if (p.job !== 'gobernante') setJob(sim, p, 'ninguno'); p.task = mkTask('migrar', s.x, s.y, 0, s.id); }
 export function moveLock(sim: Sim, p?: Person, s?: Settlement): string {
   if (!p || p.dead) return 'Elegí a una persona.'; if (!s || s.dead) return 'Elegí la ciudad adonde se muda.'; const k = sim.kingOf(p); if (p.set === s.id) return `${p.name} ya vive en ${s.name}.`; if (p.army || p.exp) return `${p.name} está en campaña: esperá a que vuelva.`; if (p.jail > sim.tick) return `${p.name} está en la cárcel.`; return k?.ruler === p.id && s.kingdom !== k.id ? 'Quien gobierna sólo puede mudarse dentro de su reino.' : '';
 }

@@ -1,3 +1,4 @@
+import { wallHp } from '../politics/defense';
 import { ruled } from '../law/types';
 import { has } from '../law/legal';
 import { farmable, buildable } from '../world/biomes';
@@ -39,7 +40,7 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
   ayuntamiento: { name: 'Ayuntamiento', cost: [[R.WOOD, 50], [R.STONE, 60], [R.IRON, 10]], need: 120, hp: 180, tech: 'escritura', desc: 'Sede del alcalde: más lealtad y mejor reparto del trabajo.' },
   cuartel: { name: 'Cuartel', cost: [[R.WOOD, 40], [R.STONE, 30], [R.IRON, 5]], need: 75, hp: 160, tech: 'metalurgia', desc: 'Entrena soldados profesionales el doble de rápido.' },
   torre: { name: 'Torre de vigilancia', fem: true, cost: [[R.WOOD, 15], [R.STONE, 20]], need: 50, hp: 150, tech: 'arqueria', desc: 'Avista enemigos a 20 pasos y da la alarma antes.' },
-  muralla: { name: 'Muralla', fem: true, cost: [[R.WOOD, 10], [R.STONE, 45], [R.MATS, 10]], need: 160, hp: 400, tech: 'fortificacion', desc: 'Los sitiadores deben derribarla antes de entrar. En nivel 2 lleva puertas fortificadas.' },
+  muralla: { name: 'Muralla', fem: true, cost: [[R.WOOD, 34], [R.STONE, 4]], need: 80, hp: 400, desc: 'Los sitiadores deben derribarla antes de entrar. Empieza como empalizada; después es de piedra y al final lleva puertas fortificadas.' },
   tribunal: { name: 'Tribunal superior', cost: [[R.WOOD, 24], [R.STONE, 45], [R.PLANKS, 12]], need: 85, hp: 140, tech: 'construccion', desc: 'Alta corte, para ciudades grandes: los juicios se resuelven un 30 % más rápido, y se suma a lo que adelanta el juzgado.' },
   concejo: { name: 'Casa del concejo', fem: true, cost: [[R.WOOD, 26], [R.STONE, 18], [R.PLANKS, 6]], need: 75, hp: 110, tech: 'construccion', desc: 'Sede del concejo de la ciudad. Con sala propia sostiene tres ordenanzas simples y dos medias más, y el apoyo de los vecinos sube cada mes.' },
   juzgado: { name: 'Juzgado', cost: [[R.WOOD, 16], [R.STONE, 24], [R.PLANKS, 6]], need: 70, hp: 120, tech: 'construccion', desc: 'Primera instancia de la ciudad: los juicios se resuelven un 25 % más rápido y crece la confianza en la justicia.' },
@@ -148,7 +149,7 @@ export function prebuilt(sim: Sim, s: Settlement, type: BuildingType, lvl = 1): 
 export function finishBuilding(sim: Sim, b: Building): void {
   b.lvl++; b.hp = maxHp(b); b.mat = []; sim.touch(sim.idx(b.x, b.y));
   const s = sim.sett(b.set); if (!s) return; refreshStores(sim, s); const d = BUILDINGS[b.type];
-  if (b.type === 'muralla') { s.wallsMax = 220 * b.lvl; s.walls = s.wallsMax; sim.log('economia', `${s.name} ${b.lvl > 1 ? 'refuerza sus murallas con puertas fortificadas' : 'termina sus murallas'}.`, 2, { set: s.id }); }
+  if (b.type === 'muralla') { s.wallsMax = wallHp(b.lvl); s.walls = s.wallsMax; s.breached = false; sim.log('economia', `${s.name} ${b.lvl > 2 ? 'refuerza sus murallas con puertas fortificadas' : b.lvl > 1 ? 'cambia la empalizada por una muralla de piedra' : 'se rodea con una empalizada'}.`, 2, { set: s.id }); }
   else if (b.type === 'palacio') sim.log('economia', `Se inaugura el palacio de ${s.name}.`, 3, { set: s.id });
   else if (b.type === 'campamento') sim.log('economia', `${s.name} abre un puesto lejano: ${buildingName(b).toLowerCase()}.`, 1, { x: b.x, y: b.y, set: s.id });
   else if (b.lvl === 1 && b.type !== 'casa' && buildingsOf(sim, s, b.type).length === 1) { const one = `${s.name} levanta su ${d.fem ? 'primera' : 'primer'} ${d.name.toLowerCase()}.`; sim.log('economia', sim.st.events.some((e) => e.set === s.id && e.s === one) ? `${s.name} vuelve a levantar ${d.fem ? 'una' : 'un'} ${d.name.toLowerCase()}.` : one, 1, { set: s.id }); }

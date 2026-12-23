@@ -69,6 +69,12 @@ export function uprising(sim: Sim, k: Kingdom, f: Faction, L: Person, ruler: Per
   if (!win) { const e = sim.log('rebelion', `${e0}. El gobierno de ${k.name} la aplasta: ${fell} muertos.`, 4, { who: [L.id, ruler.id], k: [k.id], set: cap.id }); fact(sim, k, 'revuelta', e.s); if (!L.dead) openCase(sim, cap, k, { crime: 'rebelion', author: L.id, suspect: L.id, ev: 85, x: L.x, y: L.y, note: 'encabezó una revuelta' }); let m = 0; for (const p of reb) if (!p.dead && p !== L && m < 3 && rng.chance(0.2)) { openCase(sim, cap, k, { crime: 'rebelion', author: p.id, suspect: p.id, ev: 60, x: p.x, y: p.y, note: 'participó en una revuelta' }); m++; } if (slave) for (const p of reb) if (!p.dead && p.master && rng.chance(0.25)) { p.master = 0; p.civ = 0; banish(sim, p, k, `Huyó de la esclavitud en ${k.name}.`); } return; }
   const e = sim.log('rebelion', `${e0}. ${slave ? 'La esclavitud termina' : `Cae el gobierno de ${fullName(ruler)}`} tras ${fell} muertes.`, 5, { who: [L.id, ruler.id], k: [k.id], set: cap.id }); fact(sim, k, 'revuelta', e.s);
   if (slave) { enact(sim, k, 'esclav_prohib', { by: L.id, auth: 'rebelión', why: 'la victoria de quienes eran esclavos' }); f.support = 70; return; }
-  const gov = regimeOf(k, f.k, L); ruler.title = ''; k.ruler = 0; if (gov !== k.gov) setGov(sim, k, gov, 'una revolución derriba al régimen anterior'); crown(sim, k, L, 'es aclamado por la revolución'); if (!ruler.dead) { if (rng.chance(0.35)) kill(sim, ruler, 'ejecución', L.id); else banish(sim, ruler, k, `La revolución lo expulsó de ${k.name}.`.replace('lo expulsó', ruler.sex ? 'lo expulsó' : 'la expulsó')); }
+  topple(sim, k, ruler, L, f, 0.35);
+}
+/** La revolución ganó: cambia quién gobierna y, según quién la hizo, el régimen y las leyes. Devuelve qué pasó con quien gobernaba. */
+export function topple(sim: Sim, k: Kingdom, ruler: Person | undefined, L: Person, f: Faction, blood: number): string {
+  const { rng } = sim; let fate = 'el trono estaba vacío';
+  const gov = regimeOf(k, f.k, L); if (ruler) ruler.title = ''; k.ruler = 0; if (gov !== k.gov) setGov(sim, k, gov, 'una revolución derriba al régimen anterior'); crown(sim, k, L, 'es aclamado por la revolución'); if (ruler && !ruler.dead) { if (rng.chance(blood)) { kill(sim, ruler, 'ejecución', L.id); fate = 'muere'; } else { banish(sim, ruler, k, `La revolución ${ruler.sex ? 'lo' : 'la'} expulsó de ${k.name}.`); fate = 'marcha al exilio'; } }
   if (f.want && allowed(sim, k, LAW[f.want])) enact(sim, k, f.want, { by: L.id, auth: 'revolución' }); if (f.hate && has(k, f.hate)) repeal(sim, k, f.hate, 'por la revolución'); k.legit = 52; f.support = 75; f.plot = 0; for (const q of k.legal.fac) if (q !== f) q.plot *= 0.4;
+  return fate;
 }

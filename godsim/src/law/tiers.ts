@@ -13,7 +13,7 @@ const MID = new Set(('suc_elect mandato reeleccion consejo_ancianos asamblea cen
   + 't_arancel t_export t_riqueza t_tierras t_ganado t_minero licencias monopolio leva_extra mant_caminos contrib_guerra reserva_grano tes_local f_militar f_emerg f_obras ex_noble recaud_priv '
   + 'colonizacion tierras_conq ciud_conq gob_prov caminos_mil alianza fronteras prohib_secesion gremios catedra_libre sanidad instruccion magia_licencia criat_proteg '
   + 'jornada seguridad accidentes edad_min jubilacion sal_minimo sal_maximo pago_termino sindicatos huelga conciliacion sociedades libre_comp barbecho aguas arrend_tope archivo contrat_pub expropiacion embajadas tratados corso ec_mercant ec_libre ec_autarq ec_laissez ec_obras ec_agro ec_austero ec_bienestar ec_moneda ec_guerra '
-  + 'heliea agoge pretor danda examenes postas edicto_deudas eforos '
+  + 'heliea agoge pretor handen timar devshirme danda examenes postas edicto_deudas eforos '
   + 'tasa_vecinal juez_paz obras escuela hospicio milicia').split(' '));
 const HARD = new Set(('suc_imperial senado magistraturas veto_mag tribunado limite_const ciud_merito codificacion jueces_elect jurado apelacion resp_judicial presuncion defensa_letrada tutela contr_escritos resp_contr int_limite moneda_oficial precios_lib quiebra ciud_universal igualdad esclav_prohib patentes '
   + 't_progresivo presupuesto auditoria tes_central provincia autonomia integracion recl_imperial derecho_guerra carta arbitraje edificacion '

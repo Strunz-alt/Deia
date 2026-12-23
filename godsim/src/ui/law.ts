@@ -6,7 +6,6 @@ import { cityPosts } from '../law/city';
 import { TPY, yearOf } from '../core/calendar';
 import { CATALOG, BRANCHES, FACTION_NAMES, INST_NAMES, LAW, type LawDef } from '../law/catalog';
 import { CRIMES, typified } from '../law/crime';
-import { POWERS } from '../law/institutions';
 import { CELLS, courtStats, inmates } from '../law/justice';
 import { GOLD, active, fits, civName, enforcement, shown } from '../law/legal';
 import { housesOf, landOf, regimeOf } from '../law/property';
@@ -23,14 +22,16 @@ import { bar, esc, row, sec, sw } from './html';
 import { ico } from './icons';
 import { codesTab, doctrineTab, economyTab } from './juris';
 import { settLink, who } from './inspector';
+import { realmChart, type OrgArea } from './orgchart';
+import { realmRanks } from './ranks';
 
-export type KingTab = 'resumen' | 'gobierno' | 'leyes' | 'doctrina' | 'codigos' | 'economia' | 'justicia' | 'ejercito' | 'tributos' | 'historia';
+export type KingTab = 'resumen' | 'instituciones' | 'jerarquia' | 'gobierno' | 'leyes' | 'doctrina' | 'codigos' | 'economia' | 'justicia' | 'ejercito' | 'tributos' | 'historia';
 /** Lo que se está mirando del reino. Es de la interfaz: no se guarda con la partida. */
-export interface LawUi { tab: KingTab; branch: Branch | 'todas'; tier: 'todas' | '1' | '2' | '3'; list: 'vigentes' | 'propuestas' | 'derogadas' | 'posibles'; order: 'fecha' | 'autoridad' | 'favorece'; mode: 'impulsar' | 'imponer'; cases: 'abiertos' | 'condenas' | 'impunes' | 'civiles'; hist: 'todo' | 'ley' | 'gobierno' | 'juicio' | 'crisis' | 'revuelta' }
-export const newLawUi = (): LawUi => ({ tab: 'resumen', branch: 'todas', tier: 'todas', list: 'vigentes', order: 'fecha', mode: 'impulsar', cases: 'abiertos', hist: 'todo' });
-const TABS: [KingTab, string][] = [['resumen', 'Resumen'], ['gobierno', 'Gobierno'], ['leyes', 'Leyes'], ['codigos', 'Códigos'], ['doctrina', 'Doctrina'], ['justicia', 'Justicia'], ['ejercito', 'Ejército'], ['tributos', 'Tributos'], ['economia', 'Economía'], ['historia', 'Historia']];
+export interface LawUi { tab: KingTab; /** Área del organigrama, para reinos y ciudades. */ area: OrgArea; branch: Branch | 'todas'; tier: 'todas' | '1' | '2' | '3'; list: 'vigentes' | 'propuestas' | 'derogadas' | 'posibles'; order: 'fecha' | 'autoridad' | 'favorece'; mode: 'impulsar' | 'imponer'; cases: 'abiertos' | 'condenas' | 'impunes' | 'civiles'; hist: 'todo' | 'ley' | 'gobierno' | 'juicio' | 'crisis' | 'revuelta' }
+export const newLawUi = (): LawUi => ({ tab: 'instituciones', area: 'todo', branch: 'todas', tier: 'todas', list: 'vigentes', order: 'fecha', mode: 'impulsar', cases: 'abiertos', hist: 'todo' });
+const TABS: [KingTab, string][] = [['instituciones', 'Instituciones'], ['resumen', 'Resumen'], ['gobierno', 'Gobierno'], ['jerarquia', 'Jerarquía'], ['leyes', 'Leyes'], ['codigos', 'Códigos'], ['doctrina', 'Doctrina'], ['justicia', 'Justicia'], ['ejercito', 'Ejército'], ['tributos', 'Tributos'], ['economia', 'Economía'], ['historia', 'Historia']];
 const pick = <T extends string>(ui: LawUi, key: keyof LawUi, l: [T, string][], label: string) => `<div class="sub" role="group" aria-label="${label}">${l.map(([v, n]) => `<button data-act="lui" data-id="${key}:${v}" aria-pressed="${ui[key] === v}">${n}</button>`).join('')}</div>`;
-const TAB_ICON: Record<KingTab, string> = { resumen: 'reinos', gobierno: 'normas', leyes: 'carta', codigos: 'libro', doctrina: 'cultura', economia: 'comercio', justicia: 'conflictos', ejercito: 'general', tributos: 'oro', historia: 'cronica' };
+const TAB_ICON: Record<KingTab, string> = { instituciones: 'instituciones', jerarquia: 'escudo', resumen: 'reinos', gobierno: 'normas', leyes: 'carta', codigos: 'libro', doctrina: 'cultura', economia: 'comercio', justicia: 'conflictos', ejercito: 'general', tributos: 'oro', historia: 'cronica' };
 export const kingTabs = (ui: LawUi) => `<div class="sub six five" role="group" aria-label="Secciones del reino">${TABS.map(([v, n]) => `<button data-act="lui" data-id="tab:${v}" aria-pressed="${ui.tab === v}">${ico(TAB_ICON[v])}${n}</button>`).join('')}</div>`;
 const num = (v: number) => (v > 0 && v < 0.5 ? 'menos de 1' : Math.round(v).toLocaleString('es-AR'));
 const fold = (key: string, title: string, note: string, body: string) => `<details class="fold" data-key="${key}"><summary>${title}<span>${note}</span></summary>${body}</details>`;
@@ -39,6 +40,7 @@ const mute = (s: string) => `<p class="mute">${s}</p>`;
 const table = (head: string[], rows: string[][]) => (rows.length ? `<table class="jobs"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '');
 
 export function kingdomTab(sim: Sim, k: Kingdom, ui: LawUi): string {
+  if (ui.tab === 'instituciones') return realmChart(sim, k, ui.area); if (ui.tab === 'jerarquia') return realmRanks(sim, k);
   if (ui.tab === 'doctrina') return doctrineTab(sim, k); if (ui.tab === 'codigos') return codesTab(sim, k); if (ui.tab === 'economia') return economyTab(sim, k, ui);
   if (ui.tab === 'gobierno') return government(sim, k); if (ui.tab === 'leyes') return laws(sim, k, ui); if (ui.tab === 'justicia') return justice(sim, k, ui); if (ui.tab === 'tributos') return taxes(sim, k); if (ui.tab === 'ejercito') return chain(sim, k); return history(k, ui);
 }
@@ -50,7 +52,6 @@ function government(sim: Sim, k: Kingdom): string {
   return `<dl>${row('Régimen', GOVS[k.gov].label)}${row('Gobierna', who(sim, k.ruler, 'nadie'))}${row('El mando pasa', RULE[ruleOf(k)])}${heir ? row('Sucesión', who(sim, heir.id) + (lg.heirFix ? ', por designación' : '')) : ''}${lg.term ? row('Mandato', `vence en el año ${yearOf(lg.term)}`) : row('Mandato', 'de por vida')}${lg.emergency > sim.tick ? row('Emergencia', `<span class="warn">gobierna por decreto hasta el año ${yearOf(lg.emergency)}</span>`) : ''}</dl>
   ${sec('Estado', bar('Legitimidad', k.legit, 100, k.legit < 35) + bar('Estabilidad', lg.stab, 100, lg.stab < 35) + bar('Confianza judicial', lg.trust, 100, lg.trust < 30) + bar('Corrupción', lg.corr, 100, lg.corr > 25) + bar('Cumplimiento', enforcement(k) * 100, 100, enforcement(k) < 0.5) + bar('Desigualdad', lg.gini * 100, 100, lg.gini > 0.6)
     + `<p class="mute">La administración puede con ${num(lg.cap)} puntos de leyes y las vigentes pesan ${num(lg.load)}. ${lg.load > lg.cap ? 'No da abasto: parte de las leyes no se cumple.' : 'Da abasto.'}</p>`)}
-  ${sec('Instituciones', lg.inst.map((i) => fold('i-' + i.k, INST_NAMES[i.k], i.k === 'asamblea' ? 'vota la ciudadanía' : `${i.members.length} ${i.members.length === 1 ? 'integrante' : 'integrantes'}`, `<p>${POWERS[i.k]}</p><dl>${i.head ? row('Encabeza', who(sim, i.head)) : ''}${row('Influencia', `${Math.round(i.infl)} de 100`)}${i.funds > 0.5 ? row('Recibió', `${num(i.funds)} de grano en el último año`) : ''}${i.k !== 'asamblea' && i.members.length ? row('Integran', i.members.slice(0, 14).map((m) => who(sim, m)).join(', ') + (i.members.length > 14 ? ` y ${i.members.length - 14} más` : '')) : ''}</dl>`)).join(''))}
   ${sec('Bandos', [...lg.fac].filter((f) => f.n).sort((a, b) => b.infl - a.infl).map((f) => fold('f-' + f.k, FACTION_NAMES[f.k], `${f.n} · apoyo ${Math.round(f.support)}`, bar('Apoyo', f.support, 100, f.support < 30) + bar('Influencia', f.infl * 100) + (f.plot > 1 ? bar('Conjura', f.plot, 100, f.plot > 50) : '') + `<dl>${row('Referente', who(sim, f.leader, 'nadie'))}${row('Patrimonio', `${num(f.wealth)} de grano`)}${LAW[f.want] ? row('Reclama', esc(LAW[f.want].name)) : ''}${LAW[f.hate] ? row('Rechaza', esc(LAW[f.hate].name)) : ''}</dl>`)).join(''))}
   ${prov.length ? sec('Provincias', prov.map((s) => `<div class="kv"><dt>${settLink(sim, s.id)}</dt><dd>${s.status}, lealtad ${Math.round(s.loyalty)}. Gobierna ${who(sim, s.mayor, 'nadie')}.${s.statute ? ' Conserva su derecho civil.' : ''}</dd></div>`).join('')) : ''}
   ${sec('Cambiar el régimen', `<p>Es un acto tuyo, no de ellos: instala las leyes fundamentales de la forma elegida y saca las que no tolera.</p><div class="acts">${govs.map((g) => `<button data-act="regime" data-id="${g}"${g === k.gov ? ' disabled' : ''}>${GOVS[g].label}</button>`).join('')}</div>`)}`;

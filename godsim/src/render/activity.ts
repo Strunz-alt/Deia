@@ -43,6 +43,7 @@ export function working(cx: Cx, sim: Sim, p: Person, x: number, y: number, k: nu
   if (t.ph === PH.PICK || t.ph === PH.UNLOAD) { b('rgba(60,40,30,.55)', 1.5, -1.2 - (s % 2), 2, 1.2); return; }
   if (t.ph !== PH.WORK) return;
   switch (t.a) {
+    case W.SHOUT: b('#7a5230', 2.4, -8.4 + (s % 2), 0.7, 6); b(sim.tick % 40 < 20 ? '#ff7a2e' : '#d8433b', 1.8, -9.8 + (s % 2), 2, 1.8); b('#ffd447', 2.4, -10.2 + (s % 2), 0.9, 1); break;
     case W.CHOP: swing('#c3ccd6', 2); chip('#e0b070'); break;
     case W.MINE: swing('#8f97a3', 3); chip(sim.w.oreN[sim.idx(p.x, p.y)] ? '#e9e2d2' : '#b0a89a'); break;
     case W.GATHER: case W.PICK: b('#a87c4a', 2, -2, 2.4, 1.6); b('#d43f63', 2.4, -2.5 - (s % 2) * 1.2, 1, 0.9); break;

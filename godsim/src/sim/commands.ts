@@ -1,3 +1,5 @@
+import { entrench } from '../law/ranks';
+import { CAUSES, calm, ignite, type Cause } from '../politics/revolt';
 import { recode } from '../law/codes';
 import { setPrinciple } from '../law/principles';
 import { SEAT_NAMES, setSeat } from '../law/seats';
@@ -52,6 +54,7 @@ export type Command =
   | { k: 'regimen'; r: number; gov: Government }
   /** Quién dicta una rama del derecho; rehacer su código; imponer o sacar un principio; dar o borrar una costumbre. */
   | { k: 'competencia'; r: number; b: Branch; seat: Seat } | { k: 'codigo'; r: number; b: Branch } | { k: 'principio'; r: number; id: string; on: boolean } | { k: 'costumbre'; s: number; id: string; v: number }
+  /** Guardar una ley en la constitución o sacarla; aplacar una revuelta; encenderla por un motivo. */ | { k: 'rango'; r: number; id: string; on: boolean } | { k: 'calmar'; s: number; id: string } | { k: 'agitar'; s: number; cause: string } /** Reforzar la defensa de una ciudad, o de todas las de un reino. */ | { k: 'defensa'; s: number; r: number; on: boolean }
   | { k: 'guerra'; a: number; b: number } | { k: 'paz'; a: number; b: number }
   | EditCommand | RealmCommand | PlayerCommand;
 
@@ -124,6 +127,10 @@ export function runCommand(sim: Sim, c: Command): void {
     case 'codigo': { const k = sim.king(c.r); if (k && !k.dead) recode(sim, k, c.b, true); break; }
     case 'principio': { const k = sim.king(c.r); if (k && !k.dead) setPrinciple(sim, k, c.id, c.on, 'divina'); break; }
     case 'costumbre': { const s = sim.sett(c.s); if (s && !s.dead && usable().includes(c.id)) setUsage(sim, s, c.id, Math.max(0, Math.min(100, c.v || 0))); break; }
+    case 'defensa': for (const s of c.r ? sim.livingSetts(c.r) : [sim.sett(c.s)]) if (s && !s.dead) s.fort = c.on; break;
+    case 'rango': { const k = sim.king(c.r); if (k && !k.dead) entrench(sim, k, c.id, c.on, 'Por una voluntad que nadie discute,'); break; }
+    case 'calmar': { const s = sim.sett(c.s); if (s && !s.dead) calm(sim, s, c.id); break; }
+    case 'agitar': { const s = sim.sett(c.s), k = s && sim.king(s.kingdom); if (s && !s.dead && k && c.cause in CAUSES) { s.unrest = Math.max(s.unrest, 62); for (const p of sim.mem(s.id)) p.loyal = Math.max(0, p.loyal - 22); ignite(sim, s, k, c.cause as Cause); } break; }
     case 'editar': edit(sim, c); break; case 'cargo': appoint(sim, c); break; case 'mando': command(sim, c); break; case 'ordenanza': ordinance(sim, c); break; case 'fuero': fuero(sim, c); break;
     case 'trato': treaty(sim, c.op, c.a, c.b); break; case 'villa': townDeed(sim, c.op, c.s, c.r); break; case 'mover': carry(sim, c.ids, c.beasts, c.x, c.y); break; case 'mudar': relocate(sim, c.id, c.s); break;
     case 'casar': wed(sim, c.a, c.b); break; case 'predicar': preach(sim, c.rel, c.s); break; case 'norma': norm(sim, c.id, c.on); break; case 'era': era(sim, c.v); break;

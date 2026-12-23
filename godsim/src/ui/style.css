@@ -165,3 +165,14 @@ kbd { font: 400 12px/1 var(--pixel); background: var(--bg3); color: var(--ink); 
   .say { font-size: 15px; } .say b { white-space: normal; } .opts { max-height: 42vh; } .opts button { min-height: 46px; } .playing #hint:not(.over) { display: none; }
 }
 @media (max-width: 980px) { .playing .note:not(:last-child) { display: none; } }
+
+/* Organigrama: de cada institución cuelgan las que dependen de ella */
+.areas button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; } .area { margin-bottom: 20px; } .area > p { margin-bottom: 8px; }
+.org, .org ul { list-style: none; margin: 0; padding: 0; } .org ul { margin-left: 18px; } .org ul > li { position: relative; padding-left: 18px; } .org ul > li::before { content: ''; position: absolute; left: 0; top: 0; height: 24px; width: 14px; border-left: 2px solid var(--gold); border-bottom: 2px solid var(--gold); border-bottom-left-radius: 6px; }
+.org ul > li:not(:last-child)::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 2px solid var(--gold); } .org .inst > summary b { min-width: 0; } .org .inst > summary > .ico { width: 30px; height: 30px; margin: 4px; }
+/* Pirámide de normas */
+.pyramid { display: flex; flex-direction: column; align-items: center; margin: 12px 0 18px; } .pyramid > .fold { width: 100%; } .pyramid > .step5:not([open]) { width: 56%; } .pyramid > .step4:not([open]) { width: 67%; } .pyramid > .step3:not([open]) { width: 78%; } .pyramid > .step2:not([open]) { width: 89%; }
+.pyramid .step5 { box-shadow: inset 4px 0 0 #ffd447; } .pyramid .step4 { box-shadow: inset 4px 0 0 #ee7b30; } .pyramid .step3 { box-shadow: inset 4px 0 0 #e25fa8; } .pyramid .step2 { box-shadow: inset 4px 0 0 #59c3e8; } .pyramid .step1 { box-shadow: inset 4px 0 0 #7ec23f; }
+.norms { list-style: none; margin: 0 0 8px; padding: 0; } .norms li { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 3px 0; } .norms small { color: var(--dim); } .norms .mini { font-size: 13px; padding: 2px 8px; min-height: 28px; background: var(--bg); }
+.card.calm > div { align-items: center; } .card.calm p { margin: 4px 0 0; } .acts.wrap { flex-wrap: wrap; }
+@media (max-width: 460px) { .org ul { margin-left: 6px; } .org ul > li { padding-left: 14px; } .org ul > li::before { width: 10px; } .pyramid > .fold:not([open]) { width: 100% !important; } .areas { display: grid; grid-template-columns: repeat(2, 1fr); } .six.five { grid-template-columns: repeat(2, 1fr); } }

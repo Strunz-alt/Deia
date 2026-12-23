@@ -1,3 +1,4 @@
+import { passes } from './ranks';
 import { TPY } from '../core/calendar';
 import { closeVote, holdVote } from '../player/ballots';
 import type { Sim } from '../sim/sim';
@@ -36,7 +37,7 @@ export function billsMonth(sim: Sim, k: Kingdom, c: Ctx): void {
     const v = deliberate(sim, k, b, i, c); closeVote(sim, k, b, i, v); b.votes.push({ i, yes: v.yes, no: v.no }); b.step++; b.due = sim.tick + (k.legal.emergency > sim.tick ? 10 : 20); const d = LAW[b.law];
     if (v.veto) { finish(sim, k, b, 'vetada'); fact(sim, k, 'ley', `${NAMES[i][0].toUpperCase() + NAMES[i].slice(1)} vetan la ${RESULT[b.op]} de «${d.name}».`); mood(k, b, -3); continue; }
     if (i === 'ancianos' || i === 'tribunado') continue; // Los ancianos aconsejan; los tribunos sólo vetan.
-    if (v.yes <= v.no) { finish(sim, k, b, i === 'corona' ? 'vetada' : 'rechazada'); fact(sim, k, 'ley', `${NAMES[i][0].toUpperCase() + NAMES[i].slice(1)} rechaza la ${RESULT[b.op]} de «${d.name}»${i === 'corona' ? '' : `: ${v.yes} a favor, ${v.no} en contra`}.`.replace('magistrados rechaza', 'magistrados rechazan')); mood(k, b, -4); continue; }
+    if (!passes(k, b, v.yes, v.no)) { finish(sim, k, b, i === 'corona' ? 'vetada' : 'rechazada'); fact(sim, k, 'ley', `${NAMES[i][0].toUpperCase() + NAMES[i].slice(1)} rechaza la ${RESULT[b.op]} de «${d.name}»${i === 'corona' ? '' : `: ${v.yes} a favor, ${v.no} en contra${v.yes > v.no ? '. Tocar la constitución pide tres de cada cinco votos' : ''}`}.`.replace('magistrados rechaza', 'magistrados rechazan')); mood(k, b, -4); continue; }
     if (b.step >= b.path.length) apply(sim, k, b);
   }
 }

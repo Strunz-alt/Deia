@@ -95,6 +95,8 @@ export interface Settlement {
   needs: [string, number][]; next: { t: string; lack: [number, number][] }[]; crises: { k: string; t: number }[]; lastCrisis: Record<string, number>;
   /** Campamento que pide escolta. */ escort: number; sold: number; bought: number;
   /** Bienes del Estado guardados acá, grano del templo y grano guardado en las casas. */ fisc: number[]; tithe: number; hoard: number;
+  /** La muralla ya cedió en este sitio; quien juega pidió reforzar la plaza. */ breached: boolean; fort: boolean;
+  /** Revuelta en curso, las que ya pasaron y malestar, 0-100 (politics/revolt.ts). */ riot: import("../law/types").Riot | null; riots: { t: number; end: number; cause: string; foe: string; n: number; dead: number; res: string }[]; unrest: number;
   parcels: Parcel[]; /** Derecho civil que una provincia conserva; null si rige el del reino. */ statute: string[] | null; status: 'propia' | 'provincia' | 'municipio'; judges: number[]; /** Gobierno municipal propio. */ city: City;
 }
 
@@ -116,7 +118,7 @@ export interface Religion { id: number; name: string; parent: number; born: numb
 
 /** `golpe`: desobedece y marcha sobre su propia capital. */
 export type ArmyState = 'reunion' | 'marcha' | 'asedio' | 'retirada' | 'golpe';
-export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Máquina de asedio que lleva (ENGINES), 0 ninguna. */ engine: number; /** Formación (FORMS). */ form: number; /** Ya hubo duelo de capitanes en este combate. */ duel: number; /** Punto del mapa que le ordenaron ocupar. */ post?: { x: number; y: number }; /** Formación impuesta por quien juega. */ formFix?: number }
+export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Máquina de asedio que lleva (ENGINES), 0 ninguna. */ engine: number; /** Formación (FORMS). */ form: number; /** Ya hubo duelo de capitanes en este combate. */ duel: number; /** Punto del mapa que le ordenaron ocupar. */ post?: { x: number; y: number }; /** Formación impuesta por quien juega. */ formFix?: number; /** Ciudad propia sitiada que va a socorrer. */ aid?: number }
 export interface Battle { id: number; war: number; x: number; y: number; name: string; start: number; last: number; lossA: number; lossD: number; winner: number; closed: boolean }
 export interface War { id: number; name: string; a: number[]; d: number[]; start: number; end: number; cause: string; causeKey: string; score: number; lossA: number; lossD: number; battles: number[]; result: string }
 

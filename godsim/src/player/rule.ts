@@ -1,3 +1,4 @@
+import { CALMS, CAUSES as WHY, FOES, blame, calm, ignite, unrestParts, type Cause } from '../politics/revolt';
 import { TPY } from '../core/calendar';
 import { fullName, relate } from '../entities/life';
 import { BRANCHES, CATALOG, LAW } from '../law/catalog';
@@ -75,6 +76,12 @@ function deal(sim: Sim, p: Person, v: string): string {
 }
 
 export const RULE: Action[] = [
+  { id: 'aplacar', name: 'Aplacar la revuelta', icon: 'paz', desc: 'La calle está en tu contra. Elegís cómo responder: ceder, negociar o usar la fuerza.', cd: 15, show: (sim, p) => { const s = sim.sett(p.set), k = sim.kingOf(p); return !!s && !!k && (k.ruler === p.id ? sim.livingSetts(k.id).some((q) => q.riot) : s.mayor === p.id && !!s.riot); },
+    pick: (sim, p) => { const k = sim.kingOf(p)!; return sim.livingSetts(k.id).filter((s) => s.riot && (k.ruler === p.id || s.mayor === p.id)).flatMap((s) => CALMS.map((c) => ({ v: `${s.id}|${c.id}`, name: c.name, note: c.desc, group: `${s.name}: ${WHY[s.riot!.cause as Cause].name.toLowerCase()}`, off: c.lock(sim, s, k, s.riot!) }))); },
+    run: (sim, p, a) => { const [i, id] = a.v.split('|'), s = sim.sett(+i); if (!s?.riot) return no('Esa revuelta ya terminó.'); const e = calm(sim, s, id, p); return e ? no(e) : s.riot ? `${s.riot.tried.at(-1)!.s}. La revuelta queda en ${Math.round(s.riot.heat)} de 100.` : 'La revuelta terminó.'; } },
+  { id: 'sublevar', name: 'Sublevar la ciudad', icon: 'rebelion', desc: 'Llamás a la gente a la calle por lo que más le duele, y quedás al frente. Si perdés, te juzgan por rebelión.', cd: 120, show: (sim, p) => { const s = sim.sett(p.set), k = sim.kingOf(p); return !!s && !!k && k.ruler !== p.id && s.mayor !== p.id && !p.army && sim.adult(p); },
+    lock: (sim, p) => { const s = sim.sett(p.set)!; return s.riot ? 'Ya hay una revuelta en marcha.' : s.unrest < 30 ? `La gente está tranquila: el malestar es de ${Math.round(s.unrest)} y hace falta 30.` : ''; }, pick: (sim, p) => { const s = sim.sett(p.set)!; return unrestParts(sim, s, sim.king(s.kingdom)!).slice(0, 5).map(([c, n]) => ({ v: c, name: WHY[c].name, note: `Pesa ${Math.round(n)}. Apunta contra ${FOES[blame(sim, s, sim.king(s.kingdom)!, c).foe]}.` })); },
+    run: (sim, p, a) => { const s = sim.sett(p.set)!, k = sim.kingOf(p)!; if (!(a.v in WHY)) return no('Hace falta un motivo.'); const e = ignite(sim, s, k, a.v as Cause, p); return e ? no(e) : 'La gente sale a la calle con vos al frente.'; } },
   { id: 'proponer', name: 'Proponer una ley', icon: 'normas', desc: 'Elegís qué sancionar, reformar o derogar. Después se vota en los cuerpos que correspondan.', cd: 30, show: (sim, p) => !!lawmaker(sim, p) && !p.army, pick: bills,
     run: (sim, p, a) => { const [op, id, v] = a.v.split('|'), k = sim.kingOf(p)!, who = lawmaker(sim, p); if (!LAW[id] || !who) return no('No podés proponer eso.'); const b = propose(sim, k, { law: id, op: op as BillOp, p: +v || undefined, by: p.id, fac: factionOf(sim, k, p), why: who === 'corona' ? 'así lo quiere quien gobierna' : who === 'jurista' ? 'lo aconseja el estudio del derecho' : `lo impulsa ${fullName(p)}` }); if (!b) return no('Ese proyecto ya no se puede presentar.'); p.fame = Math.min(100, p.fame + 1); return `Presentaste el proyecto: ${OPS[b.op].toLowerCase()} «${LAW[id].name}». Se vota dentro de unos días.`; } },
   { id: 'mocion', name: 'Presentar una moción', icon: 'instituciones', desc: 'Llevás una ordenanza al concejo de tu ciudad. Se vota en la próxima sesión.', cd: 30, show: (sim, p) => !p.army && seated(sim, p), pick: motions,

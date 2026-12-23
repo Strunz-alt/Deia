@@ -32,7 +32,7 @@ export function local(id: string): boolean { if (!mine.size) for (const d of CAT
 /** Leyes que una ciudad puede dictarse, por rama. */
 export const localLaws = (b?: Branch): string[] => CATALOG.filter((d) => local(d.id) && (!b || d.branch === b)).map((d) => d.id);
 /** ¿La rama de esta ley está abierta para una ciudad con autonomía `auto`? */
-export const mayRule = (k: Kingdom, id: string, auto: number): boolean => { const s = seatOf(k, LAW[id].branch); return local(id) && (s === 'ciudad' || (s === 'compartida' && auto >= 45)); };
+export const mayRule = (k: Kingdom, id: string, auto: number): boolean => { const s = seatOf(k, LAW[id].branch); return local(id) && !k.legal.consti.includes(id) && (s === 'ciudad' || (s === 'compartida' && auto >= 45)); };
 
 export function setSeat(sim: Sim, k: Kingdom, b: Branch, seat: Seat, how: 'regimen' | 'reino' | 'divina'): void {
   if (!DELEGABLE.includes(b)) return; const was = seatOf(k, b); if (how === 'divina' && !k.legal.compFix.includes(b)) k.legal.compFix = [...k.legal.compFix, b]; if (was === seat && k.legal.comp[b]) return; k.legal.comp = { ...k.legal.comp, [b]: seat }; if (was === seat) return; k.legal.compT = sim.tick;
