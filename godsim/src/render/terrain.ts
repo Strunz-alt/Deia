@@ -5,12 +5,11 @@ import { B, isWater } from '../world/biomes';
 import { STUMP, bushCap } from '../world/deposits';
 import { ORE } from '../world/world';
 import { GROUND, abgr, mix } from './palette';
-import { TREES } from './sprites';
+import { TREE, U, treeSprite } from './sprites';
 
 export const TS = 8;
 const G = Object.fromEntries(Object.entries(GROUND).map(([k, v]) => [k, v.map(abgr)])) as Record<number, number[]>;
-const STAMPS = Object.fromEntries(Object.entries(TREES).map(([k, t]) => [k, t.rows.map((r) => [...r].map((c) => (t.pal[c] ? abgr(t.pal[c]) : 0)))])) as Record<string, number[][]>;
-const SNOW = abgr('#eef3f6'), SOIL = abgr('#8f6a42'), SOIL2 = abgr('#7c5a37'), ROAD = abgr('#c4a878'), ROAD2 = abgr('#b09565'), FOAM = abgr('#bfe3ea'), ASH = abgr('#3a332f'), RADC = abgr('#7dff5a'), CORC = abgr('#4b1f5c'), WATER = abgr('#4f9fc0'), BRIDGE = abgr('#9c7444');
+const SNOW = abgr('#eef3f6'), SOIL = abgr('#8f6a42'), SOIL2 = abgr('#7c5a37'), ROAD = abgr('#c4a878'), ROAD2 = abgr('#b09565'), FOAM = abgr('#d6f0fa'), INK = abgr('#1c1030'), CREAM = abgr('#fff8dc'), ASH = abgr('#3a332f'), RADC = abgr('#7dff5a'), CORC = abgr('#4b1f5c'), WATER = abgr('#4f9fc0'), BRIDGE = abgr('#9c7444');
 /** Desplazamiento suave y repetible con el que se deforman los bordes entre tiles: costas orgánicas en vez de cuadradas. */
 const WN = 128, WARP = (() => {
   const L = 32, S = WN / L, lat = (x: number, y: number, k: number) => hash2(x % L, y % L, k), o = [new Int8Array(WN * WN), new Int8Array(WN * WN)];
@@ -18,42 +17,82 @@ const WN = 128, WARP = (() => {
   return o;
 })();
 const ORECOL: Record<number, number> = { [ORE.STONE]: abgr('#c4bfb6'), [ORE.IRON]: abgr('#b5603c'), [ORE.COAL]: abgr('#26242a'), [ORE.GOLD]: abgr('#ffd447'), [ORE.COPPER]: abgr('#3fa58a'), [ORE.TIN]: abgr('#c3ccd6'), [ORE.CLAY]: abgr('#c08255') };
-const ROCK = abgr('#8f8a83'), ROCK2 = abgr('#6d6863'), PITC = abgr('#4f4741'), PIT2 = abgr('#352f2b'), STUMPC = abgr('#a97b48'), BARK = abgr('#5e4128'), LEAF = abgr('#3f7a37'), LEAF2 = abgr('#5c9a47'), FRUIT = abgr('#d43f63');
+const ROCK = abgr('#a3a0a8'), ROCK2 = abgr('#5a5563'), PITC = abgr('#4f4741'), PIT2 = abgr('#352f2b'), STUMPC = abgr('#a97b48'), BARK = abgr('#5e4128'), LEAF = abgr('#3c8038'), LEAF2 = abgr('#66b04a'), PETAL = ['#ffffff', '#ffe04a', '#f27aa8', '#9a7af0'].map(abgr), FRUIT = abgr('#d43f63');
+
+/** Altura visual de cada bioma: donde baja, se dibuja un borde de acantilado. */
+const TIER = (b: number) => (isWater(b) || b === B.LAVA ? 0 : b === B.HILLS ? 2 : b === B.MOUNTAIN || b === B.VOLCANO ? 3 : b === B.PEAK ? 4 : 1);
+const GRASSY = new Set<number>([B.PLAINS, B.FOREST, B.SAVANNA, B.JUNGLE, B.TAIGA, B.SWAMP, B.HILLS]);
+/** Pie de cada árbol, corrido del centro del tile para que el bosque no parezca una cuadrícula. */
+export const treeX = (i: number, w: number) => (i % w) * TS + 4 + Math.round((hash2(i, 14) - 0.5) * 5), treeY = (i: number, w: number) => ((i / w) | 0) * TS + 7 + Math.round((hash2(i, 15) - 0.6) * 4), treeV = (i: number) => Math.floor(hash2(i, 16) * 3);
 
 /**
  * Terreno pintado por software en un lienzo de 8 px por tile. Sólo se repintan los tiles que
  * la simulación marca como sucios; los cambios de estación se reparten en varios cuadros.
  */
 export class Terrain {
-  canvas: HTMLCanvasElement; private cx: CanvasRenderingContext2D; private img: ImageData; private px: Uint32Array;
+  /** Suelo, y aparte los árboles: de cerca los dibuja el renderizador uno por uno para que se muevan. */
+  canvas: HTMLCanvasElement; wood: HTMLCanvasElement; kind: Uint8Array; felled: { i: number; kind: number }[] = []; sprouted: number[] = [];
+  private wx: CanvasRenderingContext2D; private cx: CanvasRenderingContext2D; private img: ImageData; private px: Uint32Array;
   private W: number; private H: number; private sweep = 0; private month = -1;
   constructor(private sim: Sim) {
     this.W = sim.w.w; this.H = sim.w.h; this.canvas = document.createElement('canvas'); this.canvas.width = this.W * TS; this.canvas.height = this.H * TS;
+    this.kind = new Uint8Array(this.W * this.H); this.wood = document.createElement('canvas'); this.wood.width = this.canvas.width; this.wood.height = this.canvas.height; this.wx = this.wood.getContext('2d')!;
     this.cx = this.canvas.getContext('2d')!; this.img = this.cx.createImageData(this.W * TS, this.H * TS); this.px = new Uint32Array(this.img.data.buffer); this.full();
   }
-  full(): void { for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) this.tile(x, y); this.cx.putImageData(this.img, 0, 0); this.sim.dirty.clear(); this.sweep = this.H; this.month = monthOf(this.sim.tick); }
+  /** Bioma con que se pintó cada tile. */
+  private land!: Uint8Array;
+  full(): void { this.waves.clear(); this.land = Uint8Array.from(this.sim.w.biome); for (let i = 0; i < this.kind.length; i++) this.kind[i] = this.treeKind(i); for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) this.tile(x, y); this.cx.putImageData(this.img, 0, 0); this.plant(0, 0, this.W, this.H); this.sim.dirty.clear(); this.sweep = this.H; this.month = monthOf(this.sim.tick); }
 
   update(): void {
-    const m = monthOf(this.sim.tick); if (m !== this.month) { this.month = m; if (this.sweep >= this.H) this.sweep = 0; }
-    if (this.sweep < this.H) { const a = this.sweep, b = Math.min(this.H, a + Math.ceil(this.H / 24)); for (let y = a; y < b; y++) for (let x = 0; x < this.W; x++) this.tile(x, y); this.cx.putImageData(this.img, 0, 0, 0, a * TS, this.W * TS, (b - a) * TS); this.sweep = b; }
+    const { W, H } = this, m = monthOf(this.sim.tick); if (m !== this.month) { this.month = m; if (this.sweep >= H) this.sweep = 0; }
+    if (this.sweep < H) {
+      const a = this.sweep, b = Math.min(H, a + Math.ceil(H / 24)); let changed = false;
+      for (let y = a; y < b; y++) for (let x = 0; x < W; x++) { const i = y * W + x, k = this.treeKind(i); if (k !== this.kind[i]) { this.kind[i] = k; changed = true; } this.tile(x, y); }
+      this.cx.putImageData(this.img, 0, 0, 0, a * TS, W * TS, (b - a) * TS); if (changed) this.plant(0, a - 2, W, b + 1); this.sweep = b;
+    }
     const d = this.sim.dirty; if (!d.size) return;
-    if (d.size > this.W * this.H * 0.25) { this.full(); return; }
+    if (d.size > W * H * 0.25) { this.full(); return; }
     let n = 0;
     for (const i of d) {
-      const x = i % this.W, y = (i / this.W) | 0; d.delete(i);
-      // Un árbol sobresale hacia el tile de arriba; el agua reacciona a sus vecinos.
-      for (let b = y - 1; b <= y + 1; b++) for (let a = x - 1; a <= x + 1; a++) if (a >= 0 && b >= 0 && a < this.W && b < this.H) { this.tile(a, b); this.cx.putImageData(this.img, 0, 0, a * TS, b * TS, TS, TS); }
+      const x = i % W, y = (i / W) | 0, k = this.treeKind(i), was = this.kind[i]; d.delete(i);
+      if (k !== was) { this.kind[i] = k; if (!k && this.felled.length < 40) this.felled.push({ i, kind: was }); if (!was && this.sprouted.length < 40) this.sprouted.push(i); this.plant(x - 1, y - 2, x + 2, y + 1); }
+      // El agua y los acantilados reaccionan a sus vecinos, pero sólo si cambió el bioma: lo demás se repinta en su lugar.
+      const v = this.sim.w.biome[i], e = v === this.land[i] ? 0 : 1; this.land[i] = v;
+      for (let b = y - e; b <= y + e; b++) for (let a = x - e; a <= x + e; a++) if (a >= 0 && b >= 0 && a < W && b < H) { this.tile(a, b); if (e) this.waves.delete(b * W + a); this.cx.putImageData(this.img, 0, 0, a * TS, b * TS, TS, TS); }
       if (++n > 900) break;
     }
   }
+  /** Redibuja los árboles que asoman en un rectángulo de tiles. */
+  private plant(x0: number, y0: number, x1: number, y1: number): void {
+    const { wx, W, H } = this; wx.save(); wx.beginPath(); wx.rect(x0 * TS, y0 * TS, (x1 - x0) * TS, (y1 - y0) * TS); wx.clip(); wx.clearRect(x0 * TS, y0 * TS, (x1 - x0) * TS, (y1 - y0) * TS); wx.imageSmoothingEnabled = true;
+    for (let y = Math.max(0, y0 - 1); y < Math.min(H, y1 + 3); y++) for (let x = Math.max(0, x0 - 2); x < Math.min(W, x1 + 2); x++) { const i = y * W + x, k = this.kind[i]; if (!k) continue; const s = treeSprite(k, treeV(i)), w = s.width * U, h = s.height * U; wx.drawImage(s, treeX(i, W) - w / 2, treeY(i, W) - h, w, h); }
+    wx.restore();
+  }
 
-  private treeKind(i: number, T: number): number[][] | null {
-    const w = this.sim.w; if (w.trees[i] < 66 || w.bld[i] || w.crop[i]) return null; const b = w.biome[i], v = hash2(i, 3) < 0.72, season = seasonOf(this.sim.tick);
-    if (w.corr[i] > 90 || w.rad[i] > 60) return STAMPS.dead;
-    if (b === B.TAIGA || b === B.TUNDRA || b === B.MOUNTAIN || (b === B.HILLS && v)) return T < -1 ? STAMPS.pineW : STAMPS.pine;
-    if (b === B.JUNGLE) return v ? STAMPS.jung : STAMPS.palm; if (b === B.SAVANNA) return STAMPS.acacia; if (b === B.DESERT) return STAMPS.palm;
-    if (!v) return T < -1 ? STAMPS.pineW : STAMPS.pine;
-    return T < -1 ? STAMPS.oakW : season === 2 && w.temp[i] < 19 ? STAMPS.oakA : STAMPS.oak;
+  private treeKind(i: number): number {
+    const w = this.sim.w; if (w.trees[i] < 66 || w.bld[i] || w.crop[i]) return TREE.NONE; const b = w.biome[i], v = hash2(i, 3) < 0.72, season = seasonOf(this.sim.tick), T = w.temp[i] + MONTH_TEMP[monthOf(this.sim.tick)] + this.sim.st.climate;
+    if (w.corr[i] > 90 || w.rad[i] > 60) return TREE.DEAD; const pine = T < -1 ? TREE.PINE_W : TREE.PINE;
+    if (b === B.TAIGA || b === B.TUNDRA || b === B.MOUNTAIN || (b === B.HILLS && v)) return pine;
+    if (b === B.JUNGLE) return v ? TREE.JUNGLE : TREE.PALM; if (b === B.SAVANNA) return TREE.ACACIA; if (b === B.DESERT) return TREE.PALM;
+    if (!v) return pine; return T < -1 ? TREE.OAK_W : season === 2 && w.temp[i] < 19 ? TREE.OAK_A : TREE.OAK;
+  }
+
+  /** Olas de la orilla: por cada tile costero visible, tres cuadros de espuma en un atlas que se llena a pedido. */
+  private waves = new Map<number, number>(); private atlas: HTMLCanvasElement | null = null; private ax!: CanvasRenderingContext2D; private slot = 0; private fresh = 0;
+  surf(cx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, now: number): void {
+    const { W, sim: { w } } = this; if (!this.atlas) { this.atlas = document.createElement('canvas'); this.atlas.width = 64 * 32; this.atlas.height = 64 * 8; this.ax = this.atlas.getContext('2d')!; } this.fresh = 0; const t = now / 520;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = y * W + x, b = w.biome[i]; if (b === B.DEEP || b === B.RIVER) continue; let s = this.waves.get(i);
+      if (s === undefined) { if (this.fresh > 90) continue; s = this.foam(x, y); this.waves.set(i, s); }
+      if (s < 0) continue; const f = Math.floor(t + hash2(x >> 2, y >> 2, 8) * 4) & 3; cx.drawImage(this.atlas, (s & 63) * 32 + f * 8, (s >> 6) * 8, 8, 8, x * TS, y * TS, TS, TS);
+    }
+  }
+  private foam(tx: number, ty: number): number {
+    const { sim: { w }, W, H } = this; let shore = false, wet0 = false; for (let y = Math.max(0, ty - 1); y <= Math.min(H - 1, ty + 1); y++) for (let x = Math.max(0, tx - 1); x <= Math.min(W - 1, tx + 1); x++) { if (isWater(w.biome[y * W + x])) wet0 = true; else shore = true; }
+    if (!shore || !wet0) return -1; this.fresh++; if (this.slot >= 4096) { this.slot = 0; this.waves.clear(); } const s = this.slot++, im = this.ax.createImageData(32, 8), o = new Uint32Array(im.data.buffer);
+    const land = (a: number, b: number) => !isWater(w.biome[this.at(a, b)]);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const gx = tx * 8 + x, gy = ty * 8 + y; if (land(gx, gy)) continue; let d = 9; for (let r = 1; r < 6 && d > 8; r++) for (let k = -r; k <= r; k++) { const m = r - Math.abs(k); if (land(gx + k, gy + m) || land(gx + k, gy - m)) { d = r; break; } } for (let f = 0; f < 4; f++) if (d === 5 - f && hash2(gx >> 1, gy >> 1, 9) < 0.8) o[y * 32 + f * 8 + x] = ((70 + f * 45) << 24 | (FOAM & 0xffffff)) >>> 0; }
+    this.ax.putImageData(im, (s & 63) * 32, (s >> 6) * 8); return s;
   }
 
   /** Tile al que pertenece visualmente un píxel, tras deformar el borde. */
@@ -62,46 +101,41 @@ export class Terrain {
   }
 
   private tile(tx: number, ty: number): void {
-    const { sim, px, W } = this, w = sim.w, i = ty * W + tx, b = w.biome[i], [base, dark, light] = G[b], stride = W * TS, o0 = ty * TS * stride + tx * TS;
-    const T = w.temp[i] + MONTH_TEMP[monthOf(sim.tick)] + sim.st.climate, water = isWater(b), e = w.elev[i];
-    const slope = tx > 0 && ty > 0 && !water ? Math.max(-1, Math.min(1, (e - w.elev[i - W - 1]) / 16)) : 0;
-    const snowy = !water && b !== B.LAVA && b !== B.VOLCANO && T < -2 ? Math.min(0.92, (-2 - T) / 9) : 0, dryness = !water && w.grass[i] < 40 && (b === B.PLAINS || b === B.FOREST || b === B.SAVANNA) ? 0.3 : 0;
-    let border = false; if (!w.crop[i] && !w.road[i]) for (let y = Math.max(0, ty - 1); y <= Math.min(this.H - 1, ty + 1) && !border; y++) for (let x = Math.max(0, tx - 1); x <= Math.min(W - 1, tx + 1); x++) if (w.biome[y * W + x] !== b) { border = true; break; }
-    const wet = (x: number, y: number) => isWater(w.biome[this.at(x, y)]);
-    const crop = w.crop[i], road = w.road[i], ore = w.oreN[i] ? w.ore[i] : ORE.NONE;
+    const { sim, px, W } = this, w = sim.w, i = ty * W + tx, b = w.biome[i], stride = W * TS, o0 = ty * TS * stride + tx * TS, mt = MONTH_TEMP[monthOf(sim.tick)] + sim.st.climate, X0 = tx * TS, Y0 = ty * TS;
+    const water = isWater(b), e = w.elev[i], slope = tx > 0 && ty > 0 && !water ? Math.max(-1, Math.min(1, (e - w.elev[i - W - 1]) / 16)) : 0, crop = w.crop[i], road = w.road[i], ore = w.oreN[i] ? w.ore[i] : ORE.NONE;
+    let border = false; if (!crop && !road) for (let y = Math.max(0, ty - 1); y <= Math.min(this.H - 1, ty + 1) && !border; y++) for (let x = Math.max(0, tx - 1); x <= Math.min(W - 1, tx + 1); x++) if (w.biome[y * W + x] !== b) { border = true; break; }
+    const bump = !water && !border && !ore && hash2(i, 4) < (b === B.HILLS ? 0.3 : b === B.MOUNTAIN || b === B.PEAK ? 0.55 : b === B.VOLCANO ? 0.4 : 0) ? (b === B.HILLS ? 1 : 2) : 0, bx = 2.5 + hash2(i, 6) * 2;
     for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
-      const h = hash2(tx * TS + x, ty * TS + y, 7); let c = h < 0.13 ? dark : h > 0.89 ? light : base;
-      if (border) {
-        const gx = tx * TS + x, gy = ty * TS + y, j = this.at(gx, gy), eb = w.biome[j];
-        if (eb !== b) {
-          const g = G[eb]; c = h < 0.13 ? g[1] : h > 0.89 ? g[2] : g[0];
-          if (isWater(eb)) { if (!water && (!wet(gx - 1, gy) || !wet(gx + 1, gy) || !wet(gx, gy - 1) || !wet(gx, gy + 1))) c = eb === B.RIVER ? g[2] : FOAM; }
-          else { const Tj = w.temp[j] + MONTH_TEMP[monthOf(sim.tick)] + sim.st.climate; if (eb !== B.LAVA && Tj < -2 && h < (-2 - Tj) / 8) c = mix(c, SNOW, 0.86); }
-          px[o0 + y * stride + x] = c; continue;
+      const gx = X0 + x, gy = Y0 + y, j = border ? this.at(gx, gy) : i, eb = w.biome[j], g = G[eb], wet = isWater(eb), h = hash2(gx, gy, 7);
+      // Manchas grandes de tono plano y apenas algún píxel suelto: superficies limpias, no ruido.
+      const n = WARP[0][(((gy * 2 + 37) & (WN - 1)) * WN) + ((gx * 2 + 11) & (WN - 1))] + (h - 0.5); let c = n > 1.9 ? g[2] : n < -1.9 ? g[1] : g[0];
+      if (wet) {
+        if (border) { const near = (r: number) => !isWater(w.biome[this.at(gx - r, gy)]) || !isWater(w.biome[this.at(gx + r, gy)]) || !isWater(w.biome[this.at(gx, gy - r)]) || !isWater(w.biome[this.at(gx, gy + r)]); if (near(1)) c = eb === B.RIVER ? mix(g[2], FOAM, 0.35) : FOAM; else if (near(3)) c = mix(g[2], FOAM, 0.3); }
+      } else {
+        const T = w.temp[j] + mt, cold = eb !== B.LAVA && eb !== B.VOLCANO && T < -2 ? (-2 - T) / 9 : 0;
+        if (w.grass[j] < 40 && (eb === B.PLAINS || eb === B.FOREST || eb === B.SAVANNA) && n < 0.4) c = mix(c, SOIL, 0.26);
+        if (bump) { // Lomas y peñascos sueltos, con cara iluminada y cara en sombra.
+          const dx = x - bx, top = bump === 1 ? 3.5 + dx * dx * 0.32 : 0.5 + Math.abs(dx) * 1.5; if (y >= top && y < 7) { c = dx < 0 ? g[2] : g[1]; if (y - 1 < top) c = mix(g[2], CREAM, 0.35); if (b === B.PEAK && y < top + 2.4) c = SNOW; if (b === B.VOLCANO && Math.abs(dx) < 1 && y > 2) c = G[B.LAVA][y & 1 ? 2 : 0]; } else if (y === 7 && Math.abs(dx) < 3.4) c = mix(g[1], INK, 0.3);
         }
-        if (water && (!wet(gx - 1, gy) || !wet(gx + 1, gy) || !wet(gx, gy - 1) || !wet(gx, gy + 1))) { px[o0 + y * stride + x] = b === B.RIVER ? light : FOAM; continue; }
-      }
-      if (water) { if (b === B.DEEP) c = h > 0.97 ? light : base; }
-      else {
-        if (dryness && h < 0.5) c = mix(c, SOIL, dryness);
-        if (b === B.HILLS || b === B.MOUNTAIN || b === B.PEAK || b === B.VOLCANO) { // Relieve dibujado: una loma por tile.
-          const cx = Math.abs(x - 3.5), top = b === B.HILLS ? 4 : 1, ridge = top + cx * (b === B.HILLS ? 0.75 : 1.35);
-          if (y >= ridge) { c = x < 4 ? light : dark; if (h < 0.18) c = base; if (b === B.PEAK && y < ridge + 2.6) c = SNOW; if (b === B.VOLCANO && y < ridge + 1.6 && cx < 2) c = light; } else c = base;
-        }
-        if (slope > 0.2) c = mix(c, 0xffffffff, slope * 0.12); else if (slope < -0.2) c = mix(c, 0xff000000, -slope * 0.14);
+        if (slope > 0.2) c = mix(c, CREAM, slope * 0.1); else if (slope < -0.2) c = mix(c, INK, -slope * 0.12);
         if (crop) {
-          const row = y % 3, wild = c; c = row === 0 ? SOIL2 : SOIL; if (crop === 1 && h < 0.62) c = wild; // El barbecho se cubre de pasto.
-          if (crop > 1 && row !== 0) { const g = Math.min(1, crop / 200), hh = hash2(tx * 8 + x, ty * 8 + ((y / 3) | 0), 5); if (hh < 0.35 + g * 0.6) c = crop >= 200 ? abgrC.ripe : g > 0.5 ? abgrC.mid : abgrC.young; }
-        } else if (road) { if (b === B.RIVER) c = BRIDGE; else { const edge = (x === 0 || x === 7 || y === 0 || y === 7) && h < 0.6; if (!edge) c = h < 0.25 ? ROAD2 : ROAD; } }
-        if (snowy && !(road && h < 0.5) && h < snowy * 1.15) c = mix(c, SNOW, 0.86);
-        if (w.fire[i]) c = mix(c, ASH, 0.6);
-        if (w.rad[i] > 12 && h < w.rad[i] / 420 + 0.05) c = mix(c, RADC, 0.65);
+          const row = y & 3, wild = c; c = row === 3 ? SOIL2 : SOIL; if (crop === 1 && h < 0.62) c = wild; // El barbecho se cubre de pasto.
+          if (crop > 1 && row !== 3) { const q = Math.min(1, crop / 200), hh = hash2(gx, gy >> 2, 5); if (hh < 0.4 + q * 0.6 && (row > 0 || q > 0.4)) c = crop >= 200 ? (row === 0 ? abgrC.ear : x & 1 ? abgrC.ripe : abgrC.stalk) : q > 0.5 ? (row === 0 ? abgrC.mid : abgrC.leaf) : abgrC.young; }
+        } else if (road) { if (b !== B.RIVER) { const edge = (x === 0 || x === 7 || y === 0 || y === 7) && h < 0.55; if (!edge) c = h > 0.93 ? mix(ROAD, CREAM, 0.5) : n < -0.8 ? ROAD2 : ROAD; } }
+        if (cold && !(road && h < 0.5) && (n + 4.5) / 9 * 0.88 + h * 0.12 < cold * 1.5) c = mix(c, SNOW, 0.9);
+        if (border) { // Donde el terreno baja hacia el sur se ve la pared; donde baja hacia el norte, el filo con luz.
+          const t = TIER(eb); let drop = 0; for (let k = 1; k <= Math.min(4, t + 1) && !drop; k++) { const u = TIER(w.biome[this.at(gx, gy + k)]); if (u < t && k <= t - u + 1) drop = k; }
+          if (drop) c = mix(mix(g[1], INK, t > 1 ? 0.34 : 0.26), INK, drop === 1 ? 0.24 : 0); else if (TIER(w.biome[this.at(gx, gy - 1)]) < t) c = mix(c, CREAM, 0.4);
+        }
+        if (w.fire[j]) c = mix(c, ASH, 0.6);
+        if (w.rad[j] > 12 && h < w.rad[j] / 420 + 0.05) c = mix(c, RADC, 0.65);
       }
-      if (w.corr[i] > 8 && h < w.corr[i] / 190 + 0.1) c = mix(c, CORC, 0.78);
-      if (w.flood[i] && !water) c = mix(c, WATER, 0.72);
+      if (w.corr[j] > 8 && h < w.corr[j] / 190 + 0.1) c = mix(c, CORC, 0.78);
+      if (w.flood[j] && !wet) c = mix(c, WATER, 0.72);
       px[o0 + y * stride + x] = c;
     }
-    if (road && b === B.RIVER) for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) if (y > 0 && y < 7) px[o0 + y * stride + x] = x % 3 === 0 ? SOIL2 : BRIDGE;
+    if (this.kind[i]) { const cx = treeX(i, W) - X0, cy = treeY(i, W) - Y0; for (let y = cy - 2; y <= cy; y++) for (let x = cx - 4; x < cx + 5; x++) if (x >= 0 && y >= 0 && x < TS && y < TS && ((x - cx) / 4.5) ** 2 + ((y - cy + 0.6) / 1.7) ** 2 < 1) { const o = o0 + y * stride + x; px[o] = mix(px[o], INK, 0.26); } }
+    if (road && b === B.RIVER) for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) if (y > 0 && y < 7) px[o0 + y * stride + x] = y === 1 || y === 6 ? mix(BRIDGE, INK, 0.4) : x % 3 === 0 ? SOIL2 : BRIDGE;
     if (!crop && !road && !w.bld[i]) {
       const dot = (x: number, y: number, c: number) => { if (x >= 0 && y >= 0 && x < TS && y < TS) px[o0 + y * stride + x] = c; };
       if (ore) { // La roca se achica a medida que se la pica; las motas de color dicen qué mineral es.
@@ -113,14 +147,12 @@ export class Terrain {
         dot(3, 5, STUMPC); dot(4, 5, STUMPC); dot(3, 6, BARK); dot(4, 6, BARK); if (w.trees[i] > 28) { dot(5, 4, LEAF2); dot(5, 3, LEAF); dot(6, 3, LEAF2); dot(5, 5, LEAF); }
       } else if (w.berry[i] > 0 || bushCap(w, i)) { // Arbusto: los frutos se ven, y se ven faltar.
         const x0 = 2 + Math.floor(hash2(i, 1, 31) * 2); for (let y = 4; y < 7; y++) for (let x = 0; x < 4; x++) if (!(y === 4 && (x === 0 || x === 3))) dot(x0 + x, y, y === 6 || x === 3 ? LEAF : LEAF2); for (let k = 0; k < Math.ceil(w.berry[i] / 45); k++) dot(x0 + Math.floor(hash2(i, k, 32) * 4), 4 + Math.floor(hash2(i, k, 33) * 3), FRUIT);
+      } else if (!border && !this.kind[i] && w.temp[i] + mt > 0) { // Matas, flores y piedritas sueltas.
+        const q = hash2(i, 41), x = 1 + Math.floor(hash2(i, 42) * 5), y = 2 + Math.floor(hash2(i, 43) * 5), g = G[b];
+        if (GRASSY.has(b) && w.grass[i] > 60 && q < 0.42) { const l = mix(g[1], INK, 0.16); dot(x, y, l); dot(x + 2, y, l); dot(x + 1, y + 1, l); if (q < 0.09 && b !== B.SWAMP) { dot(x + 1, y - 1, PETAL[Math.floor(q * 999) & 3]); dot(x + 1, y, l); } }
+        else if ((b === B.DESERT || b === B.BEACH) && q < 0.12) { dot(x, y, ROCK); dot(x + 1, y, ROCK2); } else if (b === B.DESERT && q < 0.3) { dot(x, y, g[1]); dot(x + 1, y, g[1]); dot(x + 2, y, g[2]); }
       }
     }
-    // Árbol propio y copa del árbol de abajo.
-    this.stamp(this.treeKind(i, T), o0, 0, stride, i); if (ty + 1 < this.H) this.stamp(this.treeKind(i + W, T), o0, 1, stride, i + W);
-  }
-  private stamp(k: number[][] | null, o0: number, below: number, stride: number, seed: number): void {
-    if (!k) return; const h = k.length, flip = hash2(seed, 9) > 0.5;
-    for (let r = 0; r < h; r++) { const y = TS - h + r + below * TS; if (y < 0 || y >= TS) continue; for (let x = 0; x < TS; x++) { const c = k[r][flip ? 7 - x : x]; if (c) this.px[o0 + y * stride + x] = c; } }
   }
 }
-const abgrC = { ripe: abgr('#ecc94b'), mid: abgr('#a3b944'), young: abgr('#7fb04a') };
+const abgrC = { ear: abgr('#ffe486'), ripe: abgr('#f2c544'), stalk: abgr('#d8a433'), mid: abgr('#c3d655'), leaf: abgr('#8fbb45'), young: abgr('#86c24c') };

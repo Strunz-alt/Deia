@@ -28,7 +28,7 @@ interfaz ──Command──▶ Sim.step() ──▶ State ──(sólo lectura)
 | `divine` | poderes |
 | `history` | redacción y crónica por siglos |
 | `persistence` | serialización, IndexedDB, archivos |
-| `render` | terreno, sprites, capas, cámara |
+| `render` | terreno, sprites (`render/art`), animaciones, capas, cámara |
 | `ui` | aplicación, entrada, herramientas, paneles, diálogos |
 
 `ui/app.ts` es el único punto que une simulación, render y persistencia.
@@ -95,6 +95,13 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 
 **No** se simulan con menos detalle las zonas fuera de cámara: la historia dependería de dónde se mira y se perdería la reproducibilidad.
 
+## Dibujo y animación
+
+- **Arte** (`render/art`): mapas de texto, rectángulos y bultos sombreados sobre lienzos diminutos; `outline` agrega el contorno. Un píxel de arte mide 2/3 de píxel de mundo (`U`). Cada figura se arma una vez y queda en memoria. `render/sprites.ts` es la única puerta de entrada.
+- **Terreno**: el suelo y los árboles van en lienzos separados. De lejos se estampan enteros; de cerca (zoom mayor que 2) cada árbol se dibuja en orden de profundidad y puede mecerse, brotar o caer. Los desniveles entre biomas (`TIER`) dibujan los acantilados. Las olas salen de un atlas que se llena a pedido.
+- **Gestos**: el renderizador los deduce comparando el estado con el cuadro anterior (baja la vida: destello; sube `cd`: embestida; muere: caída; cambia el nivel de un edificio: rebote). La simulación no sabe nada de animaciones.
+- **Costo**: con más de 260 seres a la vista se apagan inclinaciones, sombras sueltas y parte del humo. Con «reducir movimiento» no hay saltos, viento, olas ni rebotes.
+
 ## Decisiones
 
 | Decisión | Motivo |
@@ -115,8 +122,8 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 ## Agregar contenido
 
 - **Recurso**: entrada en `RES` y `R` (`sim/state.ts`), color en `render/palette.ts` y, si se fabrica, su receta en `RECIPES`.
-- **Edificio**: entrada en `BUILDINGS`, puntaje en `planning.ts` y dibujo en `render/sprites.ts`.
-- **Especie**: entrada en `entities/species.ts`, sílabas en `entities/names.ts`, colores en `render/sprites.ts`.
+- **Edificio**: entrada en `BUILDINGS`, puntaje en `planning.ts` y dibujo en `render/art/houses.ts` (y su mástil en `FLAG`, si lleva bandera).
+- **Especie**: entrada en `entities/species.ts`, sílabas en `entities/names.ts`, cuerpo y colores en `render/art/people.ts`, tejado y muro en `render/art/houses.ts`.
 - **Técnica**: entrada en `politics/tech.ts` y consultar su id donde tenga efecto.
 - **Poder**: entrada en `POWERS` y su caso en `castPower`; la interfaz lo muestra sola.
 - **Ley**: entrada en `law/catalog.ts` y consultar su id donde tenga efecto; la interfaz y la agenda la toman solas.

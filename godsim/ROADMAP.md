@@ -16,6 +16,7 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **10. Sociedad**: 19 oficios con experiencia, cupos que el jugador puede fijar, guardias por turnos, milicia, levas, escuadras con jefe y órdenes a los ejércitos.
 - [x] **11. Valle de prueba** con 100, 500, 2.000 o 10.000 habitantes, desde el juego o con `npm run valle`.
 - [x] **12. Orden jurídico, político y tributario**: 151 leyes en cinco ramas que otros sistemas consultan, proyectos que se votan, 10 regímenes, 11 instituciones, 9 bandos, delitos con investigación y juicio, propiedad, deudas, impuestos que se entregan a pie, provincias y reformas. Siete situaciones de arranque en Mundo nuevo.
+- [x] Arte y animación nuevos: figuras con contorno y sombrero de oficio, techos con el color del reino, árboles con volumen, acantilados y olas; caminata a saltos, embestidas, destellos de golpe, caídas, talas, rebotes de obra, banderas, fuego, nubes y tornado.
 
 ## Límites del orden jurídico
 
@@ -46,6 +47,8 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 
 ## Técnica
 
+- [ ] Dibujar con WebGL: el arte nuevo cuesta entre 10 y 20 % más que el anterior en multitudes sin placa gráfica.
+- [ ] Ataque con arma propia de cada unidad y cuadros de animación distintos por especie de animal.
 - [ ] Mover la simulación a un Web Worker: con 10.000 habitantes a la vista el juego anda a unos 20 cuadros por segundo sin placa gráfica, y al guardar se nota un tirón.
 - [ ] Reproducir una bitácora de órdenes desde la interfaz.
 - [ ] Pruebas automáticas de interfaz (hoy se verifica con un guion de navegador manual).
