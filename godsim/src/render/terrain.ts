@@ -5,11 +5,11 @@ import { B, isWater } from '../world/biomes';
 import { STUMP, bushCap } from '../world/deposits';
 import { ORE } from '../world/world';
 import { GROUND, abgr, mix } from './palette';
-import { TREE, U, treeSprite } from './sprites';
+import { TREE, unit, treeSprite } from './sprites';
 
 export const TS = 8;
 const G = Object.fromEntries(Object.entries(GROUND).map(([k, v]) => [k, v.map(abgr)])) as Record<number, number[]>;
-const SNOW = abgr('#eef3f6'), SOIL = abgr('#8f6a42'), SOIL2 = abgr('#7c5a37'), ROAD = abgr('#c4a878'), ROAD2 = abgr('#b09565'), FOAM = abgr('#d6f0fa'), INK = abgr('#1c1030'), CREAM = abgr('#fff8dc'), ASH = abgr('#3a332f'), RADC = abgr('#7dff5a'), CORC = abgr('#4b1f5c'), WATER = abgr('#4f9fc0'), BRIDGE = abgr('#9c7444');
+const SNOW = abgr('#eef3f6'), SOIL = abgr('#7d6143'), SOIL2 = abgr('#6d5339'), ROAD = abgr('#a48d68'), ROAD2 = abgr('#927c5a'), FOAM = abgr('#a9c6cf'), INK = abgr('#1c1030'), CREAM = abgr('#fff8dc'), ASH = abgr('#3a332f'), RADC = abgr('#7dff5a'), CORC = abgr('#4b1f5c'), WATER = abgr('#4b829c'), BRIDGE = abgr('#9c7444');
 /** Desplazamiento suave y repetible con el que se deforman los bordes entre tiles: costas orgánicas en vez de cuadradas. */
 const WN = 128, WARP = (() => {
   const L = 32, S = WN / L, lat = (x: number, y: number, k: number) => hash2(x % L, y % L, k), o = [new Int8Array(WN * WN), new Int8Array(WN * WN)];
@@ -17,7 +17,7 @@ const WN = 128, WARP = (() => {
   return o;
 })();
 const ORECOL: Record<number, number> = { [ORE.STONE]: abgr('#c4bfb6'), [ORE.IRON]: abgr('#b5603c'), [ORE.COAL]: abgr('#26242a'), [ORE.GOLD]: abgr('#ffd447'), [ORE.COPPER]: abgr('#3fa58a'), [ORE.TIN]: abgr('#c3ccd6'), [ORE.CLAY]: abgr('#c08255') };
-const ROCK = abgr('#a3a0a8'), ROCK2 = abgr('#5a5563'), PITC = abgr('#4f4741'), PIT2 = abgr('#352f2b'), STUMPC = abgr('#a97b48'), BARK = abgr('#5e4128'), LEAF = abgr('#3c8038'), LEAF2 = abgr('#66b04a'), PETAL = ['#ffffff', '#ffe04a', '#f27aa8', '#9a7af0'].map(abgr), FRUIT = abgr('#d43f63');
+const ROCK = abgr('#8f8c8c'), ROCK2 = abgr('#565257'), PITC = abgr('#4f4741'), PIT2 = abgr('#352f2b'), STUMPC = abgr('#97744a'), BARK = abgr('#5e4128'), LEAF = abgr('#46683a'), LEAF2 = abgr('#6d8b4a'), PETAL = ['#d8d6c6', '#cdb458', '#b8768c', '#8a7cb0'].map(abgr), FRUIT = abgr('#a8485a');
 
 /** Altura visual de cada bioma: donde baja, se dibuja un borde de acantilado. */
 const TIER = (b: number) => (isWater(b) || b === B.LAVA ? 0 : b === B.HILLS ? 2 : b === B.MOUNTAIN || b === B.VOLCANO ? 3 : b === B.PEAK ? 4 : 1);
@@ -65,7 +65,7 @@ export class Terrain {
   /** Redibuja los árboles que asoman en un rectángulo de tiles. */
   private plant(x0: number, y0: number, x1: number, y1: number): void {
     const { wx, W, H } = this; wx.save(); wx.beginPath(); wx.rect(x0 * TS, y0 * TS, (x1 - x0) * TS, (y1 - y0) * TS); wx.clip(); wx.clearRect(x0 * TS, y0 * TS, (x1 - x0) * TS, (y1 - y0) * TS); wx.imageSmoothingEnabled = true;
-    for (let y = Math.max(0, y0 - 1); y < Math.min(H, y1 + 3); y++) for (let x = Math.max(0, x0 - 2); x < Math.min(W, x1 + 2); x++) { const i = y * W + x, k = this.kind[i]; if (!k) continue; const s = treeSprite(k, treeV(i)), w = s.width * U, h = s.height * U; wx.drawImage(s, treeX(i, W) - w / 2, treeY(i, W) - h, w, h); }
+    for (let y = Math.max(0, y0 - 1); y < Math.min(H, y1 + 3); y++) for (let x = Math.max(0, x0 - 2); x < Math.min(W, x1 + 2); x++) { const i = y * W + x, k = this.kind[i]; if (!k) continue; const s = treeSprite(k, treeV(i)), w = s.width * unit(s), h = s.height * unit(s); wx.drawImage(s, treeX(i, W) - w / 2, treeY(i, W) - h, w, h); }
     wx.restore();
   }
 
@@ -155,4 +155,4 @@ export class Terrain {
     }
   }
 }
-const abgrC = { ear: abgr('#ffe486'), ripe: abgr('#f2c544'), stalk: abgr('#d8a433'), mid: abgr('#c3d655'), leaf: abgr('#8fbb45'), young: abgr('#86c24c') };
+const abgrC = { ear: abgr('#dcc987'), ripe: abgr('#c4a14d'), stalk: abgr('#a5823c'), mid: abgr('#a0a852'), leaf: abgr('#7c9449'), young: abgr('#75924b') };

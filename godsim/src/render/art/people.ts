@@ -1,47 +1,86 @@
 import type { Job } from '../../sim/state';
-import { inked, memo, tone, type Pal } from './base';
+import { FINE, canvas, fine, memo, muted, outline, tone, trim, type Cx } from './base';
 
-export const JOBCOL: Record<Job, string> = { ninguno: '#c4b697', agricultor: '#d9a23c', pastor: '#a9c07a', cazador: '#5f8a3a', pescador: '#3f9aac', leñador: '#a8482f', minero: '#7d8796', herrero: '#575463', carpintero: '#c98f4a', 'albañil': '#e08447', artesano: '#c45a98', comerciante: '#9a52bd', 'médico': '#eef5f2', cocinero: '#f5e2c4', gobernante: '#a3305e', guardia: '#5f72a6', soldado: '#b83c3c', sacerdote: '#f5efdc', investigador: '#4478c4', juez: '#443d50', funcionario: '#8aa040', jurista: '#6b2f4a', 'filósofo': '#dfe4ea', hechicero: '#5b3fa8', aventurero: '#a8743a' };
-const SKIN = [['#f6cfa4', '#dda574', '#96603f', '#ecb98f'], ['#fbe6cd', '#efd6b4', '#dfbf9b', '#f7dcc2'], ['#ecb994', '#dfa27b', '#cf936f', '#f0c6a4'], ['#86b552', '#6fa048', '#98c25c', '#5f8d42']];
-const HAIR = [['#5a371f', '#8d5628', '#2f2623', '#d6a244'], ['#f0dd94', '#d6bb78', '#a3683a', '#e6edf2'], ['#c25f2e', '#6d5140', '#a09a92', '#dc8d42'], ['#2b2424', '#463229', '#2b2424', '#642626']];
-
-/** Cabeza y tronco por especie, mirando a la derecha. h pelo, s piel, e ojo, c ropa, C ropa en sombra, t color del reino, b barba, w colmillo. */
-const TORSO: Record<number, string[]> = {
-  0: ['.hhhhh.', 'hhhhhhh', 'hhsssss', 'hsseses', '.sssss.', '.ccccc.', 'sctttcs', '.CCCCC.'],
-  1: ['.hhhhh.', 'hhhhhhh', 'shhssss', 'ssseses', 'hhssss.', '.ctttc.', 'scccccs', '.ctttc.', '.CCCCC.'],
-  2: ['.hhhhhh.', 'hhhhhhhh', 'hsssesse', 'hbbsssbb', '.bbbbbb.', 'scbbbbcs', '.CttttC.'],
-  3: ['..hhhh..', '.sssssss', 'sSssesse', 'ssssssss', '.Sswssw.', 'cccccccc', 'ssttttss', 'S.CCCC.S'],
+/** Color de la ropa de cada oficio: telas teñidas con lo que hay, sin colores puros. */
+export const JOBCOL: Record<Job, string> = { ninguno: '#a3947a', agricultor: '#a9854a', pastor: '#8b946a', cazador: '#56693f', pescador: '#4f7c86', leñador: '#8a4a38', minero: '#6e7078', herrero: '#54505a', carpintero: '#a67c4c', 'albañil': '#b3774f', artesano: '#94597a', comerciante: '#74508a', 'médico': '#d6d8d0', cocinero: '#cfc2a6', gobernante: '#7d2f48', guardia: '#58678a', soldado: '#8f3f3a', sacerdote: '#d8d0b8', investigador: '#4a688f', juez: '#35313c', funcionario: '#6d7446', jurista: '#5d3040', 'filósofo': '#cfcfca', hechicero: '#4c3d78', aventurero: '#7d5c3c' };
+const SKIN = [['#e2b78d', '#c18b62', '#80523a', '#d3a17a'], ['#ecd7bf', '#d8bf9f', '#c4a583', '#e4cbb0'], ['#d6a27e', '#c48c69', '#b27d5e', '#d9ad8c'], ['#7c9a58', '#668450', '#8aa566', '#5a7548']];
+const HAIR = [['#4a3223', '#77502e', '#2b2524', '#b08a4c'], ['#d3c48c', '#b39f70', '#80543a', '#c9ced2'], ['#9a5230', '#5b4639', '#8b857d', '#b17742'], ['#28242a', '#3d3029', '#28242a', '#512a2a']];
+/** Cabeza ancho y alto, torso ancho y alto, piernas. */
+const BUILD = [[8, 8, 8, 9, 6], [7, 8, 7, 10, 7], [9, 8, 11, 8, 4], [9, 8, 12, 9, 6]];
+type Cut = 'tunica' | 'toga' | 'delantal';
+interface Look { cut: Cut; /** Tocado y su color. */ hat?: string; hc?: string; /** Lo que lleva a la espalda o al cinto, para reconocer el oficio aunque esté quieto. */ gear?: string; cape?: string }
+const LOOK: Record<Job, Look> = {
+  ninguno: { cut: 'tunica' }, agricultor: { cut: 'tunica', hat: 'paja', hc: '#c9ab66', gear: 'azada' }, pastor: { cut: 'tunica', hat: 'ala', hc: '#7d6247', gear: 'cayado', cape: '#c4b999' }, cazador: { cut: 'tunica', hat: 'capucha', hc: '#44552f', gear: 'arco' },
+  pescador: { cut: 'tunica', hat: 'ala', hc: '#5d6f6c', gear: 'cana' }, leñador: { cut: 'tunica', hat: 'gorro', hc: '#5d3a2c', gear: 'hacha' }, minero: { cut: 'tunica', hat: 'casco', hc: '#8d7a4c', gear: 'pico' }, herrero: { cut: 'delantal', gear: 'martillo' },
+  carpintero: { cut: 'delantal', hat: 'gorro', hc: '#6b7d86', gear: 'martillo' }, 'albañil': { cut: 'delantal', hat: 'panuelo', hc: '#cbbd9f', gear: 'martillo' }, artesano: { cut: 'delantal', hat: 'panuelo', hc: '#a87a92' }, comerciante: { cut: 'tunica', hat: 'boina', hc: '#5b3f70', gear: 'mochila', cape: '#5b3f70' },
+  'médico': { cut: 'toga', hat: 'cofia', hc: '#dfe0d8', gear: 'cruz' }, cocinero: { cut: 'delantal', hat: 'cofia', hc: '#e2dccb' }, gobernante: { cut: 'toga', gear: 'cadena', cape: 'reino' }, guardia: { cut: 'tunica', hat: 'capacete', hc: '#8d95a0', gear: 'peto' }, soldado: { cut: 'tunica', hat: 'yelmo', hc: '#98a0aa', gear: 'peto' },
+  sacerdote: { cut: 'toga', hat: 'mitra', hc: '#e4dcc4', gear: 'estola' }, investigador: { cut: 'toga', hat: 'boina', hc: '#34506f', gear: 'libro' }, juez: { cut: 'toga', hat: 'peluca', hc: '#dcd8cc', gear: 'cuello' }, funcionario: { cut: 'tunica', hat: 'boina', hc: '#4c5230', gear: 'rollo' },
+  jurista: { cut: 'toga', hat: 'birrete', hc: '#38202a', gear: 'libro' }, 'filósofo': { cut: 'toga', hat: 'laurel', hc: '#6b8450', gear: 'manto' }, hechicero: { cut: 'toga', hat: 'capuchon', hc: '#3d3064', gear: 'cadena', cape: '#3a2e5e' }, aventurero: { cut: 'tunica', hat: 'ala', hc: '#4e3a28', gear: 'espada', cape: '#5d3230' },
 };
-const LEGS: Record<number, string[]> = { 0: ['.pp.pp.', 'pp...pp', '..ppp..'], 1: ['.pp.pp.', 'pp...pp', '..ppp..'], 2: ['.pp..pp.', 'pp....pp', '..pppp..'], 3: ['.pp..pp.', 'pp....pp', '..pppp..'] };
-const KID = ['.hhh.', 'hhhhh', 'hsese', '.sss.', 'sctcs'], KLEG = ['.p.p.', 'p...p', '..p..'];
+const X = 17, F = 38, WOOD = '#6d4f34', STEEL = '#a9b0b8', GOLD = '#c9a24a';
 
-/** Sombreros de oficio: la última fila cae sobre la segunda de la cabeza. H tela, K sombra, L detalle, T color del reino. */
-const HAT: Partial<Record<Job, [string[], string, string]>> = {
-  agricultor: [['..HHH..', '.HKKKH.', 'HHHHHHHH'], '#f0cf62', '#d8433b'], pastor: [['..HHH..', '.HKKKH.', 'HHHHHHHH'], '#a87a4c', '#fff'],
-  cazador: [['.....L.', '.HHHHL.', 'HHHHHHH'], '#4f7d34', '#e4572e'], pescador: [['.HHHHH.', 'HKKKKKHH'], '#2f7f95', '#fff'], leñador: [['..HHH..', '.HHHHH.', 'KKKKKKK'], '#cf4a33', '#fff'],
-  minero: [['.HHHHH.', 'HHHHHHL'], '#e8b53a', '#fff7c0'], herrero: [['.......', 'HHHHHHH'], '#3f3c49', '#fff'], carpintero: [['.HHHHH.', 'HHHHHHHH'], '#7fa8c9', '#fff'], 'albañil': [['.HHHHH.', 'HKHKHKH'], '#f2e6cf', '#fff'],
-  artesano: [['.HHHHH.', 'KHHHHHH'], '#e27bb5', '#fff'], comerciante: [['..HHH..', '.HHHHH.', 'HKHLHKH'], '#b56ad8', '#ffd447'], 'médico': [['.HHHHH.', 'HHHLLHH'], '#ffffff', '#e0473c'],
-  cocinero: [['.HHHHH.', 'HHHHHHH', '.HHHHH.', '.KKKKK.'], '#ffffff', '#fff'], sacerdote: [['...L...', '..HHH..', '.HHLHH.', 'HHLLLHH'], '#fffaf0', '#f4c542'], investigador: [['...H...', '..HHH..', '.HHLHH.', 'HHHHHHHH'], '#3a62b8', '#ffe26b'],
-  jurista: [['HHHHHHHH', '..HHH..', '.HHHHHL', '......L'], '#3b2130', '#ffcf3f'], 'filósofo': [['.LLLLL.', 'LHKHKHL'], '#8cc66a', '#5fa044'], hechicero: [['....H..', '...HH..', '..HHLH.', '.HLHHH.', 'HHHHHHHH'], '#5a38b8', '#ffe26b'], aventurero: [['.....L.', '.HHHHLL', 'HHHHHHHH'], '#7a4f2c', '#e4472e'],
-  juez: [['.HHHHH.', 'HKHKHKH', 'HH.....', 'HH.....'], '#f4f1ea', '#fff'], funcionario: [['.HHHHH.', 'HHHHHHH'], '#5d6b2c', '#fff'], guardia: [['.HHHHH.', 'HTTTTTH'], '#aeb8c6', '#fff'],
-};
-const HELM: [string[], string, string] = [['..TT...', '.HTHHH.', 'HHHHHHH', 'HH.....'], '#c2cad6', '#fff'], PLAIN: Job[] = ['ninguno', 'gobernante', 'soldado'];
-
-/** Persona: ropa y sombrero de su oficio, faja del color de su reino. Cuadros: 0 quieto, 1 paso abierto, 2 paso cerrado. */
+function figure(x: Cx, sp: number, job: Job, sex: number, look: number, frame: number, kid: boolean, kc: string, soldier: boolean): void {
+  const r = (c: string, a: number, b: number, w = 1, h = 1) => { x.fillStyle = c; x.fillRect(Math.round(a), Math.round(b), w, h); };
+  /** Bulto con luz a la izquierda, sombra a la derecha y abajo. */
+  const blk = (c: string, a: number, b: number, w: number, h: number) => { r(c, a, b, w, h); r(tone(c, 0.16), a, b, 1, h); r(tone(c, -0.2), a + w - 2, b, 2, h); r(tone(c, -0.32), a, b + h - 1, w, 1); };
+  const [hw, hh, tw, th, lh] = kid ? [7, 7, 6, 6, 3] : BUILD[sp], L = soldier ? LOOK.soldado : kid ? LOOK.ninguno : LOOK[job], kcol = muted(kc, 0.3), skin = SKIN[sp][look & 3], hair = HAIR[sp][look & 3], cloth = soldier ? tone(kcol, -0.18) : kid ? '#ab9b7c' : JOBCOL[job];
+  const tl = X - (tw >> 1), ty = F - lh - th, hl = X - (hw >> 1) + (sp === 3 ? 1 : 0), hy = ty - hh + 1, toga = L.cut === 'toga', cape = L.cape === 'reino' ? kcol : L.cape, boot = soldier ? '#3b332f' : '#4a372a', leg = soldier ? '#4e4a4c' : '#5f5140';
+  // Lo que cuelga a la espalda va primero.
+  if (cape) { blk(cape, tl - 2, ty + 1, tw - 1, th + lh - 3); r(tone(cape, -0.35), tl + 1, ty + 4, 1, th + lh - 7); }
+  const pole = (c: string, top: number) => { r(c, tl - 2, top, 1, F - top - 5); r(tone(c, -0.3), tl - 1, top + 1, 1, F - top - 7); };
+  if (L.gear === 'azada') { pole(WOOD, hy - 1); r(STEEL, tl - 4, hy - 2, 5, 2); } else if (L.gear === 'cayado') { pole(WOOD, hy - 3); r(WOOD, tl - 1, hy - 4, 3, 1); r(WOOD, tl + 2, hy - 3, 1, 2); } else if (L.gear === 'cana') { for (let i = 0; i < 16; i++) r(WOOD, tl + 1 - (i >> 1), ty + 7 - i * 1.4, 1, 2); }
+  else if (L.gear === 'hacha') { pole(WOOD, hy + 3); r(STEEL, tl - 5, hy + 2, 4, 4); r(tone(STEEL, -0.35), tl - 5, hy + 5, 4, 1); } else if (L.gear === 'pico') { pole(WOOD, hy + 3); r(STEEL, tl - 5, hy + 3, 8, 1); r(STEEL, tl - 6, hy + 4, 2, 1); r(STEEL, tl + 2, hy + 4, 2, 1); }
+  else if (L.gear === 'arco') { for (let i = 0; i < 15; i++) r('#5b3f28', tl - 2 - Math.round(Math.sin((i / 14) * 3.14) * 2), hy + 4 + i); r('#6b4a30', tl - 1, ty - 1, 2, 6); r('#d8d2c0', tl - 1, ty - 3, 1, 2); r('#b3483c', tl, ty - 2, 1, 1); } else if (L.gear === 'mochila') { blk('#7d6040', tl - 4, ty + 1, 5, 7); r('#a88a5c', tl - 4, ty, 5, 2); }
+  else if (L.gear === 'espada') { for (let i = 0; i < 8; i++) r(i < 2 ? '#5b3f28' : STEEL, tl - 3 + (i >> 1), ty - 3 + i, 1, 1); r(GOLD, tl - 3, ty - 1, 3, 1); }
+  // Piernas: tres cuadros de paso.
+  const ly = F - lh, step = frame === 1 ? 2 : frame === 2 ? -1 : 0, lw = tw > 9 ? 4 : 3;
+  if (!toga) { const a = X - lw - (frame === 1 ? 1 : 0) + (frame === 2 ? 1 : 0), b = X + (frame === 1 ? 1 : frame === 2 ? -1 : 0); r(tone(leg, -0.28), a, ly, lw, lh - 2 - (frame === 1 ? 1 : 0)); r(tone(boot, -0.2), a - (frame === 1 ? 1 : 0), F - 2 - (frame === 1 ? 1 : 0), lw + 1, 2); r(leg, b, ly, lw, lh - 2); r(boot, b, F - 2, lw + 1, 2); }
+  // Torso, faldón y toga.
+  blk(cloth, tl, ty, tw, th);
+  if (toga) { const w = tw + 2; blk(cloth, tl - 1, ty + th - 2, w, lh + 1); for (const d of [2, 5, w - 3]) r(tone(cloth, -0.22), tl - 1 + d + (d === 5 ? step >> 1 : 0), ty + th, 1, lh - 1); r(boot, X - 3 - (frame === 1 ? 1 : 0), F - 1, 3, 1); r(boot, X + 1 + (frame === 1 ? 1 : 0), F - 1, 3, 1); }
+  else { r(cloth, tl, ty + th, tw, 2); r(tone(cloth, -0.3), tl, ty + th + 1, tw, 1); r(tone(cloth, -0.4), X, ty + th, 1, 2); }
+  if (L.cut === 'delantal') { const ap = job === 'herrero' ? '#5f4432' : '#cdbf9f'; r(ap, X - 1, ty + 2, (tw >> 1) + 1, th - 1); r(tone(ap, -0.22), X - 1, ty + th, (tw >> 1) + 1, 1); r(ap, X, ty, 1, 2); }
+  // La faja lleva el color del reino.
+  if (L.gear !== 'peto') { r(kcol, tl, ty + th - 3, tw, 2); r(tone(kcol, -0.3), tl, ty + th - 2, tw, 1); if (!toga) r(GOLD, X + 1, ty + th - 3, 2, 2); }
+  switch (L.gear) {
+    case 'peto': blk(STEEL, tl, ty, tw, 5); r(tone(STEEL, 0.4), tl + 1, ty + 1, 2, 2); r(kcol, tl + 1, ty + 5, tw - 2, th - 3); r(tone(kcol, -0.28), X + 1, ty + 5, 1, th - 3); r('#4a372a', tl, ty + th - 3, tw, 1); r(tone(STEEL, -0.12), tl - 1, ty, 3, 3); r(tone(STEEL, 0.3), tl - 1, ty, 2, 1); break;
+    case 'cruz': r('#a03a34', X, ty + 2, 3, 1); r('#a03a34', X + 1, ty + 1, 1, 3); blk('#7d6040', tl - 1, ty + 5, 3, 4); break;
+    case 'cadena': r(GOLD, X - 1, ty + 1, 1, 2); r(GOLD, X, ty + 3, 2, 1); r(GOLD, X + 2, ty + 1, 1, 2); if (job === 'gobernante') { r('#e4dccb', tl, ty, tw, 1); r('#6b645a', tl + 2, ty, 1, 1); r('#6b645a', tl + 5, ty, 1, 1); } break;
+    case 'estola': r(GOLD, X - 1, ty, 1, th + 3); r(GOLD, X + 2, ty, 1, th + 3); r(kcol, X, ty + 3, 2, 1); break; case 'cuello': r('#e6e2d6', X, ty, 3, 3); r('#bdb8aa', X + 1, ty + 2, 1, 2); break;
+    case 'manto': for (let i = 0; i < tw; i++) r(tone('#8d6a50', i & 1 ? 0 : -0.12), tl + i, ty + Math.round(i * 0.7), 1, 4); break; default:
+  }
+  // Brazos: el de atrás y el de adelante se cruzan al caminar.
+  const aw = tw > 9 ? 3 : 2, ah = th - 2, swing = frame === 1 ? 1 : frame === 2 ? -1 : 0, sl = L.gear === 'peto' ? tone(STEEL, -0.2) : tone(cloth, -0.14);
+  r(tone(sl, -0.2), tl - aw + 1 - swing, ty + 1, aw, ah - 2); r(tone(skin, -0.12), tl - aw + 1 - swing, ty + ah - 1, aw, 2); r(sl, tl + tw - 1 + swing, ty + 1, aw, ah - 2); r(tone(sl, 0.14), tl + tw - 1 + swing, ty + 1, 1, ah - 3); r(skin, tl + tw - 1 + swing, ty + ah - 1, aw, 2);
+  const hx = tl + tw + swing, hv = ty + ah - 2;
+  if (L.gear === 'libro') { blk(job === 'jurista' ? '#8c6a3a' : '#7c3b34', hx - 1, hv - 2, 5, 5); r('#e6dfca', hx + 3, hv - 1, 1, 3); } else if (L.gear === 'rollo') { r('#e2d8bc', hx, hv - 2, 3, 5); r('#b8ab88', hx, hv - 2, 3, 1); r('#a03a34', hx + 1, hv + 1, 1, 1); } else if (L.gear === 'martillo') { r(WOOD, tl + 1, ty + th - 1, 1, 4); r(STEEL, tl, ty + th - 1, 3, 2); }
+  // Cabeza: cara de perfil tres cuartos, sin rasgos de historieta.
+  blk(skin, hl, hy, hw, hh); r(tone(skin, -0.12), hl + 2, hy + hh - 1, hw - 3, 1); const ey = hy + (kid ? 4 : 4), eye = sp === 3 ? '#3a1f14' : '#2a2328';
+  r(eye, hl + hw - 2, ey, 1, 2); r(eye, hl + hw - 5, ey, 1, 2); r(tone(skin, 0.4), hl + hw - 1, ey, 1, 1); r(tone(hair, -0.1), hl + hw - 5, ey - 1, 1, 1); r(tone(skin, -0.18), hl + hw - 1, ey + 2, 1, 1);
+  if (sp === 1) { r(skin, hl - 1, ey - 1, 2, 2); r(tone(skin, -0.15), hl - 2, ey - 2, 1, 2); } else r(tone(skin, -0.22), hl + 2, ey, 1, 2);
+  if (sp === 3) { r('#e8e0c8', hl + hw - 5, hy + hh - 3, 1, 2); r('#e8e0c8', hl + hw - 2, hy + hh - 3, 1, 2); r(tone(skin, -0.25), hl + hw - 5, ey - 1, 5, 1); }
+  // Pelo, melena y barba.
+  r(hair, hl, hy - 1, hw - 1, 3); r(tone(hair, 0.18), hl + 1, hy - 1, hw - 4, 1); r(hair, hl - 1, hy, 2, 5); r(tone(hair, -0.2), hl, hy + 2, 2, 3); if (!sex && !kid) { r(hair, hl - 1, hy + 4, 2, 7); r(tone(hair, -0.22), hl - 1, hy + 9, 2, 2); }
+  if (sp === 2 && sex && !kid) { const w = hw - 2; blk(hair, hl + 2, hy + 6, w, 7); r(tone(hair, 0.15), hl + 3, hy + 7, 1, 5); r(GOLD, hl + 4, hy + 11, 2, 1); } else if (sp === 0 && sex && !kid && (look & 1)) { r(hair, hl + 2, hy + hh - 2, hw - 2, 2); r(hair, hl + 1, hy + hh - 3, 2, 2); }
+  if (L.hat) hat(r, blk, L.hat, L.hc!, hl, hy, hw, hh, kcol);
+}
+type R = (c: string, a: number, b: number, w?: number, h?: number) => void;
+function hat(r: R, blk: (c: string, a: number, b: number, w: number, h: number) => void, k: string, c: string, x: number, y: number, w: number, h: number, kcol: string): void {
+  const d = tone(c, -0.3), l = tone(c, 0.25);
+  switch (k) {
+    case 'paja': case 'ala': r(c, x, y - 3, w - 1, 3); r(l, x + 1, y - 3, 3, 1); r(kcol, x, y - 1, w - 1, 1); r(c, x - 3, y, w + 5, 1); r(d, x - 3, y + 1, w + 5, 1); if (k === 'paja') for (let i = 0; i < 5; i++) r(d, x - 2 + i * 3, y, 1, 1); break;
+    case 'capucha': blk(c, x - 1, y - 2, w, 4); r(c, x - 2, y, 3, h); r(d, x - 1, y + 5, 3, h - 4); r(l, x, y - 2, 3, 1); break;
+    case 'capuchon': r(c, x + 1, y - 5, 3, 2); r(c, x, y - 4, 5, 2); blk(c, x - 1, y - 3, w + 1, 5); r(c, x - 2, y, 4, h + 1); r(d, x, y + 3, 2, h - 2); r(l, x + 1, y - 3, 3, 1); r(GOLD, x + 1, y + 1, w - 2, 1); break;
+    case 'gorro': r(c, x, y - 2, w - 1, 3); r(l, x + 1, y - 2, 3, 1); r(d, x - 1, y, w + 1, 1); break; case 'panuelo': r(c, x - 1, y - 1, w, 3); r(d, x - 1, y + 1, w, 1); r(c, x - 3, y + 1, 2, 3); break;
+    case 'casco': case 'capacete': r(c, x, y - 2, w - 1, 3); r(l, x + 1, y - 2, 3, 1); r(d, x - 2, y + 1, w + 3, 1); if (k === 'casco') { r('#e8c86a', x + w - 3, y - 2, 2, 2); } break;
+    case 'yelmo': blk(c, x - 1, y - 2, w + 1, 5); r(l, x + 1, y - 2, 3, 1); r(c, x - 1, y + 2, 3, h - 3); r(d, x + 1, y + 3, 1, h - 4); r(tone(c, -0.45), x + w - 3, y + 2, 1, 4); r(kcol, x, y - 5, 4, 3); r(tone(kcol, -0.3), x - 2, y - 4, 2, 4); break;
+    case 'boina': r(c, x - 2, y - 2, w + 1, 3); r(l, x - 1, y - 2, 4, 1); r(d, x - 1, y, w, 1); r(kcol, x + w - 3, y - 3, 1, 2); break; case 'cofia': r(c, x - 1, y - 3, w, 4); r(tone(c, -0.14), x - 1, y, w, 1); r(tone(c, -0.12), x + 3, y - 3, 1, 3); break;
+    case 'mitra': for (let i = 0; i < 5; i++) r(c, x + 3 - (i >> 1) - (i > 3 ? 1 : 0), y - 6 + i, 2 + i, 1); r(c, x, y - 1, w - 1, 2); r(GOLD, x, y + 1, w - 1, 1); r(GOLD, x + 3, y - 4, 1, 3); break;
+    case 'peluca': r(c, x - 1, y - 2, w + 1, 3); r(c, x - 2, y, 4, h + 2); for (let i = 0; i < 5; i++) r(d, x - 2 + (i & 1), y + 1 + i * 2, 2, 1); r(d, x + 2, y, w - 3, 1); break;
+    case 'birrete': r(c, x, y - 2, w - 1, 3); r(d, x - 2, y - 3, w + 3, 1); r(c, x - 1, y - 4, w + 1, 1); r(GOLD, x + w, y - 2, 1, 4); break; case 'laurel': r(c, x - 1, y + 1, w, 1); r(l, x, y, 1, 1); r(l, x + 2, y, 1, 1); r(l, x + 4, y, 1, 1); r(d, x - 2, y + 2, 2, 1); break; default:
+  }
+}
+/** Persona: ropa y herramienta de su oficio, faja del color de su reino. Cuadros: 0 quieto, 1 paso abierto, 2 paso cerrado. */
 export function personSprite(sp: number, job: Job, sex: number, look: number, frame: number, kid: boolean, kcolor: string, soldier: boolean): HTMLCanvasElement {
-  return memo(`p${sp}|${job}|${sex}|${look & 3}|${frame}|${kid ? 1 : 0}|${kcolor}|${soldier ? 1 : 0}`, () => {
-    const c = soldier ? kcolor : kid ? '#d8c9a4' : JOBCOL[job], s = SKIN[sp][look & 3], h = HAIR[sp][look & 3];
-    const pal: Pal = { h, s, S: tone(s, -0.22), e: '#2a1720', w: '#fff6dc', c, C: tone(c, -0.25), t: soldier ? '#eef1f5' : kcolor, p: soldier ? '#4a4452' : '#54433f', b: sp === 2 ? h : s };
-    if (kid) return inked([...KID, KLEG[frame]], pal);
-    const rows = TORSO[sp].map((r) => r), n = rows.length;
-    if (sex === 0) { if (sp === 2) { rows[3] = 'hhssssss'; rows[4] = 'hhssssh.'; rows[5] = 'schhhccs'; } else { rows[4] = 'h' + rows[4].slice(1); rows[5] = 'h' + rows[5].slice(1); if (sp < 2) rows[n - 1] = 'CCCCCCC'; } }
-    if (frame && sp < 2) { const a = sp ? 6 : 6; rows[a] = frame === 1 ? rows[a].slice(0, -1) + '.' : '.' + rows[a].slice(1); rows[a + 1] = frame === 1 ? rows[a + 1].slice(0, -1) + 's' : 's' + rows[a + 1].slice(1); }
-    const hat = soldier ? HELM : PLAIN.includes(job) ? null : HAT[job];
-    if (hat) {
-      const [hr, H, L] = hat; Object.assign(pal, { H, K: tone(H, -0.22), L, T: kcolor }); const tail = hr.filter((r) => r.startsWith('HH.....')).length, up = hr.length - tail - 2, pad = sp > 1 ? '.' : '';
-      for (let k = 0; k < up; k++) rows.unshift('........');
-      hr.forEach((r, j) => { const q = [...rows[j].padEnd(8, '.')]; [...(j >= hr.length - tail ? r : pad + r)].forEach((ch, i) => { if (ch !== '.') q[i] = ch; }); if (pad && r[0] === 'H' && j === hr.length - tail - 1) q[0] = 'H'; rows[j] = q.join(''); });
-    }
-    return inked([...rows, LEGS[sp][frame]], pal);
-  });
+  return memo(`p${sp}|${job}|${sex}|${look & 3}|${frame}|${kid ? 1 : 0}|${kcolor}|${soldier ? 1 : 0}`, () => { const [c, x] = canvas(X * 2, F); figure(x, sp, job, sex, look, frame, kid, kcolor, soldier); return fine(trim(outline(c, 0.7)), FINE * 0.88); });
 }

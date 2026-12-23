@@ -1,18 +1,18 @@
 import { hash2 } from '../../core/rng';
-import { canvas, inked, memo, outline, tone } from './base';
+import { canvas, fine, inked, memo, outline, refine, tone } from './base';
 
 /** Bandera al viento: cuatro cuadros de tela. `big` es el estandarte del pueblo, con mástil y base. */
 export const bannerSprite = (color: string, frame: number, big = true) => memo(`n${color}|${frame}|${big ? 1 : 0}`, () => {
   const w = big ? 9 : 6, h = big ? 6 : 3, H = big ? 17 : 6, [c, x] = canvas(w + 3, H + 2); x.fillStyle = '#6b4a30'; x.fillRect(1, 1, 1, H); x.fillStyle = '#ffd447'; x.fillRect(1, 0, 1, 1);
   for (let i = 0; i < w; i++) { const s = Math.sin(i * 1.1 - frame * Math.PI / 2), dy = Math.round(s * 0.8 * Math.min(1, i / 2)) + 1, cut = big && i > w - 3 ? 1 : 0; for (let j = cut; j < h - cut; j++) { x.fillStyle = tone(color, s > 0.45 ? 0.28 : s < -0.45 ? -0.22 : 0); x.fillRect(2 + i, 1 + dy + j, 1, 1); } }
   if (big) { x.fillStyle = tone(color, 0.75); x.fillRect(5, 3, 2, 3); x.fillStyle = '#a39c92'; x.fillRect(0, H, 4, 2); }
-  return outline(c, 0.6);
+  return fine(outline(refine(c), 0.6));
 });
 export const boatSprite = (color: string, frame = 0) => memo(`v${color}|${frame}`, () => inked([['......k.......', '......kww.....', '....t.kwwww...', '...tt.kwwwww..', '..ttt.kwtttww.', '.tttt.kwwwww..', '......kwww....'], ['......k.......', '......kwww....', '....t.kwwwww..', '...tt.kwwwwww.', '..ttt.kwttttww', '.tttt.kwwwwww.', '......kwww....']][frame & 1].concat(['bb....k.....bb', 'bbbbbbbbbbbbbb', '.dbdbdbdbdbdb.', '..dddddddddd..']), { k: '#6b4a30', t: color, w: '#fdf6e4', b: '#b5834a', d: '#85592f' }));
 
 const FLAME = [['....r...', '...rr...', '..rro.r.', '..roorr.', '.rrooor.', 'rroyyoor', 'rooyyyor', 'royyyyor', '.oywwyo.'], ['...r....', '...rr.r.', '.r.rorr.', '.rroorr.', 'rrooyor.', 'rooyyoor', 'royyyyor', 'roywwyor', '.oywwyo.'], ['.....r..', '..r.rr..', '..rrror.', '.rrooor.', '.rooyorr', 'rroyyoor', 'rooyyyor', 'royywyor', '.oywwyo.'], ['..r.....', '..rr..r.', '..rorrr.', '.rrooor.', 'rrooyoor', 'rooyyyor', 'royyyyor', 'royywwyo', '.oyywyo.']];
 export const flameSprite = (f: number) => memo('f' + (f & 3), () => paintFlame(f & 3));
-const paintFlame = (f: number) => inked(FLAME[f], { r: '#e2422a', o: '#ff8a2e', y: '#ffd24a', w: '#fff6c8' }, 0.35);
+const paintFlame = (f: number) => inked(FLAME[f], { r: '#e2422a', o: '#ff8a2e', y: '#ffd24a', w: '#fff6c8' }, 0.35, 0);
 
 /** Bocanada redonda y pixelada (humo, polvo, nubes, fuego). */
 export const puff = (r: number, col: string) => memo(`u${r}|${col}`, () => { const n = r * 2 + 1, [c, x] = canvas(n, n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = i - r, b = j - r, d = Math.sqrt(a * a + b * b); if (d > r + 0.35) continue; const l = -a * 0.5 - b * 0.85; x.fillStyle = tone(col, l > r * 0.35 ? 0.35 : l < -r * 0.45 ? -0.18 : 0); x.fillRect(i, j, 1, 1); } return c; });

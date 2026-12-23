@@ -19,11 +19,11 @@ export function spawnAnimal(sim: Sim, sp: number, x: number, y: number, owner = 
 }
 
 /** Capacidad global de fauna: proporcional al mapa. */
-export const wildCap = (sim: Sim) => Math.min(2600, Math.round(sim.w.w * sim.w.h / 26));
+export const wildCap = (sim: Sim) => Math.min(1200, Math.round(sim.w.w * sim.w.h / 58));
 
 /** Puebla el mundo recién generado con manadas en sus biomas. */
 export function seedWildlife(sim: Sim): void {
-  const { w, rng } = sim, goal = wildCap(sim) * 0.42;
+  const { w, rng } = sim, goal = wildCap(sim) * 0.4;
   for (let tries = 0; tries < 6000 && sim.st.animals.length < goal; tries++) {
     const x = rng.int(w.w), y = rng.int(w.h), i = sim.idx(x, y);
     const fit = ANIMALS.map((d, k) => k).filter((k) => ANIMALS[k].biomes.includes(w.biome[i]) && w.temp[i] > ANIMALS[k].tmin + 6 && w.temp[i] < ANIMALS[k].tmax - 6);
@@ -110,7 +110,7 @@ export function updateAnimals(sim: Sim): void {
       let mate = false, dens = 0;
       sim.agrid.near(a.x, a.y, d.diet === 'h' ? 8 : 18, (o) => { if (o.sp === a.sp && o.hp > 0) { dens++; if (o.sex) mate = true; } });
       a.cd = sim.tick + 18;
-      if (mate && dens < d.herd * 2.4 && (d.diet !== 'c' || a.hunger < 40) && rng.chance(d.breed * 0.36 * (1 - st.animals.length / cap * 0.6))) { spawnAnimal(sim, a.sp, a.x, a.y, 0, false); a.cd = sim.tick + TPY * 0.4; a.hunger += 10; }
+      if (mate && dens < d.herd * 1.5 && (d.diet !== 'c' || a.hunger < 40) && rng.chance(d.breed * 0.36 * (1 - st.animals.length / cap * 0.6))) { spawnAnimal(sim, a.sp, a.x, a.y, 0, false); a.cd = sim.tick + TPY * 0.4; a.hunger += 10; }
     }
     // 4. Desplazarse: mejor pasto, bioma y temperatura (esto produce las migraciones estacionales).
     let bx = 0, by = 0, bs = -1e9;

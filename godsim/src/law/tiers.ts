@@ -1,4 +1,4 @@
-import { nearestBuilding } from '../economy/buildings';
+import { hasBuilding, nearestBuilding } from '../economy/buildings';
 import type { Sim } from '../sim/sim';
 import type { Kingdom, Settlement } from '../sim/state';
 import { hasTech } from '../politics/tech';
@@ -21,11 +21,13 @@ export function lawSchool(sim: Sim, s: Settlement): number {
   if (!nearestBuilding(sim, s, 'esc_derecho', s.x, s.y)) return 0; let n = 0; for (const p of sim.mem(s.id)) if (!p.dead && p.job === 'jurista') n++; return 1 + (n >= 2 ? 1 : 0) + (n >= 6 ? 1 : 0);
 }
 /** Cuántas normas propias (ordenanzas y fuero) puede tener una ciudad, por dificultad. */
-export const cityRoom = (sim: Sim, s: Settlement): number[] => { const n = lawSchool(sim, s); return [0, 4 + n * 3, 1 + n * 2, n * 2]; };
+export const cityRoom = (sim: Sim, s: Settlement): number[] => { const n = lawSchool(sim, s), h = hasBuilding(sim, s, 'concejo') ? 1 : 0; return [0, 4 + n * 3 + h * 3, 1 + n * 2 + h * 2, n * 2]; };
 export const cityUsed = (s: Settlement): number[] => { const u = [0, 0, 0, 0]; for (const o of s.city.ord) u[tierOf(o.id)]++; for (const [id, f] of Object.entries(s.city.fuero)) if (f.on) u[tierOf(id)]++; return u; };
 export const cityFits = (sim: Sim, s: Settlement, id: string): boolean => { const t = tierOf(id); return cityUsed(s)[t] < cityRoom(sim, s)[t]; };
 
+/** El edificio del Senado, si está en pie en la capital. */
+export const senateHouse = (sim: Sim, k: Kingdom) => { const c = sim.sett(k.capital); return c && hasBuilding(sim, c, 'senado'); };
 /** Cuántas leyes puede sostener un reino: suma lo que aportan todas sus escuelas. Las simples no tienen tope. */
-export function realmRoom(sim: Sim, k: Kingdom): number[] { let n = 0; for (const s of sim.livingSetts(k.id)) n += lawSchool(sim, s); return [0, Infinity, 10 + (hasTech(k, 'escritura') ? 6 : 0) + n * 5, n * 5]; }
+export function realmRoom(sim: Sim, k: Kingdom): number[] { let n = 0; for (const s of sim.livingSetts(k.id)) n += lawSchool(sim, s); const h = senateHouse(sim, k) ? 1 : 0; return [0, Infinity, 10 + (hasTech(k, 'escritura') ? 6 : 0) + n * 5 + h * 6, n * 5 + h * 2]; }
 export const realmUsed = (k: Kingdom): number[] => { const u = [0, 0, 0, 0]; for (const l of k.legal.laws) u[tierOf(l.id)]++; return u; };
 export const realmFits = (sim: Sim, k: Kingdom, id: string): boolean => { const t = tierOf(id); return t === 1 || realmUsed(k)[t] < realmRoom(sim, k)[t]; };

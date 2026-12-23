@@ -12,8 +12,8 @@ const STATE: Record<Army['state'], string> = { reunion: 'se reúne', marcha: 'ma
 const mute = (t: string) => `<p class="mute">${t}</p>`, cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 /** Ejércitos en campaña con su cadena de mando: general, escuadras y quién dirige cada una. */
 const armsOf = (men: Person[]): string => { const n = new Map<string, number>(); for (const p of men) { const a = ARMS[p.arm].name.toLowerCase(); n.set(a, (n.get(a) ?? 0) + 1); } return [...n].sort((a, b) => b[1] - a[1]).map(([a, c]) => `${a} ${c}`).join(', '); };
-export function armies(sim: Sim, k: Kingdom): string {
-  const L = sim.st.armies.filter((a) => a.kingdom === k.id); if (!L.length) return '';
+export function armies(sim: Sim, k: Kingdom, from = 0): string {
+  const L = sim.st.armies.filter((a) => a.kingdom === k.id && (!from || a.from === from)); if (!L.length) return '';
   return sec('En campaña', L.map((a) => {
     const men = a.men.map((id) => sim.person(id)).filter((p) => !!p && !p.dead).map((p) => p!), units = UNITS.map((u, i) => [u, men.filter((p) => p.unit === i).length] as const).filter(([, n]) => n), squads = Array.from({ length: Math.ceil(men.length / 10) }, (_, i) => men.slice(i * 10, i * 10 + 10)), arms = men.filter((p) => p.weapon).length, g = sim.person(a.general);
     const foes = sim.livingSetts().filter((s) => sim.atWar(s.kingdom, k.id)).sort((x, y) => (g ? Math.hypot(x.x - g.x, x.y - g.y) - Math.hypot(y.x - g.x, y.y - g.y) : 0)).slice(0, 4), lead = (q: Person[]) => { const h = q.find((p) => q.every((o) => o === p || superior(sim, a, o.id) === p.id)) ?? q[0]; return `${link('persona', h.id, fullName(h))}, ${h.rank ? rankName(h) : 'jefe de escuadra'}${h.id === a.general ? '' : `, a las órdenes de ${who(sim, superior(sim, a, h.id))}`}`; };

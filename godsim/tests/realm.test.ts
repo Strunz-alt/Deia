@@ -11,7 +11,7 @@ import type { Kingdom } from '../src/sim/state';
 import { GROUPS } from '../src/ui/tools';
 import { make, run, settle, sound } from './helpers';
 
-const base = make('tratados'); settle(base); run(base, TPY * 2); const saved = toText(base);
+const base = make('tratados-2'); settle(base); run(base, TPY * 2); const saved = toText(base);
 /** Un mundo joven con varios reinos, siempre el mismo. */
 const open = (): [Sim, Kingdom[]] => { const s = fromText(saved); return [s, s.livingKings().sort((a, b) => b.pop - a.pop)]; };
 const send = (sim: Sim, ...l: Command[]) => { for (const c of l) sim.send(c); sim.flush(); };

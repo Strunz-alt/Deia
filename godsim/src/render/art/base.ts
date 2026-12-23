@@ -27,4 +27,33 @@ export function outline(src: HTMLCanvasElement, k = 0.62): HTMLCanvasElement {
   }
   x.putImageData(im, 0, 0); return c;
 }
-export const inked = (rows: string[], pal: Pal, k?: number) => outline(paint(rows, pal), k);
+/** Medida de cada figura en píxeles de mundo por píxel de arte. El arte fino mide la mitad que U. */
+export const FINE = U / 2;
+const UNIT = new WeakMap<HTMLCanvasElement, number>();
+export const fine = (c: HTMLCanvasElement, u = FINE) => { UNIT.set(c, u); return c; };
+export const unit = (c: HTMLCanvasElement): number => UNIT.get(c) ?? U;
+/** Baja la saturación: colores de tela, piedra y tierra en vez de colores de juguete. */
+export const muted = (c: string, t = 0.24) => { const [r, g, b] = rgb(c), l = r * 0.3 + g * 0.59 + b * 0.11; return '#' + [r, g, b].map((v) => Math.round(v + (l - v) * t).toString(16).padStart(2, '0')).join(''); };
+
+/** Dobla la resolución redondeando las diagonales (regla Scale2x), y da luz arriba a la izquierda, sombra abajo a la derecha y grano. */
+export function refine(src: HTMLCanvasElement, sober = 0.24): HTMLCanvasElement {
+  const w = src.width, h = src.height, a = new Uint32Array(src.getContext('2d')!.getImageData(0, 0, w, h).data.buffer), [c, x] = canvas(w * 2, h * 2), im = x.createImageData(w * 2, h * 2), o = new Uint32Array(im.data.buffer), d = im.data, at = (i: number, j: number) => (i < 0 || j < 0 || i >= w || j >= h ? 0 : a[j * w + i]);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const p = at(i, j), n = at(i, j - 1), e = at(i + 1, j), s = at(i, j + 1), v = at(i - 1, j), k = j * 2 * w * 2 + i * 2;
+    o[k] = v === n && v !== s && n !== e ? n : p; o[k + 1] = n === e && n !== v && e !== s ? e : p; o[k + w * 2] = v === s && v !== n && s !== e ? s : p; o[k + w * 2 + 1] = s === e && v !== s && n !== e ? e : p;
+  }
+  const full = Uint8Array.from({ length: w * h * 4 }, (_, i) => (d[i * 4 + 3] > 90 ? 1 : 0)), on = (i: number, j: number) => i >= 0 && j >= 0 && i < w * 2 && j < h * 2 && full[j * w * 2 + i];
+  for (let j = 0; j < h * 2; j++) for (let i = 0; i < w * 2; i++) {
+    const q = (j * w * 2 + i) * 4; if (!full[q >> 2]) continue; const l = d[q] * 0.3 + d[q + 1] * 0.59 + d[q + 2] * 0.11;
+    let m = 1 + (((i * 7 + j * 13 + i * j) % 5) - 2) * 0.018; if (!on(i, j - 1) || !on(i - 1, j)) m += 0.13; if (!on(i, j + 1) || !on(i + 1, j)) m -= 0.17; else if (!on(i, j + 2) || !on(i + 2, j)) m -= 0.08;
+    for (let n = 0; n < 3; n++) d[q + n] = Math.min(255, (d[q + n] + (l - d[q + n]) * sober) * m);
+  }
+  x.putImageData(im, 0, 0); return c;
+}
+/** Mapa de texto → figura fina con sombra y contorno. */
+export const inked = (rows: string[], pal: Pal, k = 0.62, sober = 0.24) => fine(outline(refine(paint(rows, pal), sober), k));
+/** Recorta filas y columnas vacías sin mover el centro ni la base. */
+export function trim(c: HTMLCanvasElement): HTMLCanvasElement {
+  const { width: w, height: h } = c, d = c.getContext('2d')!.getImageData(0, 0, w, h).data; let top = h, side = w; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (d[(j * w + i) * 4 + 3]) { top = Math.min(top, j); side = Math.min(side, i, w - 1 - i); }
+  if (top >= h) return c; const [t, x] = canvas(w - side * 2, h - top); x.drawImage(c, -side, -top); return t;
+}

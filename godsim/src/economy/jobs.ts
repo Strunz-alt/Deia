@@ -157,7 +157,7 @@ export function startWork(sim: Sim, p: Person, s: Settlement): void {
     case 'comerciante': { const k = sim.king(s.kingdom)!; if (has(k, 'recaud_priv') && hasTaxes(k) && rng.chance(0.3)) { const q = toCollect(sim, s, p); if (q && at(sim, p, sim.idx(q.x, q.y), W.TAX, 4)) { p.office = 'recaudador'; return; } } if (startTrade(sim, p, s) || cart(sim, p, s)) return; return gather(sim, p, s); }
     case 'médico': { const q = patient(sim, s, p); if (q && at(sim, p, sim.idx(q.x, q.y), W.HEAL, 4, q.id)) return; const h = hasBuilding(sim, s, 'hospital'); if (at(sim, p, h ? sim.idx(h.x, h.y) : center, W.STUDY, 10)) return; break; }
     case 'jurista': case 'filósofo': { const l = nearestBuilding(sim, s, p.job === 'jurista' ? 'esc_derecho' : 'academia', p.x, p.y) ?? nearestBuilding(sim, s, 'biblioteca', p.x, p.y); if (at(sim, p, l ? sim.idx(l.x, l.y) : center, W.STUDY, 14)) return; break; }
-    case 'hechicero': { const l = nearestBuilding(sim, s, 'torre_arcana', p.x, p.y) ?? nearestBuilding(sim, s, 'biblioteca', p.x, p.y); if (at(sim, p, l ? sim.idx(l.x, l.y) : center, W.STUDY, 14)) return; break; }
+    case 'hechicero': { const l = nearestBuilding(sim, s, 'torre_arcana', p.x, p.y) ?? nearestBuilding(sim, s, 'esc_magia', p.x, p.y) ?? nearestBuilding(sim, s, 'biblioteca', p.x, p.y); if (at(sim, p, l ? sim.idx(l.x, l.y) : center, W.STUDY, 14)) return; break; }
     case 'investigador': { const l = nearestBuilding(sim, s, 'biblioteca', p.x, p.y); if (at(sim, p, l ? sim.idx(l.x, l.y) : center, W.STUDY, 14)) return; break; }
     case 'juez': if (hearing(sim, p, s)) return; { const [x, y] = courtroom(sim, s, sim.king(s.kingdom)!); if (at(sim, p, sim.idx(x, y), W.STUDY, 12)) return; break; }
     case 'funcionario': if (levyRound(sim, p, s)) return; { const [x, y] = taxPoint(sim, s, p); if (at(sim, p, sim.idx(x, y), W.RULE, 12)) return; break; }
@@ -256,7 +256,7 @@ function yieldWork(sim: Sim, p: Person, t: Task, s: Settlement): 'mas' | 'suelo'
     case W.EXPLORE: { const n = discover(sim, s, p.x, p.y); if (p.skills[S.LORE] < 60 && rng.chance(0.3)) p.skills[S.LORE]++; if (++t.b < 4 && p.hunger < 55) { const b = t.b; for (let q = 0; q < 4; q++) { const x = p.x + rng.range(-11, 11), y = p.y + rng.range(-11, 11); if (inMap(w, x, y) && at(sim, p, sim.idx(x, y), W.EXPLORE, 1)) { p.task!.b = b; return 'mas'; } } } if (n > 2 && p.bio.length < 40 && !p.bio.some((b) => b.s.startsWith('Descubrió'))) sim.bio(p, `Descubrió un yacimiento lejos de ${s.name}.`); return 'fin'; }
     case W.SMITH: case W.SMELT: case W.SAW: case W.BRICK: case W.WEAVE: case W.COOK: {
       // Los insumos se trajeron a mano: se consumen acá, y sale exactamente lo que dice la receta.
-      const q = RECIPES[t.id], had = unload(p); if (had.length < q.in.length) { for (const [r, n] of had) load(p, r, n); return 'fin'; } load(p, q.out[0], q.out[1]); accrue(sim, p, s, q.out[0], q.out[1], 'taller'); learn(sim, p, S.CRAFT, q.days); return 'fin';
+      const q = RECIPES[t.id], had = unload(p); if (had.length < q.in.length) { for (const [r, n] of had) load(p, r, n); return 'fin'; } load(p, q.out[0], q.out[1]); accrue(sim, p, s, q.out[0], q.out[1], 'taller'); learn(sim, p, S.CRAFT, q.days * (hasBuilding(sim, s, 'gremio') ? 1.4 : 1)); return 'fin';
     }
     case W.HEAL: {
       const q = sim.person(t.id); learn(sim, p, S.LORE, 5); if (!q || q.dead || Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) > 3) return 'fin';
@@ -399,7 +399,7 @@ function hunt(sim: Sim, p: Person, s: Settlement): void {
   const wantTame = (sp: number) => (ANIMALS[sp].tame === 'montura' ? tameM : ANIMALS[sp].tame !== '' && tameG);
   if (!taboo || tameG || tameM) sim.agrid.near(s.x, s.y, s.radius + 9, (a, d) => {
     if (a.hp <= 0 || a.owner) return; const def = ANIMALS[a.sp], tame = wantTame(a.sp); if ((taboo || full(s, R.FOOD)) && !tame) return;
-    const sc = def.meat * 4 - d * 1.2 - def.dmg * 0.8 + (tame ? 30 : 0) + (def.diet === 'c' && d < 7 ? 14 : 0) + (sim.st.wildlife[a.sp] < 45 ? -30 : 24) - Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)); if (sc > bs) { bs = sc; best = a.id; }
+    const sc = def.meat * 4 - d * 1.2 - def.dmg * 0.8 + (tame ? 30 : 0) + (def.diet === 'c' && d < 7 ? 14 : 0) + (sim.st.wildlife[a.sp] < 22 ? -30 : 24) - Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)); if (sc > bs) { bs = sc; best = a.id; }
   });
   if (best) { const a = sim.animals.get(best)!; if (sim.regions()[sim.idx(a.x, a.y)] === sim.regions()[sim.idx(p.x, p.y)]) { p.task = mkTask('cazar', a.x, a.y, 70, best, wantTame(a.sp) ? 1 : 0); return; } }
   gather(sim, p, s);

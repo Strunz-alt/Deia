@@ -78,8 +78,8 @@ export function toTry(sim: Sim, p: Person, s: Settlement, k: Kingdom): Case | un
   const ruler = p.id === k.ruler; let b: Case | undefined; const see = (q: Settlement) => { for (const c of sim.docket(q.id)) if ((c.stage === 'juicio' || (c.stage === 'apelacion' && (ruler || q.id === k.capital))) && !taken(sim, c.judge, W.JUDGE, c) && c.suspect !== p.id && c.victim !== p.id && (!b || CRIMES[c.crime].sev > CRIMES[b.crime].sev)) b = c; };
   see(s); if (!b && s.id === k.capital) for (const q of sim.livingSetts(k.id)) if (q !== s && !q.judges.length && !sim.person(q.mayor)) see(q); return b;
 }
-export const courtroom = (sim: Sim, s: Settlement, k: Kingdom): [number, number] => { const b = (PRIEST(k) ? hasBuilding(sim, s, 'templo') : undefined) ?? hasBuilding(sim, s, 'tribunal') ?? hasBuilding(sim, s, 'ayuntamiento') ?? hasBuilding(sim, s, 'palacio'); return b ? [b.x, b.y] : [s.x, s.y]; };
-export const trialDays = (sim: Sim, s: Settlement, k: Kingdom): number => Math.round((has(k, 'juicio_privado') ? 5 : 10) * (hasBuilding(sim, s, 'tribunal') ? 0.7 : 1) * (has(k, 'jurado') ? 1.3 : 1) / Math.max(0.5, enforcement(k)));
+export const courtroom = (sim: Sim, s: Settlement, k: Kingdom): [number, number] => { const b = (PRIEST(k) ? hasBuilding(sim, s, 'templo') : undefined) ?? hasBuilding(sim, s, 'tribunal') ?? hasBuilding(sim, s, 'juzgado') ?? hasBuilding(sim, s, 'ayuntamiento') ?? hasBuilding(sim, s, 'palacio'); return b ? [b.x, b.y] : [s.x, s.y]; };
+export const trialDays = (sim: Sim, s: Settlement, k: Kingdom): number => Math.round((has(k, 'juicio_privado') ? 5 : 10) * (hasBuilding(sim, s, 'tribunal') ? 0.7 : 1) * (hasBuilding(sim, s, 'juzgado') ? 0.75 : 1) * (has(k, 'jurado') ? 1.3 : 1) / Math.max(0.5, enforcement(k)));
 
 // ------------------------------------------------------------------ sentencia
 export function sentence(sim: Sim, c: Case, j: Person, k: Kingdom): void {

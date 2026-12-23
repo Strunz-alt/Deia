@@ -90,6 +90,8 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - `Settlement.city` guarda concejo, oficiales, arcas, ordenanzas, fuero, cuentas y actas. `cityMonth` lo mueve una vez por mes.
 - `autonomyParts` suma lo que el régimen, las leyes y la situación dan o quitan. Por debajo de 30 la corona nombra al alcalde, y también hasta 45 si rige `gob_prov`; desde 45 la ciudad vota su derecho civil; desde 55 los vecinos eligen al alcalde.
 - `hasIn(sim, pueblo, id)` mira primero el fuero de la ciudad, después el estatuto de la provincia y al final el reino. Todo sistema que actúa en un pueblo debe usar `hasIn` y no `has`.
+- `ui/institutions.ts` arma las pestañas Instituciones y Ejército de una ciudad. No guarda nada: lee `city`, `legal.inst` y la guarnición. En la capital muestra los cuerpos del reino enteros; en las demás, a quiénes salieron de ahí.
+- `findSite` (`economy/buildings.ts`) ubica cada obra en una traza de un solar cada dos pasos, con avenidas donde no van viviendas; si no queda lugar, edifica entre medio.
 - `ruled(pueblo, id)` dice si una ordenanza rige y además se pudo pagar ese mes.
 
 ## Cadena de mando y golpes de Estado
@@ -151,7 +153,7 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 
 ## Dibujo y animación
 
-- **Arte** (`render/art`): mapas de texto, rectángulos y bultos sombreados sobre lienzos diminutos; `outline` agrega el contorno. Un píxel de arte mide 2/3 de píxel de mundo (`U`). Cada figura se arma una vez y queda en memoria. `render/sprites.ts` es la única puerta de entrada.
+- **Arte** (`render/art`): mapas de texto, rectángulos y bultos sombreados sobre lienzos diminutos; `outline` agrega el contorno. Un píxel de arte fino mide 1/3 de píxel de mundo (`FINE`); los dibujos viejos usan `U` (2/3). `fine` marca la escala de cada lienzo y `unit` la devuelve: quien dibuja debe multiplicar por `unit(lienzo)`. Cada figura se arma una vez y queda en memoria. `render/sprites.ts` es la única puerta de entrada.
 - **Terreno**: el suelo y los árboles van en lienzos separados. De lejos se estampan enteros; de cerca (zoom mayor que 2) cada árbol se dibuja en orden de profundidad y puede mecerse, brotar o caer. Los desniveles entre biomas (`TIER`) dibujan los acantilados. Las olas salen de un atlas que se llena a pedido.
 - **Gestos**: el renderizador los deduce comparando el estado con el cuadro anterior (baja la vida: destello; sube `cd`: embestida; muere: caída; cambia el nivel de un edificio: rebote). La simulación no sabe nada de animaciones.
 - **Costo**: con más de 260 seres a la vista se apagan inclinaciones, sombras sueltas y parte del humo. Con «reducir movimiento» no hay saltos, viento, olas ni rebotes.
@@ -176,7 +178,7 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 ## Agregar contenido
 
 - **Recurso**: entrada en `RES` y `R` (`sim/state.ts`), color en `render/palette.ts` y, si se fabrica, su receta en `RECIPES`.
-- **Edificio**: entrada en `BUILDINGS`, puntaje en `planning.ts` y dibujo en `render/art/houses.ts` (y su mástil en `FLAG`, si lleva bandera).
+- **Edificio**: entrada en `BUILDINGS`, puntaje en `planning.ts` y dibujo en `render/art/houses.ts` (y su mástil en `FLAG`, si lleva bandera). Si es sede de una institución, sumarlo a la lista de sedes en `ui/institutions.ts`.
 - **Especie**: entrada en `entities/species.ts`, sílabas en `entities/names.ts`, cuerpo y colores en `render/art/people.ts`, tejado y muro en `render/art/houses.ts`.
 - **Técnica**: entrada en `politics/tech.ts` y consultar su id donde tenga efecto.
 - **Poder**: entrada en `POWERS` y su caso en `castPower`; la interfaz lo muestra sola.

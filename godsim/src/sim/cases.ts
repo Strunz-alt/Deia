@@ -44,16 +44,16 @@ export function legalCase(id: string, seed = 4242): Sim {
     case 'republica': {
       open(go(420, 2.6)); near(46, 4, 90, k!.id); const o = near(-46, 6, 80, 0), ok = sim!.king(o.kingdom)!; order(sim!, ok, 'monarquia', []);
       order(sim!, k!, 'republica', ['asamblea', 'tribunado', 'veto_mag', 'ciud_restr', 'prop_privada', 'contratos_lib', 'resp_contr', 't_mercado', 't_arancel', 'pesos', 'prision', 'extranjeria'], ['t_cosechas']);
-      for (const p of sim!.mem(s!.id)) p.civ = p.fam.length % 3 === 0 && p.id !== k!.ruler ? 0 : 1; pantry(sim!, s!, 0.12, 4); build(sim!, s!, [['mercado', 1], ['ayuntamiento', 1], ['tesoreria', 1], ['esc_derecho', 1], ['academia', 1]]); break;
+      for (const p of sim!.mem(s!.id)) p.civ = p.fam.length % 3 === 0 && p.id !== k!.ruler ? 0 : 1; pantry(sim!, s!, 0.12, 4); build(sim!, s!, [['mercado', 1], ['ayuntamiento', 1], ['tesoreria', 1], ['esc_derecho', 1], ['academia', 1], ['concejo', 1], ['juzgado', 1], ['senado', 1], ['teatro', 1]]); break;
     }
     case 'ciudad':
       open(go(2000)); order(sim!, k!, 'monarquia', ['prop_privada', 'division', 'contr_escritos', 'int_permit', 'resp_contr', 'jueces_desig', 'prision', 'trabajos_forz', 'indemnizacion', 'del_personas', 'del_bienes', 'del_estado', 'publicidad', 'apelacion', 'juicio_publico', 't_progresivo', 't_tierras', 't_produccion', 't_minero', 't_transac', 'auditoria', 'presupuesto', 'f_obras', 'reserva_grano', 'limites', 'viudas', 'manumision', 'esclav_deudas']);
-      pantry(sim!, s!, 0.15, 14); build(sim!, s!, [['tribunal', 1], ['carcel', 2], ['tesoreria', 2], ['mercado', 1], ['ayuntamiento', 1], ['esc_derecho', 1], ['academia', 1]]); break;
+      pantry(sim!, s!, 0.15, 14); build(sim!, s!, [['tribunal', 1], ['juzgado', 1], ['concejo', 1], ['carcel', 2], ['tesoreria', 2], ['mercado', 1], ['ayuntamiento', 1], ['esc_derecho', 1], ['academia', 1], ['gremio', 1], ['banos', 1], ['aduana', 1], ['teatro', 1]]); break;
     case 'imperio': {
       open(go(6400, 2.4)); const kk = Math.min(sim!.w.w / 84, sim!.w.h / 64), at: [number, number][] = [[33, 6], [-33, 6], [30, 19], [-30, 19], [-28, -18], [2, 23]], towns = at.map(([x, y]) => near(x * kk, y * kk, 600, k!.id));
       order(sim!, k!, 'imperio', ['serv_militar', 'recl_imperial', 'caminos_mil', 'autonomia', 'tributo_somet', 'reserva_grano', 'auditoria', 'prision', 'del_personas', 'del_bienes', 'integracion', 'prop_privada', 'esclav_hered', 'manumision', 'jueces_desig', 'publicidad']);
       towns.forEach((t, i) => { t.conquered = 1; t.loyalty = i === 0 ? 12 : i === 1 ? 72 : 42; if (i !== 1) { t.status = 'provincia'; t.statute = ['prop_comunal', 'her_familiar', i % 2 ? 'tutela' : 'usufructo']; } for (const p of sim!.mem(t.id)) p.loyal = Math.max(5, Math.min(95, p.loyal + (i === 0 ? -45 : i === 1 ? 20 : -8))); build(sim!, t, [['tesoreria', 1]]); });
-      pantry(sim!, s!, 0.1, 30); build(sim!, s!, [['tribunal', 2], ['carcel', 2], ['tesoreria', 3], ['palacio', 1], ['cuartel', 2]]); for (const p of sim!.mem(s!.id)) p.civ = 1; break;
+      pantry(sim!, s!, 0.1, 30); build(sim!, s!, [['tribunal', 2], ['carcel', 2], ['tesoreria', 3], ['palacio', 1], ['cuartel', 2], ['juzgado', 1], ['concejo', 1], ['esc_militar', 1], ['esc_magia', 1], ['aduana', 1], ['banos', 1], ['teatro', 1]]); for (const p of sim!.mem(s!.id)) p.civ = 1; break;
     }
     case 'politica': {
       open(go(400)); order(sim!, k!, 'monarquia', [['t_cosechas', 0.3], ['t_capita', 0.8], 'corvea', 't_riqueza', 'del_estado', 'estamental', 'prop_estatal', 'jueces_desig'], ['tributo_especie']); ennoble(sim!, k!, 0.06); k!.legit = 34;

@@ -13,8 +13,8 @@ import { R } from '../sim/state';
 import { fishCap } from '../world/deposits';
 import { PH, W } from '../economy/jobs';
 import { carried, dropPile, pile, working as laboring } from './activity';
-import { kcol } from './palette';
-import { FLAG, U, animalSprite, bannerSprite, boatSprite, buildingSprite, cloudSprite, flameSprite, personSprite, puff, shadowSprite, slashSprite, treeSprite, wallSprite } from './sprites';
+import { GROUND, kcol } from './palette';
+import { FINE, FLAG, SMOKE, unit, animalSprite, bannerSprite, boatSprite, buildingSprite, cloudSprite, flameSprite, personSprite, puff, shadowSprite, slashSprite, treeSprite, wallSprite } from './sprites';
 import { TS, Terrain, treeV, treeX, treeY } from './terrain';
 
 export interface Pick { kind: 'persona' | 'animal' | 'criatura' | 'edificio' | 'asentamiento' | 'tile'; id: number }
@@ -83,7 +83,7 @@ export class Renderer {
     this.run = rate > 0; if (rate > 0 && !this.calm) this.clock = (this.clock + dt) % 120;
     cam.update(dt); this.terrain.update(); this.overlay.update(this.layer, now);
     const sh = cam.shake && !this.calm ? cam.shake : 0, ox = (Math.random() - 0.5) * sh * 3, oy = (Math.random() - 0.5) * sh * 3;
-    cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); cx.imageSmoothingEnabled = cam.z < 0.9; cx.fillStyle = '#2c64a8'; cx.fillRect(0, 0, cam.vw, cam.vh);
+    cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); cx.imageSmoothingEnabled = cam.z < 0.9; cx.fillStyle = GROUND[0][0]; cx.fillRect(0, 0, cam.vw, cam.vh);
     const z = cam.z, X = cam.vw / 2 - cam.x * z + ox, Y = cam.vh / 2 - cam.y * z + oy;
     cx.setTransform(this.dpr * z, 0, 0, this.dpr * z, Math.round(X * this.dpr), Math.round(Y * this.dpr));
     cx.drawImage(this.terrain.canvas, 0, 0);
@@ -99,10 +99,10 @@ export class Renderer {
     const k = 1 - Math.exp(-dt * Math.max(7, Math.min(30, rate * 1.1))), step = Math.floor(now / 170);
     if (z > 0.35) {
       for (const s of st.settlements) if (!s.dead && x1 > s.x - 9 && x0 < s.x + 9 && y1 > s.y - 9 && y0 < s.y + 9) {
-        const col = kcol(sim.king(s.kingdom)?.color ?? 0); items.push({ y: s.y * TS + 7, f: () => { const b = bannerSprite(col, this.calm ? 0 : Math.floor(now / 150) & 3); cx.drawImage(b, s.x * TS + 1, s.y * TS + 8 - b.height * U, b.width * U, b.height * U); } }); if (s.wallsMax > 0) this.walls(s.x, s.y, s.walls / s.wallsMax, items);
+        const col = kcol(sim.king(s.kingdom)?.color ?? 0); items.push({ y: s.y * TS + 7, f: () => { const b = bannerSprite(col, this.calm ? 0 : Math.floor(now / 150) & 3); cx.drawImage(b, s.x * TS + 1, s.y * TS + 8 - b.height * FINE, b.width * FINE, b.height * FINE); } }); if (s.wallsMax > 0) this.walls(s.x, s.y, s.walls / s.wallsMax, items);
       }
       for (const b of st.buildings) if (inV(b.x, b.y)) {
-        const s = sim.setts.get(b.set), col = kcol(sim.king(s?.kingdom ?? 0)?.color ?? 0), spr = buildingSprite(b.type, Math.min(3, b.lvl), s?.sp ?? 0, col, working(b) ? Math.min(0.99, Math.floor(b.prog / b.need * 6) / 6) : 1);
+        const s = sim.setts.get(b.set), col = kcol(sim.king(s?.kingdom ?? 0)?.color ?? 0), spr = buildingSprite(b.type, Math.min(3, b.lvl), s?.sp ?? 0, col, working(b) ? Math.min(0.99, Math.floor(b.prog / b.need * 6) / 6) : 1, b.type === 'casa' ? (b.id * 7 >> 2) & 3 : 0);
         items.push({ y: b.y * TS + 7, f: () => this.house(b, spr, col, now) });
       }
     }
@@ -113,15 +113,15 @@ export class Renderer {
     if (z > 0.6) for (const a of st.animals) {
       if (a.rider || a.hp <= 0 || !inV(a.x, a.y)) continue; const q = this.ease(this.apos, a.id, a.x, a.y, k * 0.5, a.hp, a.cd, sim.tick - a.born < 2, 11), baby = sim.tick - a.born < 90 ? 0.62 : 1, sn = Math.sin(q.ph), spr = animalSprite(a.sp, q.go > 0.3 && Math.abs(sn) > 0.35 ? (sn > 0 ? 1 : 2) : 0);
       const px = q.x * TS + 4 + (hash2(a.id, 1) - 0.5) * 6, py = q.y * TS + 7 + (hash2(a.id, 2) - 0.5) * 5, sc = baby * (q.age < 0.6 ? spring(q.age) : 1); this.avis.push({ a, q, x: px, y: py, s: spr, sc });
-      items.push({ y: py, f: () => { const hop = Math.abs(sn) * q.go * (HOPPER.has(a.sp) ? 2.6 : 1.1), graze = !q.go && !this.calm && hash2(a.id, Math.floor(now / 1400)) > 0.7 ? 0.05 * Math.sin(now / 130) : 0; this.sprite(spr, px + (q.atk > 0 ? Math.sin(q.atk / 0.26 * 3.14) * 3 * q.face : 0), py, q.face, sc, hop, 1 - 0.12 * q.go * (1 - Math.abs(sn)) + graze, q.hit > 0 && !this.calm, 0); if (a.owner) { cx.fillStyle = kcol(sim.king(sim.setts.get(a.owner)?.kingdom ?? 0)?.color ?? 0); cx.fillRect(px - 1.4, py - spr.height * U * baby - 1.6 - hop, 2.8, 1.4); } } });
+      items.push({ y: py, f: () => { const hop = Math.abs(sn) * q.go * (HOPPER.has(a.sp) ? 2.6 : 1.1), graze = !q.go && !this.calm && hash2(a.id, Math.floor(now / 1400)) > 0.7 ? 0.05 * Math.sin(now / 130) : 0; this.sprite(spr, px + (q.atk > 0 ? Math.sin(q.atk / 0.26 * 3.14) * 3 * q.face : 0), py, q.face, sc, hop, 1 - 0.12 * q.go * (1 - Math.abs(sn)) + graze, q.hit > 0 && !this.calm, 0); if (a.owner) { cx.fillStyle = kcol(sim.king(sim.setts.get(a.owner)?.kingdom ?? 0)?.color ?? 0); cx.fillRect(px - 1.4, py - spr.height * FINE * baby - 1.6 - hop, 2.8, 1.4); } } });
     }
     for (const c of st.creatures) {
       if (c.hp <= 0 || c.x < x0 - 4 || c.x > x1 + 4 || c.y < y0 - 6 || c.y > y1 + 6) continue; const d = MYTHS[c.sp], q = this.ease(this.mpos, c.id, c.x, c.y, k * 0.6, c.hp, c.cd, sim.tick - c.born < 2, d.fly ? 7 : 9), px = q.x * TS + 4, py = q.y * TS + 7, big = mythScale(d.id) * (z < 0.9 ? 1.5 : 1);
       const beat = this.calm ? 0 : d.fly ? (Math.floor(now / (d.rank > 3 ? 260 : 150) + c.id) & 1) : q.go > 0.3 ? (Math.sin(q.ph) > 0 ? 0 : 1) : Math.floor(now / 900 + c.id) & 1, lift = d.fly ? (d.rank > 3 ? 9 : 5) + (this.calm ? 0 : Math.sin(now / 340 + c.id) * 1.6) : 0, spr = mythSprite(d.id, beat);
       items.push({ y: py + 0.5, f: () => {
-        if (lift) { cx.fillStyle = 'rgba(20,14,34,.25)'; cx.beginPath(); cx.ellipse(px, py, spr.width * U * big * 0.3, 2.2, 0, 0, 7); cx.fill(); }
+        if (lift) { cx.fillStyle = 'rgba(20,14,34,.25)'; cx.beginPath(); cx.ellipse(px, py, spr.width * unit(spr) * big * 0.3, 2.2, 0, 0, 7); cx.fill(); }
         if (c.sp === M.espectro) cx.globalAlpha = 0.78; this.sprite(spr, px + (q.atk > 0 ? Math.sin(q.atk / 0.26 * 3.14) * 5 * q.face : 0), py - lift, q.face, big, d.fly ? 0 : Math.abs(Math.sin(q.ph)) * q.go * 1.4, 1, q.hit > 0 && !this.calm, 0); cx.globalAlpha = 1;
-        const top = py - lift - spr.height * U * big - 3; if (c.hp < d.hp * 0.98 || d.rank >= 4) { const W = 8 + d.rank * 3; cx.fillStyle = '#2b1c2c'; cx.fillRect(px - W / 2 - 0.6, top - 0.6, W + 1.2, 2.6); cx.fillStyle = d.good ? '#7fe08a' : '#ff5a4a'; cx.fillRect(px - W / 2, top, W * Math.max(0, c.hp / d.hp), 1.4); }
+        const top = py - lift - spr.height * unit(spr) * big - 3; if (c.hp < d.hp * 0.98 || d.rank >= 4) { const W = 8 + d.rank * 3; cx.fillStyle = '#2b1c2c'; cx.fillRect(px - W / 2 - 0.6, top - 0.6, W + 1.2, 2.6); cx.fillStyle = d.good ? '#7fe08a' : '#ff5a4a'; cx.fillRect(px - W / 2, top, W * Math.max(0, c.hp / d.hp), 1.4); }
         if (c.sp === M.hada && !this.calm) for (let n = 0; n < 3; n++) { const a = now / 500 + n * 2.1 + c.id; cx.fillStyle = n ? '#fff6b0' : '#bff4ff'; cx.fillRect(px + Math.cos(a) * 5, py - lift - 5 + Math.sin(a * 1.3) * 5, 0.9, 0.9); }
       } });
     }
@@ -147,8 +147,8 @@ export class Renderer {
 
   /** Estampa una figura con los pies en (x, y): `hop` la levanta dejando la sombra en el suelo, `sq` la aplasta o estira, `lean` la inclina. */
   private sprite(s: HTMLCanvasElement, x: number, y: number, face: number, sc = 1, hop = 0, sq = 1, flash = false, lean = 0): void {
-    const { cx } = this, W = s.width * sc * U * (2 - sq), H = s.height * sc * U * sq;
-    if (!this.rich && flash) { cx.drawImage(stamp(s, face, 2), x - W / 2, y - H - hop, W, H); return; } if (!this.rich || this.cam.z < 1.5 || (!hop && !lean && !flash)) { cx.drawImage(stamp(s, face, 1), x - W / 2, y - H - hop, W, H + sc * U); return; }
+    const { cx } = this, u = unit(s) * sc, W = s.width * u * (2 - sq), H = s.height * u * sq;
+    if (!this.rich && flash) { cx.drawImage(stamp(s, face, 2), x - W / 2, y - H - hop, W, H); return; } if (!this.rich || this.cam.z < 1.5 || (!hop && !lean && !flash)) { cx.drawImage(stamp(s, face, 1), x - W / 2, y - H - hop, W, H + u); return; }
     const n = W * (0.86 - hop * 0.08); cx.drawImage(shadowSprite(), x - n / 2, y - 1, n, 1.8); const img = stamp(s, face, flash ? 2 : 0);
     if (!lean) { cx.drawImage(img, x - W / 2, y - H - hop, W, H); return; }
     cx.translate(x, y - hop); cx.rotate(lean); cx.drawImage(img, -W / 2, -H, W, H); cx.rotate(-lean); cx.translate(-x, hop - y);
@@ -163,8 +163,8 @@ export class Renderer {
     const kid = sim.age(p) < (p.sp === 1 ? 14 : 9), fighting = !!p.army || p.task?.k === 'defender', run = p.task?.k === 'huir' || p.task?.k === 'cazar', sn = Math.sin(q.ph), up = Math.abs(sn) * q.go, hop = up * (run ? 2.6 : kid ? 2.2 : 1.7), f = q.go > 0.3 && up > 0.35 ? (sn > 0 ? 1 : 2) : 0;
     const beat = (step + p.id) & 3, busy = !still && !q.go && p.task?.k === (p.task?.k === 'construir' ? 'construir' : 'trabajar') && p.task?.ph === PH.WORK; let sq = q.go ? 1 - 0.14 * q.go * (1 - up) + 0.05 * up : still ? 1 : busy ? (beat === 2 ? 0.9 : beat < 2 ? 1.05 : 1) : 1 + Math.sin(now / 380 + p.id) * 0.03; if (q.age < 0.6) sq *= spring(q.age);
     const foot = y, k = q.face, flash = q.hit > 0 && !this.calm, near = this.rich && this.cam.z > 1.9; if (q.atk > 0) x += Math.sin(q.atk / 0.26 * 3.14) * 3.2 * k; if (flash) x += Math.sin(q.hit * 60) * 0.9;
-    const s = this.figure(p, f), lean = !near || still ? 0 : q.atk > 0 ? 0.28 * k : q.go > 0.3 ? sn * 0.1 + (run ? 0.14 * k : 0) : busy && beat === 2 ? 0.1 * k : 0, h = s.height * U * sq - 1; let ride = 0;
-    if (p.unit === 2 && p.army) { this.sprite(animalSprite(4, f), x, y, k, 1, hop * 0.7, 1, flash, lean * 0.4); ride = 3.4 + hop * 0.7; cx.drawImage(stamp(s, k), x - s.width * U / 2, y - s.height * U - ride, s.width * U, s.height * U); }
+    const s = this.figure(p, f), lean = !near || still ? 0 : q.atk > 0 ? 0.28 * k : q.go > 0.3 ? sn * 0.1 + (run ? 0.14 * k : 0) : busy && beat === 2 ? 0.1 * k : 0, h = s.height * unit(s) * sq - 1; let ride = 0;
+    if (p.unit === 2 && p.army) { this.sprite(animalSprite(4, f), x, y, k, 1, hop * 0.7, 1, flash, lean * 0.4); ride = 3.4 + hop * 0.7; cx.drawImage(stamp(s, k), x - s.width * unit(s) / 2, y - s.height * unit(s) - ride, s.width * unit(s), s.height * unit(s)); }
     else this.sprite(s, x, y, k, 1, hop, sq, flash, lean); y -= ride || hop;
     if (run && q.go && up < 0.4 && near) { cx.globalAlpha = 0.7; cx.drawImage(stamp(puff(1, '#e6d7b9')), x - 6 * k, foot - 2, 2.4, 2.4); cx.globalAlpha = 1; }
     if ((fighting || p.job === 'soldado' || p.job === 'guardia' || p.arm === 11) && !kid) {
@@ -181,10 +181,10 @@ export class Renderer {
   private house(b: Building, spr: HTMLCanvasElement, col: string, now: number): void {
     const { cx, sim } = this, z = this.cam.z, key = b.lvl * 10 + (working(b) ? Math.floor(b.prog / b.need * 6) : 9), x = b.x * TS + 4, y = b.y * TS + 9; let r = this.built.get(b.id);
     if (!r) this.built.set(b.id, (r = { key, hp: b.hp, t: sim.tick - b.born < 2 ? 0 : 9, hit: 0, seen: 0 })); r.seen = this.frame; r.t += this.dt; if (r.hit > 0) r.hit -= this.dt; if (r.key !== key) { r.t = b.lvl > Math.floor(r.key / 10) || !working(b) ? 0 : 0.18; r.key = key; } if (b.hp < r.hp - 3) r.hit = 0.3; r.hp = b.hp;
-    const sq = this.calm || r.t > 0.9 ? 1 : 1 + Math.sin(r.t * 17) * 0.2 * Math.exp(-r.t * 5.5), dx = r.hit > 0 && !this.calm ? Math.sin(r.hit * 70) * 0.9 : 0, W = spr.width * U * (2 - sq), H = spr.height * U * sq;
+    const sq = this.calm || r.t > 0.9 ? 1 : 1 + Math.sin(r.t * 17) * 0.2 * Math.exp(-r.t * 5.5), dx = r.hit > 0 && !this.calm ? Math.sin(r.hit * 70) * 0.9 : 0, W = spr.width * FINE * (2 - sq), H = spr.height * FINE * sq;
     if (z > 0.9) { cx.fillStyle = 'rgba(20,12,30,.24)'; cx.fillRect(x - 5.5, y - 1.6, 14, 2.2); } cx.drawImage(stamp(spr, 1, r.hit > 0.2 && !this.calm ? 2 : 0), x - W / 2 + dx, y - H, W, H); if (z <= 1) return;
-    const done = !working(b) || b.lvl > 0, fl = FLAG[b.type]; if (fl && done) { const s = bannerSprite(col, this.calm ? 0 : (Math.floor(now / 130) + b.id) & 3, false); cx.drawImage(s, x + (fl[0] - 1) * U, y + (fl[1] - 6) * U, s.width * U, s.height * U); }
-    this.details(b, now); if (this.calm || z < 1.4 || !b.lvl || working(b)) return; const top = { herreria: [5, 21], horno: [0, 17], taberna: [3, 18], casa: b.lvl < 2 || b.id % (this.rich ? 2 : 5) ? null : b.lvl > 2 ? [5, 25] : [5, 20] }[b.type as string]; if (top) this.smoke(x + top[0] * U, y - top[1] * U, now + b.id * 431);
+    const done = !working(b) || b.lvl > 0, fl = FLAG[b.type]; if (fl && done) { const s = bannerSprite(col, this.calm ? 0 : (Math.floor(now / 130) + b.id) & 3, false); cx.drawImage(s, x + fl[0] * FINE - 1, y - fl[1] * FINE - 3, s.width * FINE, s.height * FINE); }
+    this.details(b, now); if (this.calm || z < 1.4 || !b.lvl || working(b)) return; const top = b.type === 'casa' && (b.lvl < 2 || b.id % (this.rich ? 2 : 5)) ? undefined : SMOKE[b.type]?.[b.type === 'casa' ? Math.min(3, b.lvl) - 1 : 0]; if (top) this.smoke(x + top[0] * FINE, y - top[1] * FINE, now + b.id * 431);
     if (b.type !== 'casa' && r.t < 0.5) for (let k = 0; k < 4; k++) { cx.globalAlpha = 0.8 * (1 - r.t * 2); const d = 5 + r.t * 9; cx.drawImage(stamp(puff(2, '#e6d7b9')), x + (k < 2 ? -d - k * 2 : d + (k - 2) * 2) - 1.6, y - 3 - (k & 1) * 2, 3.4, 3.4); } cx.globalAlpha = 1;
   }
   /** Árboles vistos de cerca: van a las mismas filas de profundidad que la gente, y los talados caen. */
@@ -194,13 +194,13 @@ export class Renderer {
     if (near) for (let y = y0; y <= Math.min(sim.w.h - 1, y1 + 1); y++) for (let x = x0; x <= x1; x++) { const i = y * W + x; if (t.kind[i]) this.row(treeY(i, W)).push(i); }
   }
   private tree(i: number): void {
-    const { cx, terrain: t, sim, now } = this, W = sim.w.w, s = treeSprite(t.kind[i], treeV(i)), x = treeX(i, W), y = treeY(i, W), a = this.sprout.get(i), g = a === undefined ? 1 : spring(a), w = s.width * U * g, h = s.height * U * g;
+    const { cx, terrain: t, sim, now } = this, W = sim.w.w, s = treeSprite(t.kind[i], treeV(i)), x = treeX(i, W), y = treeY(i, W), a = this.sprout.get(i), g = a === undefined ? 1 : spring(a), w = s.width * unit(s) * g, h = s.height * unit(s) * g;
     // El viento recorre el bosque en ráfagas; un hacha lo sacude.
     const wind = this.run ? Math.sin(now / 620 + (i % W) * 0.35 + ((i / W) | 0) * 0.2) : 0, lean = this.chopped.has(i) ? Math.sin(now / 45) * 0.045 : Math.abs(wind) > 0.25 ? wind * 0.05 : 0, img = stamp(s, hash2(i, 9) > 0.5 ? 1 : -1);
     if (!lean) cx.drawImage(img, x - w / 2, y - h, w, h); else { cx.transform(1, 0, -lean, 1, lean * y, 0); cx.drawImage(img, x - w / 2, y - h, w, h); cx.transform(1, 0, lean, 1, -lean * y, 0); }
   }
   private mourn(items: { y: number; f: () => void }[]): void {
-    const { cx } = this, tip = (s: HTMLCanvasElement, x: number, y: number, rot: number, face: number, sc: number) => { cx.save(); cx.translate(x, y); cx.rotate(rot); cx.drawImage(stamp(s, face), -s.width * U * sc / 2, -s.height * U * sc, s.width * U * sc, s.height * U * sc); cx.restore(); };
+    const { cx } = this, tip = (s: HTMLCanvasElement, x: number, y: number, rot: number, face: number, sc: number) => { cx.save(); cx.translate(x, y); cx.rotate(rot); cx.drawImage(stamp(s, face), -s.width * unit(s) * sc / 2, -s.height * unit(s) * sc, s.width * unit(s) * sc, s.height * unit(s) * sc); cx.restore(); };
     this.bodies = this.bodies.filter((b) => (b.t += this.dt) < 1.9); this.falls = this.falls.filter((f) => (f.t += this.dt) < 1.5); if (this.cam.z < 0.8) return;
     for (const b of this.bodies) items.push({ y: b.y - 1, f: () => {
       const k = Math.min(1, b.t / 0.3), hop = Math.sin(k * 3.14) * 3; cx.globalAlpha = Math.min(1, (1.9 - b.t) * 1.6); tip(b.s, b.x, b.y - hop - k * 1.5, this.calm ? 0 : -b.face * k * 1.5, b.face, b.sc);
@@ -237,7 +237,7 @@ export class Renderer {
   private smoke(x: number, y: number, now: number): void { const { cx } = this; const n = this.rich ? 4 : 2; for (let k = 0; k < n; k++) { const f = (now / 2600 + k / n) % 1, r = 1.4 + f * 3.4; cx.globalAlpha = 0.75 * (1 - f); cx.drawImage(stamp(puff(f < 0.5 ? 2 : 3, '#d9d6dc')), x + Math.sin(f * 4 + k) * 1.2 + f * 3 - r / 2, y - f * 12 - r / 2, r, r); } cx.globalAlpha = 1; }
   private fires(inV: (x: number, y: number) => boolean, now: number): void {
     const { cx, sim } = this, z = this.cam.z; for (const i of sim.st.fires) { const x = i % sim.w.w, y = (i / sim.w.w) | 0; if (!inV(x, y)) continue; const t = this.calm ? 0 : Math.floor(now / 95);
-      for (let k = 0; k < (z > 1 ? 2 : 1); k++) { const s = flameSprite(t + i + k * 2), g = 0.62 + hash2(i, k, 1) * 0.3, w = s.width * U * g * 1.15, h = s.height * U * g * (1.1 + (this.calm ? 0 : Math.sin(now / 90 + i + k) * 0.12)); cx.drawImage(s, x * TS + 1 + k * 4 + hash2(i, k, 2) * 2 - w / 4, y * TS + 6 + k * 2 - h, w, h); }
+      for (let k = 0; k < (z > 1 ? 2 : 1); k++) { const s = flameSprite(t + i + k * 2), g = 0.62 + hash2(i, k, 1) * 0.3, w = s.width * FINE * g * 1.15, h = s.height * FINE * g * (1.1 + (this.calm ? 0 : Math.sin(now / 90 + i + k) * 0.12)); cx.drawImage(s, x * TS + 1 + k * 4 + hash2(i, k, 2) * 2 - w / 4, y * TS + 6 + k * 2 - h, w, h); }
       if (z > 1.4 && !this.calm) { const f = (now / 1100 + hash2(i, 5)) % 1; cx.fillStyle = f < 0.5 ? '#ffd24a' : '#ff8a2e'; cx.fillRect(x * TS + 4 + Math.sin(f * 7 + i) * 3, y * TS - f * 12, 1 - f * 0.4, 1 - f * 0.4); cx.globalAlpha = 0.45 * (1 - f); cx.drawImage(stamp(puff(3, '#5a5260')), x * TS + 2 + f * 4, y * TS - 4 - f * 14, 4 + f * 3, 4 + f * 3); cx.globalAlpha = 1; } }
   }
 

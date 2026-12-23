@@ -1,4 +1,4 @@
-import { nearestBuilding } from '../economy/buildings';
+import { hasBuilding, nearestBuilding } from '../economy/buildings';
 import { fullName } from '../entities/life';
 import type { Sim } from '../sim/sim';
 import { P, S, type Kingdom, type Person, type Settlement } from '../sim/state';
@@ -47,6 +47,9 @@ export function schoolMonth(sim: Sim, s: Settlement, k: Kingdom, adults: Person[
 /** Lo que hacen, mes a mes, las leyes que no tienen otro lugar propio. */
 export function customs(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void {
   const { rng } = sim;
+  if (hasBuilding(sim, s, 'teatro')) for (const p of adults) { p.happy = up(p.happy, 1.2); p.loyal = up(p.loyal, 0.2); }
+  if (hasBuilding(sim, s, 'juzgado')) k.legal.trust = up(k.legal.trust, 0.35 * Math.min(1, s.pop / Math.max(1, k.pop)));
+  if (hasBuilding(sim, s, 'esc_militar')) for (const p of adults) if (p.job === 'soldado' && !p.army && (p.rank || rng.chance(0.15))) { if (p.skills[S.LEAD] < 75 && rng.chance(0.5)) p.skills[S.LEAD]++; if (p.skills[S.COMBAT] < 75 && rng.chance(0.5)) p.skills[S.COMBAT]++; p.loyal = up(p.loyal, 0.4); }
   if (has(k, 'toque_queda')) for (const p of adults) p.happy = up(p.happy, -0.5);
   if (has(k, 'descanso')) for (const p of adults) p.happy = up(p.happy, 1);
   if (has(k, 'patentes')) { let n = 0; for (const p of adults) if ((p.job === 'herrero' || p.job === 'carpintero' || p.job === 'artesano' || p.job === 'albañil') && p.skills[S.CRAFT] >= 55) n++; k.know += n * 0.12; k.knowTotal += n * 0.12; }

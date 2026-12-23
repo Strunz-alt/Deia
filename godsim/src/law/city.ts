@@ -1,6 +1,6 @@
 import { cityFits, lawSchool } from './tiers';
 import { TPY, monthOf } from '../core/calendar';
-import { buildingsOf, maxHp } from '../economy/buildings';
+import { buildingsOf, hasBuilding, maxHp } from '../economy/buildings';
 import { foodYears } from '../economy/labor';
 import { fullName, relate } from '../entities/life';
 import { prose } from '../history/prose';
@@ -128,9 +128,9 @@ export const cityFunds = (c: City): number => c.chest + c.coin * GOLD;
 function pay(c: City, n: number, what: string): { grain: number; gold: number; sum: number } { const g = Math.min(n, c.chest), o = Math.min((n - g) / GOLD, c.coin); c.chest -= g; c.coin -= o; const sum = g + o * GOLD; if (sum > 0) add(c.out, what, sum); return { grain: g, gold: o, sum }; }
 const give = (c: City, p: Person, n: number, what: string): number => { const q = pay(c, n, what); p.grain += q.grain; p.gold += q.gold; p.inc += q.sum; return q.sum; };
 /** Tasa municipal sobre lo que llega al mercado. La mercancía queda en la despensa, que la paga en grano si puede. */
-export function marketFee(s: Settlement, r: number, n: number): number {
-  const o = s.city.ord.find((q) => q.id === 'tasa_mercado'); if (!o || n <= 0) return n; const t = n * o.p, c = s.city; let v = 0;
-  if (r === R.FOOD) { c.chest += t; v = t; } else if (r === R.GOLD) { c.coin += t; v = t * GOLD; } else { s.stock[r] += t; v = Math.min(worth(s, r, t), Math.max(0, s.stock[R.FOOD] - s.pop * 0.3) * 0.3); s.stock[R.FOOD] -= v; c.chest += v; } if (v > 0) add(c.inc, 'tasa_mercado', v); return n - t;
+export function marketFee(sim: Sim, s: Settlement, r: number, n: number): number {
+  const fee = s.city.ord.find((q) => q.id === 'tasa_mercado')?.p ?? 0, duty = hasBuilding(sim, s, 'aduana') ? 0.05 : 0; if (!(fee + duty) || n <= 0) return n; const t = n * (fee + duty), c = s.city; let v = 0;
+  if (r === R.FOOD) { c.chest += t; v = t; } else if (r === R.GOLD) { c.coin += t; v = t * GOLD; } else { s.stock[r] += t; v = Math.min(worth(s, r, t), Math.max(0, s.stock[R.FOOD] - s.pop * 0.3) * 0.3); s.stock[R.FOOD] -= v; c.chest += v; } if (v > 0) { if (fee) add(c.inc, 'tasa_mercado', v * fee / (fee + duty)); if (duty) add(c.inc, 'aduana', v * duty / (fee + duty)); } return n - t;
 }
 function treasury(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void {
   const c = s.city, a = c.auto / 100, clerk = sim.person(c.clerk), skill = clerk ? 0.85 + Math.min(0.3, clerkFit(clerk) / 500) : 0.8; c.chest *= 0.992;
@@ -222,7 +222,7 @@ export function cityMonth(sim: Sim, s: Settlement, adults: Person[], comfort: nu
   }
   treasury(sim, s, k, adults); if (month % 3 === s.id % 3) session(sim, s, k, adults, comfort);
   const m = sim.person(s.mayor), fee = c.ord.find((o) => o.id === 'tasa_vecinal')?.p ?? 0, happy = adults.reduce((a, p) => a + p.happy, 0) / Math.max(1, adults.length), run2 = c.ord.filter((o) => CITY_LAW[o.id].cost).reduce((a, o) => a + (o.ok ? 2 : -3), 0);
-  c.support = clamp(c.support + (52 + (happy - 50) * 0.5 - s.hungry * 0.6 - fee * 16 + (m ? (m.skills[S.LEAD] - 25) / 5 - Math.min(12, m.loot) : -6) + run2 - c.support) * 0.12);
+  c.support = clamp(c.support + (52 + (hasBuilding(sim, s, 'concejo') ? 8 : 0) + (happy - 50) * 0.5 - s.hungry * 0.6 - fee * 16 + (m ? (m.skills[S.LEAD] - 25) / 5 - Math.min(12, m.loot) : -6) + run2 - c.support) * 0.12);
   if (c.support < 18 && sim.tick - c.voted > TPY && c.term - sim.tick > TPY / 4) { c.term = sim.tick + 10; note(sim, s, 'Los vecinos se juntan en la plaza y exigen elecciones.'); sim.log('ley', `Los vecinos de ${s.name} echan a su concejo y llaman a elecciones.`, 2, { set: s.id, k: [k.id] }); }
 }
 /** La ciudad cae en manos de otro reino: se disuelve su concejo y pierde parte de sus arcas. Devuelve el botín. */

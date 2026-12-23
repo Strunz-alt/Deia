@@ -144,7 +144,7 @@ export function generateWorld(o: GenOptions): WorldData {
     const x = i % W, y = (i / W) | 0, def = BIOMES[w.biome[i]];
     const patch = fbm(x * 0.13, y * 0.13, seed + 555, 3);
     w.grass[i] = Math.round(def.grass * (0.5 + 0.5 * patch));
-    w.trees[i] = def.trees >= 100 ? (patch > 0.36 ? Math.round(def.trees * (0.55 + 0.45 * rng.next())) : Math.round(def.trees * 0.2)) : (rng.chance(0.07) ? def.trees : 0);
+    w.trees[i] = def.trees >= 100 ? (rng.chance(patch > 0.56 ? 0.62 : patch > 0.42 ? 0.34 : 0.08) ? Math.round(def.trees * (0.55 + 0.45 * rng.next())) : 0) : (rng.chance(0.03) ? def.trees : 0);
     placeOre(w, i, rng, seed);
   }
   enrich(w, seed);

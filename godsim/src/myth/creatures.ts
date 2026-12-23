@@ -111,13 +111,13 @@ function evilDay(sim: Sim, c: Creature, day: boolean): void {
   if (p && c.cd <= 0) { go(sim, c, p.x, p.y); if (far(c.x, c.y, c.hx, c.hy) > 14) c.goal = 'huida', c.until = sim.tick + 30; return; }
   if (day) {
     // De vez en cuando el hambre o la codicia lo empujan hacia el pueblo más cercano al que se atreve.
-    if (rng.chance(c.boss ? 0.06 : 0.02 + d.rank * 0.003)) { const t = near(sim, c.hx, c.hy, 26 + d.rank * 7); if (t && t.pop > 28 + d.rank * 12 && t.pop < d.rank * d.rank * 260 + 60) { c.goal = 'ataque'; c.aim = t.id; c.until = sim.tick + 90; if (d.pack[1] > 2) for (const o of sim.st.creatures) if (o !== c && o.sp === c.sp && far(o.hx, o.hy, c.hx, c.hy) < 5) { o.goal = 'ataque'; o.aim = t.id; o.until = c.until; } if (d.rank >= 4) say(sim, c, `${the(c)} sale de su guarida rumbo a ${t.name}.`, 3, t); return; } }
+    if (rng.chance(c.boss ? 0.06 : 0.02 + d.rank * 0.003)) { const t = near(sim, c.hx, c.hy, 26 + d.rank * 7); if (t && sim.tick - t.alarm > 90 && t.pop > 28 + d.rank * 12 && t.pop < d.rank * d.rank * 260 + 60) { c.goal = 'ataque'; c.aim = t.id; c.until = sim.tick + 90; if (d.pack[1] > 2) for (const o of sim.st.creatures) if (o !== c && o.sp === c.sp && far(o.hx, o.hy, c.hx, c.hy) < 5) { o.goal = 'ataque'; o.aim = t.id; o.until = c.until; } if (d.rank >= 4) say(sim, c, `${the(c)} sale de su guarida rumbo a ${t.name}.`, 3, t); return; } }
   }
   if (rng.chance(0.4)) go(sim, c, far(c.x, c.y, c.hx, c.hy) > 6 ? c.hx : c.x + rng.range(-1, 1), far(c.x, c.y, c.hx, c.hy) > 6 ? c.hy : c.y + rng.range(-1, 1)); void w;
 }
 /** Asalto a un pueblo: rompe, roba y vuelve con lo robado. */
 function raid(sim: Sim, c: Creature, s: Settlement, rank: number): void {
-  const { rng } = sim, D = far(c.x, c.y, s.x, s.y); if (sim.tick > c.until) { c.goal = 'huida'; c.aim = 0; c.until = sim.tick + 80; return; } if (D <= s.radius + 5) s.alarm = sim.tick;
+  const { rng } = sim, D = far(c.x, c.y, s.x, s.y); if (sim.tick > c.until) { c.goal = 'huida'; c.aim = 0; c.until = sim.tick + 80; return; } if (D <= Math.min(s.radius + 3, 13)) s.alarm = sim.tick;
   if (D > (MYTHS[c.sp].fly ? 3 : s.walls > 0 ? 4 : 1)) { if (!go(sim, c, s.x, s.y) && rng.chance(0.05)) { const q = findPath(sim.w, c.x, c.y, s.x, s.y); if (!q) { c.goal = 'ronda'; c.aim = 0; } else { const i = q[Math.min(q.length - 1, 6)]; c.x = i % sim.w.w; c.y = (i / sim.w.w) | 0; } } if (rng.chance(0.9)) return; }
   if (s.walls > 0 && !MYTHS[c.sp].fly) { s.walls = Math.max(0, s.walls - rank * 0.8); return; }
   if (c.cd > 0) return; c.cd = rank >= 4 ? 2 : 3; const b = buildingsOf(sim, s).filter((q) => q.lvl && far(q.x, q.y, c.x, c.y) < 6);

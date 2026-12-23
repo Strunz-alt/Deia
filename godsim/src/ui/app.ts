@@ -151,7 +151,7 @@ export class App {
   /** Las fichas usan dos columnas; lo que se lee de corrido va en una sola. */
   private layout(on: boolean): string {
     const v = this.view!; if ('panel' in v) return v.panel === 'datos' || v.panel === 'tecnica' || v.panel === 'credos' ? 'cols' : v.panel === 'cronica' ? 'read' : ''; const k = v.target.kind;
-    if (on) return 'cols'; if (k === 'persona') return 'cols'; if (k === 'reino') return this.law.tab === 'resumen' || this.law.tab === 'gobierno' || this.law.tab === 'tributos' ? 'cols' : 'read'; if (k === 'asentamiento') return this.tab === 'trabajo' ? 'read' : 'cols'; return 'read';
+    if (on) return 'cols'; if (k === 'persona') return 'cols'; if (k === 'reino') return this.law.tab === 'resumen' || this.law.tab === 'gobierno' || this.law.tab === 'tributos' ? 'cols' : 'read'; if (k === 'asentamiento') return this.tab === 'trabajo' || this.tab === 'instituciones' || this.tab === 'ejercito' ? 'read' : 'cols'; return 'read';
   }
   private drawBody(force: boolean): void {
     if (!this.view) return; const b = $('#side-body'), ed = this.target(), on = this.editing && !!ed, eb = $('#edit'); eb.hidden = !ed; eb.setAttribute('aria-pressed', String(on)); if (!force && (this.holding || !!document.activeElement?.matches('#side-body select, #side-body input:not([type=range])') || !!getSelection()?.toString() || b.querySelector('figure:hover'))) return;
@@ -226,7 +226,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       case 'law': if (t?.kind === 'reino') {
         const k = sim.king(t.id)!, now = this.law.mode === 'imponer', n = k.legal.bills.length; sim.send({ k: 'ley', r: t.id, op: b.dataset.op as BillOp, law: id, p: b.dataset.n === undefined ? undefined : +b.dataset.n, ex: b.dataset.ex === undefined ? undefined : (b.dataset.ex.split(',').filter(Boolean) as FactionKind[]), now }); sim.flush(); this.drawBody(true);
         this.toast(now ? 'Hecho: rige desde hoy.' : k.legal.bills.length > n ? 'El proyecto entró en trámite.' : 'No se pudo presentar el proyecto.'); } break;
-      case 'mil': if (t?.kind === 'reino') { const k = sim.king(t.id)!, n = k.mil.hist.length; sim.send({ k: 'mando', r: t.id, op: id as MilOp, id: +(b.dataset.n ?? 0) }); sim.flush(); this.html = ''; this.drawBody(true); const h = k.mil.hist.at(-1); if (k.mil.hist.length > n && h) this.toast(h.s); } break;
+      case 'mil': { const k = t?.kind === 'reino' ? sim.king(t.id) : t?.kind === 'asentamiento' ? sim.king(sim.setts.get(t.id)?.kingdom ?? 0) : undefined; if (!k) break; const n = k.mil.hist.length; sim.send({ k: 'mando', r: k.id, op: id as MilOp, id: +(b.dataset.n ?? 0) }); sim.flush(); this.html = ''; this.drawBody(true); const h = k.mil.hist.at(-1); if (k.mil.hist.length > n && h) this.toast(h.s); } break;
       case 'regime': if (t?.kind === 'reino') { sim.send({ k: 'regimen', r: t.id, gov: id as Government }); sim.flush(); this.drawBody(true); } break;
       case 'case': void this.busy(() => legalCase(id, Math.floor(Math.random() * 1e6))).then((v) => { if (!v) return; this.use(v); this.closeDialog(); this.setPaused(false); const c = v.livingKings().sort((x, y) => y.pop - x.pop)[0]; this.law = newLawUi(); this.law.tab = 'gobierno'; if (c) this.show({ target: { kind: 'reino', id: c.id } }); void this.autosave(); }); break;
       case 'quota': if (t?.kind === 'asentamiento') { sim.send({ k: 'oficio', s: t.id, job: id as Job, n: +b.dataset.n! }); sim.flush(); this.drawBody(true); } break;

@@ -60,7 +60,8 @@ export interface Animal {
 }
 
 export type BuildingType = 'casa' | 'almacen' | 'pozo' | 'herreria' | 'templo' | 'mercado' | 'biblioteca' | 'cuartel' | 'puerto' | 'muralla' | 'corral' | 'palacio'
-  | 'granero' | 'deposito' | 'armeria' | 'establo' | 'granja' | 'aserradero' | 'horno' | 'taller' | 'molino' | 'taberna' | 'hospital' | 'ayuntamiento' | 'torre' | 'campamento' | 'tribunal' | 'carcel' | 'tesoreria' | 'esc_derecho' | 'academia' | 'torre_arcana';
+  | 'granero' | 'deposito' | 'armeria' | 'establo' | 'granja' | 'aserradero' | 'horno' | 'taller' | 'molino' | 'taberna' | 'hospital' | 'ayuntamiento' | 'torre' | 'campamento' | 'tribunal' | 'carcel' | 'tesoreria' | 'esc_derecho' | 'academia' | 'torre_arcana'
+  | 'concejo' | 'juzgado' | 'senado' | 'esc_magia' | 'esc_militar' | 'gremio' | 'banos' | 'teatro' | 'aduana';
 export interface Building { id: number; type: BuildingType; x: number; y: number; set: number; /** 0..need */ prog: number; need: number; hp: number; lvl: number; born: number;
   /** Materiales que todavía faltan llevar a la obra. */ mat: [number, number][];
   /** Recurso que explota un campamento (-1 si no lo es) y lo que tiene acopiado en el lugar. */ res: number; inv: number[]; /** Dueño, si la vivienda es de alguien. */ own?: number }

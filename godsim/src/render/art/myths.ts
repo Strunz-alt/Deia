@@ -55,5 +55,5 @@ const A: Record<string, [string[], string[], Pal, number]> = {
     '...ssss...', '..ssssss..', '..scsscs..', '.ssssssss.', 'sssSssSsss', 'ss.sccs.ss', 'SS.ssss.SS', '...sSSs...', '...ssss...', '...SSSS...'],
     { s: '#a7a3b0', S: '#7a7686', c: '#7fe8ff' }, 1.4],
 };
-export const mythSprite = (id: string, frame: number) => memo(`m${id}|${frame}`, () => inked(A[id][frame ? 1 : 0], A[id][2]));
+export const mythSprite = (id: string, frame: number) => memo(`m${id}|${frame}`, () => inked(A[id][frame ? 1 : 0], A[id][2], 0.72, 0.38));
 export const mythScale = (id: string): number => A[id][3];

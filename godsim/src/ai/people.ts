@@ -153,7 +153,7 @@ function socialize(sim: Sim, p: Person): void {
 
 function act(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   const { w, rng } = sim, done = () => { p.task = null; p.path = null; };
-  if (s && sim.tick - s.alarm < 3 && t.k !== 'defender' && t.k !== 'huir' && t.k !== 'comerciar' && t.k !== 'migrar' && t.k !== 'comer' && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= s.radius + 9) { if (laden(p)) dropAll(sim, p); return done(); }
+  if (s && sim.tick - s.alarm < 3 && t.k !== 'defender' && t.k !== 'huir' && t.k !== 'comerciar' && t.k !== 'migrar' && t.k !== 'comer' && p.hunger < 80 && p.thirst < 80 /* quien no da más sale igual por comida o agua */ && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= s.radius + 9) { if (laden(p)) dropAll(sim, p); return done(); }
   // Cualquier labor se interrumpe por una necesidad seria; la carga sigue en las manos y se entrega después.
   if ((p.thirst > 88 || p.hunger > 88) && (t.k === 'trabajar' || t.k === 'construir' || t.k === 'cazar' || t.k === 'pasear' || t.k === 'socializar') && (sim.tick + p.id) % 5 === 0) { const path = p.path, pi = p.pi; p.task = null; if (satisfy(sim, p, s) && p.task) return; p.task = t; p.path = path; p.pi = pi; }
   switch (t.k) {
@@ -178,7 +178,7 @@ function act(sim: Sim, p: Person, t: Task, s?: Settlement): void {
         if (!p.weapon || !p.armor) arm(sim, p, s);
       }
       if (p.hunger > 60) refresh(p, s);
-      if (sim.st.creatures.length && fightBeast(sim, p, 10, 0, (x, y) => stepToward(sim, p, x, y, 1.1))) return;
+      if (sim.st.creatures.length && fightBeast(sim, p, 14, 0, (x, y) => stepToward(sim, p, x, y, 1.1))) return;
       if (!fightStep(sim, p, s.kingdom, 11, s) && (Math.abs(p.x - s.x) > 4 || Math.abs(p.y - s.y) > 4)) { if (!p.path) goTo(sim, p, s.x, s.y); walk(sim, p); }
       return;
     }

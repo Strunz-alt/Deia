@@ -37,6 +37,7 @@ const rock = (q: Pen, c: string) => q.p(s2, 1, 14, 2, 8, 6, 4, 11, 4, 15, 9, 15,
 const hand = (q: Pen) => q.r(4, 7, 8, 7, F).r(4, 2, 2, 6, F).r(7, 1, 2, 7, F).r(10, 2, 2, 6, F).r(12, 6, 2, 5, F).r(5, 14, 6, 1, W).r(6, 8, 1, 2, '#c98a5a');
 
 const DRAW: Record<string, (q: Pen) => Pen> = {
+  instituciones: (q) => q.p(W, 1, 6, 8, 1, 15, 6).r(1, 6, 14, 2, G).r(2, 8, 2, 5, W).r(7, 8, 2, 5, W).r(12, 8, 2, 5, W).r(1, 13, 14, 2, W),
   mundo: world, terreno: (q) => hill(q).p(s2, 3, 13, 8, 2, 13, 13).p(W, 6, 6, 8, 2, 10, 6), vida: (q) => q.d(7.5, 8.5, 5, W).d(7.5, 6.5, 3.6, W).d(5.5, 9, 1, V).d(9.5, 7, 1, V).r(8, 11, 2, 1, V), reinos: (q) => crown(q, 2, 4), personas: hand, dones: (q) => q.d(7.5, 7.5, 3.6, G).l(7.5, 0, 7.5, 2, G).l(7.5, 13, 7.5, 15, G).l(0, 7.5, 2, 7.5, G).l(13, 7.5, 15, 7.5, G).l(2, 2, 3, 3, G).l(12, 2, 13, 3, G).l(2, 13, 3, 12, G).l(12, 12, 13, 13, G), desastres: skull, vista: (q) => eye(q),
   cronica: (q) => book(q), ciudades: (q) => castle(q), guerras: swords, tecnica: (q) => q.d(7.5, 6, 4.4, Y).r(5, 11, 5, 2, S).r(6, 13, 3, 1, s2).r(7, 6, 1, 4, O).r(6, 6, 3, 1, O), credos: (q) => q.r(6, 7, 4, 8, W).p(O, 8, 1, 10, 5, 8, 7, 6, 5).r(3, 14, 10, 2, g2).r(7, 4, 1, 2, Y), datos: (q) => q.r(1, 14, 14, 1, W).r(2, 9, 3, 5, B).r(6, 5, 3, 9, V).r(10, 2, 3, 12, O), normas: (q) => q.r(7, 1, 2, 12, g2).r(2, 3, 12, 1, G).r(4, 13, 8, 2, g2).p(G, 0, 9, 6, 9, 5, 11, 1, 11).p(G, 10, 9, 16, 9, 15, 11, 11, 11).l(3, 4, 1, 8, S).l(3, 4, 5, 8, S).l(12, 4, 10, 8, S).l(12, 4, 14, 8, S),
   nuevo: (q) => world(q).r(10, 9, 2, 6, W).r(8, 11, 6, 2, W), partidas: (q) => q.r(1, 5, 14, 9, M).r(1, 3, 14, 3, m2).r(1, 7, 14, 1, G).r(7, 6, 2, 4, G).r(3, 8, 1, 6, m2).r(12, 8, 1, 6, m2), ayuda: (q) => q.d(7.5, 7.5, 6.6, b2).r(5, 4, 5, 1, W).r(9, 5, 2, 2, W).r(7, 7, 2, 2, W).r(7, 11, 2, 2, W),
@@ -86,5 +87,6 @@ export function portrait(sim: Sim, p: Person, cls = 'face'): string { const kid 
 export const myth = (id: string, cls = 'face') => pic(() => mythSprite(id, 0), cls);
 export const beast = (sp: number, cls = 'face') => pic(() => animalSprite(sp, 0), cls);
 export function townPic(sim: Sim, s: Settlement, cls = 'face'): string { const col = kcol(sim.king(s.kingdom)?.color ?? 7), seat = sim.king(s.kingdom)?.capital === s.id; return pic(() => buildingSprite(s.dead ? 'casa' : seat ? 'palacio' : s.pop > 120 ? 'ayuntamiento' : 'casa', s.dead ? 1 : Math.max(1, Math.min(3, s.stage)), s.sp, col, 1), cls + (s.dead ? ' gone' : '')); }
+export const buildingTypePic = (t: import('../sim/state').BuildingType, sp = 0, cls = 'face') => pic(() => buildingSprite(t, 1, sp, kcol(7), 1), cls);
 export const buildingPic = (sim: Sim, b: import('../sim/state').Building, cls = 'face') => { const s = sim.setts.get(b.set); return pic(() => buildingSprite(b.type, Math.max(1, Math.min(3, b.lvl)), s?.sp ?? 0, kcol(sim.king(s?.kingdom ?? 0)?.color ?? 7), 1), cls); };
 

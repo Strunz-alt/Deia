@@ -8,6 +8,9 @@ import { B, BIOMES, climateBiome, climatic, isDeepWater, isWater, walkable } fro
 /** El mapa se recorre por franjas: cada tile se actualiza cada STRIPE días. */
 export const STRIPE = 60;
 
+/** Árboles alrededor de un lugar. El bosque sólo se extiende donde queda luz, así no se cierra del todo. */
+function crowd(w: Sim['w'], x: number, y: number): number { let n = 0; for (let b = Math.max(0, y - 1); b <= Math.min(w.h - 1, y + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(w.w - 1, x + 1); a++) if (w.trees[b * w.w + a]) n++; return n; }
+
 export const tempNow = (sim: Sim, i: number): number => sim.w.temp[i] + MONTH_TEMP[monthOf(sim.tick)] + sim.st.climate;
 
 export function droughtAt(sim: Sim, i: number): boolean {
@@ -82,9 +85,9 @@ function vegetation(sim: Sim): void {
     if (w.trees[i] && !w.road[i]) {
       if (poison || (dry && rng.chance(0.4))) w.trees[i] = Math.max(0, w.trees[i] - 14);
       else if (w.trees[i] < def.trees) w.trees[i] = Math.min(def.trees, w.trees[i] + 7);
-      if (w.trees[i] > 120 && T > 3 && rng.chance(0.16)) {
+      if (w.trees[i] > 120 && T > 3 && rng.chance(0.09)) {
         const x = (i % W) + rng.range(-1, 1), y = ((i / W) | 0) + rng.range(-1, 1);
-        if (x >= 0 && y >= 0 && x < W && y < w.h) { const j = y * W + x; if (!w.trees[j] && BIOMES[w.biome[j]].trees > 60 && !w.crop[j] && !w.bld[j] && !w.road[j]) { w.trees[j] = 12; sim.touch(j); } }
+        if (x >= 0 && y >= 0 && x < W && y < w.h) { const j = y * W + x; if (!w.trees[j] && BIOMES[w.biome[j]].trees > 60 && !w.crop[j] && !w.bld[j] && !w.road[j] && crowd(w, x, y) < 5) { w.trees[j] = 12; sim.touch(j); } }
       }
     }
     if (w.fert[i] < def.fert * 0.8 && !poison && rng.chance(0.2)) w.fert[i]++;

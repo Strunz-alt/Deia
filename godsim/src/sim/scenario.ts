@@ -30,7 +30,7 @@ export function valley(n = 100, o: { seed?: number; name?: string; popCap?: numb
     if (hill < 8) { b = B.MOUNTAIN; e = 205; } else if (hill < 13 || Math.hypot(dx - 27, dy - 1) < 5) { b = B.HILLS; e = 176; }
     if (Math.abs(y - river) <= Math.max(1, k * 0.6)) { b = B.RIVER; e = 118; }
     m.biome[i] = b; m.elev[i] = e; m.temp[i] = 14; m.moist[i] = 130; settleTile(m, i); m.fert[i] = b === B.PLAINS && dy > 3 ? 82 : b === B.PLAINS ? 58 : m.fert[i];
-    m.grass[i] = b === B.RIVER ? 0 : BIOMES[b].grass * 0.8; if (b === B.FOREST && rnd(i, 2) < 0.8) m.trees[i] = 120 + rnd(i, 3) * 100; else if (b === B.PLAINS && rnd(i, 2) < 0.03) m.trees[i] = 90 + rnd(i, 3) * 60;
+    m.grass[i] = b === B.RIVER ? 0 : BIOMES[b].grass * 0.8; if (b === B.FOREST && rnd(i, 2) < 0.5) m.trees[i] = 120 + rnd(i, 3) * 100; else if (b === B.PLAINS && rnd(i, 2) < 0.03) m.trees[i] = 90 + rnd(i, 3) * 60;
     const v = rnd(i, 4), ore = (t: number, q: number) => { m.ore[i] = t; m.oreN[i] = q; m.trees[i] = 0; };
     if (b === B.MOUNTAIN || (b === B.HILLS && hill < 13)) { if (v < 0.16) ore(ORE.IRON, 200); else if (v < 0.28) ore(ORE.COAL, 200); else if (v < 0.33) ore(ORE.COPPER, 140); else if (v < 0.36) ore(ORE.TIN, 100); else if (v < 0.375) ore(ORE.GOLD, 80); else if (v < 0.5) ore(ORE.STONE, 230); }
     else if (b === B.HILLS) { if (v < 0.5) ore(ORE.STONE, 240); } else if (b !== B.RIVER && Math.abs(y - river) <= Math.max(1, k * 0.6) + 1 && v < 0.25) ore(ORE.CLAY, 220);
@@ -38,7 +38,7 @@ export function valley(n = 100, o: { seed?: number; name?: string; popCap?: numb
   for (let i = 0; i < w * h; i++) { m.fish[i] = fishCap(m.biome[i]); m.berry[i] = m.ore[i] ? 0 : bushCap(m, i); }
   const sim = Sim.create({ seed, w, h, shape: 'continentes', land: 0.5, warmth: 0, name: o.name ?? 'Valle de prueba', popCap: o.popCap ?? Math.max(600, n * 2) }, m);
   const s = populate(sim, cx, cy, n);
-  for (let j = 0; j < 60 * k; j++) { const x = sim.rng.int(w), y = sim.rng.int(h), i = sim.idx(x, y); if (!walkable(m.biome[i]) || Math.hypot(x - cx, y - cy) < 12) continue; spawnAnimal(sim, m.biome[i] === B.FOREST ? sim.rng.pick([0, 1, 5]) : sim.rng.pick([0, 2, 3, 4, 10]), x, y); }
+  for (let j = 0; j < 34 * k; j++) { const x = sim.rng.int(w), y = sim.rng.int(h), i = sim.idx(x, y); if (!walkable(m.biome[i]) || Math.hypot(x - cx, y - cy) < 12) continue; spawnAnimal(sim, m.biome[i] === B.FOREST ? sim.rng.pick([0, 1, 5]) : sim.rng.pick([0, 2, 3, 4, 10]), x, y); }
   sim.st.rng = sim.rng.s; sim.reindex(); s.scouted = 0; return sim;
 }
 

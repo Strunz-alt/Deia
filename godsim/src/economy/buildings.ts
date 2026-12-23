@@ -32,14 +32,23 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
   templo: { name: 'Templo', cost: [[R.WOOD, 20], [R.STONE, 30]], need: 90, hp: 150, desc: 'Centro del culto y trabajo de sacerdotes.' },
   esc_derecho: { name: 'Escuela de derecho', fem: true, cost: [[R.STONE, 26], [R.PLANKS, 18], [R.MATS, 12]], need: 110, hp: 120, tech: 'escritura', desc: 'Forma juristas. Permite a la ciudad y al reino sostener más leyes medias y sancionar leyes complejas.' },
   academia: { name: 'Academia de filosofía', fem: true, cost: [[R.STONE, 28], [R.PLANKS, 14], [R.MATS, 14]], need: 110, hp: 120, tech: 'filosofia', desc: 'Los filósofos piensan, enseñan y dan a la ciudad una corriente que cambia el humor de su gente.' },
-  torre_arcana: { name: 'Torre arcana', fem: true, cost: [[R.STONE, 34], [R.PLANKS, 12], [R.MATS, 8], [R.GOLD, 2]], need: 130, hp: 150, tech: 'escritura', desc: 'Casa de los hechiceros. Despierta el don de los jóvenes y recupera el maná mucho más rápido.' },
+  torre_arcana: { name: 'Torre arcana', fem: true, cost: [[R.STONE, 34], [R.PLANKS, 12], [R.MATS, 8], [R.GOLD, 2]], need: 130, hp: 150, tech: 'escritura', desc: 'Casa de los hechiceros formados: recuperan el maná mucho más rápido y siguen creciendo.' },
   biblioteca: { name: 'Biblioteca', fem: true, cost: [[R.STONE, 20], [R.PLANKS, 16], [R.MATS, 10]], need: 90, hp: 100, tech: 'escritura', desc: 'Multiplica el trabajo de investigadores.' },
   hospital: { name: 'Hospital', cost: [[R.WOOD, 20], [R.STONE, 20], [R.MATS, 12]], need: 80, hp: 110, tech: 'medicina', desc: 'Los médicos curan el doble y se propagan menos las pestes.' },
   ayuntamiento: { name: 'Ayuntamiento', cost: [[R.WOOD, 50], [R.STONE, 60], [R.IRON, 10]], need: 120, hp: 180, tech: 'escritura', desc: 'Sede del alcalde: más lealtad y mejor reparto del trabajo.' },
   cuartel: { name: 'Cuartel', cost: [[R.WOOD, 40], [R.STONE, 30], [R.IRON, 5]], need: 75, hp: 160, tech: 'metalurgia', desc: 'Entrena soldados profesionales el doble de rápido.' },
   torre: { name: 'Torre de vigilancia', fem: true, cost: [[R.WOOD, 15], [R.STONE, 20]], need: 50, hp: 150, tech: 'arqueria', desc: 'Avista enemigos a 20 pasos y da la alarma antes.' },
   muralla: { name: 'Muralla', fem: true, cost: [[R.WOOD, 10], [R.STONE, 45], [R.MATS, 10]], need: 160, hp: 400, tech: 'fortificacion', desc: 'Los sitiadores deben derribarla antes de entrar. En nivel 2 lleva puertas fortificadas.' },
-  tribunal: { name: 'Tribunal', cost: [[R.WOOD, 24], [R.STONE, 35], [R.PLANKS, 8]], need: 85, hp: 140, tech: 'construccion', desc: 'Sede de los jueces: los juicios se resuelven un 30 % más rápido.' },
+  tribunal: { name: 'Tribunal superior', cost: [[R.WOOD, 24], [R.STONE, 45], [R.PLANKS, 12]], need: 85, hp: 140, tech: 'construccion', desc: 'Alta corte, para ciudades grandes: los juicios se resuelven un 30 % más rápido, y se suma a lo que adelanta el juzgado.' },
+  concejo: { name: 'Casa del concejo', fem: true, cost: [[R.WOOD, 26], [R.STONE, 18], [R.PLANKS, 6]], need: 75, hp: 110, tech: 'construccion', desc: 'Sede del concejo de la ciudad. Con sala propia sostiene tres ordenanzas simples y dos medias más, y el apoyo de los vecinos sube cada mes.' },
+  juzgado: { name: 'Juzgado', cost: [[R.WOOD, 16], [R.STONE, 24], [R.PLANKS, 6]], need: 70, hp: 120, tech: 'construccion', desc: 'Primera instancia de la ciudad: los juicios se resuelven un 25 % más rápido y crece la confianza en la justicia.' },
+  senado: { name: 'Senado', cost: [[R.STONE, 60], [R.PLANKS, 24], [R.MATS, 24]], need: 180, hp: 200, tech: 'escritura', desc: 'Donde se reúnen senadores, magistrados y tribunos. El reino sostiene seis leyes medias y dos complejas más, y su gobierno gana legitimidad.' },
+  esc_magia: { name: 'Escuela de magia', fem: true, cost: [[R.STONE, 28], [R.PLANKS, 16], [R.MATS, 10]], need: 110, hp: 120, tech: 'escritura', desc: 'Busca el don entre los jóvenes, lo despierta antes y lo hace crecer. Las torres arcanas quedan para quienes ya son hechiceros.' },
+  esc_militar: { name: 'Escuela de oficiales', fem: true, cost: [[R.WOOD, 30], [R.STONE, 26], [R.PLANKS, 10]], need: 95, hp: 140, tech: 'metalurgia', desc: 'Los mandos de la plaza aprenden a conducir y a obedecer: suben su liderazgo, su destreza y su lealtad.' },
+  gremio: { name: 'Casa de gremios', fem: true, cost: [[R.WOOD, 24], [R.PLANKS, 16], [R.STONE, 14]], need: 80, hp: 100, tech: 'comercio', desc: 'Herreros, carpinteros y artesanos comparten su saber: aprenden el oficio un 40 % más rápido.' },
+  banos: { name: 'Baños públicos', cost: [[R.STONE, 26], [R.MATS, 16], [R.WOOD, 10]], need: 75, hp: 110, tech: 'construccion', desc: 'Agua limpia para todos: las pestes aparecen la mitad de veces y hay lugar para vivir con menos hacinamiento.' },
+  teatro: { name: 'Teatro', cost: [[R.STONE, 34], [R.PLANKS, 14], [R.CLOTH, 4]], need: 100, hp: 120, tech: 'escritura', desc: 'Una función por mes levanta el ánimo de los vecinos y su apego al reino.' },
+  aduana: { name: 'Aduana', fem: true, cost: [[R.WOOD, 20], [R.STONE, 20]], need: 65, hp: 110, tech: 'comercio', desc: 'Pesa y sella lo que entra: las arcas de la ciudad reciben un 5 % de lo que venden las caravanas, sin tasa de puestos.' },
   carcel: { name: 'Cárcel', fem: true, cost: [[R.STONE, 40], [R.WOOD, 14]], need: 75, hp: 180, tech: 'construccion', desc: 'Encierra hasta 12 condenados. Cada guardia vigila a seis; si faltan, hay fugas.' },
   tesoreria: { name: 'Tesorería', fem: true, cost: [[R.WOOD, 24], [R.STONE, 26]], need: 65, hp: 140, tech: 'construccion', desc: 'Depósito público: recibe los impuestos y conserva mejor el grano del Estado.' },
   palacio: { name: 'Palacio', cost: [[R.PLANKS, 40], [R.STONE, 80], [R.MATS, 40], [R.GOLD, 15]], need: 260, hp: 300, tech: 'arquitectura', desc: 'Refuerza la legitimidad del gobierno.' },
@@ -81,7 +90,7 @@ export const lacking = (sim: Sim, s: Settlement, cost: Cost): Cost => cost.map((
 
 /** Busca un solar libre en espiral, dejando aire para calles. Los barrios nuevos crecen alrededor de lo ya construido. */
 function findSite(sim: Sim, s: Settlement, type: BuildingType): number {
-  const w = sim.w, max = Math.min(s.radius, Math.max(13, Math.round(s.radius * 0.8))), inner = Math.sqrt(s.pop) * 0.45;
+  const w = sim.w, max = Math.min(s.radius, Math.max(13, Math.round(s.radius * 0.8))), inner = Math.sqrt(s.pop) * 0.55;
   let ox = s.x, oy = s.y;
   if (type === 'granja' && s.fields.length) { const f = sim.rng.pick(s.fields); ox = f % w.w; oy = (f / w.w) | 0; }
   else if ((type === 'granero' || type === 'pozo' || (type === 'casa' && s.pop > 1500 && sim.rng.chance(0.5))) && s.pop > 400 && s.fields.length) {
@@ -90,10 +99,11 @@ function findSite(sim: Sim, s: Settlement, type: BuildingType): number {
     for (let n = 0; n < 10; n++) { const f = sim.rng.pick(s.fields), x = f % w.w, y = (f / w.w) | 0; let d = Math.max(Math.abs(x - s.x), Math.abs(y - s.y)); for (const b of near) d = Math.min(d, Math.max(Math.abs(b.x - x), Math.abs(b.y - y))); if (d > bd) { bd = d; ox = x; oy = y; } }
   }
   else if (type !== 'casa' && s.pop > 200 && buildingsOf(sim, s, type).length) { const h = buildingsOf(sim, s, 'casa'); if (h.length) { const b = sim.rng.pick(h); ox = b.x; oy = b.y; } }
-  for (let r = type === 'torre' ? Math.min(max, 7) : 1; r <= max; r++) {
+  // Primero se respeta la traza: una casa cada dos pasos, con calle a los cuatro costados, y avenidas y solares sin viviendas para los edificios públicos. Si ya no queda lugar así, se edifica entre medio.
+  const from = type === 'torre' ? Math.min(max, 7) : 1; for (const grid of [true, false]) for (let r = from; r <= max; r++) {
     const opts: number[] = [];
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx += Math.abs(dy) === r ? 1 : 2 * r) {
-      const x = ox + dx, y = oy + dy; if (!inMap(w, x, y) || x === s.x || y === s.y) continue;
+      const x = ox + dx, y = oy + dy; if (!inMap(w, x, y) || x === s.x || y === s.y || (grid && (!((x - s.x) & 1) || !((y - s.y) & 1) || (type === 'casa' && (Math.abs(x - s.x) % 12 === 5 || (Math.abs(y - s.y) % 12 === 7 && Math.abs(x - s.x) % 4 === 1)))))) continue;
       const i = sim.idx(x, y);
       if (w.owner[i] !== s.id || w.bld[i] || !buildable(w.biome[i]) || (w.oreN[i] && w.ore[i] > ORE.STONE) || w.flood[i]) continue;
       if (w.crop[i] && (w.crop[i] > 1 || r > inner)) continue;

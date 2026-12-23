@@ -3,8 +3,7 @@ import { THOUGHT } from '../law/schools';
 import { cityRoom, cityUsed, lawSchool } from '../law/tiers';
 import { yearOf } from '../core/calendar';
 import { CITY_LAWS, FUEROS, SELF_LAW, SELF_RULE, TUTELAGE, autonomyParts, cityFunds, gradeOf, mayorBy, type CityLaw } from '../law/city';
-import { FACTION_NAMES, LAW } from '../law/catalog';
-import { factionOf } from '../law/factions';
+import { LAW } from '../law/catalog';
 import { has, hasIn } from '../law/legal';
 import type { Sim } from '../sim/sim';
 import type { Settlement } from '../sim/state';
@@ -14,7 +13,7 @@ import { who } from './inspector';
 const n1 = (v: number) => (v > 0 && v < 0.05 ? 'casi nada' : (Math.round(v * 10) / 10).toLocaleString('es-AR')), mute = (t: string) => `<p class="mute">${t}</p>`;
 const minus = (v = 0) => (v ? '−' + n1(v) : '0');
 const fold = (key: string, title: string, note: string, body: string) => `<details class="fold" data-key="${key}"><summary>${title}<span>${note}</span></summary>${body}</details>`;
-const CONCEPT: Record<string, string> = { coparticipacion: 'Parte de los impuestos del reino', despensa: 'Despensa común', tasa_vecinal: 'Tasa vecinal', tasa_mercado: 'Tasa de puestos', alcaldia: 'Sueldo de la alcaldía', oficiales: 'Tesorero y alguacil', robado: 'Faltante sin explicar' };
+const CONCEPT: Record<string, string> = { coparticipacion: 'Parte de los impuestos del reino', despensa: 'Despensa común', tasa_vecinal: 'Tasa vecinal', tasa_mercado: 'Tasa de puestos', alcaldia: 'Sueldo de la alcaldía', oficiales: 'Tesorero y alguacil', aduana: 'Aduana', robado: 'Faltante sin explicar' };
 const concept = (id: string) => CONCEPT[id] ?? CITY_LAWS.find((l) => l.id === id)?.name ?? id;
 const rate = (d: CityLaw, p: number) => (!d.p ? '' : d.p[5] === '%' ? `${Math.round(p * 100)} %` : `${n1(p)} ${d.p[5]}`);
 const CHOOSER = { vecinos: 'lo votan los vecinos', concejo: 'lo elige el concejo', corona: 'lo nombra la corona' };
@@ -31,11 +30,7 @@ export function cityTab(sim: Sim, s: Settlement): string {
   return `${sec(`Autonomía ${gradeOf(c.auto)}`, bar('Autonomía', c.auto) + bar('Apoyo vecinal', c.support, 100, c.support < 30) + `<p>${c.auto >= SELF_RULE ? 'Los vecinos votan al alcalde y la ciudad se da su propio derecho civil.' : c.auto >= SELF_LAW ? 'El concejo se da su propio derecho civil. Al alcalde lo votan los vecinos desde 55.' : c.auto >= TUTELAGE ? 'Dicta ordenanzas y maneja sus arcas. Desde 45 puede apartarse del derecho civil del reino.' : 'Dicta ordenanzas y maneja sus arcas, pero la corona le nombra al alcalde.'}</p>`
     + fold('autonomia', 'De dónde sale', c.charter >= 0 ? 'la fijaste vos' : '', (c.charter >= 0 ? '<p>Fijaste la autonomía a mano. Sin eso, sería la suma de:</p>' : '') + `<dl>${parts.map(([t, n]) => row(t, `${n > 0 ? '+' : ''}${n}`)).join('')}</dl>`))}
   ${c.held > sim.tick ? `<p class="warn">Intervenida hasta el año ${yearOf(c.held)} tras la conquista: no hay concejo.</p>` : ''}
-  ${sec('Instituciones', fold('c-alcalde', 'Alcaldía', s.mayor ? '' : 'vacante', `<p>Conduce la ciudad, juzga si faltan jueces y ${CHOOSER[mayorBy(sim, s)]}.</p><dl>${row('Ocupa', who(sim, s.mayor, 'nadie'))}</dl>`)
-    + fold('c-concejo', 'Concejo', `${c.council.length} ${c.council.length === 1 ? 'banca' : 'bancas'}`, `<p>Lo votan los vecinos cada tres años. Dicta ordenanzas, vota el fuero y elige a los oficiales.</p><dl>${c.voted ? row('Última elección', `año ${yearOf(c.voted)}`) : ''}${c.term > sim.tick ? row('Próxima', `año ${yearOf(c.term)}`) : ''}${c.council.map((id) => { const p = sim.person(id); return p ? row(FACTION_NAMES[factionOf(sim, k, p)], who(sim, id)) : ''; }).join('')}</dl>`)
-    + fold('c-tesoro', 'Tesorería', `${n1(cityFunds(c))} en arcas`, `<p>Cobra las tasas y paga las ordenanzas. Si es deshonesta, se queda con parte.</p><dl>${row('A cargo', who(sim, c.clerk, 'nadie'))}${row('Arcas', `${n1(c.chest)} de grano y ${n1(c.coin)} de oro`)}</dl>`)
-    + fold('c-alguacil', 'Alguacilazgo', '', `<p>Manda la ronda: su destreza en combate disuade el delito.</p><dl>${row('A cargo', who(sim, c.chief, 'nadie'))}</dl>`)
-    + fold('c-juez', 'Judicatura', s.judges.length ? String(s.judges.length) : 'juzga el alcalde', `<p>${s.judges.length ? 'Juzgan delitos y pleitos de la ciudad.' : 'No hay jueces propios. El Juzgado de paz permite tener uno aunque el reino no los nombre.'}</p>${s.judges.length ? `<dl>${row('Integran', s.judges.map((j) => who(sim, j)).join(', '))}</dl>` : ''}`))}
+  ${sec('Quién gobierna', `<dl>${row('Alcaldía', `${who(sim, s.mayor, 'vacante')}, ${CHOOSER[mayorBy(sim, s)]}`)}${row('Concejo', `${c.council.length} ${c.council.length === 1 ? 'banca' : 'bancas'}`)}${row('Arcas', `${n1(cityFunds(c))} en medidas de grano`)}</dl><div class="acts"><button data-act="tab" data-id="instituciones">Ver todas las instituciones</button></div>`)}
   ${sec('Escuelas', (() => { const n = lawSchool(sim, s), r = cityRoom(sim, s), u = cityUsed(s), th = THOUGHT[s.thought], cnt = (j: string) => sim.mem(s.id).filter((p) => !p.dead && p.job === j).length;
     return `<dl>${[1, 2, 3].map((t) => row(`Normas ${['', 'simples', 'medias', 'complejas'][t]}`, `${u[t]} de ${r[t]}`)).join('')}</dl>` + mute(n ? `La escuela de derecho tiene ${cnt('jurista')} juristas: cuantos más, más normas propias puede sostener la ciudad.` : 'Sin escuela de derecho, la ciudad sólo sostiene normas simples y una media. Se construye cuando el reino conoce la escritura.')
       + (th ? `<dl>${row('Academia', `Escuela ${th.name.toLowerCase()}, ${cnt('filósofo')} filósofos. ${th.desc}`)}</dl>` : mute('No hay academia de filosofía con maestros.')); })())}

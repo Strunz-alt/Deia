@@ -25,6 +25,10 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **19. Escuelas y dificultad de las leyes**: leyes y ordenanzas simples, medias y complejas; escuela de derecho con juristas que da lugar para más normas y habilita las complejas; academia con 7 corrientes de filosofía que cambian la vida de la ciudad; 14 leyes y 8 ordenanzas nuevas.
 - [x] **20. Magia**: don arcano innato, 6 escuelas de magia, hechiceros en la paz y en los ejércitos, torre arcana, leyes que la prohíben o la licencian, y nigromantes que huyen y levantan muertos.
 - [x] **21. Criaturas míticas y aventureros**: 13 criaturas malignas y bondadosas con guarida, ataques y visitas; partidas que cazan, persiguen nigromantes y exploran ruinas; pestaña Mitos y ventana Bestiario.
+- [x] **22. Arte sobrio**: figuras, edificios, árboles, animales y armas redibujados con el doble de detalle, colores apagados y siluetas reconocibles; cuatro variantes de vivienda.
+- [x] **23. Edificios institucionales**: casa del concejo, juzgado, senado, escuela de magia, escuela de oficiales, casa de gremios, baños, teatro y aduana, cada uno con costo, momento en que se pide y efecto propio. Las ciudades se trazan con calles y reservan solares para los edificios públicos.
+- [x] **24. Vistas por ciudad**: pestaña Instituciones (sede, atribuciones e integrantes de cada cuerpo municipal, del reino, de justicia y de cultura) y pestaña Ejército (cadena de mando de la plaza por grado, lealtades, columnas en campaña y hechos de armas).
+- [x] **25. Naturaleza más abierta**: alrededor de la mitad de árboles y de animales que antes, sin que falten madera ni caza. Un pueblo asediado por criaturas ya no se queda encerrado hasta morir de sed.
 - [x] Arte y animación nuevos: figuras con contorno y sombrero de oficio, techos con el color del reino, árboles con volumen, acantilados y olas; caminata a saltos, embestidas, destellos de golpe, caídas, talas, rebotes de obra, banderas, fuego, nubes y tornado.
 
 ## Límites del orden jurídico
@@ -39,7 +43,7 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 ## Límites de las ciudades y la edición
 
 - El fuero de una ciudad abarca el derecho civil. Penas, impuestos del reino, ciudadanía y guerra siguen siendo del reino.
-- Las ordenanzas son once y fijas. Las ciudades no firman tratados entre sí ni tienen ejército propio.
+- Las ordenanzas son once y fijas. Las ciudades no firman tratados entre sí ni tienen ejército propio: la pestaña Ejército muestra a la guarnición del reino en esa plaza.
 - La edición es de a uno: no hay cambios en lote ni deshacer. Para volver atrás hay que guardar antes.
 - Lo editado no queda congelado (salvo la autonomía, el oficio y la sucesión): la simulación lo sigue moviendo.
 
@@ -65,6 +69,8 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 
 ## Equilibrio por ajustar
 
+- Un asedio de criaturas en los primeros años todavía puede costarle diez o doce vidas a un pueblo chico.
+- La traza con calles rige para lo que se construye desde ahora: las ciudades de partidas viejas conservan su apretujamiento.
 - Los pueblos hijos de una ciudad grande crecen poco (15 a 40 habitantes): la ciudad retiene a la gente.
 - La falta de agua es la crisis más frecuente en pueblos nuevos lejos de un río; se resuelve al construir pozos.
 - Algunas semillas terminan dominadas por una sola especie (en la semilla `beta` los humanos y los elfos se extinguen antes del año 220).

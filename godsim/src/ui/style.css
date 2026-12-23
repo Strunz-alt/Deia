@@ -137,3 +137,9 @@ dd .sw, small .sw { margin-left: 3px; }
 .tier { font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 9px; margin-left: 8px; vertical-align: 1px; color: #14202e; background: #a9c4a0; } .tier.t2 { background: #f0c75e; } .tier.t3 { background: #e08a6a; }
 
 .card.myth { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; } .card.myth > div { display: block; } .card.myth p { margin: 3px 0 0; }
+.inst > summary { align-items: center; padding: 5px 0; } .inst > summary b { font: 700 16px/1.15 var(--head); } .inst > summary .face { width: 38px; height: 38px; } .noseat { margin: 0 !important; padding: 0; line-height: 0; opacity: 0.35; filter: grayscale(1); } .inst dl { margin-bottom: 8px; }
+.folk { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 5px; margin-bottom: 6px; } .inst .folk .card { background: var(--bg); }
+.rung { display: flex; margin: 14px 0 6px; padding-top: 6px; border-top: 2px solid var(--bg3); font: 700 15px/1.2 var(--head); color: var(--dim); } .rung span { margin-left: auto; font-variant-numeric: tabular-nums; } .rung:first-child { margin-top: 0; }
+.card.post .who2 { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; } .card.post .who2 p { margin: 0; line-height: 1.25; } .card.post .who2 small { display: block; } .card.post { padding: 10px 12px; border: 0; } .card.post > .bar { grid-template-columns: 104px 1fr 34px; margin: 0 0 6px; } .card.post > div.acts { margin: 8px 0 0; }
+.sub.eight { display: grid; grid-template-columns: repeat(4, 1fr); } @media (max-width: 460px) { .sub.eight { grid-template-columns: repeat(2, 1fr); } }
+.card.post > .bar > :first-child { margin-left: 0; padding-left: 0; }

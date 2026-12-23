@@ -47,11 +47,13 @@ export function battleCast(sim: Sim, p: Person, f: { x: number; y: number }, foe
 
 /** Vida arcana de una ciudad en un mes: dones que despiertan, conjuros útiles, abusos, accidentes y persecuciones. */
 export function magicMonth(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void {
-  if (!magicOn(sim)) return; const { rng, w } = sim, tower = nearestBuilding(sim, s, 'torre_arcana', s.x, s.y), ban = has(k, 'magia_prohib'), lic = has(k, 'magia_licencia');
+  if (!magicOn(sim)) return; const { rng, w } = sim, tower = nearestBuilding(sim, s, 'torre_arcana', s.x, s.y), school = nearestBuilding(sim, s, 'esc_magia', s.x, s.y), ban = has(k, 'magia_prohib'), lic = has(k, 'magia_licencia');
+  // La escuela encuentra dones escondidos entre los jóvenes: pocos, y nunca muy fuertes al principio.
+  if (school && !ban && rng.chance(0.1)) { const l = adults.filter((p) => !p.gift && !p.master && !p.army && !p.office && p.job !== 'gobernante' && sim.age(p) < SPECIES[p.sp].life * 0.35); if (l.length) { const p = rng.pick(l); p.gift = 20 + rng.int(25); sim.bio(p, `La escuela de magia de ${s.name} descubrió su don.`); } }
   for (const p of adults) {
     if (!p.gift || p.army || p.party || p.dead) continue;
-    if (!p.magic) { if (!p.master && !ban && p.job !== 'gobernante' && p.office !== 'juez' && sim.age(p) < SPECIES[p.sp].life * 0.6 && rng.chance(tower ? 0.2 : 0.06)) awaken(sim, p); continue; }
-    p.mana = Math.min(p.gift, p.mana + (tower ? 32 : 14) * (lic ? 1.25 : 1)); if (tower && p.gift < 100 && rng.chance(0.03)) p.gift++;
+    if (!p.magic) { if (!p.master && !ban && p.job !== 'gobernante' && p.office !== 'juez' && sim.age(p) < SPECIES[p.sp].life * 0.6 && rng.chance(school ? 0.28 : 0.06)) awaken(sim, p); continue; }
+    p.mana = Math.min(p.gift, p.mana + (tower ? 32 : 14) * (lic ? 1.25 : 1)); if (p.gift < 100 && rng.chance((tower ? 0.03 : 0) + (school && p.gift < 60 ? 0.08 : 0))) p.gift++;
     if (ban && !SCHOOL[p.magic].dark) { if (rng.chance(0.02)) { p.loyal = Math.max(0, p.loyal - 14); sim.bio(p, 'Lo persiguen por su don y esconde lo que sabe.'); } continue; }
     if (p.mana < 24 || !rng.chance(0.7)) continue; const g = p.gift / 100; p.mana -= 20; let say = '';
     switch (p.magic) {
