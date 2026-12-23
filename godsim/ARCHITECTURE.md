@@ -26,7 +26,10 @@ interfaz ──Command──▶ Sim.step() ──▶ State ──(sólo lectura)
 | `law` | leyes, instituciones, bandos, reformas, justicia, propiedad, deudas, impuestos y provincias |
 | `politics` | técnica, reinos, diplomacia, guerra, religión y cultura |
 | `magic` | escuelas de magia, conjuros en combate y vida arcana de la ciudad (`spells`) |
-| `myth` | bestiario, comportamiento de las criaturas y partidas de aventureros |
+| `myth` | bestiario, comportamiento de las criaturas, guaridas y partidas de aventureros |
+| `orgs` | organizaciones con vida propia: gremios, encargos y escuelas filosóficas |
+| `sea` | barcos, flotas y bloqueos |
+| `culture` | cosmovisiones, armas y leyes propias de cada pueblo |
 | `player` | jugar con una persona: control, acciones por oficio y por cargo, votaciones |
 | `divine` | poderes (`powers`) y órdenes sobre reinos, ciudades y personas (`realm`) |
 | `history` | redacción y crónica por siglos |
@@ -127,7 +130,22 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - `magic/spells.ts`: `awaken` da una escuela a alguien con don, `battleCast` lanza en combate gastando maná y `magicMonth` corre la vida arcana de cada ciudad.
 - `myth/creatures.ts`: `mythMonth` decide qué aparece, con un tope por tamaño del mapa; `updateCreatures` mueve y hace pelear; `fightBeast` es la vía por la que cualquier persona enfrenta a una criatura. Contra las de peligro 4 y 5 sólo pelean soldados, aventureros y gente curtida.
 - `myth/parties.ts`: una partida tiene meta (`GOALS`) y `person.party` apunta a ella; `-1` marca a un nigromante prófugo.
+- `myth/lairs.ts`: una criatura se instala con `settle`; `lairMonth` corre hambre, cría, saqueo, tributo y sucesión del jefe (`crown`, `lordFalls`). Un reino sólo puede atacar una guarida que conoce (`reveal`).
 - Las reglas `magia` y `criaturas` se apagan desde el panel Reglas.
+
+## Organizaciones
+
+- `orgs/orgs.ts` guarda lo común en `Org`: miembros, caja, reputación, registro, relaciones y sucesión. `orgMonth` corre una vez por mes. Una organización cerrada queda en la historia (`dead`).
+- `orgs/contracts.ts`: el pago de un encargo sale de una caja real al publicarlo y vuelve si vence. `odds` sirve para decidir si conviene ir; el resultado lo da la pelea en el mapa.
+- `orgs/guilds.ts`: `seek` elige encargo, `accept` planifica y compra víveres, `mishap` son los imprevistos, `storm` el saqueo y `reckon` el reparto. El oro nunca se crea al repartir.
+- `orgs/thinkers.ts`: `CREEDS` dice qué régimen y qué leyes prefiere cada escuela. `influence` mide su peso por ciudades y cargos, `creedLean` inclina votos y `regimeMonth` trata con el gobierno.
+- `entities/items.ts`: los objetos viven en `person.items`; `bonus` suma sus efectos y `bequeath` los hereda.
+
+## Mar
+
+- Cada barco es un objeto con dueño, casco y posición. `person` → `holder` → `sim.sailing` dice quién lo usa; el índice se rehace al cargar.
+- `goTo` con `sail` lleva a la gente al muelle y de ahí al agua. Sin barco nadie entra en aguas profundas; lo verifica `tests/sea.test.ts`.
+- `sea/fleets.ts` maneja bloqueos, caza, monstruos y regreso; las tropas reservan barcos con `reserveShips`.
 
 ## Reinos en manos del jugador
 
@@ -209,7 +227,9 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 - **Corriente o principio**: entrada en `CURRENTS` (`law/thought.ts`) o `PRINCIPLES` (`law/principles.ts`); el principio necesita su `holds` donde actúe.
 - **Ordenanza**: entrada en `CITY_LAWS` (`law/city.ts`) y consultar `ruled` donde tenga efecto; el concejo y la pestaña Gobierno la toman solos.
 - **Arma**: entrada en `ARMS` y su trazo en `render/art/arms.ts`.
-- **Criatura**: entrada en `MYTHS` (`myth/bestiary.ts`), dos cuadros en `render/art/myths.ts` y su conducta especial, si la tiene, en `updateCreatures`. La barra y el bestiario la toman solos.
+- **Criatura**: entrada en `MYTHS` (`myth/bestiary.ts`) con su botín y resistencias, dos cuadros en `render/art/myths.ts` y su conducta especial, si la tiene, en `updateCreatures`. La barra y el bestiario la toman solos.
+- **Escuela filosófica**: entrada en `THOUGHTS` (`law/schools.ts`), en `CREEDS` y sus títulos en `orgs/thinkers.ts`.
+- **Tipo de organización**: valor nuevo en `Org.kind`, su mes en `orgMonth` y su ficha en `ui/guilds.ts`.
 - **Capa**: entrada en `LAYERS` y su color en `Overlay.update`.
 - **Herramienta de la barra**: entrada en `ui/tools.ts`, ícono en `DRAW` de `ui/icons.ts` y, si hace falta, orden nueva en `divine/realm.ts`. `tests/realm.test.ts` recorre todos los casilleros.
 - **Acción de personaje**: entrada en el archivo de su familia dentro de `player/`; el panel la muestra sola. Necesita un ícono de `ui/icons.ts`.

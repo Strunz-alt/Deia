@@ -5,6 +5,7 @@ import { SPECIES } from '../entities/species';
 import { MYTHS, can } from '../myth/bestiary';
 import { maxHpOf, mythName, mythsOn, taken } from '../myth/creatures';
 import { danger, dwellers, theLair } from '../myth/lairs';
+import { reveal } from '../myth/lairs';
 import type { Sim } from '../sim/sim';
 import { R, S, type Contract, type Creature, type Person, type Settlement } from '../sim/state';
 
@@ -20,11 +21,14 @@ export function target(sim: Sim, c: Contract): string {
   if (c.kind === 'ruina') return `las ruinas de ${sim.setts.get(c.aim)?.name ?? 'un pueblo sin nombre'}`; if (c.kind === 'brujo') { const p = sim.person(c.aim); return p ? fullName(p) : 'alguien que ya no está'; } return `las tierras cercanas a ${sim.setts.get(c.set)?.name ?? 'un pueblo'}`;
 }
 /** Paga por adelantado: del oro público, de la caja del concejo o del bolsillo de quien encarga. */
-function fund(s: Settlement, n: number, p?: Person): boolean { if (p) { if (p.gold < n) return false; p.gold -= n; return true; } if (s.fisc[R.GOLD] >= n) { s.fisc[R.GOLD] -= n; return true; } if (s.city.coin >= n) { s.city.coin -= n; return true; } if (s.stock[R.GOLD] >= n * 2) { s.stock[R.GOLD] -= n; return true; } return false; }
+/** Lo que los vecinos juntarían entre todos: cada uno pone hasta un décimo de su oro. */
+const givers = (sim: Sim, s: Settlement): Person[] => sim.mem(s.id).filter((p) => !p.dead && p.gold > 0.3 && !p.party && sim.adult(p));
+const pool = (sim: Sim, s: Settlement): number => givers(sim, s).reduce((a, p) => a + p.gold * 0.1, 0);
+function fund(sim: Sim, s: Settlement, n: number, p?: Person): boolean { if (p) { if (p.gold < n) return false; p.gold -= n; return true; } if (s.fisc[R.GOLD] >= n) { s.fisc[R.GOLD] -= n; return true; } if (s.city.coin >= n) { s.city.coin -= n; return true; } if (s.stock[R.GOLD] >= n * 2) { s.stock[R.GOLD] -= n; return true; } const all = pool(sim, s); if (all < n) return false; for (const q of givers(sim, s)) q.gold -= q.gold * 0.1 * (n / all); return true; }
 /** Lo que un pueblo puede ofrecer hoy por un trabajo que vale `n`. */
 export const bid = (s: Settlement, n: number): number => Math.max(0.5, Math.min(n, Math.max(s.fisc[R.GOLD], s.city.coin, s.stock[R.GOLD] / 2) * 0.45));
 export function post(sim: Sim, s: Settlement, o: Pick<Contract, 'kind' | 'aim' | 'x' | 'y' | 'why'>, pay: number, risk: number, p?: Person, who = 'el concejo'): Contract | null {
-  if (sim.st.contracts.some((c) => c.kind === o.kind && c.aim === o.aim && o.aim && (c.state === 'abierto' || c.state === 'tomado') && c.set === s.id) || !fund(s, pay, p)) return null;
+  if (sim.st.contracts.some((c) => c.kind === o.kind && c.aim === o.aim && o.aim && (c.state === 'abierto' || c.state === 'tomado') && c.set === s.id) || !fund(sim, s, pay, p)) return null;
   const c: Contract = { id: sim.id(), t: sim.tick, until: sim.tick + TPY * 2, set: s.id, by: p?.id ?? 0, who, pay, risk, org: 0, party: 0, state: 'abierto', end: 0, ...o }; sim.st.contracts.push(c);
   if (risk >= 5) sim.log('criatura', `${who[0].toUpperCase() + who.slice(1)} de ${s.name} ofrece ${Math.round(pay)} de oro: ${JOBS[c.kind].toLowerCase()}, ${target(sim, c)}.`, 1, { set: s.id }); return c;
 }
@@ -46,9 +50,11 @@ export function contractsMonth(sim: Sim): void {
   if (st.contracts.length > 80) st.contracts = st.contracts.filter((c) => c.state === 'abierto' || c.state === 'tomado' || sim.tick - c.end < TPY * 6).slice(-120);
   const reg = sim.regions();
   for (const s of sim.livingSetts()) {
-    if (s.pop < 30 || openAt(sim, s.id).length > 2 || !rng.chance(0.35)) continue; const here = reg[sim.idx(s.x, s.y)], close = (x: number, y: number, r: number) => cheb(x, y, s.x, s.y) < r && reg[sim.idx(x, y)] === here, purse = Math.max(s.fisc[R.GOLD], s.city.coin, s.stock[R.GOLD] / 2);
-    const rich = sim.mem(s.id).filter((p) => !p.dead && sim.adult(p) && p.gold > 8 && !p.party).sort((a, b) => b.gold - a.gold || a.id - b.id)[0], cost = (n: number) => Math.min(n, purse * 0.45);
+    if (s.pop < 30 || openAt(sim, s.id).length > 2 || !rng.chance(0.35)) continue; const here = reg[sim.idx(s.x, s.y)], close = (x: number, y: number, r: number) => cheb(x, y, s.x, s.y) < r && reg[sim.idx(x, y)] === here, purse = Math.max(s.fisc[R.GOLD], s.city.coin, s.stock[R.GOLD] / 2), common = pool(sim, s) * 0.98;
+    const rich = sim.mem(s.id).filter((p) => !p.dead && sim.adult(p) && p.gold > 8 && !p.party).sort((a, b) => b.gold - a.gold || a.id - b.id)[0], cost = (n: number) => Math.min(n, Math.max(purse * 0.45, common));
     if (mythsOn(sim)) {
+      // Quien volvió con vida de un ataque señala de dónde salieron.
+      for (const l of st.lairs) if (l.victims && l.state === 'habitada' && !l.known.includes(s.kingdom) && close(l.x, l.y, 46) && rng.chance(0.25)) { reveal(sim, l, s.kingdom); break; }
       const lair = st.lairs.filter((l) => l.state === 'habitada' && l.known.includes(s.kingdom) && !can(l.sp, 'mar') && close(l.x, l.y, 46)).sort((a, b) => b.victims - a.victims || a.id - b.id)[0];
       if (lair && dwellers(sim, lair).length) { const d = danger(sim, lair), pay = cost(2 + d * 1.8 + lair.victims * 0.3); if (pay > 1.5 && post(sim, s, { kind: 'guarida', aim: lair.id, x: lair.x, y: lair.y, why: lair.victims ? `Se llevó ${lair.victims} vidas.` : 'Está demasiado cerca.' }, pay, d)) continue; }
       const beast = st.creatures.filter((c) => c.hp > 0 && !c.set && !MYTHS[c.sp].good && !can(c.sp, 'mar') && (c.goal === 'ataque' || c.kills > 0) && close(c.x, c.y, 34)).sort((a, b) => b.kills - a.kills || a.id - b.id)[0];

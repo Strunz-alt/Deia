@@ -31,6 +31,14 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **25. Naturaleza más abierta**: alrededor de la mitad de árboles y de animales que antes, sin que falten madera ni caza. Un pueblo asediado por criaturas ya no se queda encerrado hasta morir de sed.
 - [x] **26. Jugar con un personaje**: se toma a cualquier adulto y se vive su vida. Caminar, hablar, pelear, trabajar en su oficio, apuntar y lanzar conjuros, rezar, predicar y fundar credos, mandar huestes, votar leyes, juicios y mociones, gobernar, reunir partidas. Panel propio, teclado, piloto automático y sucesión al morir. Más de 90 acciones.
 - [x] **27. Pensamiento jurídico, códigos, trabajo y economía a gran escala**: 223 leyes en doce ramas; 15 corrientes jurídicas que cada escuela de derecho enseña y que inclinan proyectos y votos; 20 principios, costumbres que nacen de la práctica y precedentes que pesan en los juicios; nueve códigos que se redactan, ordenan y se gastan; reparto de siete ramas entre reino y ciudades según el régimen; condiciones de trabajo medidas (jornada, cansancio, accidentes, salario real, fiado, consumo, huelgas) y doce políticas económicas con su antes y después. Partidas viejas se convierten solas (versión 9).
+- [x] **28. Culturas y derecho antiguo**: cada pueblo tiene una cosmovisión (babilónica, romana, japonesa, otomana y otras) que decide sus armas, sus leyes propias y sus instituciones. 251 leyes en total.
+- [x] **29. Jerarquía de normas**: principios, constitución, códigos, leyes, ordenanzas y costumbres ordenados por rango; la de menor rango cede. Cada forma de gobierno decide qué dicta el reino y qué dicta la ciudad.
+- [x] **30. Revueltas populares**: nacen de una causa concreta, tienen cabecillas y demandas, y se calman o se reprimen de varias maneras.
+- [x] **31. Defensa**: murallas que se construyen y reparan, guarnición, milicia y orden de reforzar.
+- [x] **32. Arte más vivo**: mapa y figuras con la misma paleta y contorno.
+- [x] **33. Mar**: astilleros, barcas, mercantes y galeras construidos con materiales; pesca de altura, comercio entre orillas, tropas embarcadas, flotas que bloquean puertos, se persiguen, abordan y cazan monstruos; naufragios.
+- [x] **34. Escuelas filosóficas como organizaciones**: maestros, discípulos, obras, polémicas y protectores. Pesan en los votos, llevan proyectos de ley, pueden cambiar el régimen, ser perseguidas y revivir desde sus libros.
+- [x] **35. Fantasía, etapas 1 a 7**: 14 criaturas nuevas con resistencias, hambre y cría; guaridas con historia, tesoro y jefe; gremios con rangos, cuentas, rivalidades y quiebra; encargos pagados con oro real; expediciones con plan e imprevistos; objetos con calidad, efecto, historia, venta, robo y herencia.
 - [x] Arte y animación nuevos: figuras con contorno y sombrero de oficio, techos con el color del reino, árboles con volumen, acantilados y olas; caminata a saltos, embestidas, destellos de golpe, caídas, talas, rebotes de obra, banderas, fuego, nubes y tornado.
 
 ## Límites del orden jurídico
@@ -66,9 +74,11 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 
 ## Límites de la magia y las criaturas
 
-- Los objetos mágicos no existen como cosas: la magia vive en las personas.
 - Un reino no puede domar criaturas ni llevarlas a la guerra, salvo el gólem que un encantador deja de guardia.
 - Las partidas se reúnen en su ciudad y vuelven a ella; no cambian de reino.
+- Un gremio nuevo suele empezar con dos o tres monedas y algunos quiebran antes del segundo encargo.
+- Las guaridas son un punto del mapa: se pelea afuera, no hay interior que recorrer.
+- Los objetos no se ven sobre la figura de quien los lleva.
 - El jugador puede imponer una ley compleja aunque el reino no tenga escuela de derecho; los concejos y gobernantes no.
 
 ## Límites de jugar con un personaje
@@ -77,13 +87,52 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - Se camina de casilla en casilla, al ritmo de los días del mundo: a ×1 son seis pasos por segundo.
 - Mientras el personaje predica, reza o estudia no hace otra cosa; caminar lo interrumpe.
 - Quien no alcanza a votar antes del cierre se cuenta como abstención.
-- No hay inventario de objetos: armas y armaduras se consiguen con las acciones que las dan, y el resto sale del depósito de la ciudad.
+- Los objetos del personaje se ven en su ficha y actúan solos; todavía no se eligen, equipan ni regalan a mano.
 - Nadie recuerda diálogos escritos: hablar cambia el vínculo, no abre una conversación.
+
+## Plan único de las expansiones grandes
+
+Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jurídico se pisan entre sí (memoria personal, conocimiento, comercio, medioambiente e historia aparecen en varios). Se construyen en este orden, una sola vez cada cosa, sobre lo que ya existe.
+
+### Qué hay hoy
+
+| Tema | Estado | Dónde está |
+|---|---|---|
+| Personas, vínculos, biografía | parcial: carácter y biografía sí; memoria de hechos y metas propias no | `entities/life`, `ai/people` |
+| Familias y herencia | parcial: parentesco y bienes sí; casas y linajes no | `entities/life`, `law/family` |
+| Clases sociales | parcial: bandos y ciudadanía; sin movilidad medida | `law/factions` |
+| Religión y cultura | parcial: credos, cismas y cosmovisiones; sin clero organizado ni mezcla gradual | `politics/beliefs`, `culture/` |
+| Técnica y saber | parcial: el saber es del reino y no se pierde | `politics/tech`, `law/schools` |
+| Salud, natalidad, migraciones | parcial: epidemias, hambre y mudanzas; sin refugiados | `ai/people`, `economy/expansion` |
+| Regiones y fronteras | parcial: dueño de cada casilla; sin regiones con nombre ni zonas en disputa | `world/`, `politics/kingdom` |
+| Rutas | parcial: caminos por uso y comercio físico; no se guardan ni se ven como rutas | `economy/trade`, `ai/move` |
+| Organizaciones | base hecha: gremios y escuelas comparten estructura | `orgs/orgs` |
+| Causalidad y espionaje | falta | |
+| Finanzas | parcial: deudas e inflación; sin bancos ni deuda pública negociable | `law/credit`, `law/policy` |
+| Derecho | amplio: corrientes, principios, códigos, costumbres, precedentes; faltan juristas con obra y el origen histórico de los conceptos | `law/` |
+| Combate individual y editor de personas | parcial: duelos y edición de recursos y cargos | `player/`, `ui/edit` |
+
+### Orden
+
+1. [ ] **Combate individual, control directo, progresión y ficha completa** (fantasía 8 a 12).
+2. [ ] **Acontecimientos con causa y memoria**: cada hecho guarda qué lo produjo; las personas recuerdan, tienen metas y cambian. Es la base de lo que sigue.
+3. [ ] **Familias, linajes, clases** y movilidad social.
+4. [ ] **Pensamiento jurídico histórico**: juristas y escuelas de derecho como organizaciones con obras y discípulos; conceptos que nacen de casos repetidos; tradiciones antiguas, medievales y modernas; proyectos de codificación con resistencia; jurisdicciones superpuestas; historia jurídica por civilización.
+5. [ ] **Conocimiento, educación, ideologías y religión**: saber que vive en personas y libros, se copia, se censura y se pierde.
+6. [ ] **Regiones, fronteras y capacidad estatal**.
+7. [ ] **Infraestructura, rutas y economía regional**.
+8. [ ] **Finanzas**: bancos, crédito público y quiebras en cadena.
+9. [ ] **Demografía, salud, migraciones y medioambiente**, con catástrofes encadenadas.
+10. [ ] **Diplomacia, derecho internacional, espionaje y guerra avanzada**.
+11. [ ] **Exploración, arqueología, memoria colectiva y enciclopedia**.
+12. [ ] **Capas del mapa, optimización y pruebas de siglos** con todo junto.
+
+Cada etapa se cierra con pruebas propias, guardado compatible y su informe antes de empezar la siguiente.
 
 ## Falta de la visión original
 
 - [ ] Sonido y música.
-- [ ] Exploración naval con flotas propias (hoy sólo se cruza el mar para colonizar o comerciar).
+- [ ] Exploración naval de costas desconocidas (las flotas hoy pelean, bloquean y transportan).
 - [ ] Rutas comerciales dibujadas en el mapa.
 - [ ] Obras de arte, libros y monumentos con autor.
 

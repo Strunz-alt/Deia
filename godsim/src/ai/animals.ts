@@ -41,7 +41,7 @@ export function censusWildlife(sim: Sim): void {
   const st = sim.st, c = ANIMALS.map(() => 0);
   for (const a of st.animals) if (a.hp > 0) c[a.sp]++;
   for (let k = 0; k < c.length; k++) {
-    if (!c[k] && st.wildlife[k] > 0) { st.extinct[k] = sim.tick; sim.log('extincion', `Se extinguen ${ANIMALS[k].plural.endsWith('as') ? 'las' : 'los'} ${ANIMALS[k].plural.toLowerCase()}: nadie vuelve a ver uno en el mundo.`, 4); }
+    if (!c[k] && st.wildlife[k] > 0) { st.extinct[k] = sim.tick; sim.log('extincion', `Se extinguen ${ANIMALS[k].plural.endsWith('as') ? 'las' : 'los'} ${ANIMALS[k].plural.toLowerCase()}: ya no quedan en el mundo.`, 4); }
     if (c[k]) st.extinct[k] = 0;
   }
   st.wildlife = c;
