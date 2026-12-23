@@ -15,6 +15,7 @@ import { Input } from './input';
 import { inspect } from './inspector';
 import type { TownTab } from './town';
 import { editView, editable } from './edit';
+import type { MilOp } from '../politics/command';
 import type { EditTarget, Post } from '../sim/edit';
 import type { Government, Job } from '../sim/state';
 import { valley } from '../sim/scenario';
@@ -137,7 +138,7 @@ export class App {
   private drawBody(force: boolean): void {
     if (!this.view) return; const b = $('#side-body'), ed = this.target(), on = this.editing && !!ed, eb = $('#edit'); eb.hidden = !ed; eb.setAttribute('aria-pressed', String(on)); if (!force && (this.holding || !!document.activeElement?.matches('#side-body select, #side-body input:not([type=range])') || !!getSelection()?.toString() || b.querySelector('figure:hover'))) return;
     const h = 'panel' in this.view ? panel(this.sim, this.view.panel, this.ps) : on ? editView(this.sim, ed.what, ed.id) : inspect(this.sim, this.view.target, this.tab, this.law); if (h === this.html) return; this.html = h;
-    const top = b.scrollTop, f = document.activeElement, all = 'button, input, select', i = f && b.contains(f) ? [...b.querySelectorAll<HTMLElement>(all)].indexOf(f as HTMLElement) : -1; const open = new Set([...b.querySelectorAll<HTMLElement>('details[open][data-key]')].map((d) => d.dataset.key)); b.innerHTML = h; for (const d of b.querySelectorAll<HTMLDetailsElement>('details[data-key]')) if (open.has(d.dataset.key)) d.open = true; b.scrollTop = top; if (i >= 0) b.querySelectorAll<HTMLElement>(all)[i]?.focus({ preventScroll: true });
+    const top = b.scrollTop, f = document.activeElement, all = 'button, input, select', i = f && b.contains(f) ? [...b.querySelectorAll<HTMLElement>(all)].indexOf(f as HTMLElement) : -1; const open = new Map([...b.querySelectorAll<HTMLDetailsElement>('details[data-key]')].map((d) => [d.dataset.key, d.open])); b.innerHTML = h; for (const d of b.querySelectorAll<HTMLDetailsElement>('details[data-key]')) d.open = open.get(d.dataset.key) ?? d.open; b.scrollTop = top; if (i >= 0) b.querySelectorAll<HTMLElement>(all)[i]?.focus({ preventScroll: true });
   }
   private refresh(force: boolean): void {
     const { sim } = this, st = sim.st; $('#wname').textContent = st.name; $('#date').textContent = dateText(sim.tick); $('#season').textContent = `. ${SEASONS[seasonOf(sim.tick)]}`;
@@ -203,6 +204,7 @@ export class App {
       case 'law': if (t?.kind === 'reino') {
         const k = sim.king(t.id)!, now = this.law.mode === 'imponer', n = k.legal.bills.length; sim.send({ k: 'ley', r: t.id, op: b.dataset.op as BillOp, law: id, p: b.dataset.n === undefined ? undefined : +b.dataset.n, ex: b.dataset.ex === undefined ? undefined : (b.dataset.ex.split(',').filter(Boolean) as FactionKind[]), now }); sim.flush(); this.drawBody(true);
         this.toast(now ? 'Hecho: rige desde hoy.' : k.legal.bills.length > n ? 'El proyecto entró en trámite.' : 'No se pudo presentar el proyecto.'); } break;
+      case 'mil': if (t?.kind === 'reino') { const k = sim.king(t.id)!, n = k.mil.hist.length; sim.send({ k: 'mando', r: t.id, op: id as MilOp, id: +(b.dataset.n ?? 0) }); sim.flush(); this.html = ''; this.drawBody(true); const h = k.mil.hist.at(-1); if (k.mil.hist.length > n && h) this.toast(h.s); } break;
       case 'regime': if (t?.kind === 'reino') { sim.send({ k: 'regimen', r: t.id, gov: id as Government }); sim.flush(); this.drawBody(true); } break;
       case 'case': void this.busy(() => legalCase(id, Math.floor(Math.random() * 1e6))).then((v) => { if (!v) return; this.use(v); this.closeDialog(); this.setPaused(false); const c = v.livingKings().sort((x, y) => y.pop - x.pop)[0]; this.law = newLawUi(); this.law.tab = 'gobierno'; if (c) this.show({ target: { kind: 'reino', id: c.id } }); void this.autosave(); }); break;
       case 'quota': if (t?.kind === 'asentamiento') { sim.send({ k: 'oficio', s: t.id, job: id as Job, n: +b.dataset.n! }); sim.flush(); this.drawBody(true); } break;

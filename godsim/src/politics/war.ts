@@ -11,6 +11,7 @@ import { carryCap, dropAll, laden, load, put, take, unload } from '../economy/st
 import { startConvoy } from '../economy/trade';
 import { buildingsOf, burnBuilding } from '../economy/buildings';
 import { CAUSE_TEXT, makePeace, meetKingdoms, relOf } from './diplomacy';
+import { arrive, cohesion, column, superior } from './command';
 import { kingdomFall } from './kingdom';
 import { hasTech } from './tech';
 import { has } from '../law/legal';
@@ -78,7 +79,7 @@ export function muster(sim: Sim, k: Kingdom, w: War, foes: number[]): Army | nul
   for (const s of setts) {
     if (Math.hypot(s.x - base.x, s.y - base.y) > reach) continue;
     const m = sim.mem(s.id).filter((p) => !p.dead && !p.army && !p.exp && p.hp > 55 && !p.sick && !p.preg && sim.adult(p) && sim.age(p) < SPECIES[p.sp].life * 0.7 && p.id !== k.ruler && !p.master && p.jail <= sim.tick && p.held <= sim.tick && p.office !== 'juez');
-    const sol = m.filter((p) => p.job === 'soldado'); men.push(...sol.slice(0, Math.ceil(sol.length * 0.85)));
+    const sol = m.filter((p) => p.job === 'soldado'); sol.sort((a, b) => b.rank - a.rank || a.id - b.id); men.push(...sol.slice(0, Math.ceil(sol.length * 0.85)));
     men.push(...m.filter((p) => p.job !== 'soldado' && p.pers[P.COU] > 40).sort((a, b) => b.pers[P.COU] + b.skills[S.COMBAT] - a.pers[P.COU] - a.skills[S.COMBAT] || a.id - b.id).slice(0, Math.floor(s.adults * levy)));
   }
   if (men.length < 6) return null;
@@ -87,9 +88,9 @@ export function muster(sim: Sim, k: Kingdom, w: War, foes: number[]): Army | nul
   const ruler = sim.person(k.ruler);
   // Un gobernante temerario marcha al frente, con todo lo que eso arriesga.
   if (ruler && !ruler.army && sim.adult(ruler) && ruler.pers[P.COU] + ruler.pers[P.AGR] > 135 && ruler.hp > 60) men.push(ruler);
-  const gen = men.includes(ruler!) ? ruler! : men.reduce((a, b) => (b.skills[S.LEAD] * 1.5 + b.skills[S.COMBAT] > a.skills[S.LEAD] * 1.5 + a.skills[S.COMBAT] ? b : a));
-  const a: Army = { id: sim.id(), kingdom: k.id, war: w.id, general: gen.id, from: base.id, target: target.id, state: 'reunion', men: men.map((p) => p.id), start: sim.tick, since: sim.tick, morale: 0, food: 0, battle: 0, lastFight: 0, size0: men.length, ambushed: false, siege: false };
-  a.morale = Math.min(100, 52 + gen.skills[S.LEAD] * 0.3 + (hasTech(k, 'estrategia') ? 10 : 0) + (sim.religion(k.religion)?.virtue === 'guerra' ? 8 : 0) + (k.legit - 50) * 0.15);
+  const gen = men.includes(ruler!) ? ruler! : men.reduce((a, b) => (b.rank * 400 + b.skills[S.LEAD] * 1.5 + b.skills[S.COMBAT] > a.rank * 400 + a.skills[S.LEAD] * 1.5 + a.skills[S.COMBAT] ? b : a)); // Manda el de más grado; entre iguales, el más capaz.
+  const a: Army = { id: sim.id(), kingdom: k.id, war: w.id, general: gen.id, from: base.id, target: target.id, state: 'reunion', men: column(men).map((p) => p.id), start: sim.tick, since: sim.tick, morale: 0, food: 0, battle: 0, lastFight: 0, size0: men.length, ambushed: false, siege: false };
+  a.morale = Math.min(100, 48 + cohesion(men) + gen.skills[S.LEAD] * 0.3 + (hasTech(k, 'estrategia') ? 10 : 0) + (sim.religion(k.religion)?.virtue === 'guerra' ? 8 : 0) + (k.legit - 50) * 0.15);
   a.food = take(base, R.FOOD, Math.min(base.stock[R.FOOD] * 0.4, men.length * 2.2));
   // Barcos y máquinas de asedio salen de la madera del pueblo.
   if (sim.regions()[sim.idx(target.x, target.y)] !== sim.regions()[sim.idx(base.x, base.y)]) take(base, R.WOOD, 10 + men.length * 0.35);
@@ -133,8 +134,9 @@ export function updateArmies(sim: Sim): void {
     const k = sim.king(a.kingdom)!; if (!a.men.length) continue;
     let gen = sim.person(a.general); const war = st.wars.find((w) => w.id === a.war);
     if (!gen || gen.dead || gen.army !== a.id) {
-      const men = a.men.map((id) => sim.person(id)!); gen = men.reduce((x, y) => (y.skills[S.LEAD] > x.skills[S.LEAD] ? y : x)); a.general = gen.id;
-      a.morale -= hasTech(k, 'estrategia') ? 8 : 16; sim.bio(gen, `Tomó el mando de la tropa en plena campaña.`);
+      const men = a.men.map((id) => sim.person(id)!); gen = men.reduce((x, y) => (y.rank * 200 + y.skills[S.LEAD] > x.rank * 200 + x.skills[S.LEAD] ? y : x)); a.general = gen.id;
+      // Con un segundo de carrera el mando pasa sin quebrar la columna.
+      a.morale -= (hasTech(k, 'estrategia') ? 8 : 16) * (gen.rank >= 2 ? 0.4 : gen.rank ? 0.7 : 1); if (a.state === 'golpe') { a.state = 'retirada'; a.since = sim.tick; k.mil.plot = null; } sim.bio(gen, `Tomó el mando de la tropa en plena campaña.`);
     }
     const men = a.men.map((id) => sim.person(id)!);
     if (sim.tick % 5 === a.id % 5) {
@@ -146,6 +148,7 @@ export function updateArmies(sim: Sim): void {
       for (const s of st.settlements) if (!s.dead && sim.atWar(s.kingdom, a.kingdom) && Math.max(Math.abs(s.x - gen.x), Math.abs(s.y - gen.y)) < 12) { s.alarm = sim.tick; }
       if (!feedGroup(men, a)) a.morale -= 1.4; else if (a.morale < 60) a.morale += 0.08;
     }
+    if (a.state === 'golpe') { const c = sim.sett(k.capital); if (!c || gen.id === k.ruler) { a.state = 'retirada'; a.since = sim.tick; k.mil.plot = null; } else { a.target = c.id; if (Math.max(Math.abs(gen.x - c.x), Math.abs(gen.y - c.y)) <= 4 || sim.tick - a.since > TPY) arrive(sim, k, a); } continue; }
     if (a.state !== 'retirada' && (!war || war.end)) retreat(sim, a, '');
     else if (a.state !== 'retirada' && (a.morale < 22 || men.length < a.size0 * 0.32)) retreat(sim, a, 'huye');
     const t = sim.sett(a.target), home = sim.sett(a.from) ?? sim.sett(k.capital);
@@ -174,18 +177,17 @@ export function updateArmies(sim: Sim): void {
   if (st.armies.some((a) => !a.men.length)) st.armies = st.armies.filter((a) => a.men.length);
 }
 
-/** Jerarquía: escuadras de diez con su jefe; tres o más forman compañía, y cinco compañías un regimiento. */
-export const squadLead = (a: Army, id: number): number => { const n = a.men.indexOf(id); return a.men[n - (n % 10)] ?? a.general; };
 export const armyRank = (n: number): string => (n >= 150 ? 'Ejército' : n >= 60 ? 'Regimiento' : n >= 30 ? 'Compañía' : 'Escuadra');
 /** Orden directa del jugador a una hueste en campaña. */
 export function orderArmy(sim: Sim, a: Army, op: 'retirar' | 'objetivo', set = 0): void {
+  if (a.state === 'golpe') return; // Ya no obedece.
   if (op === 'retirar') { if (a.state !== 'retirada') retreat(sim, a, ''); return; }
   const t = sim.sett(set); if (!t || !sim.atWar(t.kingdom, a.kingdom)) return; a.target = t.id; a.state = 'marcha'; a.since = sim.tick; const g = sim.person(a.general); if (g) g.path = null;
 }
 /** Convoyes: cada mes, la base manda víveres a pie a las huestes que se quedan cortas. */
 function supply(sim: Sim): void {
   for (const a of sim.st.armies) {
-    if (a.state === 'retirada' || a.state === 'reunion' || a.food > a.men.length * 0.9) continue; const s = sim.sett(a.from); if (!s || sim.tick - s.alarm < 20) continue;
+    if (a.state === 'retirada' || a.state === 'reunion' || a.state === 'golpe' || a.food > a.men.length * 0.9) continue; const s = sim.sett(a.from); if (!s || sim.tick - s.alarm < 20) continue;
     let n = 0; const max = 1 + Math.floor(a.men.length / 40); for (const p of sim.mem(s.id)) { if (n >= max) break; if (p.dead || p.army || p.exp || p.task || laden(p) || !sim.adult(p) || p.hunger > 50 || !['comerciante', 'ninguno', 'soldado', 'agricultor'].includes(p.job)) continue; if (!startConvoy(sim, p, s, a)) break; n++; }
   }
 }
@@ -223,10 +225,10 @@ export function soldierStep(sim: Sim, p: Person): void {
   p.thirst = Math.min(p.thirst, 40);
   if (a.state === 'reunion') { if (home && Math.max(Math.abs(p.x - home.x), Math.abs(p.y - home.y)) > 2) { if (!p.path && !goTo(sim, p, home.x, home.y)) { p.army = 0; return; } walk(sim, p); } return; }
   if (a.state !== 'retirada' && fightStep(sim, p, a.kingdom, 9, undefined, a.state === 'asedio' ? t : undefined)) return;
-  if (gen && gen !== p && a.state !== 'asedio') { const lead = sim.person(squadLead(a, p.id)); follow(sim, p, lead && lead !== p && !lead.dead ? lead : gen, 1 + (p.id % 3)); return; }
+  if (gen && gen !== p && a.state !== 'asedio') { const lead = sim.person(superior(sim, a, p.id)); follow(sim, p, lead && lead !== p && !lead.dead ? lead : gen, 1 + (p.id % 3)); return; }
   if (a.state === 'asedio' && t) { const ring = t.walls > 0 ? 5 : 1 + (p.id % 3); if (Math.max(Math.abs(p.x - t.x), Math.abs(p.y - t.y)) > ring) { if (p.path) walk(sim, p); else if (!stepToward(sim, p, t.x, t.y)) goTo(sim, p, t.x, t.y, true); } return; }
   const dst = a.state === 'retirada' ? home : t; if (!dst) return;
-  if (!p.path && !goTo(sim, p, dst.x, dst.y, hasTech(sim.king(a.kingdom), 'navegacion')) ) { if (a.state === 'retirada') disbandArmy(sim, a); else retreat(sim, a, ''); return; }
+  if (!p.path && !goTo(sim, p, dst.x, dst.y, hasTech(sim.king(a.kingdom), 'navegacion')) ) { if (a.state === 'retirada') disbandArmy(sim, a); else if (a.state === 'golpe') { a.state = 'retirada'; a.since = sim.tick; } else retreat(sim, a, ''); return; }
   // El general espera a los rezagados.
   if (a.state === 'marcha' && sim.tick % 4 === 0) { let far = 0; for (const id of a.men) { const q = sim.person(id); if (q && Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) > 7) far++; } a.battle = far > a.men.length * 0.35 ? 1 : 0; }
   if (a.battle && a.state === 'marcha' && sim.tick - a.since < TPY) return;

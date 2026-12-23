@@ -64,7 +64,7 @@ function town(sim: Sim, s: Settlement): string {
 
 // ------------------------------------------------------------------ reino
 function realm(sim: Sim, k: Kingdom): string {
-  const setts = sim.livingSetts(k.id), pool = setts.flatMap((s) => sim.mem(s.id)).filter((p) => !p.dead), bodies = REALM_POSTS.filter((q) => q === 'gobernante' || q === 'heredero' || k.legal.inst.some((i) => i.k === { senador: 'senado', magistrado: 'magistrados', tribuno: 'tribunado', anciano: 'ancianos' }[q as 'senador']));
+  const setts = sim.livingSetts(k.id), pool = setts.flatMap((s) => sim.mem(s.id)).filter((p) => !p.dead), bodies = REALM_POSTS.filter((q) => q === 'gobernante' || q === 'heredero' || q === 'general' || k.legal.inst.some((i) => i.k === { senador: 'senado', magistrado: 'magistrados', tribuno: 'tribunado', anciano: 'ancianos' }[q as 'senador']));
   return `<header><small>Modo edición · reino</small><h2>${esc(k.name)}</h2><p>Los cambios valen en el acto. Después, las instituciones siguen su curso.</p></header>
   ${sec('Reino', text('name', 'Nombre', k.base) + (setts.length > 1 ? choice('capital', 'Capital', k.capital, setts.map((s) => [s.id, `${s.name} (${s.pop})`])) : '') + (sim.st.religions.some((r) => !r.dead) ? choice('religion', 'Culto oficial', k.religion, faiths(sim).filter(([id]) => id || !k.religion)) : ''))}
   ${sec('Mandatarios y funcionarios', bodies.map((q) => post(sim, q, k.id, pool)).join('') + mute('Alcaldes, concejales y jueces se nombran en cada ciudad.') + `<div class="acts">${setts.slice(0, 12).map((s) => link('asentamiento', s.id, s.name)).join('')}</div>`)}

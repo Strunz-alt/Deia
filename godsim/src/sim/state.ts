@@ -47,6 +47,8 @@ export interface Person {
   /** Hasta cuándo está preso, con trabajos forzados o retenido. */ jail: number; forced: number; held: number; /** Reino que lo desterró. */ exiled: number;
   /** Otras esposas, si la ley lo admite. */ wives: number[]; tutor: number; /** Días de prestación que debe. */ corvee: number; /** Meses sin cobrar del Estado. */ unpaid: number;
   /** Grano equivalente que robó al Estado y condenas que tuvo. */ loot: number; record: number; /** Cargo público. */ office: string; /** Oficio que fijó el jugador; '' si lo reparte el pueblo. */ fix: Job | '';
+  // ---- Escalafón militar (politics/command.ts) ----
+  /** 0 tropa, 1 sargento, 2 capitán, 3 comandante de plaza, 4 general. */ rank: number; /** Superior inmediato. */ boss: number; /** 1: el jugador fijó su grado; -1: no vuelve a ascender. */ rankFix: number;
 }
 
 export interface Animal {
@@ -88,19 +90,22 @@ export interface Settlement {
 
 export type Government = 'tribu' | 'monarquia' | 'republica' | 'oligarquia' | 'imperio' | 'ciudad-estado' | 'confederacion' | 'democracia' | 'teocracia' | 'dictadura';
 export interface Relation { op: number; war: number; truce: number; ally: boolean; trade: boolean; grudge: number; met: number }
+/** Mando de las armas de un reino. `plot`: conjura en marcha, con quienes juraron y qué la mueve; `sure`: no se echa atrás. */
+export interface Mil { gen: number; plot: { head: number; in: number[]; t: number; heat: number; why: string; sure?: boolean } | null; /** Último golpe o conjura descubierta; última paga extraordinaria. */ last: number; relief: number; hist: { t: number; s: string }[] }
 export interface Kingdom {
   id: number; name: string; color: number; sp: number; founded: number; dead: number;
   ruler: number; base: string; rulers: { id: number; from: number; to: number }[]; dynasty: string;
   capital: number; gov: Government; legit: number; treasury: number; legal: Legal; culture: number; religion: number;
   techs: Record<string, number>; research: string; know: number; knowTotal: number;
   rel: Record<number, Relation>; overlord: number; tributeTo: number; tributeUntil: number;
-  exhaustion: number; pop: number; peak: number; army: number; stats: number[][];
+  exhaustion: number; pop: number; peak: number; army: number; stats: number[][]; mil: Mil;
 }
 
 export interface Culture { id: number; name: string; sp: number; parent: number; born: number; values: string[]; customs: string[]; myth: string; lang: number }
 export interface Religion { id: number; name: string; parent: number; born: number; dead: number; founder: number; gods: { name: string; domain: string }[]; virtue: string; taboo: string; rite: string; festival: number; myth: string; color: number; followers: number; peak: number }
 
-export type ArmyState = 'reunion' | 'marcha' | 'asedio' | 'retirada';
+/** `golpe`: desobedece y marcha sobre su propia capital. */
+export type ArmyState = 'reunion' | 'marcha' | 'asedio' | 'retirada' | 'golpe';
 export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Lleva máquinas de asedio. */ siege: boolean }
 export interface Battle { id: number; war: number; x: number; y: number; name: string; start: number; last: number; lossA: number; lossD: number; winner: number; closed: boolean }
 export interface War { id: number; name: string; a: number[]; d: number[]; start: number; end: number; cause: string; causeKey: string; score: number; lossA: number; lossD: number; battles: number[]; result: string }

@@ -17,7 +17,7 @@ function check(sim: Sim): void {
     expect(p.x >= 0 && p.y >= 0 && p.x < w.w && p.y < w.h && Number.isInteger(p.x)).toBe(true);
     for (const v of [p.hp, p.hunger, p.thirst, p.gold, p.happy, p.loyal]) expect(Number.isFinite(v)).toBe(true);
     if (p.spouse) { const q = sim.person(p.spouse); expect(q?.spouse).toBe(p.id); }
-    for (const c of p.children) { const q = sim.anyone(c); if (q) expect([q.mother, q.father]).toContain(p.id); }
+    for (const c of p.children) { const q = sim.anyone(c); if (q && !q.traits.includes('adoptado')) expect([q.mother, q.father]).toContain(p.id); }
     if (p.army) expect(st.armies.some((a) => a.id === p.army && a.men.includes(p.id))).toBe(true);
     if (p.exp) expect(st.expeditions.some((e) => e.id === p.exp)).toBe(true);
     if (p.religion) expect(sim.religion(p.religion)).toBeTruthy();

@@ -38,7 +38,7 @@ export function termsMonth(sim: Sim, k: Kingdom, c: Ctx): void {
 export function plotsMonth(sim: Sim, k: Kingdom, c: Ctx): void {
   const lg = k.legal, ruler = sim.person(k.ruler), { rng } = sim; if (!ruler) return; const cap = sim.sett(k.capital), eyes = cap ? watch(sim, cap) : 0;
   for (const f of lg.fac) {
-    const L = sim.person(f.leader); if (!L || L === ruler || f.n < 3) { f.plot = Math.max(0, f.plot - 3); continue; }
+    const L = sim.person(f.leader); if (f.k === 'militares' && k.mil.gen) continue; /* La tropa conspira por su cadena de mando: politics/command.ts. */ if (!L || L === ruler || f.n < 3) { f.plot = Math.max(0, f.plot - 3); continue; }
     const angry = 40 - f.support; f.plot = Math.max(0, Math.min(100, f.plot + (angry > 0 ? angry * 0.14 * (0.4 + L.pers[P.AMB] / 90) * Math.max(0.35, Math.min(1.6, f.infl * 5)) * (has(k, 'limite_const') ? 0.6 : 1) * (k.legit < 40 ? 1.4 : k.legit > 65 ? 0.6 : 1) : -2.5)));
     if (f.plot > 35 && rng.chance(0.025 * eyes * (has(k, 'del_estado') ? 1.5 : 1))) { f.plot -= 45; const s = sim.sett(L.set); if (s) openCase(sim, s, k, { crime: 'rebelion', author: L.id, suspect: L.id, ev: 52, x: L.x, y: L.y, note: 'una conjura descubierta' }); fact(sim, k, 'revuelta', `Se descubre una conjura encabezada por ${fullName(L)}.`); continue; }
     if (f.plot < 100 || sim.tick - lg.lastPlot < TPY * 3) continue; lg.lastPlot = sim.tick;

@@ -15,6 +15,7 @@ import { P, R, S, type Government, type Kingdom, type Person, type Settlement } 
 import { diplomacyYear, power, relOf } from './diplomacy';
 import { TECH_BY_ID, available, hasTech, type TechBranch } from './tech';
 import { endWarsOf, startWar } from './war';
+import { fealty, garrison } from './command';
 
 export const GOVS: Record<Government, { name: (b: string) => string; m: string; f: string; legit: number; reach: number; label: string }> = {
   tribu: { name: (b) => `Tribu de ${b}`, m: 'Cacique', f: 'Cacica', legit: 6, reach: 0.6, label: 'Tribu' },
@@ -38,7 +39,7 @@ export function createKingdom(sim: Sim, founder: Person, s: Settlement, gov: Gov
   const k: Kingdom = {
     id: (sim.st.kingdoms.at(-1)?.id ?? 0) + 1, name: GOVS[gov].name(s.name), color, sp: founder.sp, founded: sim.tick, dead: 0, ruler: 0, base: s.name, rulers: [], dynasty: founder.fam, capital: s.id, gov,
     legit: 62, treasury: 0, legal: blankLegal(), culture: s.culture, religion: s.religion, techs: from ? { ...from.techs } : {}, research: '', know: 0, knowTotal: from ? from.knowTotal : 0,
-    rel: {}, overlord: 0, tributeTo: 0, tributeUntil: 0, exhaustion: 0, pop: s.pop, peak: s.pop, army: 0, stats: [],
+    rel: {}, overlord: 0, tributeTo: 0, tributeUntil: 0, exhaustion: 0, pop: s.pop, peak: s.pop, army: 0, stats: [], mil: { gen: 0, plot: null, last: 0, relief: 0, hist: [] },
   };
   // Quien se separa conserva las leyes que ya tenía.
   if (from) k.legal.laws = active(from).map((l) => ({ ...l, ex: [...l.ex] }));
@@ -103,13 +104,15 @@ export function succession(sim: Sim, k: Kingdom, prev?: Person): void {
   if (n) crown(sim, k, n, k.gov === 'oligarquia' ? 'es designado por las familias ricas' : k.gov === 'teocracia' ? 'es elegido por el sacerdocio' : 'es elegido en asamblea');
 }
 
-export function civilWar(sim: Sim, k: Kingdom, rival: Person, setts: Settlement[]): void {
+/** `join`: ciudades que se suman seguro al bando rival. */
+export function civilWar(sim: Sim, k: Kingdom, rival: Person, setts: Settlement[], join: Settlement[] = []): void {
   const seat = sim.sett(rival.set) && rival.set !== k.capital ? sim.sett(rival.set)! : setts.filter((s) => s.id !== k.capital).sort((a, b) => a.loyalty - b.loyalty || a.id - b.id)[0];
   if (!seat) return;
   rival.set = seat.id; rival.home = 0;
   sim.log('rebelion', `Guerra civil en ${k.name}: ${fullName(rival)} reclama el gobierno desde ${seat.name}.`, 5, { who: [rival.id, k.ruler], k: [k.id], set: seat.id });
   const nk = createKingdom(sim, rival, seat, k.gov === 'tribu' ? 'monarquia' : k.gov, k);
   for (const s of setts) if (s !== seat && s.id !== k.capital && Math.hypot(s.x - seat.x, s.y - seat.y) < Math.hypot(s.x - sim.setts.get(k.capital)!.x, s.y - sim.setts.get(k.capital)!.y) && sim.rng.chance(0.75)) { s.kingdom = nk.id; s.loyalty = 60; }
+  for (const s of join) if (s !== seat && s.kingdom === k.id) { s.kingdom = nk.id; s.loyalty = 60; }
   startWar(sim, nk, k, 'sucesion');
 }
 
@@ -158,10 +161,14 @@ export function kingdomMonth(sim: Sim, k: Kingdom): void {
 
 /** Golpe: lo encabeza el jefe de un bando que venía conspirando. Si fracasa, va a juicio. */
 export function coup(sim: Sim, k: Kingdom, ruler: Person, plot: Person, fac: FactionKind): void {
-  const army = k.legal.fac.find((f) => f.k === 'militares'), ok = sim.rng.chance(Math.max(0.08, Math.min(0.92, 0.3 + (50 - k.legit) / 110 + (fac === 'militares' ? 0.18 : 0) + (army ? (45 - army.support) / 180 : 0) + (plot.skills[S.COMBAT] - ruler.skills[S.COMBAT]) / 250)));
+  // Pesa lo que harían los mandos de la capital: sin ellos nadie se sostiene en el poder.
+  const cap = sim.sett(k.capital), off = cap ? garrison(sim, k, cap).filter((p) => p.rank) : [], arms = off.length ? off.reduce((a, p) => a + fealty(sim, k, p) * p.rank, 0) / off.reduce((a, p) => a + p.rank, 0) : 45, ok = sim.rng.chance(Math.max(0.08, Math.min(0.92, 0.3 + (50 - k.legit) / 110 + (fac === 'militares' ? 0.18 : 0) + (45 - arms) / 140 + (plot.skills[S.COMBAT] - ruler.skills[S.COMBAT]) / 250)));
   if (!ok) { const e = sim.log('rebelion', `Fracasa una conjura de ${fullName(plot)} contra ${ruler.title} ${fullName(ruler)}.`, 3, { who: [plot.id, ruler.id], k: [k.id], set: k.capital }); fact(sim, k, 'revuelta', e.s); const s = sim.sett(plot.set); if (s) openCase(sim, s, k, { crime: 'rebelion', author: plot.id, suspect: plot.id, victim: ruler.id, ev: 88, x: plot.x, y: plot.y, note: 'un golpe fallido' }); k.legit = clamp(k.legit + 6); return; }
-  const deadly = sim.rng.chance(0.55), old = ruler.title;
-  const e = sim.log('rebelion', `Golpe de Estado en ${k.name}: ${fullName(plot)} derroca a ${old} ${fullName(ruler)}${deadly ? ', que muere en el asalto' : ''}.`, 5, { who: [plot.id, ruler.id], k: [k.id], set: k.capital }); fact(sim, k, 'revuelta', e.s);
+  seize(sim, k, ruler, plot, fac, sim.rng.chance(0.55), `Golpe de Estado en ${k.name}: ${fullName(plot)} derroca a ${ruler.title} ${fullName(ruler)}`);
+}
+/** Toma del poder consumada: cae quien gobernaba, cambia el régimen según el bando y asume quien encabezó. */
+export function seize(sim: Sim, k: Kingdom, ruler: Person, plot: Person, fac: FactionKind, deadly: boolean, tale: string): void {
+  const e = sim.log('rebelion', `${tale}${deadly ? '. Quien gobernaba muere en el asalto' : ''}.`, 5, { who: [plot.id, ruler.id], k: [k.id], set: k.capital }); fact(sim, k, 'revuelta', e.s);
   sim.bio(ruler, `Fue derrocado del gobierno de ${k.name}.`.replace('derrocado', g(ruler, 'derrocado', 'derrocada')));
   const gov = regimeOf(k, fac, plot), was = k.gov; ruler.title = ''; if (gov !== was) setGov(sim, k, gov, gov === 'dictadura' ? 'las armas toman el gobierno' : gov === 'teocracia' ? 'el sacerdocio toma el gobierno' : 'unas pocas familias toman el gobierno');
   crown(sim, k, plot, 'toma el poder por la fuerza'); k.legit = 42; for (const f of k.legal.fac) f.plot = 0;

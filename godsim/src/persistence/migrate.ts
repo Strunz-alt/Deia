@@ -1,4 +1,5 @@
 import { blankEconomy } from '../economy/storage';
+import { blankMil } from '../politics/command';
 import { VERSION } from '../sim/sim';
 import { ANIMALS } from '../entities/species';
 import { NRES, type State } from '../sim/state';
@@ -43,6 +44,10 @@ export function migrate(st: State): State {
     // La versión 4 da gobierno propio a cada ciudad. El primer concejo se vota al mes siguiente de abrir la partida.
     for (const s of st.settlements) s.city ??= blankCity(); for (const p of [...st.people, ...st.graves]) p.fix ??= ''; for (const k of st.kingdoms) k.legal.heirFix ??= 0;
     st.version = 4;
+  }
+  if (st.version === 4) {
+    // La versión 5 trae el escalafón militar: los grados se reparten al mes siguiente.
+    for (const p of [...st.people, ...st.graves]) { p.rank ??= 0; p.boss ??= 0; p.rankFix ??= 0; } for (const k of st.kingdoms) k.mil ??= blankMil(); st.version = 5;
   }
   return st;
 }

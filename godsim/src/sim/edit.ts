@@ -8,6 +8,7 @@ import { cityFunds, dropOrdinance, mayServe, note, setFuero, setOrdinance, CITY_
 import { LAW } from '../law/catalog';
 import { GOLD, eligible, fact } from '../law/legal';
 import { GOVS, charisma, crown, succession } from '../politics/kingdom';
+import { discharge, enlist, general, military, type MilOp } from '../politics/command';
 import { TECH_BY_ID } from '../politics/tech';
 import { isWater, walkable } from '../world/biomes';
 import { bushCap, fishCap } from '../world/deposits';
@@ -20,12 +21,14 @@ import { JOBS, NRES, PERS, SKILLS, type Job, type Kingdom, type Person, type Set
  * Los límites viven acá y la interfaz los lee, así un control nunca ofrece algo que la orden después rechaza.
  */
 export type EditTarget = 'persona' | 'pueblo' | 'reino' | 'tierra';
-export type Post = 'gobernante' | 'heredero' | 'senador' | 'magistrado' | 'tribuno' | 'anciano' | 'alcalde' | 'concejal' | 'tesorero' | 'alguacil' | 'juez';
+export type Post = 'general' | 'plaza' | 'gobernante' | 'heredero' | 'senador' | 'magistrado' | 'tribuno' | 'anciano' | 'alcalde' | 'concejal' | 'tesorero' | 'alguacil' | 'juez';
 export type EditCommand =
   /** Cambia un campo. `i`: índice o clave dentro del campo (recurso, aptitud, rasgo, saber). */
   | { k: 'editar'; what: EditTarget; id: number; f: string; i?: number | string; v: number | string }
   /** Nombra o destituye. `at`: reino para los cargos del reino, pueblo para los de la ciudad. */
   | { k: 'cargo'; post: Post; at: number; id: number; on: boolean }
+  /** Mando de las armas: provocar o desbaratar un golpe, pagar a la tropa, mover a alguien en el escalafón. */
+  | { k: 'mando'; r: number; op: MilOp; id?: number }
   | { k: 'ordenanza'; s: number; id: string; on: boolean; p?: number }
   /** `on` null: la ciudad vuelve a la ley del reino. */
   | { k: 'fuero'; s: number; id: string; on: boolean | null };
@@ -121,17 +124,17 @@ export function landLock(sim: Sim, i: number, f: string): string {
 }
 
 // ------------------------------------------------------------------ cargos
-export const REALM_POSTS: Post[] = ['gobernante', 'heredero', 'senador', 'magistrado', 'tribuno', 'anciano'], CITY_POSTS: Post[] = ['alcalde', 'concejal', 'tesorero', 'alguacil', 'juez'];
-export const POST_NAMES: Record<Post, string> = { gobernante: 'Gobernante', heredero: 'Sucesión', senador: 'Senado', magistrado: 'Magistraturas', tribuno: 'Tribunado', anciano: 'Consejo de ancianos', alcalde: 'Alcaldía', concejal: 'Concejo', tesorero: 'Tesorería municipal', alguacil: 'Alguacilazgo', juez: 'Judicatura' };
+export const REALM_POSTS: Post[] = ['gobernante', 'heredero', 'general', 'senador', 'magistrado', 'tribuno', 'anciano'], CITY_POSTS: Post[] = ['alcalde', 'concejal', 'tesorero', 'alguacil', 'juez', 'plaza'];
+export const POST_NAMES: Record<Post, string> = { general: 'Mando del ejército', plaza: 'Comandancia de la plaza', gobernante: 'Gobernante', heredero: 'Sucesión', senador: 'Senado', magistrado: 'Magistraturas', tribuno: 'Tribunado', anciano: 'Consejo de ancianos', alcalde: 'Alcaldía', concejal: 'Concejo', tesorero: 'Tesorería municipal', alguacil: 'Alguacilazgo', juez: 'Judicatura' };
 const BODY = { senador: 'senado', magistrado: 'magistrados', tribuno: 'tribunado', anciano: 'ancianos' } as const;
 /** Quiénes ocupan hoy un cargo. */
 export function holders(sim: Sim, post: Post, at: number): number[] {
-  const s = sim.sett(at), k = sim.king(at); if (CITY_POSTS.includes(post)) { if (!s) return []; const c = s.city; return (post === 'alcalde' ? [s.mayor] : post === 'concejal' ? c.council : post === 'tesorero' ? [c.clerk] : post === 'alguacil' ? [c.chief] : s.judges).filter(Boolean); }
-  if (!k) return []; if (post === 'gobernante') return k.ruler ? [k.ruler] : []; if (post === 'heredero') return k.legal.heir ? [k.legal.heir] : []; return inst(k, BODY[post as keyof typeof BODY])?.members ?? [];
+  const s = sim.sett(at), k = sim.king(at); if (CITY_POSTS.includes(post)) { if (!s) return []; const c = s.city; return (post === 'alcalde' ? [s.mayor] : post === 'concejal' ? c.council : post === 'tesorero' ? [c.clerk] : post === 'alguacil' ? [c.chief] : post === 'plaza' ? sim.mem(s.id).filter((p) => !p.dead && p.rank === 3).map((p) => p.id) : s.judges).filter(Boolean); }
+  if (!k) return []; if (post === 'general') { const p = general(sim, k); return p ? [p.id] : []; } if (post === 'gobernante') return k.ruler ? [k.ruler] : []; if (post === 'heredero') return k.legal.heir ? [k.legal.heir] : []; return inst(k, BODY[post as keyof typeof BODY])?.members ?? [];
 }
 /** Por qué alguien no puede ocupar un cargo; '' si puede. */
 export function postLock(sim: Sim, post: Post, at: number, p: Person): string {
-  if (p.dead) return 'murió'; if (holders(sim, post, at).includes(p.id)) return 'ya lo ocupa'; if (p.exp) return 'está en una expedición'; if (p.jail > sim.tick) return 'está en la cárcel';
+  if (p.dead) return 'murió'; if (post === 'general' || post === 'plaza') { const k = sim.kingOf(p); if (post === 'plaza' ? p.set !== at : k?.id !== at) return post === 'plaza' ? 'no vive en la ciudad' : 'no es del reino'; if (holders(sim, post, at).includes(p.id)) return 'ya lo ocupa'; if (!sim.adult(p)) return 'es menor de edad'; if (k!.ruler === p.id) return 'gobierna el reino'; if (p.master) return 'no es una persona libre'; if (p.exp) return 'está en una expedición'; if (p.jail > sim.tick) return 'está en la cárcel'; return p.office ? `ya es ${p.office}` : p.job === 'gobernante' ? 'gobierna la ciudad' : ''; } if (holders(sim, post, at).includes(p.id)) return 'ya lo ocupa'; if (p.exp) return 'está en una expedición'; if (p.jail > sim.tick) return 'está en la cárcel';
   if (CITY_POSTS.includes(post)) {
     const s = sim.sett(at); if (!s || p.set !== at) return 'no vive en la ciudad'; const k = sim.king(s.kingdom); const free: boolean = mayServe(sim, s, p); if (!free) return k?.ruler === p.id ? 'gobierna el reino' : !sim.adult(p) ? 'es menor de edad' : p.army ? 'está en campaña' : 'no es una persona libre';
     if (post === 'juez') { if (!k || !(hasCourts(k) || s.city.ord.some((o) => o.id === 'juez_paz'))) return 'ni el reino ni la ciudad tienen jueces propios'; if (s.city.council.includes(p.id) || s.mayor === p.id) return 'ya tiene un cargo en el concejo'; } return p.office ? `ya es ${p.office}` : '';
@@ -143,7 +146,7 @@ export function postLock(sim: Sim, post: Post, at: number, p: Person): string {
 function unseat(sim: Sim, p: Person): void { const s = sim.sett(p.set), k = sim.kingOf(p); if (s) { s.judges = s.judges.filter((q) => q !== p.id); if (p.job === 'juez') setJob(sim, p, 'ninguno'); } if (k) for (const q of k.legal.inst) if (q.k === 'senado' || q.k === 'magistrados' || q.k === 'tribunado') q.members = q.members.filter((x) => x !== p.id); p.office = ''; }
 export function appoint(sim: Sim, c: Extract<EditCommand, { k: 'cargo' }>): void {
   const p = sim.person(c.id); if (!p) return;
-  if (!c.on) { if (holders(sim, c.post, c.at).includes(p.id)) dismiss(sim, c.post, c.at, p); return; } if (postLock(sim, c.post, c.at, p)) return;
+  if (!c.on) { if (holders(sim, c.post, c.at).includes(p.id)) dismiss(sim, c.post, c.at, p); return; } if (postLock(sim, c.post, c.at, p)) return; if (c.post === 'general' || c.post === 'plaza') { enlist(sim, sim.kingOf(p)!, p, c.post === 'general' ? 4 : 3); return; }
   if (CITY_POSTS.includes(c.post)) {
     const s = sim.sett(c.at)!, y = s.city; if (c.post === 'alcalde') { s.mayor = p.id; p.fame += 5; } else if (c.post === 'concejal') { y.council.push(p.id); if (!y.term) { y.term = sim.tick + TPY * 3; y.voted = sim.tick; } y.held = 0; } else if (c.post === 'tesorero') { y.clerk = p.id; if (y.chief === p.id) y.chief = 0; } else if (c.post === 'alguacil') { y.chief = p.id; if (y.clerk === p.id) y.clerk = 0; } else { p.fix = ''; s.judges.push(p.id); p.office = 'juez'; setJob(sim, p, 'juez'); }
     if (c.post === 'alcalde') p.fix = ''; note(sim, s, `${POST_NAMES[c.post]}: una voluntad que nadie discute nombra a ${fullName(p)}.`); sim.bio(p, `Una voluntad superior le dio un cargo en ${s.name}: ${POST_NAMES[c.post].toLowerCase()}.`); return;
@@ -155,6 +158,7 @@ export function appoint(sim: Sim, c: Extract<EditCommand, { k: 'cargo' }>): void
   refreshInstitutions(sim, k);
 }
 function dismiss(sim: Sim, post: Post, at: number, p: Person): void {
+  if (post === 'general' || post === 'plaza') { discharge(sim, sim.kingOf(p)!, p); return; }
   if (CITY_POSTS.includes(post)) {
     const s = sim.sett(at)!, y = s.city; if (post === 'alcalde') s.mayor = 0; else if (post === 'concejal') y.council = y.council.filter((q) => q !== p.id); else if (post === 'tesorero') y.clerk = 0; else if (post === 'alguacil') y.chief = 0; else unseat(sim, p);
     note(sim, s, `${POST_NAMES[post]}: una voluntad que nadie discute aparta a ${fullName(p)}.`); sim.bio(p, `Perdió su cargo en ${s.name} sin que nadie supiera explicar por qué.`); return;
@@ -166,4 +170,5 @@ function dismiss(sim: Sim, post: Post, at: number, p: Person): void {
 
 export function ordinance(sim: Sim, c: Extract<EditCommand, { k: 'ordenanza' }>): void { const s = sim.sett(c.s); if (!s || !CITY_LAW[c.id]) return; if (c.on) setOrdinance(sim, s, c.id, { p: c.p, how: 'divina' }); else dropOrdinance(sim, s, c.id, 'Por una voluntad que nadie discute, cae'); }
 export function fuero(sim: Sim, c: Extract<EditCommand, { k: 'fuero' }>): void { const s = sim.sett(c.s); if (s && FUEROS.includes(c.id) && LAW[c.id]) setFuero(sim, s, c.id, c.on, 'divina'); }
+export function command(sim: Sim, c: Extract<EditCommand, { k: 'mando' }>): void { const k = sim.king(c.r); if (k && !k.dead) military(sim, k, c.op, c.id); }
 export { GOLD, cityFunds };

@@ -87,10 +87,10 @@ export function assignJobs(sim: Sim, s: Settlement, adults: Person[]): void {
     if (p.forced > sim.tick) { setJob(sim, p, s.ores.length && p.id % 2 ? 'minero' : 'leñador'); continue; } if (!mayHold(k, p, p.job)) setJob(sim, p, 'ninguno');
     // Al oficio que fijó el jugador no lo toca el reparto.
     if (p.fix) { setJob(sim, p, p.fix); set.set(p.fix, (set.get(p.fix) ?? 0) + 1); continue; }
-    if (elder(sim, p)) { if (['minero', 'leñador', 'soldado', 'guardia', 'albañil'].includes(p.job)) { setJob(sim, p, 'ninguno'); continue; } if (p.job === 'ninguno') continue; }
+    if (elder(sim, p) && !(p.job === 'soldado' && p.rank >= 3)) { if (['minero', 'leñador', 'soldado', 'guardia', 'albañil'].includes(p.job)) { setJob(sim, p, 'ninguno'); continue; } if (p.job === 'ninguno') continue; }
     pool.push(p); let l = now.get(p.job); if (!l) now.set(p.job, (l = [])); l.push(p);
   }
-  const A = pool.length, j = demand(sim, s, A), fy = foodYears(s), sk = (p: Person, job: Job) => p.skills[JOB_SKILL[job]!] + Math.min(40, (p.xp[job] ?? 0) / 25);
+  const A = pool.length, j = demand(sim, s, A), fy = foodYears(s), sk = (p: Person, job: Job) => p.skills[JOB_SKILL[job]!] + Math.min(40, (p.xp[job] ?? 0) / 25) + (job === 'soldado' ? p.rank * 25 : 0);
   for (const job of ASSIGNABLE) if (s.quota[job] !== undefined) j[job] = Math.min(A, s.quota[job]!);
   for (const [job, n] of set) if (j[job]) j[job] = Math.max(0, j[job]! - n);
   const idle = now.get('ninguno') ?? [];

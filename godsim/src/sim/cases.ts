@@ -1,5 +1,7 @@
 import { prebuilt } from '../economy/buildings';
 import { claimLand } from '../economy/expansion';
+import { elder } from '../economy/jobs';
+import { musterRoll } from '../politics/command';
 import { setGov } from '../politics/kingdom';
 import { ennoble } from '../law/change';
 import { census } from '../law/factions';
@@ -8,7 +10,7 @@ import { refreshInstitutions } from '../law/institutions';
 import { walkable } from '../world/biomes';
 import { populate, valley } from './scenario';
 import type { Sim } from './sim';
-import { P, R, type BuildingType, type Government, type Kingdom, type Settlement } from './state';
+import { P, R, S, type BuildingType, type Government, type Kingdom, type Settlement } from './state';
 
 /** Situaciones de arranque para ver el orden jurídico en acción. Las usan la interfaz y las pruebas. */
 export interface LegalCase { id: string; name: string; pop: number; desc: string }
@@ -19,6 +21,7 @@ export const CASES: LegalCase[] = [
   { id: 'imperio', name: 'Imperio', pop: 10000, desc: 'Un emperador, seis provincias con gobernador, tributo, leva y una provincia harta.' },
   { id: 'politica', name: 'Crisis política', pop: 400, desc: 'Impuestos excesivos, campesinos pobres, nobleza ofendida y tropa dividida.' },
   { id: 'judicial', name: 'Crisis judicial', pop: 600, desc: 'Mucho delito, un guardia, un juez que se vende y funcionarios que roban.' },
+  { id: 'militar', name: 'Ruido de sables', pop: 700, desc: 'Tres guarniciones, un general ambicioso que no quiere al rey y una comandante que sí.' },
   { id: 'tributaria', name: 'Crisis tributaria', pop: 500, desc: 'Tasas altas, malas cosechas, evasión y arcas vacías.' },
 ];
 const SCRIPT = ['escritura', 'moneda', 'arquitectura'];
@@ -54,6 +57,13 @@ export function legalCase(id: string, seed = 4242): Sim {
     case 'politica': {
       open(go(400)); order(sim!, k!, 'monarquia', [['t_cosechas', 0.3], ['t_capita', 0.8], 'corvea', 't_riqueza', 'del_estado', 'estamental', 'prop_estatal', 'jueces_desig'], ['tributo_especie']); ennoble(sim!, k!, 0.06); k!.legit = 34;
       for (const p of sim!.mem(s!.id)) { p.loyal = p.job === 'soldado' || p.job === 'guardia' ? (p.id % 2 ? 78 : 15) : p.civ === 2 ? 20 : 28 + (p.id % 14); if (p.civ === 2) p.pers[P.AMB] = Math.max(p.pers[P.AMB], 70); } s!.stock[R.FOOD] *= 0.5; break;
+    }
+    case 'militar': {
+      open(go(480, 2.6)); const l = [s!, near(44, 6, 120, k!.id), near(-44, 6, 110, k!.id)]; order(sim!, k!, 'monarquia', ['prop_privada', 'del_estado', 'prision'], []); k!.legit = 44; k!.treasury = 6; k!.techs.estrategia ??= 0;
+      l.forEach((t, i) => {
+        const n = i ? 9 : 26; t.quota.soldado = n; build(sim!, t, [['cuartel', 1]]); const m = sim!.mem(t.id).filter((p) => sim!.adult(p) && p.id !== k!.ruler && !elder(sim!, p)).sort((a, b) => b.skills[S.COMBAT] + b.skills[S.LEAD] - a.skills[S.COMBAT] - a.skills[S.LEAD] || a.id - b.id).slice(0, n);
+        m.forEach((p, j) => { p.job = 'soldado'; p.xp.soldado = 300 + ((p.id * 37) % 900); p.weapon = 1; p.loyal = i === 1 ? 82 : 18 + (p.id % 5) * 11; if (!j) { p.skills[S.LEAD] = i ? 60 : 82; p.loyal = i === 1 ? 95 : i ? 40 : 16; p.pers[P.AMB] = i === 1 ? 40 : i ? 60 : 92; p.pers[P.COU] = 78; p.rank = i ? 3 : 4; p.fame += 15; if (!i) k!.mil.gen = p.id; } });
+      }); musterRoll(sim!, k!); break;
     }
     case 'judicial': {
       open(go(600)); order(sim!, k!, 'monarquia', ['jueces_desig', 'juicio_privado', 'del_personas', 'del_bienes', 'prision', 't_capita', 'prop_privada'], []); s!.quota.guardia = 1; k!.legal.corr = 60; k!.legal.trust = 22; pantry(sim!, s!, 0.2, 10);
