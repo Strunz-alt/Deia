@@ -1,3 +1,4 @@
+import { glean } from '../culture/ancient';
 import { monthOf } from '../core/calendar';
 import { fullName, relate } from '../entities/life';
 import { buildingsOf } from '../economy/buildings';
@@ -75,7 +76,7 @@ function borders(sim: Sim, s: Settlement, k: Kingdom): void {
 }
 
 /** Anota de quién es la tierra donde se cosechó. */
-export function reap(sim: Sim, p: Person, s: Settlement, i: number, n: number): void { const q = parcelAt(sim, s, i), o = q ? q.o : 0, l = p.lots.find((e) => e[0] === o); if (l) l[1] += n; else p.lots.push([o, n]); }
+export function reap(sim: Sim, p: Person, s: Settlement, i: number, n: number): void { const g = glean(sim, p, s, n); n -= g; if (p.carryN > 0) p.carryN = Math.max(0, p.carryN - g); const q = parcelAt(sim, s, i), o = q ? q.o : 0, l = p.lots.find((e) => e[0] === o); if (l) l[1] += n; else p.lots.push([o, n]); }
 const store = (p: Person, n: number) => { const room = Math.max(0, 60 - p.grain), m = Math.min(room, n); p.grain += m; return n - m; };
 /**
  * Reparto de una cosecha al llegar al depósito: la parte del dueño y la de quien trabajó van a sus

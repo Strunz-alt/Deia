@@ -65,7 +65,7 @@ function conflict(sim: Sim, s: Settlement, k: Kingdom, adults: Person[], on: (id
   const w = s.work, l = adults.filter((p) => strikers.has(p.job) && !p.master && !p.army); if (w.strike > sim.tick) { w.lost += l.length * 10; return; }
   const goal = clamp(30 + (50 - w.cond) * 1.1 + w.owe * 45 + (0.9 - Math.min(1.5, w.wage)) * 20 + k.legal.burden * 30 + (on('enganche') ? 8 : 0) - (w.raise - 1) * 60); w.anger = clamp(w.anger + (goal - w.anger) * 0.12); if (l.length < 6) return;
   if (on('sindicatos') && w.anger > 46 && w.raise < 1.6 && sim.rng.chance(0.2)) { w.raise += 0.07; w.anger = clamp(w.anger - 14); return; }
-  const c = Math.max(0, w.anger - 48) * 0.008 * (on('huelga') ? 1.15 : on('huelga_prohib') ? 0.35 : 1); if (sim.tick - w.last > TPY && sim.rng.chance(c)) strike(sim, s, k, l.reduce((a, b) => (b.pers[P.COU] + b.skills[S.LEAD] + b.fame > a.pers[P.COU] + a.skills[S.LEAD] + a.fame ? b : a)));
+  const c = Math.max(0, w.anger - 48) * 0.008 * (on('huelga') ? 1.15 : on('huelga_prohib') ? Math.min(1, 0.35 + Math.max(0, w.anger - 62) * 0.05) : 1); if (sim.tick - w.last > TPY && sim.rng.chance(c)) strike(sim, s, k, l.reduce((a, b) => (b.pers[P.COU] + b.skills[S.LEAD] + b.fame > a.pers[P.COU] + a.skills[S.LEAD] + a.fame ? b : a)));
 }
 /** Los oficios paran. Cuánto dura y cómo termina depende de la ley. */
 export function strike(sim: Sim, s: Settlement, k: Kingdom, head: Person): void {

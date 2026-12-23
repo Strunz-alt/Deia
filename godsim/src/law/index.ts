@@ -21,13 +21,14 @@ import { inflation, policyMonth } from './policy';
 import { principlesMonth } from './principles';
 import { seatsYear } from './seats';
 import { jurisRealm } from './thought';
+import { ancientMonth, ancientYear } from '../culture/ancient';
 import type { Ctx } from './catalog';
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
 
 /** Vida jurídica de un pueblo, una vez por mes. */
 export function civicMonth(sim: Sim, s: Settlement, adults: Person[]): void {
   const k = sim.king(s.kingdom); if (!k || k.dead) return;
-  parcelMonth(sim, s, k, adults); workMonth(sim, s, k, adults); policyMonth(sim, s, k, adults); creditMonth(sim, s, k, adults); fiscMonth(sim, s, k, adults); justiceMonth(sim, s, k);
+  parcelMonth(sim, s, k, adults); workMonth(sim, s, k, adults); policyMonth(sim, s, k, adults); creditMonth(sim, s, k, adults); ancientMonth(sim, s, k, adults); fiscMonth(sim, s, k, adults); justiceMonth(sim, s, k);
   // Caminos para volverse ciudadano.
   for (const p of adults) if (p.civ !== 1 && p.civ !== 2 && !isSlave(p)) {
     if (has(k, 'ciud_militar') && (p.xp.soldado ?? 0) + (p.xp.guardia ?? 0) > 420) grant(sim, p, k, 'por sus años de armas'); else if (has(k, 'ciud_merito') && monthOf(sim.tick) === 0 && (p.fame > 14 || (p.xp[p.job] ?? 0) > 1500)) grant(sim, p, k, 'por sus méritos');
@@ -39,8 +40,8 @@ function grant(sim: Sim, p: Person, k: Kingdom, why: string): void { p.civ = 1; 
 /** Vida jurídica de un reino, una vez por mes: medir, gobernar, votar y conspirar. */
 export function legalMonth(sim: Sim, k: Kingdom): Ctx {
   const lg = k.legal, setts = sim.livingSetts(k.id), r = sim.person(k.ruler); refreshInstitutions(sim, k);
-  const career = has(k, 'carrera_adm') ? 1.25 : 1; let off = 0, seats = 0; for (const s of setts) { seats += s.judges.length * 0.8 + (s.mayor ? 1.5 : 0) + (hasBuilding(sim, s, 'ayuntamiento') ? 3 : 0) + (hasBuilding(sim, s, 'tesoreria') ? 2.5 : 0); for (const p of sim.mem(s.id)) if (p.job === 'funcionario' && !p.dead) off += (0.7 + p.skills[S.LORE] / 80) * career; }
-  lg.cap = 6 + Math.min(12, realmRoom(sim, k)[3] * 0.6) + (r ? r.skills[S.LEAD] / 9 : 0) + off + seats + (k.techs.escritura !== undefined ? 4 : 0) + (k.techs.matematicas !== undefined ? 3 : 0) + (k.techs.imprenta !== undefined ? 6 : 0) + (has(k, 'archivo') ? 4 : 0); lg.load = load(sim, k);
+  const career = (has(k, 'carrera_adm') ? 1.25 : 1) * (has(k, 'examenes') ? 1.2 : 1); let off = 0, seats = 0; for (const s of setts) { seats += s.judges.length * 0.8 + (s.mayor ? 1.5 : 0) + (hasBuilding(sim, s, 'ayuntamiento') ? 3 : 0) + (hasBuilding(sim, s, 'tesoreria') ? 2.5 : 0); for (const p of sim.mem(s.id)) if (p.job === 'funcionario' && !p.dead) off += (0.7 + p.skills[S.LORE] / 80) * career; }
+  lg.cap = 6 + Math.min(12, realmRoom(sim, k)[3] * 0.6) + (r ? r.skills[S.LEAD] / 9 : 0) + off + seats + (k.techs.escritura !== undefined ? 4 : 0) + (k.techs.matematicas !== undefined ? 3 : 0) + (k.techs.imprenta !== undefined ? 6 : 0) + (has(k, 'archivo') ? 4 : 0) + (has(k, 'postas') ? Math.min(12, 2 + setts.length * 2) : 0); lg.load = load(sim, k);
   if (monthOf(sim.tick) % 3 === k.id % 3) { const j = courtStats(sim, k); lg.crime = (j.crimes / Math.max(20, k.pop)) * 50; lg.impunity += ((j.solved + j.free ? j.free / (j.solved + j.free) : 0.3) - lg.impunity) * 0.3; }
   lg.trust = clamp(lg.trust + (52 + (has(k, 'publicidad') ? 7 : 0) + (has(k, 'juicio_publico') ? 5 : has(k, 'juicio_privado') ? -5 : 0) + (has(k, 'resp_judicial') ? 4 : 0) + (has(k, 'igualdad') ? 5 : has(k, 'privilegios') ? -6 : 0) + (has(k, 'presuncion') ? 3 : 0) + (has(k, 'resp_estado') ? 5 : 0) + certainty(k, 'penal') * 3 + certainty(k, 'procesal') * 3 + certainty(k, 'constitucional') * 4 - lg.impunity * 24 - lg.corr * 0.3 - lg.crime * 0.4 - lg.trust) * 0.04);
   jurisRealm(sim, k); codesMonth(sim, k); principlesMonth(sim, k); inflation(k); fiscalMonth(sim, k); const c = census(sim, k); demands(sim, k);
@@ -52,6 +53,6 @@ export function legalMonth(sim: Sim, k: Kingdom): Ctx {
 /** Apoyo conjunto de los bandos, ponderado por influencia. */
 export const backing = (k: Kingdom): number => (k.legal.fac.length ? k.legal.fac.reduce((a, f) => a + f.support * f.infl, 0) : 55);
 export function legalYear(sim: Sim, k: Kingdom): void {
-  fiscalYear(sim, k); provincesYear(sim, k); if (has(k, 'estamental') && Math.floor(sim.tick / TPY) % 5 === k.id % 5) ennoble(sim, k); { const h = sim.person(k.legal.heir); if (k.legal.heirFix && (!h || sim.kingOf(h) !== k)) k.legal.heir = k.legal.heirFix = 0; if (has(k, 'suc_imperial') && !k.legal.heirFix) k.legal.heir = designate(sim, k)?.id ?? 0; } if (k.id === sim.livingKings()[0]?.id) pruneCases(sim);
+  fiscalYear(sim, k); provincesYear(sim, k); ancientYear(sim, k); if (k.dead) return; if (has(k, 'estamental') && Math.floor(sim.tick / TPY) % 5 === k.id % 5) ennoble(sim, k); { const h = sim.person(k.legal.heir); if (k.legal.heirFix && (!h || sim.kingOf(h) !== k)) k.legal.heir = k.legal.heirFix = 0; if (has(k, 'suc_imperial') && !k.legal.heirFix) k.legal.heir = designate(sim, k)?.id ?? 0; } if (k.id === sim.livingKings()[0]?.id) pruneCases(sim);
 }
 export { hasTaxes, payrollOf };

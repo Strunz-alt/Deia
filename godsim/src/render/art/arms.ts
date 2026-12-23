@@ -17,10 +17,28 @@ const DRAW: Record<string, (q: Q, m: string) => void> = {
   ballesta: (q, m) => { q(-0.6, -1.6, 4.6, 1.2, WOOD); q(3, -3.6, 0.9, 5.2, INK); q(3.2, -3.2, 0.5, 4.4, m); },
   lanza_cab: (q, m) => { q(-0.7, -11, 1.4, 14, INK); q(-0.4, -9.4, 0.8, 12, '#8f3f3a'); q(-0.4, -7, 0.8, 2, '#fff'); q(-0.4, -4, 0.8, 2, '#fff'); q(-0.6, -12, 1.2, 2.2, m); q(-1.2, -0.6, 2.4, 1.2, GOLD); },
   baston: (q) => { q(-0.55, -7.6, 1.1, 10, INK); q(-0.3, -7.2, 0.6, 9.2, '#5b3f6a'); q(-1.3, -10, 2.6, 2.8, INK); q(-0.9, -9.6, 1.8, 2, '#7fe8ff'); q(-0.4, -9.2, 0.7, 0.7, '#fff'); },
+  hacha_pico: (q, m) => { q(-0.6, -6.4, 1.2, 7.8, INK); q(-0.3, -6, 0.6, 7.2, WOOD); q(-1, -6.6, 5, 2, INK); q(-0.7, -6.2, 1.4, 1.2, GOLD); q(0.6, -6.1, 3, 1, m); },
+  jopesh: (q, m) => { q(-0.7, -3, 1.4, 3.4, INK); q(-0.4, -2.8, 0.8, 2.6, m); q(0, -5.4, 2.2, 3, INK); q(0.6, -5.2, 1.2, 2.6, m); q(-0.6, -7.4, 2.4, 2.4, INK); q(-0.2, -7, 1.4, 1.8, m); q(-0.8, -0.6, 1.6, 0.6, GOLD); q(-0.35, 0, 0.7, 1.2, WOOD); },
+  dori: (q, m) => { q(-0.5, -11, 1, 14, INK); q(-0.25, -9.6, 0.5, 12, WOOD); q(-1, -12.4, 2, 3, INK); q(-0.6, -12, 1.2, 2.2, m); q(-0.5, 2.4, 1, 1.4, GOLD); },
+  xifos: (q, m) => { q(-1, -5, 2, 4.4, INK); q(-0.45, -4.8, 0.9, 1.2, m); q(-0.75, -3.8, 1.5, 1.8, m); q(-0.45, -2.2, 0.9, 1.2, m); q(-1.2, -0.9, 2.4, 0.6, '#8f3f3a'); q(-0.35, -0.4, 0.7, 1.2, WOOD); },
+  gladio: (q, m) => { q(-1, -5.8, 2, 5, INK); q(-0.6, -5.2, 1.2, 4.2, m); q(-0.25, -5.9, 0.5, 0.8, m); q(-1.1, -1.1, 2.2, 0.7, WOOD); q(-0.35, -0.5, 0.7, 1.1, '#efe6d2'); q(-0.7, 0.6, 1.4, 1, GOLD); },
+  gada: (q, m) => { q(-0.6, -4.6, 1.2, 6.2, INK); q(-0.3, -4.2, 0.6, 5.6, GOLD); q(-2, -8, 4, 3.8, INK); q(-1.6, -7.6, 3.2, 3, m); q(-1, -7.2, 1, 0.9, '#fff'); q(-0.4, -8.8, 0.8, 1, GOLD); },
+  ge: (q, m) => { q(-0.5, -10.4, 1, 13, INK); q(-0.25, -10, 0.5, 12.4, '#8f3f3a'); q(-1.2, -9.8, 5.2, 1.8, INK); q(-0.8, -9.4, 4.4, 1, m); q(-0.3, -8.6, 0.9, 2, m); },
+  honda: (q) => { q(-0.3, -5.4, 0.5, 5.6, '#c9a679'); q(0.9, -5, 0.5, 5, '#c9a679'); q(-0.5, -7, 2.2, 2, INK); q(-0.1, -6.6, 1.4, 1.2, '#b8b2a6'); },
+  arco_recurvo: (q) => { q(0.2, -3.4, 1, 5, '#7a3f2a'); q(-0.6, -5, 1.1, 1.8, '#d9b879'); q(-1.2, -5.8, 0.9, 1.1, '#7a3f2a'); q(-0.6, 1.4, 1.1, 1.8, '#d9b879'); q(-1.2, 3, 0.9, 1, '#7a3f2a'); q(-1, -5, 0.25, 8.2, '#efe6d2'); },
+  francisca: (q, m) => { q(-0.6, -5.2, 1.2, 6.4, INK); q(-0.3, -4.8, 0.6, 5.8, WOOD); q(-0.4, -7, 3.6, 2.4, INK); q(1.2, -7.6, 2.2, 4.4, INK); q(0, -6.4, 1.8, 1.4, m); q(1.6, -7.2, 1.4, 3.6, m); },
+  macuahuitl: (q) => { q(-1.4, -7.6, 2.8, 6.8, INK); q(-0.8, -7.2, 1.6, 6, '#a8784a'); for (let i = 0; i < 3; i++) { q(-1.3, -6.9 + i * 2, 0.6, 1.4, '#3b4a56'); q(0.7, -6.9 + i * 2, 0.6, 1.4, '#3b4a56'); } q(-0.4, -0.9, 0.8, 2.2, WOOD); },
+  chaska: (q, m) => { q(-0.6, -5, 1.2, 6.4, INK); q(-0.3, -4.6, 0.6, 5.8, WOOD); q(-2.2, -6.9, 4.4, 1.7, INK); q(-0.85, -8.3, 1.7, 4.5, INK); q(-1.8, -6.5, 3.6, 0.9, m); q(-0.45, -7.9, 0.9, 3.7, m); q(-1.1, -7.2, 2.2, 2.3, m); q(-0.4, -6.4, 0.8, 0.8, INK); },
 };
+/** El arma sola, para las fichas. */
+const shown = new Map<string, HTMLCanvasElement>();
+export function armSprite(id: string): HTMLCanvasElement {
+  const old = shown.get(id); if (old) return old;
+  const c = document.createElement('canvas'); c.width = c.height = 32; const cx = c.getContext('2d')!, two = ARMS.find((a) => a.id === id)!.reach === 2, k = two ? 1.7 : id === 'arco_recurvo' ? 2.4 : 2.7; cx.translate(two ? 14 : 13, two ? 25 : id === 'arco_recurvo' ? 18 : 26); cx.scale(k, k); DRAW[id]((x, y, w, h, col) => { cx.fillStyle = col; cx.fillRect(x, y, w, h); }, METAL[2]); shown.set(id, c); return c;
+}
 /** Dibuja lo que alguien lleva en las manos. `sw` va de 0 (quieto) a 1 (en mitad del golpe). `k` es hacia dónde mira. */
 export function drawArms(cx: CanvasRenderingContext2D, p: Person, x: number, y: number, k: number, sw: number, col: string): void {
   const a = ARMS[p.arm], q: Q = (X, Y, w, h, c) => { cx.fillStyle = c; cx.fillRect(X, Y, w, h); };
   if (p.shield) { const s = x - 2.4 * k; q(s - 1.4, y - 4.4, 2.8, 3.5, INK); q(s - 1.05, y - 4.05, 2.1, 2.4, col); q(s - 0.7, y - 1.65, 1.4, 0.5, col); q(s - 0.4, y - 3.4, 0.8, 1, GOLD); }
-  cx.save(); cx.translate(x + 2.7 * k, y - 2.4); cx.scale(k * 0.74, 0.74); if (sw > 0 && a.reach < 3) cx.rotate(a.reach === 2 || a.id === 'lanza' || a.id === 'lanza_cab' ? 1.35 : -0.5 + sw * 2); DRAW[a.id](q, METAL[p.weapon]); cx.restore();
+  cx.save(); cx.translate(x + 2.7 * k, y - 2.4); cx.scale(k * 0.74, 0.74); if (sw > 0 && a.reach < 3) cx.rotate(a.reach === 2 || a.id === 'lanza' || a.id === 'lanza_cab' || a.id === 'gladio' ? 1.35 : -0.5 + sw * 2); DRAW[a.id](q, METAL[p.weapon]); cx.restore();
 }

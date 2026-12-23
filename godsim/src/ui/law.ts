@@ -1,3 +1,5 @@
+import { COSMO } from '../culture/cosmos';
+import { knowsLaw, needRipe } from '../culture/culture';
 import { TIER_NAMES, TIER_NOTES, realmRoom, realmUsed, tierOf } from '../law/tiers';
 import { chain, serviceRows } from './army';
 import { cityPosts } from '../law/city';
@@ -57,7 +59,7 @@ function government(sim: Sim, k: Kingdom): string {
 // ------------------------------------------------------------------- leyes
 const names = (l: FactionKind[]) => l.map((f) => FACTION_NAMES[f].toLowerCase()).join(', ');
 const sides = (d: LawDef, s: 1 | -1) => (Object.keys(d.like) as FactionKind[]).filter((f) => d.like[f]! * s > 0).sort((a, b) => Math.abs(d.like[b]!) - Math.abs(d.like[a]!));
-const lacks = (sim: Sim, k: Kingdom, d: LawDef): string[] => [d.tech && !(d.tech in k.techs) ? `el saber ${TECH_BY_ID[d.tech]?.name.toLowerCase() ?? d.tech}` : '', d.pop && k.pop < d.pop ? `${d.pop} habitantes` : '', d.towns && sim.livingSetts(k.id).length < d.towns ? `${d.towns} pueblos` : '', ...(d.with ?? []).filter((w) => !active(k).some((l) => l.id === w)).map((w) => `la ley «${LAW[w].name}»`)].filter(Boolean);
+const lacks = (sim: Sim, k: Kingdom, d: LawDef): string[] => [d.tech && !(d.tech in k.techs) ? `el saber ${TECH_BY_ID[d.tech]?.name.toLowerCase() ?? d.tech}` : '', d.pop && k.pop < d.pop ? `${d.pop} habitantes` : '', d.towns && sim.livingSetts(k.id).length < d.towns ? `${d.towns} pueblos` : '', d.cult && !knowsLaw(sim, k, d.id) ? `una ciudad de cultura ${COSMO[d.cult].adj} con madurez ${needRipe(d.id)}, o una escuela de derecho y un vecino amigo que ya la tenga` : '', ...(d.with ?? []).filter((w) => !active(k).some((l) => l.id === w)).map((w) => `la ley «${LAW[w].name}»`)].filter(Boolean);
 function effects(k: Kingdom, d: LawDef): string {
   const y = k.legal, paid = (y.fy.paid[d.id] ?? 0) + (y.last.paid[d.id] ?? 0), pol = politics(k, d.id), a = sides(d, 1), b = sides(d, -1);
   return (a.length ? row('Favorece a', names(a)) : '') + (b.length ? row('Perjudica a', names(b)) : '') + row('Peso político', pol > 4 ? 'suma apoyo al gobierno' : pol < -4 ? 'le resta apoyo al gobierno' : 'parejo entre los bandos') + (paid > 0.05 ? row('Rindió', `${num(paid)} de grano desde el año pasado`) : '');

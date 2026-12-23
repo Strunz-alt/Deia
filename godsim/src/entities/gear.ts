@@ -1,4 +1,5 @@
 import { take } from '../economy/storage';
+import { COSMO, RIPE } from '../culture/cosmos';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import { P, R, S, type Army, type Kingdom, type Person, type Settlement } from '../sim/state';
@@ -6,7 +7,7 @@ import { P, R, S, type Army, type Kingdom, type Person, type Settlement } from '
 export interface ArmDef {
   id: string; name: string; fem?: boolean; dmg: number; reach: number; /** Pasos de espera extra entre golpes. */ slow: number; /** No deja mano para el escudo. */ two?: boolean;
   /** Daño extra contra jinetes, contra armadura (parte que ignora) y probabilidad de romper el escudo. */ cav: number; pierce: number; split: number;
-  tech?: string; desc: string;
+  tech?: string; /** Cosmovisión que la inventó: sólo la usa su gente. */ cult?: string; desc: string;
 }
 /** Armas. El orden es el índice que guarda `Person.arm`; `Person.weapon` dice el material (0 madera, 1 hierro, 2 acero). */
 export const ARMS: ArmDef[] = [
@@ -22,6 +23,18 @@ export const ARMS: ArmDef[] = [
   { id: 'ballesta', name: 'Ballesta', fem: true, dmg: 1.2, reach: 7, slow: 3, two: true, cav: 0.1, pierce: 0.55, split: 0, tech: 'ingenieria', desc: 'Atraviesa la armadura, pero tarda en cargarse.' },
   { id: 'lanza_cab', name: 'Lanza de caballería', fem: true, dmg: 1.05, reach: 1, slow: 0, cav: 0.1, pierce: 0.25, split: 0.05, tech: 'equitacion', desc: 'Demoledora en la carga: el primer golpe de cada combate vale el doble.' },
   { id: 'baston', name: 'Bastón arcano', dmg: 0.7, reach: 1, slow: 0, two: true, cav: 0, pierce: 0, split: 0, desc: 'Poca cosa como garrote. En manos de un hechicero encauza el maná.' },
+  { id: 'hacha_pico', name: 'Hacha de pico', fem: true, dmg: 1.08, reach: 1, slow: 0, cav: 0, pierce: 0.45, split: 0.08, cult: 'mesopotamia', desc: 'Hoja angosta con tubo para el mango: atraviesa cascos y corazas.' },
+  { id: 'jopesh', name: 'Jopesh', dmg: 1.12, reach: 1, slow: 0, cav: 0, pierce: 0, split: 0.28, cult: 'egipto', desc: 'Espada curva como una hoz. Engancha el escudo y lo arranca.' },
+  { id: 'dori', name: 'Dori', dmg: 0.94, reach: 2, slow: 1, cav: 0.55, pierce: 0.1, split: 0, cult: 'atenas', desc: 'Lanza larga de una mano: golpea desde la segunda fila sin soltar el escudo.' },
+  { id: 'xifos', name: 'Xifos', dmg: 0.94, reach: 1, slow: -1, cav: 0, pierce: 0.12, split: 0, cult: 'esparta', desc: 'Hoja muy corta para pelear pegado al enemigo. Golpea más seguido que nadie.' },
+  { id: 'gladio', name: 'Gladio', dmg: 1.08, reach: 1, slow: 0, cav: 0, pierce: 0.32, split: 0.05, cult: 'roma', desc: 'Espada corta de estocada: entra por los huecos de la armadura.' },
+  { id: 'gada', name: 'Gada', fem: true, dmg: 1.4, reach: 1, slow: 1, cav: 0, pierce: 0.6, split: 0.12, cult: 'india', desc: 'Maza de cabeza esférica, pesada y lenta. Casi ninguna armadura la detiene.' },
+  { id: 'ge', name: 'Ge', dmg: 1.22, reach: 2, slow: 1, two: true, cav: 0.75, pierce: 0.15, split: 0, cult: 'china', desc: 'Hoja en ángulo sobre un asta larga: descabalga jinetes desde la segunda fila.' },
+  { id: 'honda', name: 'Honda', fem: true, dmg: 0.72, reach: 6, slow: 0, cav: 0, pierce: 0.4, split: 0, cult: 'hebrea', desc: 'Lanza piedras que aturden a través del casco y deja una mano para el escudo.' },
+  { id: 'arco_recurvo', name: 'Arco recurvo', dmg: 0.84, reach: 8, slow: 0, two: true, cav: 0.1, pierce: 0.1, split: 0, cult: 'persia', desc: 'De cuerno y tendón: tira más lejos y más fuerte que cualquier otro arco.' },
+  { id: 'francisca', name: 'Francisca', fem: true, dmg: 1.12, reach: 1, slow: 0, cav: 0, pierce: 0.05, split: 0.45, cult: 'germania', desc: 'Hacha de cabeza curva. Destroza escudos casi golpe por medio.' },
+  { id: 'macuahuitl', name: 'Macuahuitl', dmg: 1.42, reach: 1, slow: 0, cav: 0.3, pierce: -0.3, split: 0.05, cult: 'mexica', desc: 'Madera con filos de obsidiana. Corta como nada la carne y se quiebra contra el metal.' },
+  { id: 'chaska', name: 'Maza estrellada', fem: true, dmg: 1.1, reach: 1, slow: 0, cav: 0.1, pierce: 0.5, split: 0.15, cult: 'andina', desc: 'Cabeza de puntas en estrella sobre un mango corto. Abolla y parte.' },
 ];
 export const A = Object.fromEntries(ARMS.map((a, i) => [a.id, i])) as Record<string, number>;
 export const METAL = ['madera', 'hierro', 'acero'];
@@ -32,7 +45,7 @@ export const ARMORS = [
   { name: 'Cota de malla', keep: 0.72, slow: 0.97, desc: 'Sale de la herrería. Pide metalurgia.' },
   { name: 'Placas de acero', keep: 0.58, slow: 0.88, desc: 'Para la élite, los oficiales y los ricos. Pide acero y gasta dos armaduras del depósito.' },
 ];
-export const armName = (p: Person): string => (p.weapon ? `${ARMS[p.arm].name.toLowerCase()} de ${METAL[p.weapon]}` : p.arm === A.baston ? 'bastón arcano' : '');
+export const armName = (p: Person): string => (p.weapon ? `${ARMS[p.arm].name.toLowerCase()}${p.arm === A.honda || p.arm === A.macuahuitl ? (p.weapon > 1 ? ' de gran factura' : '') : ` de ${METAL[p.weapon]}`}` : p.arm === A.baston ? 'bastón arcano' : '');
 export const gearList = (p: Person): string[] => [armName(p), p.armor ? ARMORS[p.armor].name.toLowerCase() : '', p.shield ? 'escudo' : ''].filter(Boolean);
 export const ranged = (p: Person): boolean => ARMS[p.arm].reach > 2;
 export const cavalry = (p: Person): boolean => p.unit === 2 && !!p.army;
@@ -43,6 +56,9 @@ export const force = (p: Person): number => 8 + p.skills[S.COMBAT] * 0.5 + (p.we
 /** Qué arma le conviene, según su puesto, su raza, su maña y lo que el reino sabe hacer. */
 export function chooseArm(sim: Sim, p: Person, k: Kingdom | undefined): number {
   const ok = (id: string) => !ARMS[A[id]].tech || hasTech(k, ARMS[A[id]].tech!), c = p.skills[S.COMBAT], n = p.id % 10;
+  // Un pueblo que ya maduró pelea con lo suyo: la infantería, la élite y la guardia, o sus tiradores si su arma es de tiro.
+  const cu = sim.culture(p.culture), own = cu && cu.ripe >= RIPE.arma ? A[COSMO[cu.cosmos].arm] : 0;
+  if (own && (ARMS[own].reach > 2 ? p.unit === 1 : (p.army || p.job === 'soldado' || p.job === 'guardia') && p.unit !== 1 && p.unit !== 2 && n < 7)) return own;
   if (p.unit === 1 || (!p.army && (p.sp === 1 || p.job === 'cazador') && ok('arco'))) return ok('ballesta') && p.sp !== 1 && n < 4 ? A.ballesta : A.arco;
   if (p.unit === 2) return ok('lanza_cab') && c > 26 ? A.lanza_cab : A.lanza;
   if (p.unit === 3) return ok('alabarda') && n < 5 ? A.alabarda : p.sp > 1 ? (n < 8 ? A.hacha : A.maza) : ok('espada') ? A.espada : A.hacha;

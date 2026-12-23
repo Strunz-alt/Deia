@@ -12,6 +12,7 @@ import { settlementMonth } from '../economy/settlement';
 import { updateExpeditions } from '../economy/expansion';
 import { kingdomMonth, kingdomYear } from '../politics/kingdom';
 import { updateArmies, warMonth } from '../politics/war';
+import { culturesYear } from '../culture/culture';
 import { beliefsYear } from '../politics/beliefs';
 import { environmentTick } from '../world/environment';
 import { runCommand, type Command } from './commands';
@@ -25,7 +26,7 @@ import type { Animal, Building, BuildingType, Culture, Drop, EventType, HistEven
 export interface Fx { k: 'rayo' | 'explosion' | 'golpe' | 'milagro' | 'humo' | 'temblor' | 'flecha' | 'ola' | 'roca' | 'fuego' | 'hielo' | 'arcano' | 'cura'; x: number; y: number; x2?: number; y2?: number; r?: number }
 
 /** 2: economía física (nuevos recursos, capas de frutos y peces, obras con materiales). 3: orden jurídico, propiedad y hacienda. 4: gobierno de las ciudades y edición. Ver persistence/migrate.ts. */
-export const VERSION = 9;
+export const VERSION = 10;
 const NONE: Building[] = [], NO_CASES: Case[] = [];
 
 export class Sim {
@@ -236,7 +237,7 @@ export class Sim {
 
   private yearEnd(): void {
     const st = this.st;
-    beliefsYear(this); censusWildlife(this);
+    beliefsYear(this); culturesYear(this); censusWildlife(this);
     st.stats.push([yearOf(st.tick) - 1, st.people.length, st.animals.length, this.livingSetts().length, this.livingKings().length, st.wars.filter((w) => !w.end).length]);
     for (const k of this.livingKings()) k.stats.push([yearOf(st.tick) - 1, k.pop, this.livingSetts(k.id).length, Math.round(k.treasury)]);
     st.routes = st.routes.filter((r) => st.tick - r.last < TPY * 6);

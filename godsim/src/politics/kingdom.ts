@@ -242,10 +242,10 @@ export function settlementPolitics(sim: Sim, s: Settlement, m: Person[]): void {
   // Asimilación lenta de las minorías culturales.
   for (let n = 0; n < (1 + m.length / 60) * (has(k, 'integracion') && s.conquered ? 3 : 1); n++) { const p = sim.rng.pick(m); if (p.culture !== s.culture && sim.rng.chance(0.12)) p.culture = s.culture; else if (s.culture !== k.culture && s.conquered && sim.rng.chance(0.02)) p.culture = k.culture; }
   const cap = sim.sett(k.capital); if (!cap) return;
-  const dist = Math.hypot(cap.x - s.x, cap.y - s.y) / GOVS[k.gov].reach / (has(k, 'caminos_mil') ? 1.2 : 1), avg = m.reduce((a, p) => a + p.loyal, 0) / m.length;
-  const tolerant = has(k, 'tolerancia') || hasTech(k, 'filosofia');
+  const dist = Math.hypot(cap.x - s.x, cap.y - s.y) / GOVS[k.gov].reach / (has(k, 'caminos_mil') ? 1.2 : 1) / (has(k, 'postas') ? 1.5 : 1), avg = m.reduce((a, p) => a + p.loyal, 0) / m.length;
+  const each = has(k, 'ley_pueblos'), tolerant = each || has(k, 'tolerancia') || hasTech(k, 'filosofia');
   const recent = s.conquered ? Math.max(0, 20 - (sim.tick - s.conquered) / TPY * 0.7) : 0;
-  const goal = s.id === k.capital ? 90 : 58 + (k.legit - 50) * 0.55 + (avg - 50) * 0.6 - dist * 0.42 - s.hungry * 0.4 - (s.culture !== k.culture ? 12 : 0) - (s.religion !== k.religion && s.religion && !tolerant ? (has(k, 'cultos_prohib') ? 16 : 9) : 0) - (s.sp !== k.sp ? 9 : 0) - recent - k.legal.burden * 40 - k.legal.corr * 0.06 + provincialLoyalty(sim, k, s);
+  const goal = s.id === k.capital ? 90 : 58 + (k.legit - 50) * 0.55 + (avg - 50) * 0.6 - dist * 0.42 - s.hungry * 0.4 - (s.culture !== k.culture ? (each ? 2 : 12) : 0) - (s.religion !== k.religion && s.religion && !tolerant ? (has(k, 'cultos_prohib') ? 16 : 9) : 0) - (s.sp !== k.sp ? 9 : 0) - recent - k.legal.burden * 40 - k.legal.corr * 0.06 + provincialLoyalty(sim, k, s);
   s.loyalty = clamp(s.loyalty + (goal - s.loyalty) * 0.05);
   if (s.id === k.capital || s.loyalty > 22 || sim.st.off.includes('rebeliones') || s.pop < 20 || sim.tick - s.alarm < 60 || (s.conquered && sim.tick - s.conquered < TPY * 6) || !sim.rng.chance((0.015 + (22 - s.loyalty) / 400) * (has(k, 'prohib_secesion') ? 0.5 : 1))) return;
   rebel(sim, s, k, m);

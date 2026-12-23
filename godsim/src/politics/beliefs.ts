@@ -1,3 +1,4 @@
+import { pickCosmos } from '../culture/culture';
 import { TPY } from '../core/calendar';
 import { convert, fullName } from '../entities/life';
 import { godName } from '../entities/names';
@@ -29,7 +30,7 @@ export function newCulture(sim: Sim, sp: number, parent: number, s: Settlement):
   if (pa) values[rng.int(values.length)] = rng.pick(DRIFT); else { const v = rng.pick(pool); if (!values.includes(v)) values.push(v); }
   values = [...new Set(values)];
   const f = sim.anyone(s.founder);
-  const c: Culture = { id: (sim.st.cultures.at(-1)?.id ?? 0) + 1, name: `Pueblo de ${s.name}`, sp, parent, born: sim.tick, values, customs: [...new Set([rng.pick(CUSTOMS), rng.pick(CUSTOMS)])], myth: pa ? `Se apartaron del ${pa.name} y olvidaron parte de sus costumbres.` : `Cuentan que ${f ? fullName(f) : 'alguien sin nombre'} condujo a los primeros hasta ${setting(sim, s)} y allí mandó detenerse.`, lang: rng.int(1000) };
+  const c: Culture = { id: (sim.st.cultures.at(-1)?.id ?? 0) + 1, name: `Pueblo de ${s.name}`, sp, parent, born: sim.tick, values, customs: [...new Set([rng.pick(CUSTOMS), rng.pick(CUSTOMS)])], myth: pa ? `Se apartaron del ${pa.name} y olvidaron parte de sus costumbres.` : `Cuentan que ${f ? fullName(f) : 'alguien sin nombre'} condujo a los primeros hasta ${setting(sim, s)} y allí mandó detenerse.`, lang: rng.int(1000), cosmos: pa && rng.chance(0.75) ? pa.cosmos : pickCosmos(sim, sp, s.x, s.y), ripe: pa ? Math.round(pa.ripe * 0.6) : 0 };
   sim.st.cultures.push(c); return c;
 }
 

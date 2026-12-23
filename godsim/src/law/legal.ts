@@ -1,3 +1,4 @@
+import { knowsLaw } from '../culture/culture';
 import { realmFits, tierOf } from './tiers';
 import { TPY } from '../core/calendar';
 import { fullName } from '../entities/life';
@@ -50,7 +51,7 @@ export const fact = (sim: Sim, k: Kingdom, kind: LegalFact['k'], text: string): 
 /** Un reino sólo sanciona por su cuenta lo que sus escuelas de derecho le permiten sostener; cambiar una ley por otra de igual dificultad no suma. */
 export const fits = (sim: Sim, k: Kingdom, d: LawDef): boolean => realmFits(sim, k, d.id) || (!!d.slot && k.legal.laws.some((l) => LAW[l.id].slot === d.slot && tierOf(l.id) >= tierOf(d.id)));
 export const allowed = (sim: Sim, k: Kingdom, d: LawDef): boolean => possible(sim, k, d) && fits(sim, k, d);
-export const possible = (sim: Sim, k: Kingdom, d: LawDef): boolean => (!d.tech || hasTech(k, d.tech)) && k.pop >= (d.pop ?? 0) && sim.livingSetts(k.id).length >= (d.towns ?? 1) && (d.with ?? []).every((w) => has(k, w)) && (!codeBranch(d.id) || k.legal.laws.filter((l) => LAW[l.id].branch === codeBranch(d.id)).length >= CODE_MIN);
+export const possible = (sim: Sim, k: Kingdom, d: LawDef): boolean => (!d.tech || hasTech(k, d.tech)) && (!d.cult || knowsLaw(sim, k, d.id) !== '') && k.pop >= (d.pop ?? 0) && sim.livingSetts(k.id).length >= (d.towns ?? 1) && (d.with ?? []).every((w) => has(k, w)) && (!codeBranch(d.id) || k.legal.laws.filter((l) => LAW[l.id].branch === codeBranch(d.id)).length >= CODE_MIN);
 export const shown = (d: LawDef, p: number): string => (!d.p ? '' : d.p[5] === '%' ? `${Math.round(p * 100)} %` : `${String(Math.round(p * 100) / 100).replace('.', ',')} ${d.p[5]}`);
 
 export interface EnactOpt { p?: number; by?: number; auth?: string; ex?: FactionKind[]; quiet?: boolean; why?: string }

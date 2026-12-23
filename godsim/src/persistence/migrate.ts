@@ -1,6 +1,8 @@
 import { blankGear } from '../entities/gear';
 import { blankEconomy } from '../economy/storage';
 import { blankMil } from '../politics/command';
+import { TPY } from '../core/calendar';
+import { COSMOS } from '../culture/cosmos';
 import { VERSION } from '../sim/sim';
 import { ANIMALS } from '../entities/species';
 import { NRES, type State } from '../sim/state';
@@ -67,6 +69,11 @@ export function migrate(st: State): State {
     for (const s of st.settlements) { s.juris ??= ''; s.work ??= blankWork(); s.usage ??= []; s.city.rooted ??= []; }
     for (const k of st.kingdoms) { const o = blankLegal() as unknown as Record<string, unknown>, l = k.legal as unknown as Record<string, unknown>; for (const f of ['codes', 'prin', 'jur', 'prec', 'comp', 'compFix', 'compT', 'plan', 'infl']) l[f] ??= o[f]; }
     st.version = 9;
+  }
+  if (st.version === 9) {
+    // La versión 10 da a cada cultura su cosmovisión. Las que ya existían conservan parte de su historia.
+    for (const c of st.cultures) { const fit = COSMOS.filter((q) => q.sp[c.sp] > 0.1 || c.values.includes(q.value)); c.cosmos ??= fit[(c.id * 7 + st.opts.seed) % fit.length].id; c.ripe ??= Math.min(60, Math.round(((st.tick - c.born) / TPY) * 1.5)); }
+    st.version = 10;
   }
   return st;
 }

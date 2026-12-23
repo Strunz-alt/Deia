@@ -1,7 +1,7 @@
 import { LAYERS } from '../render/overlay';
 import { esc } from './html';
 import { ico, iconUrl } from './icons';
-import { PANELS } from './panels';
+import { PANELS, panelIcon } from './panels';
 import { GROUPS, type Tool } from './tools';
 
 /** La barra de poderes: todo el juego se maneja desde acá. Pestañas arriba, casilleros abajo. */
@@ -15,7 +15,7 @@ const set = (l: string[]) => `<div class="set">${l.join('')}</div>`;
 
 export const tabsHtml = () => TABS.map(([id, n, i]) => `<button data-group="${id}">${ico(i)}<span>${n}</span></button>`).join('');
 export function trayHtml(id: string): string {
-  if (id === 'mundo') return set(PANELS.map(([p, n, d]) => slot(`data-panel="${p}"`, n, d, `<img src="${iconUrl(p === 'personas' ? 'poblacion' : p)}" alt="">`))) + set([slot('data-act="new" data-name="Mundo nuevo"', 'Nuevo', 'Crear otro mundo o abrir una situación preparada.', `<img src="${iconUrl('nuevo')}" alt="">`), slot('data-act="saves"', 'Partidas', 'Guardar, abrir, exportar e importar.', `<img src="${iconUrl('partidas')}" alt="">`), slot('data-act="help"', 'Ayuda', 'Cómo se juega y atajos de teclado.', `<img src="${iconUrl('ayuda')}" alt="">`)]);
+  if (id === 'mundo') return set(PANELS.map(([p, n, d]) => slot(`data-panel="${p}"`, n, d, `<img src="${iconUrl(panelIcon(p))}" alt="">`))) + set([slot('data-act="new" data-name="Mundo nuevo"', 'Nuevo', 'Crear otro mundo o abrir una situación preparada.', `<img src="${iconUrl('nuevo')}" alt="">`), slot('data-act="saves"', 'Partidas', 'Guardar, abrir, exportar e importar.', `<img src="${iconUrl('partidas')}" alt="">`), slot('data-act="help"', 'Ayuda', 'Cómo se juega y atajos de teclado.', `<img src="${iconUrl('ayuda')}" alt="">`)]);
   if (id === 'vista') return set(LAYERS.map((l) => slot(`data-layer="${l.id}" data-name="${l.name}"`, l.id === 'habitabilidad' ? 'Habitable' : l.name, l.desc, `<img src="${iconUrl(LAYER_ICON[l.id] ?? l.id)}" alt="">`))) + set(TOGGLES.map(([k, n, i, d]) => slot(`data-toggle="${k}"`, n, d, `<img src="${iconUrl(i)}" alt="">`)));
   return (GROUPS.find((g) => g.id === id)?.sets ?? []).map((s) => set(s.map(tool))).join('');
 }

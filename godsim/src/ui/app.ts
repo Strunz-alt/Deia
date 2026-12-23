@@ -21,13 +21,13 @@ import type { Government, Job } from '../sim/state';
 import { valley } from '../sim/scenario';
 import { Play } from './play';
 import { Minimap } from './minimap';
-import { PANELS, controls, newPanelState, panel, type PanelId } from './panels';
+import { PANELS, panelIcon, controls, newPanelState, panel, type PanelId } from './panels';
 import { tabsHtml, trayHtml } from './bar';
 import { ico } from './icons';
 import { GROUPS, aimAt, aimName, aimSpot, toolById, type Tool } from './tools';
 import { treatyLock, type Treaty } from '../divine/realm';
 
-type Target = Pick | { kind: 'reino' | 'religion'; id: number };
+type Target = Pick | { kind: 'reino' | 'religion' | 'cultura'; id: number };
 type View = { panel: PanelId } | { target: Target };
 
 /** Ticks por segundo a ×1. */
@@ -39,7 +39,7 @@ const AUTOSAVE_MS = 30_000, REFRESH_MS = 600, AUTO = 'auto';
 
 /** Une simulación, dibujo e interfaz. Es el único lugar que conoce a los tres. */
 /** Título de la ventana según lo que muestra. */
-const KIND: Record<string, [string, string]> = { persona: ['persona', 'Persona'], asentamiento: ['ciudades', 'Ciudad'], reino: ['reinos', 'Reino'], religion: ['credos', 'Credo'], animal: ['animal', 'Animal'], criatura: ['criaturas', 'Criatura'], edificio: ['casa', 'Edificio'], tile: ['terreno', 'Terreno'] };
+const KIND: Record<string, [string, string]> = { persona: ['persona', 'Persona'], asentamiento: ['ciudades', 'Ciudad'], reino: ['reinos', 'Reino'], religion: ['credos', 'Credo'], cultura: ['cultura', 'Cultura'], animal: ['animal', 'Animal'], criatura: ['criaturas', 'Criatura'], edificio: ['casa', 'Edificio'], tile: ['terreno', 'Terreno'] };
 
 export class App {
   private sim!: Sim; private r!: Renderer; private input!: Input; private mini = new Minimap($<HTMLCanvasElement>('#mini'));
@@ -142,9 +142,9 @@ export class App {
 
   private show(v: View | null, push = true): void {
     if (v && this.tool) this.drop(); if (v && this.view && push) { this.stack.push(this.view); if (this.stack.length > 40) this.stack.shift(); } if (!v) this.stack = [];
-    this.view = v; this.html = ''; const side = $('#side'); side.hidden = !v; document.body.classList.toggle('sided', !!v); $('#back').hidden = !this.stack.length; $('#spot').hidden = !v || !('target' in v) || v.target.kind === 'religion';
-    const pn = v && 'panel' in v ? PANELS.find((p) => p[0] === v.panel) : null; const tg = v && 'target' in v ? KIND[v.target.kind] : null; $('#side-title').innerHTML = pn ? ico(pn[0] === 'personas' ? 'poblacion' : pn[0]) + pn[1] : tg ? ico(tg[0]) + tg[1] : ''; this.hint();
-    this.r.selected = v && 'target' in v && v.target.kind !== 'reino' && v.target.kind !== 'religion' ? (v.target as Pick) : null;
+    this.view = v; this.html = ''; const side = $('#side'); side.hidden = !v; document.body.classList.toggle('sided', !!v); $('#back').hidden = !this.stack.length; $('#spot').hidden = !v || !('target' in v) || v.target.kind === 'religion' || v.target.kind === 'cultura';
+    const pn = v && 'panel' in v ? PANELS.find((p) => p[0] === v.panel) : null; const tg = v && 'target' in v ? KIND[v.target.kind] : null; $('#side-title').innerHTML = pn ? ico(panelIcon(pn[0])) + pn[1] : tg ? ico(tg[0]) + tg[1] : ''; this.hint();
+    this.r.selected = v && 'target' in v && v.target.kind !== 'reino' && v.target.kind !== 'religion' && v.target.kind !== 'cultura' ? (v.target as Pick) : null;
     this.unfocus(); this.drawControls(); this.drawBody(true); $('#side-body').scrollTop = 0; this.marks();
   }
   private drawControls(): void { this.kings = this.sim.livingKings().map((k) => k.id).join(); $('#controls').innerHTML = this.view && 'panel' in this.view ? controls(this.sim, this.view.panel, this.ps) : ''; }
@@ -154,8 +154,8 @@ export class App {
   private target(): { what: EditTarget; id: number } | null { const t = this.view && 'target' in this.view ? this.view.target : null, what = t && editable(this.sim, t); return t && what ? { what, id: t.id } : null; }
   /** Las fichas usan dos columnas; lo que se lee de corrido va en una sola. */
   private layout(on: boolean): string {
-    const v = this.view!; if ('panel' in v) return v.panel === 'datos' || v.panel === 'tecnica' || v.panel === 'credos' ? 'cols' : v.panel === 'cronica' ? 'read' : ''; const k = v.target.kind;
-    if (on) return 'cols'; if (k === 'persona') return 'cols'; if (k === 'reino') return this.law.tab === 'resumen' || this.law.tab === 'gobierno' || this.law.tab === 'tributos' ? 'cols' : 'read'; if (k === 'asentamiento') return this.tab === 'trabajo' || this.tab === 'instituciones' || this.tab === 'ejercito' ? 'read' : 'cols'; return 'read';
+    const v = this.view!; if ('panel' in v) return v.panel === 'datos' || v.panel === 'tecnica' || v.panel === 'credos' || v.panel === 'culturas' ? 'cols' : v.panel === 'cronica' ? 'read' : ''; const k = v.target.kind;
+    if (on) return 'cols'; if (k === 'persona' || k === 'cultura') return 'cols'; if (k === 'reino') return this.law.tab === 'resumen' || this.law.tab === 'gobierno' || this.law.tab === 'tributos' ? 'cols' : 'read'; if (k === 'asentamiento') return this.tab === 'trabajo' || this.tab === 'instituciones' || this.tab === 'ejercito' ? 'read' : 'cols'; return 'read';
   }
   private drawBody(force: boolean): void {
     if (!this.view) return; const b = $('#side-body'), ed = this.target(), on = this.editing && !!ed, eb = $('#edit'); eb.hidden = !ed; eb.setAttribute('aria-pressed', String(on)); if (!force && (this.holding || !!document.activeElement?.matches('#side-body select, #side-body input:not([type=range])') || !!getSelection()?.toString() || b.querySelector('figure:hover'))) return;

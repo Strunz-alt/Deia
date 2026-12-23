@@ -2,6 +2,7 @@ import { CURRENT } from '../law/thought';
 import { lawSchool } from '../law/tiers';
 import { SCHOOL, awaken } from '../magic/spells';
 import { THOUGHT } from '../law/schools';
+import { COSMO } from '../culture/cosmos';
 import { ARMS } from '../entities/gear';
 import { TPY } from '../core/calendar';
 import { setJob } from '../economy/labor';
@@ -20,13 +21,13 @@ import { isWater, walkable } from '../world/biomes';
 import { bushCap, fishCap } from '../world/deposits';
 import { ORE, ORE_NAMES } from '../world/world';
 import type { Sim } from './sim';
-import { JOBS, NRES, PERS, SKILLS, type Job, type Kingdom, type Person, type Settlement } from './state';
+import { JOBS, NRES, PERS, SKILLS, type Job, type Culture, type Kingdom, type Person, type Settlement } from './state';
 
 /**
  * Edición directa del jugador. Cada cambio es una orden chica y serializable: qué cosa, qué campo y qué valor.
  * Los límites viven acá y la interfaz los lee, así un control nunca ofrece algo que la orden después rechaza.
  */
-export type EditTarget = 'persona' | 'pueblo' | 'reino' | 'tierra';
+export type EditTarget = 'persona' | 'pueblo' | 'reino' | 'tierra' | 'cultura';
 export type Post = 'general' | 'plaza' | 'gobernante' | 'heredero' | 'senador' | 'magistrado' | 'tribuno' | 'anciano' | 'alcalde' | 'concejal' | 'tesorero' | 'alguacil' | 'juez';
 export type EditCommand =
   /** Cambia un campo. `i`: índice o clave dentro del campo (recurso, aptitud, rasgo, saber). */
@@ -73,7 +74,13 @@ export function edit(sim: Sim, c: Extract<EditCommand, { k: 'editar' }>): void {
   if (c.what === 'persona') { const p = sim.person(c.id); if (p && !p.dead) editPerson(sim, p, c.f, c.i, c.v); }
   else if (c.what === 'pueblo') { const s = sim.sett(c.id); if (s) editTown(sim, s, c.f, c.i, c.v); }
   else if (c.what === 'reino') { const k = sim.king(c.id); if (k && !k.dead) editKing(sim, k, c.f, c.i, c.v); }
+  else if (c.what === 'cultura') { const q = sim.culture(c.id); if (q) editCulture(sim, q, c.f, c.v); }
   else if (Number.isInteger(c.id) && c.id >= 0 && c.id < sim.w.w * sim.w.h) editLand(sim, c.id, c.f, c.v);
+}
+/** La cosmovisión cambia todo lo propio: arma, leyes que puede dictar y oficios que honra. */
+function editCulture(sim: Sim, c: Culture, f: string, v: number | string): void {
+  if (f === 'name') { const t = clean(v); if (t) c.name = t; } else if (f === 'ripe') { const n = num(v, pct); if (n !== null) c.ripe = n; }
+  else if (f === 'cosmos' && COSMO[String(v)] && c.cosmos !== v) { c.cosmos = String(v); const s = sim.livingSetts().find((q) => q.culture === c.id); sim.log('cultura', `Una revelación cambia la mirada del ${c.name}, que ahora entiende el mundo a la manera ${COSMO[c.cosmos].adj}.`, 3, s ? { set: s.id } : {}); }
 }
 function changed(sim: Sim, p: Person): void { const t = 'Una voluntad superior cambió su forma de ser.'; if (!p.bio.slice(-3).some((b) => b.s === t)) sim.bio(p, t); }
 function editPerson(sim: Sim, p: Person, f: string, i: number | string | undefined, v: number | string): void {

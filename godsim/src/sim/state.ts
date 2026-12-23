@@ -111,7 +111,7 @@ export interface Kingdom {
   exhaustion: number; pop: number; peak: number; army: number; stats: number[][]; mil: Mil;
 }
 
-export interface Culture { id: number; name: string; sp: number; parent: number; born: number; values: string[]; customs: string[]; myth: string; lang: number }
+export interface Culture { id: number; name: string; sp: number; parent: number; born: number; values: string[]; customs: string[]; myth: string; lang: number; /** Cosmovisión (culture/cosmos.ts) y madurez, 0-100. */ cosmos: string; ripe: number }
 export interface Religion { id: number; name: string; parent: number; born: number; dead: number; founder: number; gods: { name: string; domain: string }[]; virtue: string; taboo: string; rite: string; festival: number; myth: string; color: number; followers: number; peak: number }
 
 /** `golpe`: desobedece y marcha sobre su propia capital. */

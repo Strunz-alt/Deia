@@ -25,7 +25,7 @@ export const seatOf = (k: Kingdom, b: Branch): Seat => k.legal.comp[b] ?? (DELEG
 /** Lo que sólo tiene sentido para el reino entero, aunque su rama se delegue. */
 const REALM = new Set(['t_arancel', 't_export', 'monopolio', 'del_estado', 'patentes', 'moneda_oficial', 'sociedades', 'letras', 'prot_mercad', 'ferias', 'pesos', 'resp_judicial', 'jueces_elect', 'jueces_desig', 'jueces_sacer', 'publicidad', 'confiscacion', 'indulto', 'exilio', 'cultos_prohib', 'ex_noble', 'ex_relig', 'tolerancia']);
 /** Grupos de una rama delegable que siguen siendo del reino. */
-const GROUPS = new Set(['Codificación', 'Condición de las personas', 'Saber', 'Tesorería y control', 'Prestaciones y obligaciones']);
+const GROUPS = new Set(['Codificación', 'Condición de las personas', 'Saber', 'Derecho antiguo', 'Tesorería y control', 'Prestaciones y obligaciones']);
 const mine = new Set<string>();
 /** ¿Puede una ciudad dictar esta norma, si la rama lo permite? */
 export function local(id: string): boolean { if (!mine.size) for (const d of CATALOG) if (d.id === 'manumision' || (DELEGABLE.includes(d.branch) && !REALM.has(d.id) && !GROUPS.has(d.group))) mine.add(d.id); return mine.has(id); }

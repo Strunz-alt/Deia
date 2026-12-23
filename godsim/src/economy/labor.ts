@@ -1,9 +1,10 @@
+import { cradle } from '../culture/ancient';
 import { magicOn } from '../magic/spells';
 import { ANIMALS, SPECIES } from '../entities/species';
 import { atWarAny } from '../politics/kingdom';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
-import { JOBS, P, R, type Job, type Kingdom, type Person, type Settlement } from '../sim/state';
+import { JOBS, P, R, S, type Job, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { buildingsOf, hasBuilding, working } from './buildings';
 import { JOB_SKILL, RECIPES, canMake, elder, herdCap, mineable, mountCap, shortage } from './jobs';
 import { campLoad, findOre } from './sources';
@@ -84,7 +85,7 @@ export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, 
 
 /** Cubre las vacantes con los más aptos. Cambiar de oficio cuesta: la experiencia no se traslada. */
 export function assignJobs(sim: Sim, s: Settlement, adults: Person[]): void {
-  const k = sim.king(s.kingdom)!, pool: Person[] = [], now = new Map<Job, Person[]>(), full = fullTime(sim, s), rest = hasIn(sim, s, 'jubilacion'), set = new Map<Job, number>();
+  const k = sim.king(s.kingdom)!, pool: Person[] = [], now = new Map<Job, Person[]>(), full = fullTime(sim, s), rest = hasIn(sim, s, 'jubilacion'), born = has(k, 'oficio_cuna'), exam = has(k, 'examenes'), set = new Map<Job, number>();
   for (const p of adults) {
     if (p.id === k.ruler || (p.id === s.mayor && full)) { setJob(sim, p, 'gobernante'); continue; } if (p.job === 'gobernante') setJob(sim, p, 'ninguno');
     if (p.army || p.exp || p.jail > sim.tick || p.held > sim.tick) continue; if (p.office === 'juez') { setJob(sim, p, 'juez'); continue; } if (p.job === 'juez') setJob(sim, p, 'ninguno');
@@ -109,7 +110,7 @@ export function assignJobs(sim: Sim, s: Settlement, adults: Person[]): void {
   for (const job of [...auto.filter((q) => s.quota[q] !== undefined), ...auto.filter((q) => s.quota[q] === undefined)]) {
     const lack = (j[job] ?? 0) - (now.get(job)?.length ?? 0); if (lack <= 0 || !idle.length) continue;
     const pe = JOB_PERS[job], war = job === 'soldado' || job === 'guardia', sc = new Map<number, number>();
-    for (const p of idle) sc.set(p.id, sk(p, job) + (pe !== undefined ? p.pers[pe] * 0.6 : 0) + (p.job === job ? 25 : 0) - (war ? (p.sex ? 0 : 14) + (sim.age(p) / SPECIES[p.sp].life) * 60 + (p.hp < 60 ? 60 : 0) : 0) + (mayHold(k, p, job) ? 0 : -1e6) + (job === 'funcionario' ? p.pers[P.LOY] * 0.3 : 0));
+    for (const p of idle) sc.set(p.id, sk(p, job) + (pe !== undefined ? p.pers[pe] * 0.6 : 0) + (p.job === job ? 25 : 0) - (war ? (p.sex ? 0 : 14) + (sim.age(p) / SPECIES[p.sp].life) * 60 + (p.hp < 60 ? 60 : 0) : 0) + (mayHold(k, p, job) ? 0 : -1e6) + (job === 'funcionario' ? p.pers[P.LOY] * 0.3 + (exam ? p.skills[S.LORE] * 1.5 : 0) : 0) + (born && cradle(sim, p) === job ? 45 : 0));
     idle.sort((a, b) => sc.get(b.id)! - sc.get(a.id)! || a.id - b.id); for (const p of idle.splice(0, Math.min(lack, idle.reduce((n, q) => n + (mayHold(k, q, job) ? 1 : 0), 0)))) setJob(sim, p, job);
   }
   // Sin necesidad real no se inventan puestos: quedan disponibles y hacen tareas sueltas.

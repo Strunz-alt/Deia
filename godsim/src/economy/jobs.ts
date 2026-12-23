@@ -1,3 +1,5 @@
+import { cradle } from '../culture/ancient';
+import { giftOf } from '../culture/culture';
 import { openTrial } from '../player/ballots';
 import { manual } from '../player/me';
 import { arm } from '../entities/gear';
@@ -43,7 +45,7 @@ export function pace(sim: Sim, p: Person, k: number, spend = true): number {
   // La ley, la política económica y las condiciones de trabajo mueven el rendimiento de cada jornada.
   const s = sim.sett(p.set); if (s) {
     const law = under(sim, s), craft = CRAFTS.has(p.job); if (craft && has(law, 'gremios')) f *= 1.08; if (has(law, 'descanso')) f *= 0.96; if (has(law, 'ec_plan')) f *= 0.97;
-    if (craft && has(law, 'ec_taller')) f *= 1.12; if (craft && has(law, 'ec_libre')) f *= 0.96; if (k === S.FIELD && has(law, 'ec_agro')) f *= 1.08; f *= toil(p, s);
+    if (craft && has(law, 'ec_taller')) f *= 1.12; if (craft && has(law, 'ec_libre')) f *= 0.96; if (k === S.FIELD && has(law, 'ec_agro')) f *= 1.08; if (has(law, 'oficio_cuna') && cradle(sim, p) === p.job) f *= 1.08; f *= toil(p, s) * giftOf(sim, p);
   }
   if (elder(sim, p)) f *= 0.65; return f;
 }
@@ -373,7 +375,7 @@ export function stepBuild(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   }
   p.energy -= 1; if (--t.t > 0) return;
   if (!working(b!)) return quit();
-  const k = sim.king(s.kingdom), n = 11 * pace(sim, p, S.CRAFT) * (hasTech(k, 'ingenieria') ? 1.5 : 1) * (sim.culture(s.culture)?.values.includes('artesana') ? 1.2 : 1), top = b!.need * supplied(b!); learn(sim, p, S.CRAFT, 8);
+  const k = sim.king(s.kingdom), n = 11 * pace(sim, p, S.CRAFT) * (hasIn(sim, s, 'mita') ? 1.25 : 1) * (hasTech(k, 'ingenieria') ? 1.5 : 1) * (sim.culture(s.culture)?.values.includes('artesana') ? 1.2 : 1), top = b!.need * supplied(b!); learn(sim, p, S.CRAFT, 8);
   if (b!.prog >= top - 0.01) return quit();
   b!.prog = Math.min(top, b!.prog + n); if (b!.prog > b!.need - 0.01) b!.prog = b!.need; sim.touch(sim.idx(b!.x, b!.y));
   if (!working(b!)) { finishBuilding(sim, b!); return quit(); }

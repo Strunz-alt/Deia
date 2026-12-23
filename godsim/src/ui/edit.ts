@@ -6,6 +6,7 @@ import { ARMS } from '../entities/gear';
 import { SPECIES } from '../entities/species';
 import { fullName } from '../entities/life';
 import { chiefFit, clerkFit, fullTime, gradeOf } from '../law/city';
+import { COSMOS } from '../culture/cosmos';
 import { civName } from '../law/legal';
 import { GOVS, charisma } from '../politics/kingdom';
 import { TECHS } from '../politics/tech';
@@ -88,8 +89,12 @@ function land(sim: Sim, i: number): string {
   ${sec('Recursos de esta casilla', (ore ? mute(`No se puede poner un yacimiento: ${ore}.`) : choice('ore', 'Yacimiento', w.ore[i], ORES.map(([o, n]) => [o, n] as [number, string]).concat(ORES.some((o) => o[0] === w.ore[i]) ? [] : [[w.ore[i], 'Mina agotada']]))) + can.map(([f, d]) => slider(f, d.name, d.get(sim, i as never), d.min, d.max)).join(''))}`;
 }
 
-/** Qué se puede editar de lo que está a la vista; null si no se edita. */
-export function editable(sim: Sim, t: Pick | { kind: 'reino' | 'religion'; id: number }): EditTarget | null {
-  if (t.kind === 'persona') return sim.person(t.id) ? 'persona' : null; if (t.kind === 'asentamiento') return sim.sett(t.id) ? 'pueblo' : null; if (t.kind === 'reino') { const k = sim.king(t.id); return k && !k.dead ? 'reino' : null; } return t.kind === 'tile' ? 'tierra' : null;
+function culture(sim: Sim, id: number): string {
+  const c = sim.culture(id)!; return `<header><small>Modo edición · cultura</small><h2>${esc(c.name)}</h2><p>La cosmovisión decide su arma, sus leyes y los oficios que honra.</p></header>
+  ${sec('Identidad', text('name', 'Nombre', c.name) + choice('cosmos', 'Cosmovisión', c.cosmos, COSMOS.map((q) => [q.id, q.name] as [string, string])) + slider('ripe', 'Madurez', c.ripe) + mute('Con 30 forja su arma, con 55 dicta su primera ley y con 80 la segunda.'))}`;
 }
-export function editView(sim: Sim, what: EditTarget, id: number): string { return what === 'persona' ? person(sim, sim.person(id)!) : what === 'pueblo' ? town(sim, sim.sett(id)!) : what === 'reino' ? realm(sim, sim.king(id)!) : land(sim, id); }
+/** Qué se puede editar de lo que está a la vista; null si no se edita. */
+export function editable(sim: Sim, t: Pick | { kind: 'reino' | 'religion' | 'cultura'; id: number }): EditTarget | null {
+  if (t.kind === 'persona') return sim.person(t.id) ? 'persona' : null; if (t.kind === 'asentamiento') return sim.sett(t.id) ? 'pueblo' : null; if (t.kind === 'reino') { const k = sim.king(t.id); return k && !k.dead ? 'reino' : null; } if (t.kind === 'cultura') return sim.culture(t.id) ? 'cultura' : null; return t.kind === 'tile' ? 'tierra' : null;
+}
+export function editView(sim: Sim, what: EditTarget, id: number): string { return what === 'persona' ? person(sim, sim.person(id)!) : what === 'pueblo' ? town(sim, sim.sett(id)!) : what === 'reino' ? realm(sim, sim.king(id)!) : what === 'cultura' ? culture(sim, id) : land(sim, id); }

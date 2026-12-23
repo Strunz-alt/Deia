@@ -1,3 +1,4 @@
+import { cultLink } from './culture';
 import { labourBox } from './juris';
 import { TPY, seasonOf, yearOf } from '../core/calendar';
 import { buildingName, maxHp, supplied, working } from '../economy/buildings';
@@ -45,7 +46,7 @@ function mood(s: Settlement): string {
 function overview(sim: Sim, s: Settlement): string {
   const k = sim.king(s.kingdom), c = census(sim, s), comfort = cityComfort(sim, s); let land = 0; for (let y = Math.max(0, s.y - s.radius - 4); y < Math.min(sim.w.h, s.y + s.radius + 5); y++) for (let x = Math.max(0, s.x - s.radius - 4); x < Math.min(sim.w.w, s.x + s.radius + 5); x++) if (sim.w.owner[sim.idx(x, y)] === s.id) land++;
   const open = s.next[0];
-  return `<dl>${row('Reino', kingLink(k))}${row('Gobierna', who(sim, s.mayor || (k?.capital === s.id ? k.ruler : 0), 'un consejo de vecinos'))}${row('Economía', mood(s))}${row('Comida', `${foodDays(s)} días de reserva`)}${row('Agua', s.water >= 0 ? `asegurada, ${Math.round(s.stock[R.WATER])} en los pozos` : '<span class="warn">sin fuente cercana</span>')}${row('Territorio', `${land} casillas, ${s.fields.length} de cultivo`)}${row('Cultura', esc(sim.culture(s.culture)?.name ?? '—'))}${row('Religión', relg(sim, s.religion))}${row('Fundó', who(sim, s.founder))}</dl>
+  return `<dl>${row('Reino', kingLink(k))}${row('Gobierna', who(sim, s.mayor || (k?.capital === s.id ? k.ruler : 0), 'un consejo de vecinos'))}${row('Economía', mood(s))}${row('Comida', `${foodDays(s)} días de reserva`)}${row('Agua', s.water >= 0 ? `asegurada, ${Math.round(s.stock[R.WATER])} en los pozos` : '<span class="warn">sin fuente cercana</span>')}${row('Territorio', `${land} casillas, ${s.fields.length} de cultivo`)}${row('Cultura', cultLink(sim, s.culture))}${row('Religión', relg(sim, s.religion))}${row('Fundó', who(sim, s.founder))}</dl>
   ${sec('Necesidades', s.needs.map(([t, v]) => bar(t, v, 100, v > 60)).join('') || '<p class="mute">Nada urgente.</p>')}
   ${open ? sec('Lo próximo', `<p>${esc(open.t)}${open.lack.length ? `. Falta juntar ${costText(open.lack)}.` : ': espera que se libere mano de obra.'}</p>`) : ''}
   ${sec('Población', `<dl>${row('Adultos', `${c.adults}, ${c.elders} de ellos ancianos`)}${row('Niños', String(c.children))}${row('Trabajan', String(c.active + c.military))}${row('Disponibles', String(c.idle))}${row('Dependientes', String(c.children + c.elders))}</dl>` + bar('Vivienda', Math.min(s.pop, s.housing), Math.max(1, s.pop), s.housing < s.pop * 0.8) + bar('Densidad', Math.round((s.pop / comfort) * 100), 200, s.pop > comfort * 1.3) + bar('Lealtad', s.loyalty, 100, s.loyalty < 30))}

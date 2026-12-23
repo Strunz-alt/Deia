@@ -1,3 +1,5 @@
+import { COSMO } from '../culture/cosmos';
+import { assignJobs } from '../economy/labor';
 import { arm } from '../entities/gear';
 import { prebuilt } from '../economy/buildings';
 import { claimLand } from '../economy/expansion';
@@ -26,6 +28,7 @@ export const CASES: LegalCase[] = [
   { id: 'tributaria', name: 'Crisis tributaria', pop: 500, desc: 'Tasas altas, malas cosechas, evasión y arcas vacías.' },
   { id: 'laboral', name: 'Talleres al límite', pop: 700, desc: 'Jornadas larguísimas, jornales con tope, obreros endeudados y una huelga en puerta.' },
   { id: 'liga', name: 'Liga de ciudades', pop: 600, desc: 'Una confederación: cada ciudad dicta sus normas y su escuela de derecho piensa distinto.' },
+  { id: 'antiguo', name: 'Mundo antiguo', pop: 840, desc: 'Cuatro reinos vecinos de raíz romana, espartana, egipcia y china, cada uno con sus armas y sus leyes.' },
 ];
 const SCRIPT = ['escritura', 'moneda', 'arquitectura'];
 const order = (sim: Sim, k: Kingdom, gov: Government, laws: (string | [string, number])[], out: string[] = []): void => {
@@ -81,6 +84,12 @@ export function legalCase(id: string, seed = 4242): Sim {
     case 'liga': {
       open(go(330, 2.6)); const l = [s!, near(44, 6, 140, k!.id), near(-44, 6, 130, k!.id)]; order(sim!, k!, 'confederacion', ['prop_privada', 'publicidad', 'del_personas', 'prision'], []);
       l.forEach((t, i) => { build(sim!, t, [['concejo', 1], ['esc_derecho', 1], ['mercado', 1]]); t.juris = ['positivismo', 'critica', 'teologico'][i]; t.quota.jurista = i ? 2 : 4; }); break;
+    }
+    case 'antiguo': {
+      open(go(300, 3.4)); const kk = Math.min(sim!.w.w / 84, sim!.w.h / 64), l = [s!, near(30 * kk, 6 * kk, 180, 0), near(-30 * kk, 6 * kk, 180, 0), near(-22 * kk, -16 * kk, 180, 0)], raiz = ['roma', 'esparta', 'egipto', 'china'];
+      const gov: Government[] = ['republica', 'monarquia', 'teocracia', 'monarquia'], laws = [['prop_privada', 'contratos_lib', 'mant_caminos'], ['serv_militar', 'consejo_ancianos'], ['reserva_grano', 'del_personas'], ['jueces_desig', 'publicidad', 'del_personas']];
+      l.forEach((t, i) => { const q = sim!.king(t.kingdom)!, c = sim!.culture(t.culture)!, o = COSMO[raiz[i]]; c.cosmos = o.id; c.ripe = 84; if (!c.values.includes(o.value)) c.values.push(o.value); build(sim!, t, [['esc_derecho', 1], ['mercado', 1], ['templo', 1], ['cuartel', 1]]); t.quota.soldado = i === 1 ? 22 : 12; t.quota.jurista = 2; order(sim!, q, gov[i], [...laws[i], ...o.laws]); assignJobs(sim!, t, sim!.mem(t.id).filter((p) => sim!.adult(p))); });
+      for (const a of l) for (const b of l) if (a !== b) { const q = sim!.king(a.kingdom)!; q.rel[b.kingdom] ??= { op: 10, war: 0, truce: 0, ally: false, trade: false, grudge: 0, met: 1 }; q.rel[b.kingdom].met ||= 1; } break;
     }
     default: open(go(100)); order(sim!, k!, 'monarquia', ['prop_comunal', ['t_cosechas', 0.1]], ['jueces_desig']); break;
   }

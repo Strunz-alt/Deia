@@ -40,11 +40,13 @@ export const collector = (p: Person): boolean => p.job === 'funcionario' || p.jo
 const dodges = (sim: Sim, p: Person, k: Kingdom): boolean => sim.rng.chance(Math.max(0.01, (0.7 - p.loyal / 150 - p.pers[P.LOY] / 500 + k.legal.burden * 0.6) * (1.3 - enforcement(k) * reach(k))));
 /** Un recaudador alcanza a controlar a unas ochenta personas. */
 const reach = (k: Kingdom): number => Math.min(1, ((k.legal.inst.find((i) => i.k === 'funcionarios')?.members.length ?? 0) * 80 + 25) / Math.max(1, k.pop * 0.7));
+/** Donde rige el tributo según la crecida, la tasa sigue a lo que hay en el granero. */
+export const flood = (sim: Sim, s: Settlement): number => { if (!hasIn(sim, s, 'nilometro')) return 1; const y = foodYears(s); return y < 0.35 ? 0.4 : y > 0.85 ? 1.25 : 1; };
 /** Al producir nace la obligación; se entrega después, llevándola a pie. */
 export function accrue(sim: Sim, p: Person, s: Settlement, r: number, n: number, kind: 'cosecha' | 'mineral' | 'taller' | 'ganado'): void {
   const k = sim.king(s.kingdom); if (!k || !levied(under(sim, s)!).any && !hasIn(sim, s, 't_diezmo')) return; const by = s.conquered && has(k, 'tributo_somet') ? 1.5 : 1;
   const own = kind === 'cosecha' && hasIn(sim, s, 'prop_estatal') ? 1 / 3 : 0;
-  let f = kind === 'cosecha' ? rateIn(sim, s, 't_cosechas') * by + rateIn(sim, s, 't_diezmo') + own : kind === 'mineral' ? (r === R.GOLD && has(k, 'monopolio') ? 1 : rateIn(sim, s, 't_minero') * by) : kind === 'taller' ? rateIn(sim, s, 't_produccion') * by : rateIn(sim, s, 't_ganado') * by; if (!f) return; f = Math.min(1, f);
+  let f = kind === 'cosecha' ? rateIn(sim, s, 't_cosechas') * by * flood(sim, s) + rateIn(sim, s, 't_diezmo') + own : kind === 'mineral' ? (r === R.GOLD && has(k, 'monopolio') ? 1 : rateIn(sim, s, 't_minero') * by) : kind === 'taller' ? rateIn(sim, s, 't_produccion') * by : rateIn(sim, s, 't_ganado') * by; if (!f) return; f = Math.min(1, f);
   const due = n * f; k.legal.fy.due += worth(s, r, due);
   if (f < 1 && dodges(sim, p, k)) { k.legal.fy.evaded += worth(s, r, due); if (r === R.FOOD) { p.grain += due * 0.5; take2(p, r, due * 0.5); } if (sim.rng.chance(0.02)) openCase(sim, s, k, { crime: 'evasion', author: p.id, x: p.x, y: p.y, loss: worth(s, r, due) * 4, ev: 10 }); return; }
   owe(p, r, due);
@@ -160,7 +162,7 @@ export function tolls(sim: Sim, a: Settlement, b: Settlement, r: number, n: numb
 
 export function fiscalMonth(sim: Sim, k: Kingdom): void {
   const lg = k.legal, y = lg.fy, part = Math.max(0.1, ((sim.tick + k.id * 7) % TPY) / TPY), run = (f: (q: Fiscal) => number) => f(y) + f(lg.last) * (1 - part), paid = run((q) => total(q.paid) - (q.paid.tributo ?? 0)), ev = run((q) => q.evaded), st = run((q) => q.stolen);
-  lg.burden += (Math.min(0.6, paid / Math.max(10, k.pop * 2.9)) - lg.burden) * 0.15; lg.evasion += ((ev + paid > 1 ? ev / (ev + paid) : 0) - lg.evasion) * 0.15; lg.corr = Math.max(0, Math.min(100, lg.corr + (Math.min(100, (st / Math.max(4, paid)) * 160 + (has(k, 'recaud_priv') ? 10 : 0) - (has(k, 'resp_judicial') ? 4 : 0) - (has(k, 'carrera_adm') ? 6 : 0) - (has(k, 'contrat_pub') ? 5 : 0)) - lg.corr) * 0.08));
+  lg.burden += (Math.min(0.6, paid / Math.max(10, k.pop * 2.9)) - lg.burden) * 0.15; lg.evasion += ((ev + paid > 1 ? ev / (ev + paid) : 0) - lg.evasion) * 0.15; lg.corr = Math.max(0, Math.min(100, lg.corr + (Math.min(100, (st / Math.max(4, paid)) * 160 + (has(k, 'recaud_priv') ? 10 : 0) - (has(k, 'resp_judicial') ? 4 : 0) - (has(k, 'carrera_adm') ? 6 : 0) - (has(k, 'examenes') ? 7 : 0) - (has(k, 'contrat_pub') ? 5 : 0)) - lg.corr) * 0.08));
   const lord = sim.king(k.overlord || k.tributeTo); if (lord && !lord.dead) lg.trib = Math.min(k.pop * 0.6, lg.trib + Math.max(k.pop * 0.004, (paid / 12) * 0.15) * (has(lord, 'tributo_guerra') ? 2 : 1)); else lg.trib = 0;
 }
 export function fiscalYear(sim: Sim, k: Kingdom): void {
