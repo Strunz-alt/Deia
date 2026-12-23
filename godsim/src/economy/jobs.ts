@@ -13,6 +13,7 @@ import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import { P, R, S, type Animal, type Building, type BuildingType, type Drop, type Job, type Person, type Settlement, type Task } from '../sim/state';
 import { isDeepWater, walkable } from '../world/biomes';
+import { freeShips } from '../sea/ships';
 import { PER_BERRY, PER_FISH, PER_WOOD } from '../world/deposits';
 import { ORE, inMap } from '../world/world';
 import { droughtAt } from '../world/environment';
@@ -220,7 +221,7 @@ export function nextField(sim: Sim, s: Settlement, p: Person, canSow: boolean): 
 }
 export function fish(sim: Sim, p: Person, s: Settlement): boolean {
   if (full(s, R.FOOD)) return false; const i = findShoal(sim, s, p); if (i < 0) return false; const w = sim.w;
-  if (isDeepWater(w.biome[i]) && hasTech(sim.king(s.kingdom), 'navegacion')) { const b = nearestBuilding(sim, s, 'puerto', i % w.w, (i / w.w) | 0); if (b && cheb(w.w, i, b.x, b.y) <= 6 && at(sim, p, i, W.FISH, days(sim, p, 7, S.FIELD), i)) return true; }
+  if (isDeepWater(w.biome[i]) && hasTech(sim.king(s.kingdom), 'navegacion')) { const b = nearestBuilding(sim, s, 'puerto', i % w.w, (i / w.w) | 0); if (b && cheb(w.w, i, b.x, b.y) <= 9 && (sim.sailing.has(p.id) || freeShips(sim, s, 'barca').length) && at(sim, p, i, W.FISH, days(sim, p, 7, S.FIELD), i)) return true; }
   const j = bankOf(sim, i, sim.regions()[sim.idx(s.x, s.y)]); if (j < 0) return false; if (j !== i) sim.claim(i); return at(sim, p, j, W.FISH, days(sim, p, 8, S.FIELD), i);
 }
 export function gather(sim: Sim, p: Person, s: Settlement): void {
@@ -240,7 +241,7 @@ function yieldWork(sim: Sim, p: Person, t: Task, s: Settlement): 'mas' | 'suelo'
       if (p.carryN < 7 && ++t.b < 3) { const j = findBush(sim, s, p), b = t.b; if (j >= 0 && cheb(w.w, j, p.x, p.y) < 7 && at(sim, p, j, W.GATHER, days(sim, p, 5, S.FIELD, true))) { p.task!.b = b; return 'mas'; } } return 'fin';
     }
     case W.FISH: {
-      const j = t.id || i, boat = isDeepWater(w.biome[i]), n = Math.min(boat ? 7 : 4, (w.fish[j] / PER_FISH) * 0.5); w.fish[j] = Math.max(0, w.fish[j] - Math.ceil(n * PER_FISH)); heap(sim, p, R.FOOD, n); learn(sim, p, S.FIELD, 7);
+      const j = t.id || i, boat = isDeepWater(w.biome[i]), n = Math.min((boat ? 8 : 4) * (hasTech(k, 'redes') ? 1.33 : 1), (w.fish[j] / PER_FISH) * 0.5); w.fish[j] = Math.max(0, w.fish[j] - Math.ceil(n * PER_FISH)); heap(sim, p, R.FOOD, n); learn(sim, p, S.FIELD, 7);
       if (++t.b < 3 && p.carryN < 7 && w.fish[j] > 30) { t.ph = PH.WORK; t.t = days(sim, p, 7, S.FIELD); return 'mas'; } return 'fin';
     }
     case W.SOW: case W.HARVEST: {

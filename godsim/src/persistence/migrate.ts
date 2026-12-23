@@ -8,6 +8,7 @@ import { VERSION } from '../sim/sim';
 import { ANIMALS } from '../entities/species';
 import { NRES, type State } from '../sim/state';
 import { enrich } from '../world/deposits';
+import { computeRegions } from '../world/world';
 import { LAW } from '../law/catalog';
 import { GOV_LAWS } from '../law/legal';
 import { blankCity, blankCivic, blankCivil, blankLegal, blankWork } from '../law/types';
@@ -81,6 +82,16 @@ export function migrate(st: State): State {
     for (const k of st.kingdoms) { k.legal.consti ??= []; k.legal.struck ??= []; } for (const s of st.settlements) { s.riot ??= null; s.riots ??= []; s.unrest ??= 0; s.breached ??= false; s.fort ??= false; if (s.wallsMax > 0) { const f = s.walls / s.wallsMax; s.wallsMax = wallHp(s.wallsMax > 220 ? 3 : 2); s.walls = s.wallsMax * f; } }
     for (const b of st.buildings) if (b.type === 'muralla' && b.lvl) b.lvl++; // La etapa 1 es ahora la empalizada.
     st.version = 11;
+  }
+  if (st.version === 11) {
+    // La versión 12 trae barcos de verdad: cada puerto que ya existía conserva los suyos, y quien estaba cruzando el mar sigue a bordo.
+    st.orgs ??= []; st.contracts ??= []; st.lairs ??= []; st.ships ??= []; st.fleets ??= []; const id = () => st.nextId++; const add = (s: { id: number; x: number; y: number }, kind: 'barca' | 'mercante', use = 0) => st.ships.push({ id: id(), kind, name: kind === 'barca' ? 'Gaviota' : 'Fortuna', set: s.id, x: s.x, y: s.y, lx: s.x, ly: s.y, hp: kind === 'barca' ? 40 : 90, born: st.tick, use, out: false, since: st.tick });
+    for (const s of st.settlements) { s.sea ??= blankEconomy().sea; if (!s.dead && st.buildings.some((b) => b.set === s.id && b.type === 'puerto' && b.lvl)) { add(s, 'barca'); add(s, 'barca'); add(s, 'mercante'); } }
+    const reg = computeRegions(st.w), at = (x: number, y: number) => reg[y * st.w.w + x], home = (sid: number) => st.settlements.find((s) => s.id === sid);
+    for (const a of st.armies) { const s = home(a.from); if (s && a.men.some((m) => { const p = st.people.find((q) => q.id === m); return p && at(p.x, p.y) !== at(s.x, s.y); })) for (let n = 0; n < a.men.length; n += 24) add(s, 'mercante', a.id); }
+    for (const e of st.expeditions) { const s = home(e.from); if (s && at(e.x, e.y) !== at(s.x, s.y)) for (let n = 0; n < e.men.length; n += 24) add(s, 'mercante', e.id); }
+    for (const p of st.people) if (!p.dead && !p.army && !p.exp && !at(p.x, p.y)) { const s = home(p.set); if (s) add(s, 'barca', p.party > 0 ? p.party : p.id); }
+    st.version = 12;
   }
   return st;
 }

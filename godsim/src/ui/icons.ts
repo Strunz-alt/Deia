@@ -1,3 +1,5 @@
+import type { Lair } from '../sim/state';
+import { lairSprite } from '../render/art/lairs';
 import { mythSprite } from '../render/art/myths';
 import { canvas, outline, type Cx } from '../render/art/base';
 import { kcol } from '../render/palette';
@@ -75,6 +77,8 @@ export function iconUrl(id: string): string {
   u = outline(c, 0.8).toDataURL(); urls.set(id, u); return u;
 }
 export const hasIcon = (id: string) => id in DRAW;
+/** Dibujo de una guarida para fichas y listas. */
+export const lairPic = (l: Lair, cls = 'face') => `<img class="${cls} pix" src="${BLIND ? '' : lairSprite(l.kind, l.state === 'habitada').toDataURL()}" alt="">`;
 export const ico = (id: string, cls = '') => `<img class="ico ${cls}" src="${iconUrl(id)}" alt="">`;
 
 /** Escudo de armas propio de cada reino: su color, una partición y una figura que salen de su número. */

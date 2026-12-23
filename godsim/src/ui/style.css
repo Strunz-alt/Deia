@@ -176,3 +176,6 @@ kbd { font: 400 12px/1 var(--pixel); background: var(--bg3); color: var(--ink); 
 .norms { list-style: none; margin: 0 0 8px; padding: 0; } .norms li { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 3px 0; } .norms small { color: var(--dim); } .norms .mini { font-size: 13px; padding: 2px 8px; min-height: 28px; background: var(--bg); }
 .card.calm > div { align-items: center; } .card.calm p { margin: 4px 0 0; } .acts.wrap { flex-wrap: wrap; }
 @media (max-width: 460px) { .org ul { margin-left: 6px; } .org ul > li { padding-left: 14px; } .org ul > li::before { width: 10px; } .pyramid > .fold:not([open]) { width: 100% !important; } .areas { display: grid; grid-template-columns: repeat(2, 1fr); } .six.five { grid-template-columns: repeat(2, 1fr); } }
+
+/* Objetos: el borde dice cuán raro es. */
+.item { border-left: 3px solid var(--dim); padding: 0 0 0 9px; margin: 0 0 6px; } .item p { margin: 2px 0 4px; } .item summary { color: inherit; } .r-pococomún { border-color: #5fc46a; } .r-raro { border-color: #4aa0ec; } .r-épico { border-color: #b36bee; } .r-legendario { border-color: #ffb02e; }

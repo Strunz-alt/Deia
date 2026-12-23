@@ -10,6 +10,11 @@ export const bannerSprite = (color: string, frame: number, big = true) => memo(`
 });
 export const boatSprite = (color: string, frame = 0) => memo(`v${color}|${frame}`, () => inked([['......k.......', '......kww.....', '....t.kwwww...', '...tt.kwwwww..', '..ttt.kwtttww.', '.tttt.kwwwww..', '......kwww....'], ['......k.......', '......kwww....', '....t.kwwwww..', '...tt.kwwwwww.', '..ttt.kwttttww', '.tttt.kwwwwww.', '......kwww....']][frame & 1].concat(['bb....k.....bb', 'bbbbbbbbbbbbbb', '.dbdbdbdbdbdb.', '..dddddddddd..']), { k: '#6b4a30', t: color, w: '#fdf6e4', b: '#b5834a', d: '#85592f' }));
 
+/** Barca de pesca: casco chico, vela corta. */
+export const skiffSprite = (color: string, frame = 0) => memo(`vb${color}|${frame}`, () => inked([[['...k....', '...kww..', '...kwww.', '...kwtw.', '...kww..'], ['...k....', '...kww..', '...kwwww', '...kwttw', '...kww..']][frame & 1], ['b..k...b', 'bbbbbbbb', '.dbdbdb.']].flat(), { k: '#6b4a30', t: color, w: '#fdf6e4', b: '#c08a50', d: '#8c5d33' }));
+/** Galera de guerra: espolón a proa, dos hileras de remos y vela del color del reino. */
+export const galleySprite = (color: string, frame = 0) => memo(`vg${color}|${frame}`, () => inked([['.......k..........', '...tttttttt.......', '...tTttttTt.......', '...tttwwttt.....t.', '...tTttttTt.....t.', '....tttttt......k.', 'bb.....k.......bb.', 'bBBBBBBBBBBBBBBBbm', '.ddsddsddsddsddbmm', '..dddddddddddddd..', frame & 1 ? '..o..o..o..o..o...' : '.o..o..o..o..o....'], []].flat(), { k: '#5b3d28', t: color, T: tone(color, -0.22), w: '#fdf6e4', b: '#a8703c', B: '#d9a45c', d: '#6e4526', s: '#f0d9a0', m: '#c9d0d8', o: '#e6d3a8' }));
+
 const FLAME = [['....r...', '...rr...', '..rro.r.', '..roorr.', '.rrooor.', 'rroyyoor', 'rooyyyor', 'royyyyor', '.oywwyo.'], ['...r....', '...rr.r.', '.r.rorr.', '.rroorr.', 'rrooyor.', 'rooyyoor', 'royyyyor', 'roywwyor', '.oywwyo.'], ['.....r..', '..r.rr..', '..rrror.', '.rrooor.', '.rooyorr', 'rroyyoor', 'rooyyyor', 'royywyor', '.oywwyo.'], ['..r.....', '..rr..r.', '..rorrr.', '.rrooor.', 'rrooyoor', 'rooyyyor', 'royyyyor', 'royywwyo', '.oyywyo.']];
 export const flameSprite = (f: number) => memo('f' + (f & 3), () => paintFlame(f & 3));
 const paintFlame = (f: number) => inked(FLAME[f], { r: '#e2422a', o: '#ff8a2e', y: '#ffd24a', w: '#fff6c8' }, 0.35, 0);

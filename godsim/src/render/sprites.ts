@@ -3,5 +3,5 @@ export { JOBCOL, personSprite } from './art/people';
 export { animalSprite } from './art/beasts';
 export { FLAG, SMOKE, buildingSprite, wallSprite } from './art/houses';
 export { TREE, treeSprite } from './art/flora';
-export { bannerSprite, boatSprite, cloudSprite, flameSprite, puff, shadowSprite, slashSprite } from './art/fx';
+export { bannerSprite, boatSprite, galleySprite, skiffSprite, cloudSprite, flameSprite, puff, shadowSprite, slashSprite } from './art/fx';
 export { FINE, unit } from './art/base';

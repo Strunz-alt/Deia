@@ -41,7 +41,7 @@ export function updateCrises(sim: Sim, s: Settlement, thirsty: number): void {
 
 /** Estado visible de una persona dentro de su máquina de comportamiento. */
 export function stateOf(sim: Sim, p: Person): string {
-  const t = p.task; if (p.army) return p.path ? 'En marcha' : 'En campaña'; if (p.exp) return 'En expedición'; if (!t) return p.job === 'ninguno' ? 'Desocupado' : 'Buscar trabajo';
+  const t = p.task; if (p.army) return p.path ? 'En marcha' : 'En campaña'; if (p.exp) return sim.st.fleets.some((f) => f.id === p.exp) ? 'En la flota' : 'En expedición'; if (!t) return p.job === 'ninguno' ? 'Desocupado' : 'Buscar trabajo';
   switch (t.k) {
     case 'comer': return 'Comer'; case 'beber': return 'Beber'; case 'descansar': return p.path ? 'Volver a casa' : 'Descansar'; case 'huir': return 'Huir'; case 'defender': return 'Defenderse'; case 'cazar': return 'Perseguir una presa'; case 'comerciar': return t.ph === 1 ? 'Descargar y negociar' : 'Transportar';
     case 'construir': return t.ph === PH.FETCH ? 'Buscar materiales' : t.ph === PH.SITE ? (p.path ? 'Transportar' : 'Depositar') : p.path ? 'Desplazarse al trabajo' : 'Construir';

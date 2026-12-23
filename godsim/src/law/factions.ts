@@ -1,3 +1,4 @@
+import { creedLean } from '../orgs/thinkers';
 import { TPY } from '../core/calendar';
 import { foodYears } from '../economy/labor';
 import { atWarAny } from '../politics/kingdom';
@@ -88,5 +89,6 @@ export function stance(sim: Sim, k: Kingdom, p: Person, law: string, op: BillOp,
   const good = d.need(c); v += (op === 'derogacion' || op === 'suspension' ? -good : op === 'reforma' && cur && np < cur.p ? -good : good) * (0.25 + p.skills[S.LORE] / 200 + p.pers[P.LOY] / 400);
   if (by && by !== p.id) { const r = p.rel.find((q) => q.id === by); if (r) v += r.v * 0.18; } else if (by === p.id) v += 40;
   v += leans(sim.sett(p.set)?.juris ?? '', law) * (p.job === 'jurista' || p.job === 'juez' ? 4 : 0.4 + p.skills[S.LORE] / 50) * (op === 'derogacion' || op === 'suspension' ? -1 : 1);
+  v += creedLean(sim, p, law) * (op === 'derogacion' || op === 'suspension' ? -1 : 1);
   return v + (p.loyal - 50) * (by === k.ruler ? 0.25 : 0);
 }

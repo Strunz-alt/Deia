@@ -44,7 +44,7 @@ export function playerCommand(sim: Sim, c: PlayerCommand): void {
   if (c.k === 'tocar') { halt(p, a); reply(sim, touch(sim, p, a, c)); return; }
   start(sim, p, a, c.a, { v: c.v ?? '', x: c.x ?? -1, y: c.y ?? -1, id: c.id ?? 0, on: c.on ?? '' });
 }
-const busy = (sim: Sim, p: Person): string => (p.jail > sim.tick ? 'Estás en la cárcel: hasta cumplir la condena no podés hacer nada.' : p.held > sim.tick ? 'Te tienen retenido contra tu voluntad.' : p.exp ? 'Vas con una expedición colonizadora: la lleva quien la guía.' : '');
+const busy = (sim: Sim, p: Person): string => (p.jail > sim.tick ? 'Estás en la cárcel: hasta cumplir la condena no podés hacer nada.' : p.held > sim.tick ? 'Te tienen retenido contra tu voluntad.' : p.exp ? (sim.st.fleets.some((f) => f.id === p.exp) ? 'Vas embarcado en una flota: manda su capitán.' : 'Vas con una expedición colonizadora: la lleva quien la guía.') : '');
 const reply = (sim: Sim, s: string) => { if (s) say(sim, s.startsWith(NO) ? s.slice(1) : s, !s.startsWith(NO)); };
 export function start(sim: Sim, p: Person, a: Avatar, id: string, args: Args, again = false): boolean {
   const d = ACTION(id); if (!d || !d.show(sim, p)) return false; const why = lockOf(sim, p, d); if (why) { say(sim, why, false); a.loop = null; return false; }

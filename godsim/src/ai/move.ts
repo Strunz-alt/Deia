@@ -3,6 +3,7 @@ import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import type { Person } from '../sim/state';
 import { R } from '../sim/state';
+import { board, holder, shipStep } from '../sea/ships';
 import { B, isDeepWater, walkable } from '../world/biomes';
 import { findPath, stepCost } from './path';
 
@@ -13,12 +14,17 @@ export function goTo(sim: Sim, p: Person, x: number, y: number, sail = false): b
   const reg = sim.regions(), a = reg[sim.idx(p.x, p.y)], b = reg[sim.idx(x, y)], sea = a !== b;
   if ((!b && !isDeepWater(sim.w.biome[sim.idx(x, y)])) || (sea && !sail && !hasTech(sim.kingOf(p), 'navegacion'))) return false;
   const far = Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) > 30;
+  // Cruzar el mar pide un barco: se camina hasta donde está amarrado y se navega desde ahí. Quien ya está en el agua sin barco sólo puede buscar la costa.
+  if (sea && a) {
+    const l = sim.sailing.get(holder(p)) ?? board(sim, p); if (!l?.length) return false; const q = l[0];
+    if (reg[sim.idx(q.lx, q.ly)] === a && (q.lx !== p.x || q.ly !== p.y)) { const land = findPath(sim.w, p.x, p.y, q.lx, q.ly, false, SPECIES[p.sp].climb, 12000), trip = land && findPath(sim.w, q.lx, q.ly, x, y, true, SPECIES[p.sp].climb, 30000); if (land && trip) { p.path = [...land, ...trip]; return true; } }
+  }
   p.path = findPath(sim.w, p.x, p.y, x, y, sea, SPECIES[p.sp].climb, sea || far ? 30000 : 5000);
   return !!p.path;
 }
 
 function enter(sim: Sim, p: Person, i: number): void {
-  const w = sim.w; p.x = i % w.w; p.y = (i / w.w) | 0;
+  const w = sim.w; if (sim.sailing.size) shipStep(sim, p, sim.idx(p.x, p.y), i); p.x = i % w.w; p.y = (i / w.w) | 0;
   if (w.traffic[i] < 60000 && !isDeepWater(w.biome[i])) {
     const t = ++w.traffic[i];
     // Los caminos nacen del uso repetido, no de un trazado previo.

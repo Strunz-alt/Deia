@@ -1,4 +1,6 @@
 import { partyMonth } from '../myth/parties';
+import { guildBirth } from '../orgs/guilds';
+import { yardMonth } from '../sea/ships';
 import { magicMonth } from '../magic/spells';
 import { has, hasIn } from '../law/legal';
 import { holds } from '../law/principles';
@@ -46,7 +48,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
   if (month % 2 === 0 || !s.near.trees.length) survey(sim, s);
   fieldsMonth(sim, s); homes(sim, s, m); cityMonth(sim, s, adults, cityComfort(sim, s));
   setGoals(sim, s); updatePrices(sim, s); planWorks(sim, s); setGoals(sim, s); assess(sim, s);
-  const own = sim.king(s.kingdom); if (own) { schoolMonth(sim, s, own, adults); customs(sim, s, own, adults); jurisMonth(sim, s, adults); usageMonth(sim, s, own); green(sim, s, own); magicMonth(sim, s, own, adults); partyMonth(sim, s, own); }
+  const own = sim.king(s.kingdom); if (own) { schoolMonth(sim, s, own, adults); guildBirth(sim, s); customs(sim, s, own, adults); jurisMonth(sim, s, adults); usageMonth(sim, s, own); green(sim, s, own); magicMonth(sim, s, own, adults); partyMonth(sim, s, own); yardMonth(sim, s, own); }
   assignJobs(sim, s, adults); civicMonth(sim, s, adults); if (month % 3 === 1) payWages(sim, s, adults);
   epidemics(sim, s, m); updateCrises(sim, s, thirsty); updateStage(sim, s);
   if (month === 0) { if (s.left >= 10) sim.log('migracion', `${s.left} habitantes abandonan ${s.name}${s.hungry > 25 ? ' empujados por el hambre' : ''}.`, 2, { set: s.id }); s.left = 0; }

@@ -1,3 +1,4 @@
+import { launch, shipReady } from '../sea/ships';
 import { wallHp } from '../politics/defense';
 import { ruled } from '../law/types';
 import { has } from '../law/legal';
@@ -30,6 +31,8 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
   molino: { name: 'Molino y panadería', cost: [[R.WOOD, 25], [R.STONE, 20]], need: 60, hp: 90, tech: 'almacenaje', desc: 'Los cocineros convierten grano en pan, que rinde un 40 % más.' },
   mercado: { name: 'Mercado', cost: [[R.WOOD, 35], [R.STONE, 25]], need: 60, hp: 80, tech: 'comercio', desc: 'Base de los comerciantes y sus caravanas.' },
   puerto: { name: 'Puerto', cost: [[R.WOOD, 30], [R.PLANKS, 10]], need: 70, hp: 100, tech: 'navegacion', desc: 'Pesca embarcada y salida al mar.' },
+  astillero: { name: 'Astillero', cost: [[R.WOOD, 36], [R.STONE, 8], [R.PLANKS, 10]], need: 80, hp: 100, tech: 'navegacion', desc: 'Arma barcas, mercantes y galeras. Los materiales se llevan a pie hasta la grada.' },
+  casa_avent: { name: 'Casa de aventureros', fem: true, cost: [[R.WOOD, 26], [R.STONE, 14], [R.PLANKS, 6]], need: 70, hp: 100, tech: 'comercio', rustic: true, desc: 'Sede del gremio de aventureros: tablón de encargos, cura para los heridos y práctica para los novatos.' },
   taberna: { name: 'Taberna', fem: true, cost: [[R.WOOD, 20], [R.STONE, 10], [R.PLANKS, 5]], need: 45, hp: 70, tech: 'comercio', rustic: true, desc: 'Mejora el ánimo del pueblo y sirve pan.' },
   templo: { name: 'Templo', cost: [[R.WOOD, 20], [R.STONE, 30]], need: 90, hp: 150, desc: 'Centro del culto y trabajo de sacerdotes.' },
   esc_derecho: { name: 'Escuela de derecho', fem: true, cost: [[R.STONE, 26], [R.PLANKS, 18], [R.MATS, 12]], need: 110, hp: 120, tech: 'escritura', desc: 'Forma juristas. Permite a la ciudad y al reino sostener más leyes medias y sancionar leyes complejas.' },
@@ -111,7 +114,7 @@ function findSite(sim: Sim, s: Settlement, type: BuildingType): number {
       const i = sim.idx(x, y);
       if (w.owner[i] !== s.id || w.bld[i] || !buildable(w.biome[i]) || (w.oreN[i] && w.ore[i] > ORE.STONE) || w.flood[i]) continue;
       if (w.crop[i] && (w.crop[i] > 1 || r > inner)) continue;
-      if (type === 'puerto' && !coastal(w, x, y, 1)) continue;
+      if ((type === 'puerto' || type === 'astillero') && !coastal(w, x, y, 1)) continue;
       let adj = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (inMap(w, x + a, y + b) && w.bld[sim.idx(x + a, y + b)]) adj++;
       if (adj <= 2) opts.push(i);
     }
@@ -147,9 +150,11 @@ export function prebuilt(sim: Sim, s: Settlement, type: BuildingType, lvl = 1): 
 }
 
 export function finishBuilding(sim: Sim, b: Building): void {
+  if (b.type === 'astillero' && b.lvl > 0) { b.mat = []; b.hp = maxHp(b); const t = sim.sett(b.set); if (t) shipReady(sim, t); return; }
   b.lvl++; b.hp = maxHp(b); b.mat = []; sim.touch(sim.idx(b.x, b.y));
   const s = sim.sett(b.set); if (!s) return; refreshStores(sim, s); const d = BUILDINGS[b.type];
   if (b.type === 'muralla') { s.wallsMax = wallHp(b.lvl); s.walls = s.wallsMax; s.breached = false; sim.log('economia', `${s.name} ${b.lvl > 2 ? 'refuerza sus murallas con puertas fortificadas' : b.lvl > 1 ? 'cambia la empalizada por una muralla de piedra' : 'se rodea con una empalizada'}.`, 2, { set: s.id }); }
+  else if (b.type === 'puerto' && b.lvl === 1) { launch(sim, s, 'barca', true); sim.log('economia', `${s.name} termina su puerto y echa al agua su primera barca.`, 2, { set: s.id, x: b.x, y: b.y }); }
   else if (b.type === 'palacio') sim.log('economia', `Se inaugura el palacio de ${s.name}.`, 3, { set: s.id });
   else if (b.type === 'campamento') sim.log('economia', `${s.name} abre un puesto lejano: ${buildingName(b).toLowerCase()}.`, 1, { x: b.x, y: b.y, set: s.id });
   else if (b.lvl === 1 && b.type !== 'casa' && buildingsOf(sim, s, b.type).length === 1) { const one = `${s.name} levanta su ${d.fem ? 'primera' : 'primer'} ${d.name.toLowerCase()}.`; sim.log('economia', sim.st.events.some((e) => e.set === s.id && e.s === one) ? `${s.name} vuelve a levantar ${d.fem ? 'una' : 'un'} ${d.name.toLowerCase()}.` : one, 1, { set: s.id }); }

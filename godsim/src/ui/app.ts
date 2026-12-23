@@ -17,7 +17,7 @@ import type { TownTab } from './town';
 import { editView, editable } from './edit';
 import type { MilOp } from '../politics/command';
 import type { EditTarget, Post } from '../sim/edit';
-import type { Government, Job } from '../sim/state';
+import type { Government, Job, ShipKind } from '../sim/state';
 import { valley } from '../sim/scenario';
 import { Play } from './play';
 import { Minimap } from './minimap';
@@ -27,7 +27,7 @@ import { ico } from './icons';
 import { GROUPS, aimAt, aimName, aimSpot, toolById, type Tool } from './tools';
 import { treatyLock, type Treaty } from '../divine/realm';
 
-type Target = Pick | { kind: 'reino' | 'religion' | 'cultura'; id: number };
+type Target = Pick | { kind: 'reino' | 'religion' | 'cultura' | 'org'; id: number };
 type View = { panel: PanelId } | { target: Target };
 
 /** Ticks por segundo a ×1. */
@@ -39,7 +39,7 @@ const AUTOSAVE_MS = 30_000, REFRESH_MS = 600, AUTO = 'auto';
 
 /** Une simulación, dibujo e interfaz. Es el único lugar que conoce a los tres. */
 /** Título de la ventana según lo que muestra. */
-const KIND: Record<string, [string, string]> = { persona: ['persona', 'Persona'], asentamiento: ['ciudades', 'Ciudad'], reino: ['reinos', 'Reino'], religion: ['credos', 'Credo'], cultura: ['cultura', 'Cultura'], animal: ['animal', 'Animal'], criatura: ['criaturas', 'Criatura'], edificio: ['casa', 'Edificio'], tile: ['terreno', 'Terreno'] };
+const KIND: Record<string, [string, string]> = { persona: ['persona', 'Persona'], asentamiento: ['ciudades', 'Ciudad'], reino: ['reinos', 'Reino'], religion: ['credos', 'Credo'], cultura: ['cultura', 'Cultura'], org: ['aventura', 'Organización'], guarida: ['criatura', 'Guarida'], animal: ['animal', 'Animal'], criatura: ['criaturas', 'Criatura'], edificio: ['casa', 'Edificio'], tile: ['terreno', 'Terreno'] };
 
 export class App {
   private sim!: Sim; private r!: Renderer; private input!: Input; private mini = new Minimap($<HTMLCanvasElement>('#mini'));
@@ -142,9 +142,9 @@ export class App {
 
   private show(v: View | null, push = true): void {
     if (v && this.tool) this.drop(); if (v && this.view && push) { this.stack.push(this.view); if (this.stack.length > 40) this.stack.shift(); } if (!v) this.stack = [];
-    this.view = v; this.html = ''; const side = $('#side'); side.hidden = !v; document.body.classList.toggle('sided', !!v); $('#back').hidden = !this.stack.length; $('#spot').hidden = !v || !('target' in v) || v.target.kind === 'religion' || v.target.kind === 'cultura';
+    this.view = v; this.html = ''; const side = $('#side'); side.hidden = !v; document.body.classList.toggle('sided', !!v); $('#back').hidden = !this.stack.length; $('#spot').hidden = !v || !('target' in v) || v.target.kind === 'religion' || v.target.kind === 'cultura' || v.target.kind === 'org';
     const pn = v && 'panel' in v ? PANELS.find((p) => p[0] === v.panel) : null; const tg = v && 'target' in v ? KIND[v.target.kind] : null; $('#side-title').innerHTML = pn ? ico(panelIcon(pn[0])) + pn[1] : tg ? ico(tg[0]) + tg[1] : ''; this.hint();
-    this.r.selected = v && 'target' in v && v.target.kind !== 'reino' && v.target.kind !== 'religion' && v.target.kind !== 'cultura' ? (v.target as Pick) : null;
+    this.r.selected = v && 'target' in v && v.target.kind !== 'reino' && v.target.kind !== 'religion' && v.target.kind !== 'cultura' && v.target.kind !== 'org' ? (v.target as Pick) : null;
     this.unfocus(); this.drawControls(); this.drawBody(true); $('#side-body').scrollTop = 0; this.marks();
   }
   private drawControls(): void { this.kings = this.sim.livingKings().map((k) => k.id).join(); $('#controls').innerHTML = this.view && 'panel' in this.view ? controls(this.sim, this.view.panel, this.ps) : ''; }
@@ -194,7 +194,7 @@ export class App {
   // ---------------------------------------------------------------- acciones
   private go(v: string): void {
     const [kind, n] = v.split(':'), id = +n, { sim } = this; this.show({ target: { kind, id } as Target });
-    const s = kind === 'persona' ? sim.person(id) : kind === 'asentamiento' ? sim.setts.get(id) : kind === 'reino' ? sim.setts.get(sim.king(id)?.capital ?? 0) : undefined; if (s) { this.follow = 0; this.center(s.x, s.y); }
+    const s = kind === 'persona' ? sim.person(id) : kind === 'asentamiento' ? sim.setts.get(id) : kind === 'reino' ? sim.setts.get(sim.king(id)?.capital ?? 0) : kind === 'guarida' ? sim.st.lairs.find((l) => l.id === id) : kind === 'criatura' ? sim.st.creatures.find((c) => c.id === id) : undefined; if (s) { this.follow = 0; this.center(s.x, s.y); }
   }
   private center(x: number, y: number): void { const c = this.r.cam; c.centerTile(x, y, Math.max(c.z, 1.8)); }
 
@@ -217,7 +217,7 @@ export class App {
 case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no = treatyLock(sim, op, sim.king(x), sim.king(y)); if (no) this.toast(no); else { this.order({ k: 'trato', op, a: x, b: y }); this.html = ''; this.drawBody(true); } break; }
       case 'arm': this.setTool(id, +b.dataset.n!); break; case 'drop': this.drop(); break;
       case 'beast': if (t?.kind === 'criatura') this.order({ k: 'bestia', id: t.id, op: id as 'curar' }); break;
-      case 'spot': { const s = this.view && 'target' in this.view ? this.view.target : null; if (!s) break; const q = s.kind === 'persona' ? sim.person(s.id) ?? sim.graves.get(s.id) : s.kind === 'asentamiento' ? sim.setts.get(s.id) : s.kind === 'reino' ? sim.setts.get(sim.king(s.id)?.capital ?? 0) : s.kind === 'criatura' ? sim.st.creatures.find((c) => c.id === s.id) : s.kind === 'animal' ? sim.animals.get(s.id) : s.kind === 'edificio' ? sim.buildings.get(s.id) : s.kind === 'tile' ? { x: s.id % sim.w.w, y: (s.id / sim.w.w) | 0 } : undefined; const sel = this.r.selected; this.show(null); this.r.selected = sel; if (q) { this.follow = 0; this.center(q.x, q.y); } break; }
+      case 'spot': { const s = this.view && 'target' in this.view ? this.view.target : null; if (!s) break; const q = s.kind === 'persona' ? sim.person(s.id) ?? sim.graves.get(s.id) : s.kind === 'asentamiento' ? sim.setts.get(s.id) : s.kind === 'reino' ? sim.setts.get(sim.king(s.id)?.capital ?? 0) : s.kind === 'criatura' ? sim.st.creatures.find((c) => c.id === s.id) : s.kind === 'guarida' ? sim.st.lairs.find((l) => l.id === s.id) : s.kind === 'org' ? sim.setts.get(sim.st.orgs.find((o) => o.id === s.id)?.set ?? 0) : s.kind === 'animal' ? sim.animals.get(s.id) : s.kind === 'edificio' ? sim.buildings.get(s.id) : s.kind === 'tile' ? { x: s.id % sim.w.w, y: (s.id / sim.w.w) | 0 } : undefined; const sel = this.r.selected; this.show(null); this.r.selected = sel; if (q) { this.follow = 0; this.center(q.x, q.y); } break; }
       case 'era': this.order({ k: 'era', v: +id }); this.drawBody(true); break; case 'norm': sim.send({ k: 'norma', id, on: b.dataset.n === '1' }); sim.flush(); this.drawBody(true); break;
       case 'tab': this.unfocus(); this.editing = false; this.tab = id as TownTab; this.drawBody(true); $('#side-body').scrollTop = 0; break;
       case 'lui': { const [key, v] = id.split(':'); Object.assign(this.law, { [key]: v }); this.drawBody(true); if (key === 'tab') $('#side-body').scrollTop = 0; break; }
@@ -230,6 +230,10 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       case 'code': if (t?.kind === 'reino') { this.order({ k: 'codigo', r: t.id, b: id as Branch }); this.drawBody(true); } break;
       case 'fort': if (t?.kind === 'asentamiento') { this.order({ k: 'defensa', s: t.id, r: id === 'reino' ? sim.setts.get(t.id)?.kingdom ?? 0 : 0, on: b.dataset.n === '1' }); this.drawBody(true); } break;
       case 'rank': if (t?.kind === 'reino') { this.order({ k: 'rango', r: t.id, id, on: b.dataset.n === '1' }); this.drawBody(true); } break;
+      case 'guild': if (t?.kind === 'asentamiento') { this.order({ k: 'gremio', s: t.id }); this.drawBody(true); } break;
+      case 'hire': if (t?.kind === 'asentamiento') { this.order({ k: 'encargo', s: t.id, aim: +b.dataset.n! }, 'El pueblo no tiene oro para ofrecer.'); this.drawBody(true); } break;
+      case 'ship': if (t?.kind === 'asentamiento') { this.order({ k: 'barco', s: t.id, kind: id as ShipKind }); this.drawBody(true); } break;
+      case 'fleet': if (t?.kind === 'asentamiento') { this.order({ k: 'flota', s: t.id, op: id as 'volver', aim: +b.dataset.n! }, 'No hay galeras, gente o víveres para salir ahora.'); this.drawBody(true); } break;
       case 'calm': if (t?.kind === 'asentamiento') { this.order({ k: 'calmar', s: t.id, id }); this.drawBody(true); } break;
       case 'riot': if (t?.kind === 'asentamiento') { this.order({ k: 'agitar', s: t.id, cause: id }, 'Casi nadie sale a la calle.'); this.drawBody(true); } break;
       case 'prin': if (t?.kind === 'reino') { this.order({ k: 'principio', r: t.id, id, on: b.dataset.n === '1' }); this.drawBody(true); } break;

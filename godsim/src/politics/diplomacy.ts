@@ -1,3 +1,4 @@
+import { seaReach } from '../sea/ships';
 import { TPY } from '../core/calendar';
 import type { Sim } from '../sim/sim';
 import { P, type Kingdom, type Relation, type War } from '../sim/state';
@@ -51,7 +52,7 @@ export function diplomacyYear(sim: Sim, k: Kingdom): void {
     if (r.ally && r.op < 5) { r.ally = back.ally = false; sim.log('tratado', `La alianza entre ${k.name} y ${o.name} se disuelve.`, 2, { k: [k.id, o.id], set: k.capital }); }
 
     // ¿Guerra? Hace falta hostilidad, fuerza suficiente y no estar ya comprometido.
-    if (r.op > -16 || r.ally || warsNow || sim.tick < r.truce || k.overlord === o.id || o.overlord === k.id || k.overlord || k.pop < 34 || dist > (hasTech(k, 'navegacion') ? 85 : 55)) continue;
+    if (r.op > -16 || r.ally || warsNow || sim.tick < r.truce || k.overlord === o.id || o.overlord === k.id || k.overlord || k.pop < 34 || dist > (seaReach(sim, k) ? 85 : 55)) continue;
     const theirs = power(sim, o) + sim.livingKings().filter((q) => q !== k && relOf(o, q.id).ally).reduce((a, q) => a + power(sim, q) * 0.5, 0);
     const pacifist = sim.religion(k.religion)?.virtue === 'paz' ? 0.35 : sim.religion(k.religion)?.virtue === 'guerra' ? 1.5 : 1;
     const warlike = sim.culture(k.culture)?.values.some((v) => v === 'belicosa' || v === 'guerrera') ? 1.35 : 1;

@@ -1,3 +1,6 @@
+import { lairSprite } from './art/lairs';
+import { holder } from '../sea/ships';
+import type { ShipKind } from '../sim/state';
 import { wallLevel } from '../politics/defense';
 import { M, MYTHS } from '../myth/bestiary';
 import { mythScale, mythSprite } from './art/myths';
@@ -15,10 +18,10 @@ import { fishCap } from '../world/deposits';
 import { PH, W } from '../economy/jobs';
 import { carried, dropPile, pile, working as laboring } from './activity';
 import { GROUND, kcol } from './palette';
-import { FINE, FLAG, SMOKE, unit, animalSprite, bannerSprite, boatSprite, buildingSprite, cloudSprite, flameSprite, personSprite, puff, shadowSprite, slashSprite, treeSprite, wallSprite } from './sprites';
+import { FINE, FLAG, SMOKE, unit, animalSprite, bannerSprite, boatSprite, galleySprite, skiffSprite, buildingSprite, cloudSprite, flameSprite, personSprite, puff, shadowSprite, slashSprite, treeSprite, wallSprite } from './sprites';
 import { TS, Terrain, treeV, treeX, treeY } from './terrain';
 
-export interface Pick { kind: 'persona' | 'animal' | 'criatura' | 'edificio' | 'asentamiento' | 'tile'; id: number }
+export interface Pick { kind: 'persona' | 'animal' | 'criatura' | 'guarida' | 'edificio' | 'asentamiento' | 'tile'; id: number }
 export interface Brush { x: number; y: number; r: number; color: string }
 /** Posición suavizada y gestos: `go` 0-1 cuánto camina, `ph` fase del paso, `age` desde que se lo ve, `hit` y `atk` golpes recién recibidos y dados (s). */
 interface Pos { x: number; y: number; face: number; go: number; ph: number; seen: number; age: number; hp: number; cd: number; hit: number; atk: number }
@@ -46,6 +49,7 @@ function stamp(s: HTMLCanvasElement, face = 1, kind = 0): Img {
 /** Andan a saltos altos: conejo, ciervo, oveja, gallina. */
 const HOPPER = new Set([0, 1, 2, 10]);
 /** Rebote elástico de 0 a 1 que se pasa un poco y vuelve. */
+const hull = (k: ShipKind, col: string, f: number) => (k === 'galera' ? galleySprite(col, f) : k === 'barca' ? skiffSprite(col, f) : boatSprite(col, f));
 const spring = (t: number) => 1 - Math.exp(-t * 9) * Math.cos(t * 17);
 
 /** Dibuja la simulación. Sólo lee estado; sus posiciones suavizadas y partículas son propias. */
@@ -108,6 +112,9 @@ export class Renderer {
         items.push({ y: b.y * TS + 7, f: () => this.house(b, spr, col, now) });
       }
     }
+    // Barcos amarrados o a la espera en la costa: los que navegan se dibujan con quien los lleva.
+    if (z > 0.6) { const n = new Map<number, number>(); for (const q of st.ships) if (inV(q.x, q.y) && !(q.use && q.out && sim.afloat(q.use))) { const at = q.y * w.w + q.x, m = n.get(at) ?? 0; n.set(at, m + 1); if (m > 5) continue; const col = kcol(sim.king(sim.setts.get(q.set)?.kingdom ?? 0)?.color ?? 7), px = q.x * TS + 4 + ((m % 3) - 1) * 8, py = q.y * TS + 6 + (m > 2 ? 7 : 0); items.push({ y: py, f: () => { const b = this.calm ? 0 : Math.sin(now / 700 + q.id); this.sprite(hull(q.kind, col, 0), px, py + b * 0.5, q.id & 1 ? 1 : -1, 1, 0, 1, false, 0); } }); } }
+    if (z > 0.5) for (const l of st.lairs) if (inV(l.x, l.y)) { const spr = lairSprite(l.kind, l.state === 'habitada'), px = l.x * TS + 4, py = l.y * TS + 8, big = l.kind === 'fosa' ? 1.7 : 1.5; items.push({ y: l.kind === 'fosa' ? py - 14 : py - 2, f: () => { if (l.kind !== 'fosa') { cx.fillStyle = 'rgba(20,14,34,.25)'; cx.beginPath(); cx.ellipse(px, py, 11, 2.6, 0, 0, 7); cx.fill(); } this.sprite(spr, px, py, 1, big, 0, 1, false, 0); if (l.lord) { cx.fillStyle = '#ffd447'; cx.fillRect(px - 3, py - spr.height * unit(spr) * big - 3, 6, 1.4); for (const o of [-3, -0.6, 1.8]) cx.fillRect(px + o, py - spr.height * unit(spr) * big - 4.6, 1.2, 1.8); } } }); }
     if (z > 0.8) { for (const d of st.drops) if (inV(d.x, d.y)) items.push({ y: d.y * TS + 6, f: () => dropPile(cx, d, TS) }); for (const r of st.ruins) if (r.x > x0 - 12 && r.x < x1 + 12 && r.y > y0 - 12 && r.y < y1 + 12) for (const i of r.at) this.rubble(i, items); }
     for (const v of this.avis) if (v.a.hp <= 0 && this.bodies.length < 90) this.bodies.push({ s: v.s, x: v.x, y: v.y, face: v.q.face, t: 0, sc: v.sc });
     for (const v of this.vis) if (v.p.dead && this.bodies.length < 90 && !isDeepWater(w.biome[sim.idx(v.p.x, v.p.y)])) this.bodies.push({ s: this.figure(v.p, 0), x: v.x, y: v.y, face: v.q.face, t: 0, sc: 1 });
@@ -159,8 +166,8 @@ export class Renderer {
   private person(p: Person, q: Pos, x: number, y: number, step: number): void {
     const { cx, sim, now } = this, col = kcol(sim.kingOf(p)?.color ?? 7), sea = isDeepWater(sim.w.biome[sim.idx(p.x, p.y)]), still = this.calm || !this.run;
     if (sea) {
-      if (p.army || p.exp) if (p.id !== this.leaderOf(p)) return; const b = this.calm ? 0 : Math.sin(now / 420 + p.id); if (q.go) { cx.fillStyle = 'rgba(230,246,252,.6)'; cx.fillRect(x - 7 * q.face, y - 0.6, 3, 0.8); cx.fillRect(x - 9.5 * q.face, y + 0.6, 2.4, 0.7); }
-      this.sprite(boatSprite(col, b > 0 ? 1 : 0), x, y + 1 + b * 0.5, q.face, 1, 0, 1, false, this.cam.z > 1.5 ? b * 0.05 : 0); return;
+      if (p.army || p.exp || p.party > 0) if (p.id !== this.leaderOf(p)) return; const l = sim.sailing.get(holder(p)) ?? [], b = this.calm ? 0 : Math.sin(now / 420 + p.id), n = Math.max(1, Math.min(5, l.length));
+      for (let i = n - 1; i >= 0; i--) { const X = x - ((i + 1) >> 1) * 9 * q.face, Y = y + (i ? (i & 1 ? -6 : 6) : 0); if (q.go) { cx.fillStyle = 'rgba(230,246,252,.6)'; cx.fillRect(X - 7 * q.face, Y - 0.6, 3, 0.8); cx.fillRect(X - 9.5 * q.face, Y + 0.6, 2.4, 0.7); } this.sprite(hull(l[i]?.kind ?? 'barca', col, b > 0 ? 1 : 0), X, Y + 1 + b * 0.5, q.face, 1, 0, 1, false, this.cam.z > 1.5 ? b * 0.05 : 0); } return;
     }
     const kid = sim.age(p) < (p.sp === 1 ? 14 : 9), fighting = !!p.army || p.task?.k === 'defender', run = p.task?.k === 'huir' || p.task?.k === 'cazar', sn = Math.sin(q.ph), up = Math.abs(sn) * q.go, hop = up * (run ? 2.6 : kid ? 2.2 : 1.7), f = q.go > 0.3 && up > 0.35 ? (sn > 0 ? 1 : 2) : 0;
     const beat = (step + p.id) & 3, busy = !still && !q.go && p.task?.k === (p.task?.k === 'construir' ? 'construir' : 'trabajar') && p.task?.ph === PH.WORK; let sq = q.go ? 1 - 0.14 * q.go * (1 - up) + 0.05 * up : still ? 1 : busy ? (beat === 2 ? 0.9 : beat < 2 ? 1.05 : 1) : 1 + Math.sin(now / 380 + p.id) * 0.03; if (q.age < 0.6) sq *= spring(q.age);
@@ -223,7 +230,7 @@ export class Renderer {
     const { cx, sim } = this, x = (i % sim.w.w) * TS, y = ((i / sim.w.w) | 0) * TS; if (sim.w.bld[i] || sim.w.crop[i]) return;
     items.push({ y: y + 6, f: () => { cx.fillStyle = '#7d756b'; cx.fillRect(x, y + 5, 8, 2); cx.fillStyle = '#a49c90'; cx.fillRect(x, y + 1, 1.8, 5); if (hash2(i, 3) > 0.4) cx.fillRect(x + 6, y + 3, 1.6, 3); cx.fillStyle = '#5f9444'; cx.fillRect(x + 2, y + 4, 2, 1.4); cx.fillStyle = '#5b4636'; cx.fillRect(x + 3, y + 6, 3, 1); } });
   }
-  private leaderOf(p: Person): number { const st = this.sim.st; return (p.army ? st.armies.find((a) => a.id === p.army)?.general : st.expeditions.find((e) => e.id === p.exp)?.leader) ?? p.id; }
+  private leaderOf(p: Person): number { const st = this.sim.st; return (p.army ? st.armies.find((a) => a.id === p.army)?.general : p.exp ? st.expeditions.find((e) => e.id === p.exp)?.leader ?? st.fleets.find((f) => f.id === p.exp)?.lead : st.parties.find((a) => a.id === p.party)?.leader) ?? p.id; }
 
   private walls(sx: number, sy: number, hp: number, lvl: number, items: { y: number; f: () => void }[]): void {
     const { cx, sim } = this, r = 5, seg = (x: number, y: number) => {
@@ -345,6 +352,7 @@ export class Renderer {
     if (cam.z > 0.6) { for (const v of this.vis) { const d = Math.hypot(v.x - wx, v.y - 3 - wy); if (d < bd) { bd = d; best = { kind: 'persona', id: v.p.id }; } } if (!best) for (const a of sim.st.animals) { const q = this.apos.get(a.id); if (!q || this.frame - q.seen > 2) continue; const d = Math.hypot(q.x * TS + 4 + (hash2(a.id, 1) - 0.5) * 6 - wx, q.y * TS + 4 + (hash2(a.id, 2) - 0.5) * 5 - wy); if (d < bd) { bd = d; best = { kind: 'animal', id: a.id }; } } }
     if (best) return best;
     for (const s of sim.livingSetts()) if (Math.hypot(s.x * TS + 4 - wx, s.y * TS - wy) < Math.max(8, 24 / cam.z)) return { kind: 'asentamiento', id: s.id };
+    if (cam.z > 0.5) for (const l of sim.st.lairs) if (Math.hypot(l.x * TS + 4 - wx, l.y * TS + 2 - wy) < 9) return { kind: 'guarida', id: l.id };
     const [tx, ty] = cam.toTile(sx, sy), x = Math.max(0, Math.min(sim.w.w - 1, tx)), y = Math.max(0, Math.min(sim.w.h - 1, ty)), i = sim.idx(x, y); if (sim.w.bld[i] && cam.z > 0.6) return { kind: 'edificio', id: sim.w.bld[i] };
     return { kind: 'tile', id: i };
   }

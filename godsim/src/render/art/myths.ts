@@ -55,5 +55,24 @@ const A: Record<string, [string[], string[], Pal, number]> = {
     '...ssss...', '..ssssss..', '..scsscs..', '.ssssssss.', 'sssSssSsss', 'ss.sccs.ss', 'SS.ssss.SS', '...sSSs...', '...ssss...', '...SSSS...'],
     { s: '#a7a3b0', S: '#7a7686', c: '#7fe8ff' }, 1.4],
 };
+/** Segundo cuadro a partir del primero: el cuerpo baja un píxel y las patas quedan. */
+const bob = (r: string[], legs = 2): string[] => ['.'.repeat(r[0].length), ...r.slice(0, r.length - legs - 1), ...r.slice(r.length - legs)];
+const one = (r: string[], pal: Pal, sc: number, legs = 2): [string[], string[], Pal, number] => [r, bob(r, legs), pal, sc];
+Object.assign(A, {
+  ogro: one(['...hhh....', '..ssssss..', '..sessess.', '..sswsws..', '.ssssssss.', 'sssSssSsss', 'ss.bbbb.ss', 'ss.bbbb.mm', '...bbbb.mm', '...ss.ss.m', '..kkk.kkk.'], { h: '#3c2a20', s: '#d9a066', S: '#b87f4a', b: '#7a4e33', e: '#2a1010', w: '#fff6dc', k: '#5b3d28', m: '#8a5f3c' }, 1.4),
+  orco: one(['..kkk...', '.gggggg.', '.gegegg.', '.gwggwg.', 'aagggaa.m', 'gaarraagm', 'g.rrrr.gm', '..rrrr..m', '..gg.gg..', '..kk.kk..'].map((l) => l.padEnd(9, '.')), { g: '#5f9a4a', k: '#2c2a26', e: '#ffdf3a', w: '#fff6dc', a: '#8b93a0', r: '#7a3b2c', m: '#d3dae2' }, 1.05),
+  arana: one(['.k..........k.', 'k.k..dddd..k.k', 'k..kdddddd.k.k', '...dddrrddd...', 'kkkdddrrdddkk.', 'k..ddddddeee.k', '.k.kdddddewek.', 'k..k.k..k.k..k', 'k..k.k..k.k..k'], { k: '#3a2c3c', d: '#5b4560', r: '#ff5470', e: '#7a5c80', w: '#ffe03a' }, 1.05),
+  basilisco: one(['.........yyy...', '........ggggy..', '........gegggn.', '..y.y.y.gggnn..', 'g.gygygygggg...', 'gggggggggll....', '.ggggggglll....', '..gg.gg.gg.gg..', '..kk.kk.kk.kk..'], { g: '#8fa05a', y: '#f2c94c', e: '#ff3a5a', n: '#5f6e38', l: '#d8dca0', k: '#5f6e38' }, 1.35),
+  minotauro: one(['w.......w.', 'ww.bbb.ww.', '.wbbbbbw..', '..bebeb...', '..bbnnb..m', '.ssbbbss.m', 'sssssssssm', 'ss.sss..sm', 'ss.rrr...m', '...rrr....', '..bb.bb...', '..kk.kk...'], { w: '#fff0d0', b: '#8a5230', s: '#c98a5a', e: '#ff4a3a', n: '#f0c0a0', r: '#a8323a', k: '#3a2418', m: '#cfd6de' }, 1.35),
+  vampiro: one(['...kkk....', '..kkkkk...', '..kpppk...', '..perep...', '..ppwpp...', '.cckkkcc..', 'ccckrkccc.', 'crckrkcrc.', 'crckkkcrc.', '.cckkkcc..', '..ck.kc...', '...k.k....'], { k: '#2a2030', p: '#f0e6ee', e: '#ff2f4a', r: '#d02040', w: '#ffffff', c: '#5a1a3a' }, 1.15),
+  licantropo: one(['.f...f....', '.ffffff...', '.fefeffn..', '.ffffww...', 'fffffff...', 'ffGffGfff.', 'ff.fff..ff', 'w..rrr...w', '...rrf....', '..ff.ff...', '..ww.ww...'], { f: '#8a8494', G: '#6a6474', e: '#ffd23a', n: '#2a2028', w: '#fff6dc', r: '#4a5f8a' }, 1.2),
+  liche: one(['..y.y.y..m', '..yyyyy.mcm', '..wwwww..m.', '..wcwcw..m.', '...www...m.', '.vvvvvvvwm.', 'vvvyvyvv.m.', 'v.vvvvv..m.', '..vvvvv..m.', '..vVvVv....', '.vVvVvVv...'].map((l) => l.padEnd(11, '.')), { y: '#ffd447', w: '#efe8d2', c: '#5dffc8', v: '#5a3a8a', V: '#3f2766', m: '#8a6a3a' }, 1.35),
+  demonio: one(['h..........h', 'hh..rrrr..hh', '.hhrrrrrrhh.', '...ryrryr...', 'w..rrwwrr..w', 'ww.rrrrrr.ww', 'wwrrRrrRrrww', 'wrr.rrrr.rrw', '.rr.rRRr.rr.', '.oo.rrrr.oo.', '...rr..rr...', '...kk..kk...'], { h: '#f0e2c4', r: '#d43a2c', R: '#9c2430', y: '#ffe94a', w: '#5a1a30', o: '#ff9a2e', k: '#2a1420' }, 1.6),
+  arpia: one(['...hhh....', '..hssh....', 'w.sess..w.', 'ww.sss.www', 'wwwsssswww', '.wwwsswww.', '..wwppww..', '....pp....', '...y..y...'], { h: '#7a3a5a', s: '#ffd9bd', e: '#2a1a20', w: '#b58ad0', p: '#8a62a8', y: '#f3b23a' }, 1),
+  kraken: one(['......rrrrr.......', '....rrrrrrrrr.....', '...rrrrrrrrrrr....', '...rrRrrrrrRrr....', '...rrrrrrrrrrr....', 't..rwerrrrwerr..t.', 'tt.rwerrrrwerr.tt.', '.tt.rrrrrrrrr.tt..', '..tttrrrrrrrttt...', 't..ttttrttttt..t..', '.tt.t.tt.tt.t.tt..', '..ttt.t...t.ttt...'], { r: '#c8455f', R: '#e8788a', t: '#a8344e', w: '#fff6dc', e: '#20101c' }, 1.9, 1),
+  serpiente: one(['...........gg...', '..........gegg..', '...........ggnn.', '....gg.....gg...', '...gllg...ggl...', '..gl..lg..gl....', 'g.gl..lg.ggl....', '.gg....ggg......', 'aaaaaaaaaaaaaaaa'], { g: '#2fa39a', l: '#c6f0c0', e: '#ffdb3a', n: '#e2483a', a: '#8fd8f0' }, 1.25, 1),
+  sirena: one(['..hhh.....', '.hhssh....', '.hseshh...', '.hhsshh...', '..spps....', '..ssss..t.', '...ttt.ttt', '....tttt..', '.....tt...', 'aaaaaaaaaa'], { h: '#e0503a', s: '#ffd9bd', e: '#2a1a20', p: '#ffd447', t: '#35b5a0', a: '#8fd8f0' }, 0.95, 1),
+  centauro: one(['.........hh..', '........hsss.', '........hses.', 'm........ss..', '.m.....rrrr..', '.m.t..srrrrs.', 'mmtbbbbrrr.s.', '.tbbbbbbbb...', '.tbbbbbbb....', '..b.b..b.b...', '..b.b..b.b...', '..k.k..k.k...'], { h: '#5a3420', s: '#f0b98c', e: '#2a1a20', r: '#3f8a6a', b: '#b0713c', t: '#5a3420', k: '#3a2418', m: '#d9b36a' }, 1.15),
+});
 export const mythSprite = (id: string, frame: number) => memo(`m${id}|${frame}`, () => inked(A[id][frame ? 1 : 0], A[id][2], 0.72, 0.38));
 export const mythScale = (id: string): number => A[id][3];

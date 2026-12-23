@@ -94,7 +94,7 @@ function culture(sim: Sim, id: number): string {
   ${sec('Identidad', text('name', 'Nombre', c.name) + choice('cosmos', 'Cosmovisión', c.cosmos, COSMOS.map((q) => [q.id, q.name] as [string, string])) + slider('ripe', 'Madurez', c.ripe) + mute('Con 30 forja su arma, con 55 dicta su primera ley y con 80 la segunda.'))}`;
 }
 /** Qué se puede editar de lo que está a la vista; null si no se edita. */
-export function editable(sim: Sim, t: Pick | { kind: 'reino' | 'religion' | 'cultura'; id: number }): EditTarget | null {
+export function editable(sim: Sim, t: Pick | { kind: 'reino' | 'religion' | 'cultura' | 'org'; id: number }): EditTarget | null {
   if (t.kind === 'persona') return sim.person(t.id) ? 'persona' : null; if (t.kind === 'asentamiento') return sim.sett(t.id) ? 'pueblo' : null; if (t.kind === 'reino') { const k = sim.king(t.id); return k && !k.dead ? 'reino' : null; } if (t.kind === 'cultura') return sim.culture(t.id) ? 'cultura' : null; return t.kind === 'tile' ? 'tierra' : null;
 }
 export function editView(sim: Sim, what: EditTarget, id: number): string { return what === 'persona' ? person(sim, sim.person(id)!) : what === 'pueblo' ? town(sim, sim.sett(id)!) : what === 'reino' ? realm(sim, sim.king(id)!) : what === 'cultura' ? culture(sim, id) : land(sim, id); }

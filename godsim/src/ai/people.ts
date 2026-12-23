@@ -1,5 +1,6 @@
 import { stands } from '../politics/defense';
 import { fightBeast } from '../myth/creatures';
+import { maxLife } from '../entities/items';
 import { partyStep, renegadeStep } from '../myth/parties';
 import { arm } from '../entities/gear';
 import { W, startWork, stepWork, stepBuild, stepHunt, waterSource } from '../economy/jobs';
@@ -39,8 +40,9 @@ export function refresh(p: Person, s: Settlement): boolean {
 export function updatePerson(sim: Sim, p: Person): void {
   const { w, rng } = sim, d = SPECIES[p.sp], age = sim.age(p), kid = age < d.adult, i = sim.idx(p.x, p.y);
   if (sim.st.off.length && sim.st.off.includes('hambre')) p.hunger = p.thirst = 0; else { p.hunger += kid ? 0.75 : 1.25; p.thirst += 1.4; } if (p.cd > 0) p.cd--;
-  if (p.hunger > 100) hurt(sim, p, 1.1, 'hambre'); else if (p.hp < d.hp && !p.sick) p.hp += hasTech(sim.kingOf(p), 'medicina') ? 0.4 : 0.2;
+  if (p.hunger > 100) hurt(sim, p, 1.1, 'hambre'); else if (p.hp < (p.items ? maxLife(p) : d.hp) && !p.sick && !p.bleed) p.hp += hasTech(sim.kingOf(p), 'medicina') ? 0.4 : 0.2;
   if (p.dead) return;
+  if (p.bleed) { p.bleed--; hurt(sim, p, 1.3, 'heridas mal curadas'); if (p.dead) return; } // sangrado, veneno o infección
   if (p.thirst > 130) { hurt(sim, p, 1.2, 'sed'); if (p.dead) return; }
   const b = w.biome[i];
   if (b === B.LAVA) { hurt(sim, p, 60, 'lava'); if (p.dead) return; }

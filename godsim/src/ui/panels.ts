@@ -1,6 +1,7 @@
 import { culturesPanel } from './culture';
 import { MYTHS } from '../myth/bestiary';
 import { MAGIC, mageName } from '../magic/spells';
+import { guildsPanel, lairList } from './guilds';
 import { partyCard } from './inspector';
 import { myth } from './icons';
 import { prose } from '../history/prose';
@@ -20,9 +21,9 @@ import { bar, esc, lineChart, link, row, sec, sw, tile, tiles } from './html';
 import { doing, kingLink } from './inspector';
 
 const mute = (t: string) => `<p class="mute">${t}</p>`;
-export type PanelId = 'reinos' | 'ciudades' | 'guerras' | 'personas' | 'cronica' | 'tecnica' | 'datos' | 'credos' | 'culturas' | 'normas' | 'criaturas';
-export const PANELS: [PanelId, string, string][] = [['cronica', 'Crónica', 'La historia del mundo, contada por siglos.'], ['reinos', 'Reinos', 'Todos los reinos, vivos y desaparecidos.'], ['ciudades', 'Ciudades', 'Todas las ciudades y cómo están.'], ['guerras', 'Diplomacia', 'Guerras, alianzas, vasallajes y qué piensa cada reino de los demás.'], ['personas', 'Gente', 'Buscar gente célebre, rica o longeva.'], ['tecnica', 'Técnica', 'Qué sabe cada reino y qué investiga.'], ['credos', 'Credos', 'Religiones vivas y olvidadas.'], ['culturas', 'Culturas', 'Cómo entiende el mundo cada pueblo, con sus armas y sus leyes.'], ['criaturas', 'Bestiario', 'Criaturas míticas, partidas de aventureros y hechiceros.'], ['datos', 'Datos', 'Población, muertes y fauna.'], ['normas', 'Reglas', 'Edades del clima y reglas del mundo que se pueden apagar.']];
-export const panelIcon = (p: PanelId): string => (p === 'personas' ? 'poblacion' : p === 'culturas' ? 'cultura' : p);
+export type PanelId = 'reinos' | 'ciudades' | 'guerras' | 'personas' | 'cronica' | 'tecnica' | 'datos' | 'credos' | 'culturas' | 'normas' | 'criaturas' | 'gremios';
+export const PANELS: [PanelId, string, string][] = [['cronica', 'Crónica', 'La historia del mundo, contada por siglos.'], ['reinos', 'Reinos', 'Todos los reinos, vivos y desaparecidos.'], ['ciudades', 'Ciudades', 'Todas las ciudades y cómo están.'], ['guerras', 'Diplomacia', 'Guerras, alianzas, vasallajes y qué piensa cada reino de los demás.'], ['personas', 'Gente', 'Buscar gente célebre, rica o longeva.'], ['tecnica', 'Técnica', 'Qué sabe cada reino y qué investiga.'], ['credos', 'Credos', 'Religiones vivas y olvidadas.'], ['culturas', 'Culturas', 'Cómo entiende el mundo cada pueblo, con sus armas y sus leyes.'], ['criaturas', 'Bestiario', 'Criaturas míticas, guaridas, partidas y hechiceros.'], ['gremios', 'Gremios', 'Gremios de aventureros, encargos y escuelas filosóficas.'], ['datos', 'Datos', 'Población, muertes y fauna.'], ['normas', 'Reglas', 'Edades del clima y reglas del mundo que se pueden apagar.']];
+export const panelIcon = (p: PanelId): string => (p === 'personas' ? 'poblacion' : p === 'culturas' ? 'cultura' : p === 'gremios' ? 'aventura' : p);
 export interface PanelState { filter: Filter; people: { text: string; sort: 'fama' | 'edad' | 'poder' | 'muertos' }; tech: number; limit: number }
 export const newPanelState = (): PanelState => ({ filter: { minImp: 3, type: '', text: '', kingdom: 0 }, people: { text: '', sort: 'fama' }, tech: 0, limit: 160 });
 const opt = (v: string | number, t: string, cur: string | number) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${esc(t)}</option>`;
@@ -58,11 +59,12 @@ export function panel(sim: Sim, id: PanelId, s: PanelState): string {
       const L = sim.livingSetts().sort((a, b) => b.pop - a.pop); if (!L.length) return '<p class="mute">Todavía no hay ciudades.</p>';
       return `<div class="deck">${L.map((c) => { const k = sim.king(c.kingdom), d = foodDays(c); return `<article class="realm" style="--k:${kcol(k?.color ?? 7)}"><div class="top">${townPic(sim, c, 'face')}<div>${link('asentamiento', c.id, c.name)}<small>${k?.capital === c.id ? 'Capital de ' : ''}${esc(k?.name ?? 'sin reino')}</small></div>${k ? crest(k, 'sm') : ''}</div><p class="facts"><span title="Habitantes">${ico('poblacion')}${c.pop}</span><span title="Días de comida"${d < 20 ? ' class="warn"' : ''}>${ico('pan')}${d} días</span><span title="Lealtad"${c.loyalty < 35 ? ' class="warn"' : ''}>${ico('escudo')}${Math.round(c.loyalty)}</span><span title="Lugar en viviendas">${ico('casa')}${c.housing}</span></p></article>`; }).join('')}</div>`;
     }
+    case 'gremios': return guildsPanel(sim);
     case 'criaturas': {
       const L = [...st.creatures].filter((c) => c.hp > 0).sort((a, b) => MYTHS[b.sp].rank - MYTHS[a.sp].rank || a.id - b.id), mages = st.people.filter((p) => !p.dead && p.magic), dark = mages.filter((p) => p.party < 0), by = MAGIC.map((m) => [m, mages.filter((p) => p.magic === m.id).length] as const);
       const one = (good: boolean) => MYTHS.map((d, sp) => [d, L.filter((c) => c.sp === sp)] as const).filter(([d, l]) => d.good === good && l.length).map(([d, l]) => `<div class="card myth">${myth(d.id)}<div><b>${esc(l.length > 1 ? d.plural : d.name)}</b> <span class="mute">${l.length > 1 ? `${l.length}, ` : ''}peligro ${d.rank}</span><p>${esc(d.does)}</p><p>${l.slice(0, 8).map((c, i) => `${link('criatura', c.id, c.name || `${d.name.toLowerCase()} ${i + 1}`)}${c.goal === 'ataque' ? ` (va a ${esc(sim.sett(c.aim)?.name ?? '')})` : ''}`).join(', ')}</p></div></div>`).join('');
       return tiles(tile('criaturas', 'Criaturas', L.length), tile('aventura', 'Partidas de aventureros', st.parties.length), tile('magia', 'Hechiceros', mages.length), tile('desastres', 'Nigromantes sueltos', dark.length, dark.length > 0))
-        + sec('Malignas', one(false) || mute('Ninguna a la vista.')) + sec('Bondadosas', one(true) || mute('Ninguna a la vista.')) + sec('Aventureros', st.parties.map((a) => partyCard(sim, a)).join('') || mute('No hay partidas. Salen de pueblos con gente valiente, o las llamás vos desde Mitos.'))
+        + lairList(sim) + sec('Malignas', one(false) || mute('Ninguna a la vista.')) + sec('Bondadosas', one(true) || mute('Ninguna a la vista.')) + sec('Aventureros', st.parties.map((a) => partyCard(sim, a)).join('') || mute('No hay partidas. Salen de pueblos con gente valiente, o las llamás vos desde Mitos.'))
         + sec('Hechiceros', (mages.length ? `<dl>${by.filter(([, n]) => n).map(([m, n]) => row(m.name, String(n))).join('')}</dl>` : '') + [...mages].sort((a, b) => b.gift - a.gift).slice(0, 12).map((p) => `<div class="pair">${portrait(sim, p)}${link('persona', p.id, fullName(p))}<span class="mute">${mageName(p).toLowerCase()}, don ${Math.round(p.gift)}${p.party < 0 ? ', prófugo' : ''}</span></div>`).join('') || mute('Nadie despertó un don todavía.'));
     }
     case 'guerras': {

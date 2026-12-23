@@ -2,6 +2,8 @@ import { hasBuilding, nearestBuilding } from '../economy/buildings';
 import { fullName } from '../entities/life';
 import type { Sim } from '../sim/sim';
 import { P, S, type Kingdom, type Person, type Settlement } from '../sim/state';
+import { adopt, creedOf } from '../orgs/thinkers';
+import { orgById } from '../orgs/orgs';
 import { note, dropOrdinance } from './city';
 import { has, hasIn } from './legal';
 import { cityRoom, cityUsed, tierOf } from './tiers';
@@ -24,13 +26,16 @@ const up = (v: number, d: number) => Math.max(0, Math.min(100, v + d));
 /** Vida de las escuelas, una vez por mes: la academia elige corriente y la contagia; sin juristas, las normas difíciles caducan. */
 export function schoolMonth(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void {
   const { rng } = sim, open = nearestBuilding(sim, s, 'academia', s.x, s.y), wise = adults.filter((p) => p.job === 'filósofo' && !p.army);
-  if (!open || !wise.length) { if (s.thought && rng.chance(open ? 0.05 : 0.5)) s.thought = ''; }
+  if (!open || !wise.length) { if (s.thought && rng.chance(open ? 0.05 : 0.5)) { s.thought = ''; s.school = 0; } }
   else {
     const head = wise.reduce((a, b) => (b.skills[S.LORE] + b.fame > a.skills[S.LORE] + a.fame ? b : a));
     if (!s.thought || rng.chance(0.006)) {
-      const best = THOUGHTS.reduce((a, b) => (b.fit(head) > a.fit(head) ? b : a));
+      const taught = creedOf(sim, head), best = taught && !s.thought ? THOUGHT[taught.idea] : THOUGHTS.reduce((a, b) => (b.fit(head) > a.fit(head) ? b : a)); // quien aprendió con una escuela enseña lo que aprendió
+     
       if (best.id !== s.thought) { const first = !s.thought; s.thought = best.id; head.fame += 6; sim.bio(head, `Hizo de la academia de ${s.name} la casa de la escuela ${best.name.toLowerCase()}.`); sim.log('cultura', `${fullName(head)} ${first ? 'abre' : 'lleva'} la academia de ${s.name} ${first ? 'con' : 'a'} la escuela ${best.name.toLowerCase()}.`, 2, { who: [head.id], set: s.id, k: [k.id] }); }
     }
+    // La escuela es una organización: la academia se suma a una que ya existe o funda la suya.
+    const mine = orgById(sim, s.school); if (s.thought && (!mine || mine.dead || mine.idea !== s.thought)) adopt(sim, s, head, s.thought);
     const m = Math.min(1, (wise.length * 30) / Math.max(30, adults.length)) * (has(k, 'catedra_libre') ? 1.5 : 1);
     for (const p of adults) switch (s.thought) {
       case 'estoica': if (p.happy < 45) p.happy = up(p.happy, 2.5 * m); break;

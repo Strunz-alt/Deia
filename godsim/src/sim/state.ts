@@ -1,3 +1,4 @@
+import type { Harm } from '../myth/bestiary';
 import type { WorldData } from '../world/world';
 import type { Case, City, Debt, Legal, Parcel, Usage, Work } from '../law/types';
 import type { GenOptions } from '../world/worldgen';
@@ -32,7 +33,7 @@ export interface Person {
   pers: number[]; traits: string[]; skills: number[];
   rel: Rel[]; loyal: number;
   /** Carga principal (recurso y cantidad) y lo que lleva además en el morral. */
-  carry: number; carryN: number; bag: [number, number][]; weapon: number; armor: number; tool: number; /** Meses de abrigo que le quedan a su ropa. */ cloth: number; gold: number;
+  carry: number; carryN: number; bag: [number, number][]; /** Objetos con historia (entities/items.ts), veneno o sangrado en días y carrera de aventurero. */ items?: Item[]; bleed?: number; /** Escuela filosófica que sigue. */ creed?: number; adv?: { xp: number; slain: number; done: number; failed: number; org: number }; weapon: number; armor: number; tool: number; /** Meses de abrigo que le quedan a su ropa. */ cloth: number; gold: number;
   /** Días de experiencia por oficio, oficios pasados y paga del último año. */
   xp: Partial<Record<Job, number>>; past: { j: Job; t: number }[]; pay: number;
   task: Task | null; path: number[] | null; pi: number; mp: number;
@@ -64,7 +65,7 @@ export interface Animal {
 
 export type BuildingType = 'casa' | 'almacen' | 'pozo' | 'herreria' | 'templo' | 'mercado' | 'biblioteca' | 'cuartel' | 'puerto' | 'muralla' | 'corral' | 'palacio'
   | 'granero' | 'deposito' | 'armeria' | 'establo' | 'granja' | 'aserradero' | 'horno' | 'taller' | 'molino' | 'taberna' | 'hospital' | 'ayuntamiento' | 'torre' | 'campamento' | 'tribunal' | 'carcel' | 'tesoreria' | 'esc_derecho' | 'academia' | 'torre_arcana'
-  | 'concejo' | 'juzgado' | 'senado' | 'esc_magia' | 'esc_militar' | 'gremio' | 'banos' | 'teatro' | 'aduana';
+  | 'concejo' | 'juzgado' | 'senado' | 'esc_magia' | 'esc_militar' | 'gremio' | 'astillero' | 'casa_avent' | 'banos' | 'teatro' | 'aduana';
 export interface Building { id: number; type: BuildingType; x: number; y: number; set: number; /** 0..need */ prog: number; need: number; hp: number; lvl: number; born: number;
   /** Materiales que todavía faltan llevar a la obra. */ mat: [number, number][];
   /** Recurso que explota un campamento (-1 si no lo es) y lo que tiene acopiado en el lugar. */ res: number; inv: number[]; /** Dueño, si la vivienda es de alguien. */ own?: number }
@@ -73,12 +74,29 @@ export interface Drop { x: number; y: number; r: number; n: number; t: number }
 /** Restos de un pueblo abandonado. */
 export interface Ruin { set: number; name: string; x: number; y: number; t: number; at: number[]; /** Cuándo la exploró una partida. */ dug?: number }
 /** Criatura mítica (myth/bestiary.ts). `hx,hy` es su guarida; `aim` el pueblo que ataca o la persona de la que huye; `set` la ciudad de un gólem; `boss` el nigromante que la levantó. */
-export interface Creature { id: number; sp: number; x: number; y: number; hx: number; hy: number; hp: number; name: string; born: number; goal: 'ronda' | 'ataque' | 'huida' | 'visita'; aim: number; until: number; cd: number; gold: number; kills: number; set: number; boss: number; vx?: number; vy?: number }
+export interface Creature { id: number; sp: number; x: number; y: number; hx: number; hy: number; hp: number; name: string; born: number; goal: 'ronda' | 'ataque' | 'huida' | 'visita'; aim: number; until: number; cd: number; gold: number; kills: number; set: number; boss: number; vx?: number; vy?: number;
+  /** Guarida (myth/lairs.ts), hambre 0-100, presas comidas y, si manda en su zona, su título y rasgos. */ lair?: number; hunger?: number; lord?: { title: string; since: number; trait: string; flaw: Harm; trophies: number } }
+/** Guarida: un lugar del mapa con historia, habitantes y tesoro. */
+export interface Lair { id: number; kind: 'cueva' | 'nido' | 'cripta' | 'ruina' | 'torre' | 'laberinto' | 'fosa' | 'campamento'; name: string; x: number; y: number; born: number; sp: number; lord: number; state: 'habitada' | 'limpia' | 'sola'; gold: number; items: Item[]; victims: number; known: number[]; /** Pueblos que le pagan para que no ataque. */ tribute: number[]; log: { t: number; s: string }[]; cleared: number }
+/** Objeto con historia: vive en una persona, una partida, un gremio o una guarida. */
+export interface Item { id: number; n: string; mat: string; fem?: boolean; val: number; w: number; /** Calidad 1-5. */ q: number; dur: number; slot?: 'amuleto' | 'anillo' | 'poción' | 'libro'; eff?: Partial<Record<'atk' | 'def' | 'arc' | 'vida' | 'saber', number>>; from: string; t: number; hist: string[] }
+/** Organización con vida propia: gremio de aventureros o escuela filosófica. */
+export interface Org { id: number; kind: 'aventureros' | 'escuela'; name: string; born: number; dead: number; set: number; founder: number; head: number; men: number[]; gold: number; rep: number; items: Item[]; log: { t: number; s: string }[]; rel: Record<number, number>; /** Regla interna de un gremio o corriente de una escuela. */ idea: string; branches: number[]; done: number; failed: number; lost: number; inc: number; out: number; broke: number; /** Reino que la protege o la persigue. */ patron: number; foe: number; works: { t: string; s: string; by: number; y: number }[] }
+/** Encargo pagado por adelantado: el oro queda apartado hasta que se cumple o vence. */
+export interface Contract { id: number; t: number; until: number; kind: 'bestia' | 'guarida' | 'ruina' | 'brujo' | 'explorar'; set: number; by: number; who: string; aim: number; x: number; y: number; pay: number; risk: number; org: number; party: number; state: 'abierto' | 'tomado' | 'cumplido' | 'fallido' | 'vencido'; why: string; end: number }
 /** Partida de aventureros. */
-export interface Party { id: number; name: string; leader: number; men: number[]; from: number; goal: 'cazar' | 'ruina' | 'brujo' | 'volver' | 'descanso'; aim: number; x: number; y: number; since: number; food: number; gold: number; fame: number; slain: number; dug: number }
+export interface Party { id: number; name: string; leader: number; men: number[]; from: number; goal: 'cazar' | 'ruina' | 'brujo' | 'guarida' | 'explorar' | 'volver' | 'descanso'; aim: number; x: number; y: number; since: number; food: number; gold: number; fame: number; slain: number; dug: number;
+  /** Gremio, encargo en curso, botín, plan de viaje y daño hecho por cada integrante. */ org?: number; job?: number; stash?: Item[]; plan?: { food: number; prep: number; risk: number; potions: number }; dmg?: Record<number, number> }
+
+/** Barco (sea/ships.ts). `use`: quién lo ocupa (persona, hueste, expedición, partida o flota); `lx,ly`: dónde desembarcó. */
+export type ShipKind = 'barca' | 'mercante' | 'galera';
+export interface Ship { id: number; kind: ShipKind; name: string; set: number; x: number; y: number; lx: number; ly: number; hp: number; born: number; use: number; out: boolean; since?: number }
+/** Flota de guerra (sea/fleets.ts). Su gente lleva `exp` = id de la flota. */
+export interface Fleet { id: number; kingdom: number; from: number; lead: number; men: number[]; goal: 'embarque' | 'bloqueo' | 'caza' | 'monstruo' | 'volver'; then: 'bloqueo' | 'caza' | 'monstruo'; aim: number; x: number; y: number; since: number; food: number; size0: number; sunk: number; prizes: number; fight: number }
 
 export interface Settlement {
-  /** Escuela filosófica que sigue la academia (law/schools.ts), vacío si no hay. */ thought: string; /** Corriente jurídica de su escuela de derecho (law/thought.ts). */ juris: string; /** Condiciones de trabajo. */ work: Work; /** Usos que la gente repite (law/usage.ts). */ usage: Usage[];
+  /** Vida marítima: barco en la grada, encargo de quien juega, último día de bloqueo, botados y perdidos. */ sea: { slip: ShipKind | ''; want: ShipKind | ''; block: number; built: number; lost: number };
+  /** Escuela filosófica que sigue la academia (law/schools.ts), vacío si no hay. */ thought: string; /** Escuela (Org) que la enseña. */ school?: number; /** Corriente jurídica de su escuela de derecho (law/thought.ts). */ juris: string; /** Condiciones de trabajo. */ work: Work; /** Usos que la gente repite (law/usage.ts). */ usage: Usage[];
   id: number; name: string; x: number; y: number; kingdom: number; sp: number; culture: number; religion: number;
   founded: number; founder: number; stock: number[]; price: number[]; bld: number[]; fields: number[]; radius: number;
   walls: number; wallsMax: number; loyalty: number; pop: number; adults: number; housing: number; peak: number;
@@ -107,7 +125,7 @@ export interface Mil { gen: number; plot: { head: number; in: number[]; t: numbe
 export interface Kingdom {
   id: number; name: string; color: number; sp: number; founded: number; dead: number;
   ruler: number; base: string; rulers: { id: number; from: number; to: number }[]; dynasty: string;
-  capital: number; gov: Government; legit: number; treasury: number; legal: Legal; culture: number; religion: number;
+  capital: number; gov: Government; legit: number; /** Último cambio de régimen por ideas. */ reform?: number; treasury: number; legal: Legal; culture: number; religion: number;
   techs: Record<string, number>; research: string; know: number; knowTotal: number;
   rel: Record<number, Relation>; overlord: number; tributeTo: number; tributeUntil: number;
   exhaustion: number; pop: number; peak: number; army: number; stats: number[][]; mil: Mil;
@@ -140,7 +158,7 @@ export interface State {
   settlements: Settlement[]; kingdoms: Kingdom[]; cultures: Culture[]; religions: Religion[];
   armies: Army[]; battles: Battle[]; wars: War[]; expeditions: Expedition[]; diseases: Disease[];
   storms: Storm[]; droughts: Drought[]; fires: number[]; lava: { i: number; t: number }[];
-  events: HistEvent[]; routes: Route[]; drops: Drop[]; creatures: Creature[]; parties: Party[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
+  events: HistEvent[]; routes: Route[]; drops: Drop[]; creatures: Creature[]; parties: Party[]; ships: Ship[]; fleets: Fleet[]; orgs: Org[]; contracts: Contract[]; lairs: Lair[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
   /** Anomalía climática global (°C) y su objetivo de largo plazo. */
   climate: number; climateGoal: number; /** Reglas del mundo que el jugador apagó (divine/realm.ts, NORMS). */ off: string[];
   wildlife: number[]; extinct: number[];

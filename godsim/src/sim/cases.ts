@@ -11,7 +11,8 @@ import { census } from '../law/factions';
 import { enact, load, repeal } from '../law/legal';
 import { refreshInstitutions } from '../law/institutions';
 import { walkable } from '../world/biomes';
-import { populate, valley } from './scenario';
+import { launch } from '../sea/ships';
+import { STRAIT, populate, valley } from './scenario';
 import type { Sim } from './sim';
 import { P, R, S, type BuildingType, type Government, type Kingdom, type Settlement } from './state';
 
@@ -29,6 +30,7 @@ export const CASES: LegalCase[] = [
   { id: 'laboral', name: 'Talleres al límite', pop: 700, desc: 'Jornadas larguísimas, jornales con tope, obreros endeudados y una huelga en puerta.' },
   { id: 'liga', name: 'Liga de ciudades', pop: 600, desc: 'Una confederación: cada ciudad dicta sus normas y su escuela de derecho piensa distinto.' },
   { id: 'antiguo', name: 'Mundo antiguo', pop: 840, desc: 'Cuatro reinos vecinos de raíz romana, espartana, egipcia y china, cada uno con sus armas y sus leyes.' },
+  { id: 'estrecho', name: 'Dos orillas', pop: 560, desc: 'Dos reinos separados por un brazo de mar, con puertos, astilleros, mercantes y galeras.' },
 ];
 const SCRIPT = ['escritura', 'moneda', 'arquitectura'];
 const order = (sim: Sim, k: Kingdom, gov: Government, laws: (string | [string, number])[], out: string[] = []): void => {
@@ -90,6 +92,11 @@ export function legalCase(id: string, seed = 4242): Sim {
       const gov: Government[] = ['republica', 'monarquia', 'teocracia', 'monarquia'], laws = [['prop_privada', 'contratos_lib', 'mant_caminos'], ['serv_militar', 'consejo_ancianos'], ['reserva_grano', 'del_personas'], ['jueces_desig', 'publicidad', 'del_personas']];
       l.forEach((t, i) => { const q = sim!.king(t.kingdom)!, c = sim!.culture(t.culture)!, o = COSMO[raiz[i]]; c.cosmos = o.id; c.ripe = 84; if (!c.values.includes(o.value)) c.values.push(o.value); build(sim!, t, [['esc_derecho', 1], ['mercado', 1], ['templo', 1], ['cuartel', 1]]); t.quota.soldado = i === 1 ? 22 : 12; t.quota.jurista = 2; order(sim!, q, gov[i], [...laws[i], ...o.laws]); assignJobs(sim!, t, sim!.mem(t.id).filter((p) => sim!.adult(p))); });
       for (const a of l) for (const b of l) if (a !== b) { const q = sim!.king(a.kingdom)!; q.rel[b.kingdom] ??= { op: 10, war: 0, truce: 0, ally: false, trade: false, grudge: 0, met: 1 }; q.rel[b.kingdom].met ||= 1; } break;
+    }
+    case 'estrecho': {
+      open(valley(300, { seed, name: 'Dos orillas', room: 3, strait: true, popCap: 1000 })); const [x, y] = site(sim!, s!.x + STRAIT * 2, s!.y), o = populate(sim!, x, y, 260, 0); claimLand(sim!, o);
+      const mine = s!; for (const t of [mine, o]) { const q = sim!.king(t.kingdom)!; for (const e of ['navegacion', 'armada', 'redes']) q.techs[e] = 0; order(sim!, q, t === mine ? 'republica' : 'monarquia', ['prop_privada', 'del_personas', 'publicidad'], []); t.quota.pescador = 12; t.quota.soldado = 14; t.stock[R.PLANKS] += 40; build(sim!, t, [['puerto', 1], ['astillero', 1], ['mercado', 1], ['cuartel', 1], ['academia', 1]]); for (const e of ['barca', 'barca', 'barca', 'mercante', 'mercante', 'galera'] as const) launch(sim!, t, e, true); assignJobs(sim!, t, sim!.mem(t.id).filter((p) => sim!.adult(p))); }
+      for (const [a, b] of [[s!, o], [o, s!]]) sim!.king(a.kingdom)!.rel[b.kingdom] = { op: 5, war: 0, truce: 0, ally: false, trade: true, grudge: 0, met: 1 }; break;
     }
     default: open(go(100)); order(sim!, k!, 'monarquia', ['prop_comunal', ['t_cosechas', 0.1]], ['jueces_desig']); break;
   }

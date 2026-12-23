@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest';
 import { TPY } from '../src/core/calendar';
-import { NORMS, townLock, treatyLock, type RealmCommand } from '../src/divine/realm';
+import { NORMS, townLock, treatyLock, wedLock, type RealmCommand } from '../src/divine/realm';
 import { migrate } from '../src/persistence/migrate';
 import { fromText, toText } from '../src/persistence/serialize';
 import { foundReligion } from '../src/politics/beliefs';
 import { relOf } from '../src/politics/diplomacy';
 import type { Command } from '../src/sim/commands';
-import type { Sim } from '../src/sim/sim';
+import { VERSION, type Sim } from '../src/sim/sim';
 import type { Kingdom } from '../src/sim/state';
 import { GROUPS } from '../src/ui/tools';
 import { make, run, settle, sound } from './helpers';
@@ -47,7 +47,7 @@ test('la mano, las mudanzas, las bodas y la prédica', () => {
   const [sim, [a, b]] = open(), s = sim.sett(a.capital)!, t = sim.sett(b.capital)!, free = sim.mem(s.id).filter((p) => sim.adult(p) && !p.army && !p.exp && p.id !== a.ruler && p.jail <= sim.tick), p = free[0], beast = sim.st.animals.find((q) => q.hp > 0 && !q.rider)!;
   send(sim, { k: 'mover', ids: [p.id], beasts: [beast.id], x: t.x, y: t.y }); expect(Math.hypot(p.x - t.x, p.y - t.y)).toBeLessThan(9); expect(Math.hypot(beast.x - t.x, beast.y - t.y)).toBeLessThan(9); expect(p.set).toBe(s.id);
   send(sim, { k: 'mudar', id: p.id, s: t.id }); expect(p.set).toBe(t.id); expect(sim.mem(t.id)).toContain(p); expect(sim.mem(s.id)).not.toContain(p);
-  const m = free.find((q) => q !== p && !q.spouse && q.sex), f = m && sim.mem(s.id).find((q) => sim.adult(q) && !q.spouse && !q.sex && !q.army && !q.exp && (!q.mother || q.mother !== m.mother) && (!q.father || q.father !== m.father) && q.id !== m.mother && m.id !== q.father); if (m && f) { send(sim, { k: 'casar', a: m.id, b: f.id }); expect(m.spouse).toBe(f.id); expect(f.spouse).toBe(m.id); }
+  const m = free.find((q) => q !== p && !q.spouse && q.sex), f = m && sim.mem(s.id).find((q) => q.sp === m.sp && sim.adult(q) && !q.spouse && !q.sex && !q.army && !q.exp && (!q.mother || q.mother !== m.mother) && (!q.father || q.father !== m.father) && q.id !== m.mother && m.id !== q.father); if (m && f) { expect(wedLock(sim, m, f)).toBe(''); send(sim, { k: 'casar', a: m.id, b: f.id }); expect(m.spouse).toBe(f.id); expect(f.spouse).toBe(m.id); }
   const r = sim.st.religions.find((q) => !q.dead) ?? foundReligion(sim, free.find((q) => q !== p)!, s); send(sim, { k: 'predicar', rel: r.id, s: t.id }); const L = sim.mem(t.id).filter((q) => !q.dead); expect(L.filter((q) => q.religion === r.id).length / L.length).toBeGreaterThan(0.5); run(sim, 90); sound(sim);
 });
 
@@ -67,7 +67,7 @@ test('los poderes nuevos y el pincel nuevo dejan un mundo sano', () => {
   for (const p of ['fuerza', 'acido', 'lava', 'bomba', 'vacio', 'atomica'] as const) { send(sim, { k: 'poder', p, x: s.x + 4, y: s.y, r: 5 }); sim.step(); sound(sim); } send(sim, { k: 'terreno', x: L[0]?.x ?? s.x, y: s.y, r: 4, op: 'calor' }, { k: 'terreno', x: s.x, y: s.y, r: 4, op: 'frio' }); run(sim, 90); sound(sim);
 });
 
-test('una partida de la versión 5 se abre con todas las reglas encendidas', () => { const st = fromText(saved).st as unknown as { version: number; off?: string[] }; st.version = 5; delete st.off; const n = migrate(st as never); expect(n.off).toEqual([]); expect(n.version).toBe(11); });
+test('una partida de la versión 5 se abre con todas las reglas encendidas', () => { const st = fromText(saved).st as unknown as { version: number; off?: string[] }; st.version = 5; delete st.off; const n = migrate(st as never); expect(n.off).toEqual([]); expect(n.version).toBe(VERSION); });
 
 test('guardar y abrir no cambia lo que sigue', () => {
   const [x, [a, b]] = open(); send(x, pact('vasallo', a, b), { k: 'norma', id: 'vejez', on: false }); const y = fromText(toText(x)); run(x, 60); run(y, 60); expect(toText(y)).toBe(toText(x));

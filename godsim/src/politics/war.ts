@@ -1,4 +1,5 @@
 import { aidStep, holdDays, holdMen, reserve, siegeDay } from './defense';
+import { capacity, fleetAt, reserveShips } from '../sea/ships';
 import { led, manual, say } from '../player/me';
 import { fightBeast } from '../myth/creatures';
 import { battleCast, magicOn } from '../magic/spells';
@@ -79,7 +80,8 @@ export function warMonth(sim: Sim): void {
 export function muster(sim: Sim, k: Kingdom, w: War, foes: number[], aid?: Settlement): Army | null {
   const setts = sim.livingSetts(k.id).filter((s) => sim.tick - s.alarm > 20); if (!setts.length) return null;
   const base = setts.find((s) => s.id === k.capital) ?? setts.reduce((a, b) => (b.adults > a.adults ? b : a));
-  const target = aid ?? pickTarget(sim, k, base.x, base.y, foes, base.stock[R.WOOD] >= 45); if (!target) return null;
+  const target = aid ?? pickTarget(sim, k, base.x, base.y, foes, capacity(fleetAt(sim, k, sim.regions()[sim.idx(base.x, base.y)])) >= 12); if (!target) return null;
+  const over = sim.regions()[sim.idx(target.x, target.y)] !== sim.regions()[sim.idx(base.x, base.y)], hulls = over ? fleetAt(sim, k, sim.regions()[sim.idx(base.x, base.y)]) : []; if (over && capacity(hulls) < 6) return null;
   const levy = has(k, 'leva_extra') ? 0.24 : 0.13, reach = has(k, 'recl_imperial') ? 1e9 : 45, men: Person[] = [];
   for (const s of setts) {
     if (Math.hypot(s.x - base.x, s.y - base.y) > reach) continue;
@@ -90,7 +92,7 @@ export function muster(sim: Sim, k: Kingdom, w: War, foes: number[], aid?: Settl
   }
   if (men.length < 6) return null;
   // Nadie moviliza más gente de la que puede alimentar.
-  men.length = Math.min(men.length, 240, 90 + Math.floor(k.pop / 10), Math.floor(base.stock[R.FOOD] * 0.5)); if (men.length < 6) return null;
+  men.length = Math.min(men.length, 240, 90 + Math.floor(k.pop / 10), Math.floor(base.stock[R.FOOD] * 0.5), over ? capacity(hulls) - 1 : 1e9); if (men.length < 6) return null;
   const ruler = sim.person(k.ruler);
   // Un gobernante temerario marcha al frente, con todo lo que eso arriesga.
   if (ruler && !ruler.army && sim.adult(ruler) && ruler.pers[P.COU] + ruler.pers[P.AGR] > 135 && ruler.hp > 60) men.push(ruler);
@@ -98,8 +100,8 @@ export function muster(sim: Sim, k: Kingdom, w: War, foes: number[], aid?: Settl
   const a: Army = { id: sim.id(), kingdom: k.id, war: w.id, general: gen.id, from: base.id, target: target.id, state: 'reunion', men: column(men).map((p) => p.id), start: sim.tick, since: sim.tick, morale: 0, food: 0, battle: 0, lastFight: 0, size0: men.length, ambushed: false, engine: 0, form: 0, duel: 0 }; if (aid) { const f = sim.st.armies.find((q) => q.target === aid.id && q.state === 'asedio'), g = f && sim.person(f.general); a.aid = aid.id; a.post = { x: g?.x ?? aid.x, y: g?.y ?? aid.y }; }
   a.morale = Math.min(100, 48 + cohesion(men) + gen.skills[S.LEAD] * 0.3 + (hasTech(k, 'estrategia') ? 10 : 0) + (sim.religion(k.religion)?.virtue === 'guerra' ? 8 : 0) + (k.legit - 50) * 0.15);
   a.food = take(base, R.FOOD, Math.min(base.stock[R.FOOD] * 0.4, men.length * 2.2));
-  // Barcos y máquinas de asedio salen de la madera del pueblo.
-  if (sim.regions()[sim.idx(target.x, target.y)] !== sim.regions()[sim.idx(base.x, base.y)]) take(base, R.WOOD, 10 + men.length * 0.35);
+  // Para cruzar el mar hacen falta barcos de verdad: se llevan los que alcancen para la tropa.
+  if (over) reserveShips(sim, a.id, hulls, men.length);
   if (target.walls > 0 && !aid) a.engine = buildEngine(k, base);
   const mounts = hasTech(k, 'equitacion') ? sim.st.animals.filter((x) => x.owner && !x.rider && x.hp > 0 && ANIMALS[x.sp].tame === 'montura' && sim.setts.get(x.owner)?.kingdom === k.id) : [];
   men.forEach((p, i) => {

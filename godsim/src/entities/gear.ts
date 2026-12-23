@@ -1,3 +1,4 @@
+import { bonus, wear } from './items';
 import { take } from '../economy/storage';
 import { COSMO, RIPE } from '../culture/cosmos';
 import { hasTech } from '../politics/tech';
@@ -106,7 +107,7 @@ export function blow(sim: Sim, p: Person, f: Person, fp: number, ff: number): { 
   if (f.shield) { hit -= far ? 0.14 : 0.06; if (w.split && sim.rng.chance(w.split)) f.shield = 0; }
   if (cf) dmg *= 1 + w.cav;
   if (cp) dmg *= p.charge ? 1 : p.arm === A.lanza_cab ? 2 : 1.35; if (cp) p.charge = 1;
-  dmg *= 1 - (1 - ARMORS[f.armor].keep) * (1 - w.pierce);
+  dmg *= 1 - (1 - ARMORS[f.armor].keep) * (1 - w.pierce); if (p.items) { dmg *= 1 + bonus(p, 'atk'); wear(p); } if (f.items) { dmg *= 1 - Math.min(0.4, bonus(f, 'def')); wear(f); }
   if (fp === 1) dmg *= 0.88; else if (fp === 2) dmg *= cp ? 1.4 : 1.2; else if (fp === 3 && far) dmg *= 1.12; else if (fp === 4 && w.reach === 2) dmg *= 1.25;
   if (ff === 1 && f.shield) dmg *= far ? 0.5 : 0.7; else if (ff === 2) dmg *= 1.1; else if (ff === 3) { if (far) hit -= 0.2; if (cp) dmg *= 1.3; } else if (ff === 4) { if (cp) dmg *= 0.5; if (far) hit += 0.08; }
   return { hit, dmg };

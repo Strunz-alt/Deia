@@ -1,3 +1,4 @@
+import { advisers } from './guilds';
 import { COSMO } from '../culture/cosmos';
 import { knowsLaw, needRipe } from '../culture/culture';
 import { TIER_NAMES, TIER_NOTES, realmRoom, realmUsed, tierOf } from '../law/tiers';
@@ -42,7 +43,7 @@ const table = (head: string[], rows: string[][]) => (rows.length ? `<table class
 export function kingdomTab(sim: Sim, k: Kingdom, ui: LawUi): string {
   if (ui.tab === 'instituciones') return realmChart(sim, k, ui.area); if (ui.tab === 'jerarquia') return realmRanks(sim, k);
   if (ui.tab === 'doctrina') return doctrineTab(sim, k); if (ui.tab === 'codigos') return codesTab(sim, k); if (ui.tab === 'economia') return economyTab(sim, k, ui);
-  if (ui.tab === 'gobierno') return government(sim, k); if (ui.tab === 'leyes') return laws(sim, k, ui); if (ui.tab === 'justicia') return justice(sim, k, ui); if (ui.tab === 'tributos') return taxes(sim, k); if (ui.tab === 'ejercito') return chain(sim, k); return history(k, ui);
+  if (ui.tab === 'gobierno') return government(sim, k) + advisers(sim, k); if (ui.tab === 'leyes') return laws(sim, k, ui); if (ui.tab === 'justicia') return justice(sim, k, ui); if (ui.tab === 'tributos') return taxes(sim, k); if (ui.tab === 'ejercito') return chain(sim, k); return history(k, ui);
 }
 
 // ---------------------------------------------------------------- gobierno

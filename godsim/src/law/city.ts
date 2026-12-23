@@ -126,7 +126,8 @@ function chooseMayor(sim: Sim, s: Settlement, k: Kingdom, adults: Person[], out 
   if (by === 'corona' && ruler) {
     next = top(adults.filter((p) => mayServe(sim, s, p) && !p.office && p.id !== out), (p) => lead(p) + p.loyal * 0.8 + (ruler.rel.find((r) => r.id === p.id)?.v ?? 0) * 0.5, 1)[0]; if (next) how = `${fullName(ruler)} le confió el gobierno de ${s.name}`;
   } else {
-    const inn = c.council.map((id) => sim.person(id)).filter((p): p is Person => mayServe(sim, s, p) && !p.office), v = by === 'vecinos' ? voters(sim, s, adults) : inn, l = top(inn, lead, 3); if (!l.length) return;
+    const inn = c.council.map((id) => sim.person(id)).filter((p): p is Person => mayServe(sim, s, p) && !p.office), v = by === 'vecinos' ? voters(sim, s, adults) : inn, free = top(inn, lead, 3), l = free.length ? free : top(adults.filter((p) => mayServe(sim, s, p) && !p.office && (p.civ === 1 || p.civ === 2)), lead, 3); if (!l.length) return; // con todo el concejo ocupado en cargos del reino, se busca entre los vecinos
+   
     const n = ballot(sim, k, l, v), m = Math.max(...n); next = l[n.indexOf(m)]; how = `${by === 'vecinos' ? 'La ciudad' : 'El concejo'} ${next.sex ? 'lo eligió alcalde' : 'la eligió alcaldesa'} de ${s.name} con ${m} ${m === 1 ? 'voto' : 'votos'}`;
   }
   if (!next) return; s.mayor = next.id; next.fame += 5; sim.bio(next, how + '.'); note(sim, s, `${fullName(next)} asume la alcaldía. ${how.replace('le confió', 'le confía').replace('lo eligió alcalde', 'lo elige').replace('la eligió alcaldesa', 'la elige').replace(` de ${s.name} con`, ' con')}.`);

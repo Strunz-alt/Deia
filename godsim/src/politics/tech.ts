@@ -9,6 +9,7 @@ export const TECHS: TechDef[] = [
   t('agricultura', 'Agricultura', 'Sustento', 0, 45, [], 'Permite roturar, sembrar y cosechar campos.'),
   t('domesticacion', 'Domesticación', 'Sustento', 1, 110, ['agricultura'], 'Los cazadores capturan ganado para el corral.'),
   t('almacenaje', 'Cerámica y silos', 'Sustento', 1, 90, ['agricultura'], 'El alimento se echa a perder a la mitad de velocidad; almacenes mayores.'),
+  t('redes', 'Redes y aparejos', 'Sustento', 1, 85, [], 'La pesca rinde un tercio más, desde la orilla o embarcada.'),
   t('irrigacion', 'Irrigación', 'Sustento', 2, 320, ['agricultura', 'construccion'], 'Cosechas +25 % y resistencia a la sequía.'),
   t('medicina', 'Medicina', 'Sustento', 3, 650, ['escritura'], 'Reduce la mortalidad infantil y la letalidad de las epidemias.'),
   t('construccion', 'Construcción', 'Oficios', 0, 80, [], 'Pozos, casas de piedra, materiales y caminos permanentes.'),
@@ -25,6 +26,7 @@ export const TECHS: TechDef[] = [
   t('arqueria', 'Arquería', 'Guerra', 0, 90, [], 'Unidades de arqueros.'),
   t('fortificacion', 'Fortificación', 'Guerra', 2, 330, ['construccion'], 'Murallas que detienen a los sitiadores.'),
   t('equitacion', 'Equitación', 'Guerra', 2, 280, ['domesticacion'], 'Caballería, si se capturaron monturas.'),
+  t('armada', 'Guerra naval', 'Guerra', 3, 520, ['navegacion', 'metalurgia'], 'Galeras de guerra: combates en el mar, bloqueo de puertos y captura de mercantes.'),
   t('estrategia', 'Estrategia militar', 'Guerra', 3, 560, ['escritura'], 'Más moral y disciplina; retiradas ordenadas.'),
   t('acero', 'Acero', 'Guerra', 4, 980, ['metalurgia', 'ingenieria'], 'Armas de acero y tropas de élite.'),
 ];

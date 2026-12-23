@@ -23,7 +23,12 @@ import { possible, amend, enact, repeal, suspend } from '../law/legal';
 import { propose } from '../law/reform';
 import type { BillOp, FactionKind } from '../law/types';
 import { setGov } from '../politics/kingdom';
-import type { Government, Job } from './state';
+import { foundGuild } from '../orgs/guilds';
+import { bid, post } from '../orgs/contracts';
+import { danger, reveal } from '../myth/lairs';
+import { SHIPS, orderLock, pier } from '../sea/ships';
+import { goHome, sortie } from '../sea/fleets';
+import type { Government, Job, ShipKind } from './state';
 import { makePeace } from '../politics/diplomacy';
 import { climatic, B, BIOMES, SEA_LEVEL, isWater, walkable } from '../world/biomes';
 import { classify, inMap, settleTile } from '../world/world';
@@ -54,7 +59,7 @@ export type Command =
   | { k: 'regimen'; r: number; gov: Government }
   /** Quién dicta una rama del derecho; rehacer su código; imponer o sacar un principio; dar o borrar una costumbre. */
   | { k: 'competencia'; r: number; b: Branch; seat: Seat } | { k: 'codigo'; r: number; b: Branch } | { k: 'principio'; r: number; id: string; on: boolean } | { k: 'costumbre'; s: number; id: string; v: number }
-  /** Guardar una ley en la constitución o sacarla; aplacar una revuelta; encenderla por un motivo. */ | { k: 'rango'; r: number; id: string; on: boolean } | { k: 'calmar'; s: number; id: string } | { k: 'agitar'; s: number; cause: string } /** Reforzar la defensa de una ciudad, o de todas las de un reino. */ | { k: 'defensa'; s: number; r: number; on: boolean }
+  /** Guardar una ley en la constitución o sacarla; aplacar una revuelta; encenderla por un motivo. */ | { k: 'rango'; r: number; id: string; on: boolean } | { k: 'calmar'; s: number; id: string } | { k: 'agitar'; s: number; cause: string } /** Reforzar la defensa de una ciudad, o de todas las de un reino. */ | { k: 'defensa'; s: number; r: number; on: boolean } /** Fundar un gremio; publicar un encargo contra una guarida o una criatura. */ | { k: 'gremio'; s: number } | { k: 'encargo'; s: number; aim: number } /** Encargar un barco al astillero; mandar o llamar una flota. */ | { k: 'barco'; s: number; kind: ShipKind } | { k: 'flota'; s: number; op: 'bloqueo' | 'monstruo' | 'volver'; aim: number }
   | { k: 'guerra'; a: number; b: number } | { k: 'paz'; a: number; b: number }
   | EditCommand | RealmCommand | PlayerCommand;
 
@@ -127,6 +132,10 @@ export function runCommand(sim: Sim, c: Command): void {
     case 'codigo': { const k = sim.king(c.r); if (k && !k.dead) recode(sim, k, c.b, true); break; }
     case 'principio': { const k = sim.king(c.r); if (k && !k.dead) setPrinciple(sim, k, c.id, c.on, 'divina'); break; }
     case 'costumbre': { const s = sim.sett(c.s); if (s && !s.dead && usable().includes(c.id)) setUsage(sim, s, c.id, Math.max(0, Math.min(100, c.v || 0))); break; }
+    case 'gremio': { const s = sim.sett(c.s); if (s) foundGuild(sim, s); break; }
+    case 'encargo': { const s = sim.sett(c.s), l = sim.st.lairs.find((q) => q.id === c.aim), b = sim.st.creatures.find((q) => q.id === c.aim && q.hp > 0); if (!s) break; if (l) { reveal(sim, l, s.kingdom); const d = danger(sim, l); post(sim, s, { kind: 'guarida', aim: l.id, x: l.x, y: l.y, why: 'Así lo pide quien todo lo ve.' }, bid(s, 2 + d * 1.8), d); } else if (b) { const d = MYTHS[b.sp].rank; post(sim, s, { kind: 'bestia', aim: b.id, x: b.x, y: b.y, why: 'Así lo pide quien todo lo ve.' }, bid(s, 1.5 + d * 1.7), d); } break; }
+    case 'barco': { const s = sim.sett(c.s); if (s && c.kind in SHIPS && !orderLock(sim, s, c.kind)) s.sea.want = s.sea.want === c.kind ? '' : c.kind; break; }
+    case 'flota': { const s = sim.sett(c.s); if (!s) break; if (c.op === 'volver') { const f = sim.st.fleets.find((q) => q.id === c.aim && q.from === s.id); if (f) goHome(sim, f); break; } if (c.op === 'monstruo') { const b = sim.st.creatures.find((q) => q.id === c.aim && q.hp > 0); if (b) sortie(sim, s, 'monstruo', b.id, b.x, b.y); break; } const t = sim.sett(c.aim), p = t && sim.atWar(t.kingdom, s.kingdom) && pier(sim, t); if (t && p) sortie(sim, s, 'bloqueo', t.id, p.x, p.y); break; }
     case 'defensa': for (const s of c.r ? sim.livingSetts(c.r) : [sim.sett(c.s)]) if (s && !s.dead) s.fort = c.on; break;
     case 'rango': { const k = sim.king(c.r); if (k && !k.dead) entrench(sim, k, c.id, c.on, 'Por una voluntad que nadie discute,'); break; }
     case 'calmar': { const s = sim.sett(c.s); if (s && !s.dead) calm(sim, s, c.id); break; }

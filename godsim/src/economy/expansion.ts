@@ -1,5 +1,6 @@
 import { manual } from '../player/me';
 import { TPY } from '../core/calendar';
+import { capacity, fleetAt, reserveShips } from '../sea/ships';
 import { fullName } from '../entities/life';
 import { placeName } from '../entities/names';
 import { SPECIES } from '../entities/species';
@@ -111,7 +112,7 @@ export function tryExpand(sim: Sim, s: Settlement): void {
   if (sim.tick - s.lastExp < TPY * (settle ? 4 : 7) || s.pop < 42 || s.hungry > 25 || s.stock[0] < s.pop * 0.35 || sim.tick - s.alarm < TPY) return;
   const ruler = sim.person(k.ruler), amb = ruler ? ruler.pers[P.AMB] : 50, crowd = s.pop > s.housing || s.pop > 70 ? 1.8 : 1;
   if (!rng.chance((settle ? 0.055 : 0.035) * crowd * (0.5 + amb / 100))) return;
-  const sail = hasTech(k, 'navegacion');
+  const reg0 = sim.regions(), dock = hasTech(k, 'navegacion') ? fleetAt(sim, k, reg0[sim.idx(s.x, s.y)]) : [], sail = capacity(dock) >= 9;
   const t = scout(sim, s.sp, s.x, s.y, MIN_DIST, sail ? 80 : 38, sail ? 60 : 34);
   if (!t || t.sc < 38) { s.lastExp = sim.tick - TPY * 5; return; }
   const reg = sim.regions(), sea = reg[sim.idx(t.x, t.y)] !== reg[sim.idx(s.x, s.y)];
@@ -124,10 +125,10 @@ export function tryExpand(sim: Sim, s: Settlement): void {
   const family = (p: Person) => { add(p); add(sim.person(p.spouse)); for (const c of p.children) { const q = sim.person(c); if (q && !sim.adult(q)) add(q); } };
   family(lead);
   for (let n = 0; n < 60 && men.length < Math.min(16, 9 + s.pop * 0.05); n++) { const p = rng.pick(free); if (p.spouse || rng.chance(0.3)) family(p); }
-  if (men.length < 6) return;
+  if (men.length < 6) return; const eid = sim.id(); if (sea) { men.length = Math.min(men.length, capacity(dock)); if (!reserveShips(sim, eid, dock, men.length)) return; }
   let food = take(s, R.FOOD, Math.min(s.stock[0] * 0.35, men.length * 2.5)); if (settle) { const n = Math.min(s.fisc[R.FOOD] * 0.4, men.length * 1.5); s.fisc[R.FOOD] -= n; food += n; k.legal.fy.spent.colonias = (k.legal.fy.spent.colonias ?? 0) + n; } s.lastExp = sim.tick;
   for (const id of men) { const p = sim.person(id)!; dropAll(sim, p); if (sim.adult(p) && s.stock[R.WOOD] > 12) load(p, R.WOOD, take(s, R.WOOD, 5)); }
-  const e = { id: sim.id(), from: s.id, kingdom: k.id, x: t.x, y: t.y, leader: lead.id, men, food, start: sim.tick };
+  const e = { id: eid, from: s.id, kingdom: k.id, x: t.x, y: t.y, leader: lead.id, men, food, start: sim.tick };
   sim.st.expeditions.push(e);
   for (const id of men) { const p = sim.person(id)!; p.exp = e.id; p.task = null; p.path = null; p.home = 0; sim.bio(p, `Partió de ${s.name} en una expedición colonizadora guiada por ${fullName(lead)}.`); }
 }
@@ -150,7 +151,7 @@ export function updateExpeditions(sim: Sim): void {
       const k = sim.king(e.kingdom);
       if (siteScore(sim, lead.sp, lead.x, lead.y) < 0 || !sim.adult(lead)) { disband(sim, men); continue; }
       const s = foundSettlement(sim, lead.x, lead.y, lead, k && !k.dead ? k.id : 0, e.from);
-      s.stock[0] += e.food; for (const p of men) for (const [r, n] of unload(p)) put(sim, s, r, n, p.x, p.y, false);
+      for (const q of sim.sailing.get(e.id) ?? []) { q.set = s.id; q.use = 0; } sim.sailing.delete(e.id); s.stock[0] += e.food; for (const p of men) for (const [r, n] of unload(p)) put(sim, s, r, n, p.x, p.y, false);
       for (const p of men) { p.set = s.id; p.exp = 0; p.home = 0; p.path = null; if (p !== lead) sim.bio(p, `Fue parte de la fundación de ${s.name}.`); }
     }
   }

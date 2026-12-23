@@ -1,4 +1,5 @@
 import { ruled } from '../law/types';
+import { blockaded, freeShips } from '../sea/ships';
 import { goTo, walk } from '../ai/move';
 import { mkTask, refresh } from '../ai/people';
 import { infect } from '../entities/life';
@@ -29,15 +30,16 @@ const loadCap = (sim: Sim, p: Person, s: Settlement, k: Kingdom): number => (has
 const fairNow = (sim: Sim, k: Kingdom): boolean => has(k, 'ferias') && (monthOf(sim.tick) === 4 || monthOf(sim.tick) === 9);
 export function beginTrade(sim: Sim, p: Person, s: Settlement, to: number, r: number): boolean {
   const k = sim.king(s.kingdom); if (!k) return false; const [x, y] = depot(sim, s, p, r); if (!goTo(sim, p, x, y)) return false;
-  p.task = mkTask('comerciar', x, y, 2, to, r); p.task.ph = TR.LOAD; p.task.b = Math.round(loadCap(sim, p, s, k) * 10); return true;
+  const t = sim.sett(to), reg = sim.regions(), sea = !!t && reg[sim.idx(t.x, t.y)] !== reg[sim.idx(s.x, s.y)], big = sea && freeShips(sim, s, 'mercante').length > 0; if (sea && !big && !freeShips(sim, s, 'barca').length) return false;
+  p.task = mkTask('comerciar', x, y, 2, to, r); p.task.ph = TR.LOAD; p.task.b = Math.round(loadCap(sim, p, s, k) * 10 * (big ? 2.4 : 1)); return true;
 }
 /** Negocios posibles hoy desde un pueblo: adónde y con qué. */
 export function deals(sim: Sim, p: Person, s: Settlement, noise: () => number): Deal[] {
   const k = sim.king(s.kingdom), list: Deal[] = []; if (!k) return list;
-  const fair = fairNow(sim, k), safe = has(k, 'prot_mercad'), out = rate(k, 't_export'), cap = loadCap(sim, p, s, k), shut = has(k, 'ec_autarq'), far = has(k, 'letras') ? 0.105 : 0.16, push = has(k, 'ec_mercant') ? 8 : 0;
+  const fair = fairNow(sim, k), safe = has(k, 'prot_mercad'), out = rate(k, 't_export'), cap = loadCap(sim, p, s, k), shut = has(k, 'ec_autarq'), far = has(k, 'letras') ? 0.105 : 0.16, push = has(k, 'ec_mercant') ? 8 : 0, reg = sim.regions(), home = reg[sim.idx(s.x, s.y)], shut0 = blockaded(sim, s), hull = shut0 ? 0 : freeShips(sim, s, 'mercante').length ? 2.4 : freeShips(sim, s, 'barca').length ? 1 : 0;
   for (const t of sim.st.settlements) {
     if (t === s || t.dead) continue;
-    const d = Math.hypot(t.x - s.x, t.y - s.y); if (d > (fair ? 100 : 75) * (has(k, 'ec_libre') ? 1.25 : 1)) continue;
+    const sea = reg[sim.idx(t.x, t.y)] !== home; if (sea && (!hull || blockaded(sim, t))) continue; const d = Math.hypot(t.x - s.x, t.y - s.y); if (d > (sea ? 130 : fair ? 100 : 75) * (has(k, 'ec_libre') ? 1.25 : 1)) continue;
     if (sim.tick - t.alarm < 30) continue; // Nadie entra en un pueblo sitiado.
     const kin = t.kingdom === s.kingdom; if (!kin) { if ((shut && s.hungry < 12) || (has(sim.king(t.kingdom), 'ec_autarq') && t.hungry < 12)) continue; if (sim.atWar(t.kingdom, s.kingdom)) continue; const rel = k.rel[t.kingdom]; if (rel && !rel.trade && rel.op < (safe ? -35 : -10)) continue; }
     // Lo que se llevan los fiscos de ambos lados se descuenta de la ganancia esperada.
@@ -45,7 +47,7 @@ export function deals(sim: Sim, p: Person, s: Settlement, noise: () => number): 
     let want = 0; for (let q = 0; q < NRES; q++) if (q !== R.WATER && q !== R.GOLD && t.stock[q] > reserve(t, q) + 3) want = Math.max(want, s.price[q] - t.price[q]);
     for (let r = 0; r < NRES; r++) {
       const aid = kin && t.hungry > 18 && (r === R.FOOD || r === R.BREAD); if (r === R.GOLD || r === R.WATER || s.stock[r] - reserve(s, r, aid) < cap * 0.5 || t.stock[r] >= t.cap[r] * 0.95) continue;
-      const sc = (t.price[r] * (1 - tax) - s.price[r] + want * 0.5 * (1 - tax)) * cap - d * far + (aid ? 60 : 0) + (kin ? 0 : push) + noise(); list.push({ to: t.id, r, sc, d });
+      const sc = (t.price[r] * (1 - tax) - s.price[r] + want * 0.5 * (1 - tax)) * cap * (sea ? hull : 1) - d * (sea ? far * 0.55 : far) + (aid ? 60 : 0) + (kin ? 0 : push) + noise(); list.push({ to: t.id, r, sc, d });
     }
   }
   return list;

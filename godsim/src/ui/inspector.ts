@@ -1,6 +1,11 @@
 import { cultLink, cultureSheet } from './culture';
 import { GOALS, partyOf } from '../myth/parties';
 import { MYTHS } from '../myth/bestiary';
+import { crewText } from './port';
+import { careerBox, lairLink, lairSheet, lordBox, orgLink, orgSheet, plan, resist } from './guilds';
+import { lairOf } from '../myth/lairs';
+import { maxHpOf } from '../myth/creatures';
+import { orgById } from '../orgs/orgs';
 import { mythName } from '../myth/creatures';
 import { myth } from './icons';
 import { SCHOOL, mageName } from '../magic/spells';
@@ -42,7 +47,7 @@ export const settLink = (sim: Sim, id: number) => { const s = sim.setts.get(id);
 export const relg = (sim: Sim, id: number) => { const r = sim.religion(id); return r ? `${sw(rcol(r.color))}${link('religion', id, r.name)}` : 'Sin credo'; };
 
 export function doing(sim: Sim, p: Person): string {
-  if (p.dead) return ''; if (p.army) return `en campaña (${UNITS[p.unit].toLowerCase()})`; if (p.exp) return 'en una expedición colonizadora';
+  if (p.dead) return ''; if (p.army) return `en campaña (${UNITS[p.unit].toLowerCase()})`; if (p.exp) return crewText(sim, p.exp);
   const pt = partyOf(sim, p); if (pt && pt.goal !== 'descanso') return GOALS[pt.goal]; if (p.party < 0) return 'se esconde en tierras salvajes';
   if (!p.task) return 'decide qué hacer'; if (p.task.k !== 'trabajar') return p.task.k === 'construir' && p.task.ph !== PH.GO ? 'lleva materiales a una obra' : TASKS[p.task.k];
   const { ph, a } = p.task; return ph === PH.HAUL ? 'acarrea lo obtenido' : ph === PH.UNLOAD ? 'descarga en el depósito' : ph === PH.PICK ? 'recoge lo que obtuvo' : ph === PH.FETCH ? 'busca insumos' : ph === PH.GO ? `va camino a su tarea (${WORK_NAMES[a]})` : WORK_NAMES[a];
@@ -56,6 +61,7 @@ function person(sim: Sim, p: Person): string {
   ${p.dead ? '' : `<div class="acts"><button class="go" data-play="tomar:${p.id}">${ico('jugar')}Jugar</button><button data-act="follow">${ico('seguir')}Seguir</button><button data-act="arm" data-id="mudar" data-n="${p.id}">${ico('mudar')}Mudar</button><button data-act="arm" data-id="casar" data-n="${p.id}">${ico('casar')}Casar</button><button data-act="heal">${ico('curacion')}Curar</button><button data-act="immortal">${ico('inmortalidad')}Volver inmortal</button><button data-act="curse">${ico('maldicion')}Maldecir</button></div>`}
   ${p.dead ? `<div class="acts"><button data-act="revive">${ico('resurreccion')}Resucitar</button></div>` : sec('Estado', bar('Salud', (p.hp / d.hp) * 100, 100, p.hp < d.hp * 0.4) + bar('Hambre', Math.min(100, p.hunger), 100, p.hunger > 70) + bar('Sed', Math.min(100, p.thirst), 100, p.thirst > 80) + bar('Energía', p.energy) + bar('Ánimo', p.happy, 100, p.happy < 30) + bar('Lealtad', p.loyal, 100, p.loyal < 30) + (p.sick ? `<p class="warn">Enfermedad: ${esc(sim.st.diseases.find((q) => q.id === p.sick)?.name)}</p>` : ''))}
   ${sec('Vida', `<dl>${p.dead || !sim.adult(p) ? row('Oficio', esc(p.dead ? p.title.toLowerCase() || p.job : 'todavía es niñez')) : ''}${row('Hogar', settLink(sim, p.set))}${row('Reino', kingLink(k))}${row('Cultura', cultLink(sim, p.culture))}${row('Religión', relg(sim, p.religion))}${row('Posee', goods.join(', ') || 'nada')}${row('Ubicación', `${p.x}, ${p.y}`)}</dl>`)}
+  ${careerBox(sim, p)}
   ${workLife(sim, p)}
   ${legalStatus(sim, p)}
   ${sec('Familia', `<dl>${row('Madre', who(sim, p.mother, 'desconocida'))}${row('Padre', who(sim, p.father, 'desconocido'))}${row('Pareja', who(sim, p.spouse, 'ninguna'))}${row(`Hijos (${p.children.length})`, p.children.map((c) => who(sim, c)).join(', ') || 'ninguno')}${row(`Hermanos (${kin.size})`, [...kin].map((c) => who(sim, c)).join(', ') || 'ninguno')}</dl>`)}
@@ -101,18 +107,19 @@ const n1 = (n: number) => n.toFixed(1).replace('.', ',');
 /** Ficha de una partida de aventureros. */
 export function partyCard(sim: Sim, a: Party | undefined): string {
   if (!a) return ''; const c = a.goal === 'cazar' ? sim.st.creatures.find((q) => q.id === a.aim) : undefined;
-  return `<div class="card"><div><b>${ico('aventura')} ${esc(a.name)}</b><span>${a.men.length} ${a.men.length === 1 ? 'persona' : 'personas'}</span></div><dl>${row('Al frente', who(sim, a.leader, 'nadie'))}${row('Ahora', `${GOALS[a.goal]}${c ? `: ${link('criatura', c.id, mythName(c))}` : a.goal === 'brujo' ? `: ${who(sim, a.aim)}` : ''}`)}${row('Salen de', settLink(sim, a.from))}${row('Vencidas', `${a.slain} ${a.slain === 1 ? 'criatura' : 'criaturas'}`)}${a.dug ? row('Ruinas exploradas', String(a.dug)) : ''}${a.gold > 0.5 ? row('Botín', `${n1(a.gold)} de oro`) : ''}${row('Integran', a.men.filter((i) => i !== a.leader).map((i) => who(sim, i)).join(', '))}</dl></div>`;
+  return `<div class="card"><div><b>${ico('aventura')} ${esc(a.name)}</b><span>${a.men.length} ${a.men.length === 1 ? 'persona' : 'personas'}</span></div><dl>${row('Al frente', who(sim, a.leader, 'nadie'))}${row('Ahora', `${GOALS[a.goal]}${c ? `: ${link('criatura', c.id, mythName(c))}` : a.goal === 'brujo' ? `: ${who(sim, a.aim)}` : ''}`)}${a.org ? row('Gremio', orgLink(orgById(sim, a.org))) : ''}${plan(sim, a)}${row('Salen de', settLink(sim, a.from))}${row('Vencidas', `${a.slain} ${a.slain === 1 ? 'criatura' : 'criaturas'}`)}${a.dug ? row('Ruinas exploradas', String(a.dug)) : ''}${a.gold > 0.5 ? row('Botín', `${n1(a.gold)} de oro`) : ''}${row('Integran', a.men.filter((i) => i !== a.leader).map((i) => who(sim, i)).join(', '))}</dl></div>`;
 }
-export function inspect(sim: Sim, s: Pick | { kind: 'reino' | 'religion' | 'cultura'; id: number }, tab: TownTab = 'resumen', law: LawUi = newLawUi()): string {
+export function inspect(sim: Sim, s: Pick | { kind: 'reino' | 'religion' | 'cultura' | 'org'; id: number }, tab: TownTab = 'resumen', law: LawUi = newLawUi()): string {
   if (s.kind === 'persona') { const p = sim.anyone(s.id); return p ? person(sim, p) : '<p>La historia ya olvidó a esta persona.</p>'; }
   if (s.kind === 'asentamiento') return sim.setts.has(s.id) ? town(sim, s.id, tab, law.area) : '';
   if (s.kind === 'reino') { const k = sim.king(s.id); return k ? kingdom(sim, k, law) : ''; }
   if (s.kind === 'religion') return religion(sim, s.id); if (s.kind === 'cultura') return cultureSheet(sim, s.id);
+  if (s.kind === 'org') return orgSheet(sim, s.id); if (s.kind === 'guarida') return lairSheet(sim, s.id);
   if (s.kind === 'criatura') {
     const c = sim.st.creatures.find((q) => q.id === s.id); if (!c) return '<p>La criatura ya no está en este mundo.</p>'; const d = MYTHS[c.sp], t = c.goal === 'ataque' ? sim.sett(c.aim) : undefined, b = c.boss ? sim.person(c.boss) : undefined, hunters = sim.st.parties.filter((q) => q.goal === 'cazar' && q.aim === c.id), op = (o: string, n: string, i: string) => `<button data-act="beast" data-id="${o}">${ico(i)}${n}</button>`;
     return `${hero(myth(d.id, 'face xl'), `${d.good ? 'Criatura bondadosa' : 'Criatura maligna'}, peligro ${d.rank} de 5`, c.name || d.name, `${c.name ? `${d.name}. ` : ''}${t ? `Va hacia ${settLink(sim, t.id)}.` : c.goal === 'huida' ? 'Vuelve herida o saciada a su guarida.' : c.goal === 'visita' ? 'Se acerca a la gente en paz.' : c.set ? `Cuida ${settLink(sim, c.set)}.` : 'Ronda su guarida.'}`)}
     <div class="acts">${op('curar', 'Curar', 'curacion')}${d.good ? '' : op('azuzar', 'Azuzar', 'locura')}${op('calmar', 'Calmar', 'paz')}${op('abatir', 'Fulminar', 'rayo')}</div>
-    ${bar('Salud', (c.hp / d.hp) * 100)}<p>${esc(d.does)} ${esc(d.desc)}</p><dl>${row('Apareció', `año ${yearOf(c.born)}`)}${c.kills ? row('Vidas que se llevó', String(c.kills)) : ''}${c.gold > 0.5 ? row('Tesoro', `${n1(c.gold)} de oro`) : ''}${b ? row('La levantó', who(sim, b.id)) : ''}${row('Piel', d.hide > 0.4 ? 'dura como roca' : d.hide > 0.15 ? 'gruesa' : 'blanda')}${hunters.length ? row('La persiguen', hunters.map((q) => esc(q.name)).join(', ')) : ''}</dl>`;
+    ${bar('Salud', (c.hp / maxHpOf(c)) * 100)}${c.lair ? bar('Hambre', c.hunger ?? 0, 100, (c.hunger ?? 0) > 70) : ''}<p>${esc(d.does)} ${esc(d.desc)}</p>${lordBox(c)}<dl>${lairOf(sim, c) ? row('Vive en', lairLink(lairOf(sim, c)!)) : ''}${resist(c.sp)}${d.life ? row('Edad', `${Math.floor((sim.tick - c.born) / TPY)} años en estas tierras; su especie vive unos ${d.life}`) : ''}${row('Apareció', `año ${yearOf(c.born)}`)}${c.kills ? row('Vidas que se llevó', String(c.kills)) : ''}${c.gold > 0.5 ? row('Tesoro', `${n1(c.gold)} de oro`) : ''}${b ? row('La levantó', who(sim, b.id)) : ''}${row('Piel', d.hide > 0.4 ? 'dura como roca' : d.hide > 0.15 ? 'gruesa' : 'blanda')}${hunters.length ? row('La persiguen', hunters.map((q) => esc(q.name)).join(', ')) : ''}</dl>`;
   }
   if (s.kind === 'animal') {
     const a = sim.animals.get(s.id); if (!a) return '<p>El animal murió.</p>'; const d = ANIMALS[a.sp];

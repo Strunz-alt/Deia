@@ -1,3 +1,7 @@
+import { lairMonth } from '../myth/lairs';
+import { orgMonth } from '../orgs/orgs';
+import { fleetsDay, navyMonth } from '../sea/fleets';
+import { shipsDay } from '../sea/ships';
 import { mythMonth, updateCreatures } from '../myth/creatures';
 import { updateParties } from '../myth/parties';
 import { TPY, yearOf } from '../core/calendar';
@@ -20,13 +24,13 @@ import { prose } from '../history/prose';
 import { Grid } from './spatial';
 import type { Case, Parcel } from '../law/types';
 import { carryCap } from '../economy/storage';
-import type { Animal, Building, BuildingType, Culture, Drop, EventType, HistEvent, Kingdom, Person, Religion, Settlement, State } from './state';
+import type { Animal, Building, BuildingType, Culture, Drop, EventType, HistEvent, Kingdom, Person, Religion, Settlement, Ship, State } from './state';
 
 /** Efecto visual efímero: sale de la simulación hacia el render y nunca vuelve a entrar. */
 export interface Fx { k: 'rayo' | 'explosion' | 'golpe' | 'milagro' | 'humo' | 'temblor' | 'flecha' | 'ola' | 'roca' | 'fuego' | 'hielo' | 'arcano' | 'cura'; x: number; y: number; x2?: number; y2?: number; r?: number }
 
 /** 2: economía física (nuevos recursos, capas de frutos y peces, obras con materiales). 3: orden jurídico, propiedad y hacienda. 4: gobierno de las ciudades y edición. Ver persistence/migrate.ts. */
-export const VERSION = 11;
+export const VERSION = 12;
 const NONE: Building[] = [], NO_CASES: Case[] = [];
 
 export class Sim {
@@ -54,6 +58,10 @@ export class Sim {
   landed = new Map<number, number>();
   private dockets = new Map<number, Case[]>();
   watched = new Map<number, number>();
+  /** Barcos ocupados, por quien los lleva. */
+  sailing = new Map<number, Ship[]>();
+  /** ¿Hay alguien de ese grupo en el agua? Lo usa el dibujo. */
+  afloat(use: number): boolean { const p = this.person(use) ?? this.person(this.st.armies.find((a) => a.id === use)?.general ?? this.st.fleets.find((f) => f.id === use)?.lead ?? this.st.expeditions.find((e) => e.id === use)?.leader ?? this.st.parties.find((a) => a.id === use)?.leader ?? 0); return !!p && !p.dead && this.w.biome[this.idx(p.x, p.y)] < 3; }
   /** Habitantes vivos por especie. */
   spCount: number[] = SPECIES.map(() => 0);
   private regionCache: Int32Array | null = null;
@@ -85,7 +93,7 @@ export class Sim {
       tick: 0, rng: hashSeed('godsim:' + opts.seed), nextId: 1, popCap: opts.popCap ?? 2200, w,
       people: [], graves: [], animals: [], buildings: [], settlements: [], kingdoms: [], cultures: [], religions: [],
       armies: [], battles: [], wars: [], expeditions: [], diseases: [], storms: [], droughts: [], fires: [], lava: [], events: [], routes: [], drops: [], ruins: [], cases: [], debts: [],
-      climate: 0, climateGoal: 0, off: [], creatures: [], parties: [], wildlife: ANIMALS.map(() => 0), extinct: ANIMALS.map(() => 0), stats: [],
+      climate: 0, climateGoal: 0, off: [], creatures: [], parties: [], orgs: [], contracts: [], lairs: [], ships: [], fleets: [], wildlife: ANIMALS.map(() => 0), extinct: ANIMALS.map(() => 0), stats: [],
       counters: { births: 0, deaths: 0, byCause: {} }, player: null,
     };
     const sim = new Sim(st);
@@ -147,6 +155,7 @@ export class Sim {
     for (const p of this.st.people) { this.spCount[p.sp]++; let m = this.members.get(p.set); if (!m) this.members.set(p.set, (m = [])); m.push(p); }
     for (const h of this.herds.values()) h.length = 0;
     for (const a of this.st.animals) if (a.owner && a.hp > 0) { let h = this.herds.get(a.owner); if (!h) this.herds.set(a.owner, (h = [])); h.push(a); }
+    this.sailing.clear(); for (const q of this.st.ships) if (q.use) { const l = this.sailing.get(q.use); if (l) l.push(q); else this.sailing.set(q.use, [q]); }
     this.claims.clear(); this.owed.clear(); this.coming.clear(); this.types.clear();
     this.plots.clear(); this.landed.clear(); this.dockets.clear(); this.watched.clear();
     for (const s of this.st.settlements) if (!s.dead) for (const q of s.parcels) { this.plots.set(s.id * 100000 + q.b, q); if (q.o > 0) this.landed.set(q.o, (this.landed.get(q.o) ?? 0) + 1); }
@@ -222,14 +231,14 @@ export class Sim {
       if (i % 64 === 63) yield;
     }
     updateExpeditions(this);
-    updateArmies(this); updateCreatures(this); updateParties(this); yield;
+    fleetsDay(this); updateArmies(this); shipsDay(this); updateCreatures(this); updateParties(this); yield;
     for (let i = 0, n = st.settlements.length; i < n; i++) { const s = st.settlements[i]; if (!s.dead && (st.tick + s.id) % 10 === 0) { settlementMonth(this, s); yield; } }
     for (let i = 0, n = st.kingdoms.length; i < n; i++) {
       const k = st.kingdoms[i]; if (k.dead) continue;
-      if ((st.tick + k.id) % 10 === 0) kingdomMonth(this, k);
+      if ((st.tick + k.id) % 10 === 0) { kingdomMonth(this, k); if (!k.dead) navyMonth(this, k); }
       if (!k.dead && (st.tick + k.id * 7) % TPY === 0) kingdomYear(this, k);
     }
-    if (st.tick % 10 === 5) warMonth(this); if (st.tick % 10 === 3) mythMonth(this);
+    if (st.tick % 10 === 5) warMonth(this); if (st.tick % 10 === 3) { mythMonth(this); lairMonth(this); orgMonth(this); }
     if (st.tick % TPY === 0) this.yearEnd();
     this.rot(); this.bury();
     st.rng = this.rng.s;

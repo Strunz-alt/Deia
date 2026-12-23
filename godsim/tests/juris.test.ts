@@ -72,12 +72,12 @@ test('los principios se imponen, los precedentes inclinan los fallos', () => {
 
 /** Dos copias del mismo reino con leyes laborales opuestas. */
 function pair(years: number) {
-  const make = (laws: [string, number?][], out: string[]) => { const sim = legalCase('ciudad', 7), k = big(sim); for (const id of out) if (has(k, id)) repeal(sim, k, id, 'prueba', true); for (const [l, p] of laws) impose(sim, k, l, p); for (const [l] of laws) expect(has(k, l), l).toBe(true); for (let i = 0; i < TPY * years; i++) { sim.step(); } return { sim, k, s: town(sim, k) }; };
+  const make = (laws: [string, number?][], out: string[]) => { const sim = legalCase('ciudad', 7), k = big(sim); for (const id of out) if (has(k, id)) repeal(sim, k, id, 'prueba', true); for (const [l, p] of laws) impose(sim, k, l, p); for (const [l] of laws) expect(has(k, l), l).toBe(true); let tab = 0; for (let i = 0; i < TPY * years; i++) { sim.step(); if (i >= TPY && i % 10 === 9) { const q = town(sim, k); tab += q.work.tab / q.pop / 12; } } return { sim, k, s: town(sim, k), tab }; }; // `tab`: lo fiado por habitante, promedio del último año
   return { bad: make([['ec_laissez'], ['enganche'], ['sal_maximo', LAW.sal_maximo.p![2]], ['huelga_prohib']], ['jornada', 'descanso', 'seguridad', 'sal_minimo']), good: make([['jornada', 9], ['descanso'], ['seguridad'], ['sal_minimo', 1]], ['enganche', 'sal_maximo']) };
 }
 test('malas condiciones cansan, endeudan, achican el consumo y hacen rendir menos', () => {
   const { bad, good } = pair(2), rinde = (q: typeof bad) => { const l = q.sim.mem(q.s.id).filter((p) => !p.dead && q.sim.adult(p) && p.job !== 'ninguno'); return l.reduce((a, p) => a + toil(p, q.s) / (1 + (q.s.work.hours - 10) * 0.03), 0) / l.length; };
-  expect(bad.s.work.hours).toBeGreaterThan(good.s.work.hours + 1); expect(bad.s.work.tired).toBeGreaterThan(good.s.work.tired + 8); expect(bad.s.work.wage).toBeLessThan(good.s.work.wage); expect(bad.s.work.owe).toBeGreaterThan(good.s.work.owe); expect(bad.s.work.spend).toBeLessThan(good.s.work.spend); expect(bad.s.goal[R.CLOTH]).toBeLessThan(good.s.goal[R.CLOTH]);
+  expect(bad.s.work.hours).toBeGreaterThan(good.s.work.hours + 1); expect(bad.s.work.tired).toBeGreaterThan(good.s.work.tired + 8); expect(bad.s.work.wage).toBeLessThan(good.s.work.wage); expect(bad.tab).toBeGreaterThan(good.tab); expect(bad.s.work.spend).toBeLessThan(good.s.work.spend); expect(bad.s.goal[R.CLOTH]).toBeLessThan(good.s.goal[R.CLOTH]);
   expect(rinde(bad)).toBeLessThan(rinde(good)); expect(bad.s.work.hurt + bad.s.work.hurt0).toBeGreaterThan(good.s.work.hurt + good.s.work.hurt0); expect(bad.s.work.anger).toBeGreaterThan(good.s.work.anger); expect(labourBox(bad.sim, bad.s)).not.toMatch(/undefined|NaN/);
 }, 90000);
 

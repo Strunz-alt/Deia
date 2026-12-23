@@ -1,3 +1,5 @@
+import { bequeath, quaff } from './items';
+import { isDeepWater } from '../world/biomes';
 import { manual } from '../player/me';
 import { blankGear } from './gear';
 import { plague } from '../history/prose';
@@ -48,7 +50,7 @@ export function hurt(sim: Sim, p: Person, dmg: number, cause: string, by = 0): v
   if (p.dead) return;
   if (p.traits.includes('bendito')) dmg *= 0.5;
   p.hp -= dmg;
-  if (p.hp > 0) return;
+  if (p.hp > 0) { if (p.items && p.hp < 30) quaff(sim, p); return; } if (p.items && p.hp > -25 && quaff(sim, p)) return;
   if (p.traits.includes('inmortal')) { p.hp = 1; return; }
   kill(sim, p, cause, by);
 }
@@ -67,6 +69,7 @@ export function kill(sim: Sim, p: Person, cause: string, by = 0): void {
   // La herencia pasa al cónyuge o a los hijos; la familia recuerda a los asesinos.
   for (const id of p.wives) { const q = sim.person(id); if (q) { q.spouse = 0; q.happy = clamp(q.happy - 20); } }
   const kids = p.children.map((c) => sim.person(c)).filter((q): q is Person => !!q), heirs = [...new Set([...(sp ? [sp] : []), ...kids, ...settleEstate(sim, p)])];
+  bequeath(sim, p, heirs);
   if (killer) for (const h of heirs) relate(h, killer.id, -70);
   p.rel = p.rel.slice(0, 6); p.lots = []; p.owe = []; p.wives = [];
   if (p.fame >= 20 || p.title) sim.log('muerte', `Muere ${p.title ? p.title + ' ' : ''}${fullName(p)} a los ${age} años (${cause}).`, p.fame >= 60 ? 3 : 2, { x: p.x, y: p.y, who: [p.id], set: p.set });
@@ -206,7 +209,7 @@ export function monthlyPerson(sim: Sim, p: Person): void {
   if (w.corr[i] > 90) { p.pers[P.AGR] = clamp(p.pers[P.AGR] + 1); p.happy = clamp(p.happy - 3); }
   // La locura ataca a quien tenga cerca.
   if (p.traits.includes('loco') && !p.jail && rng.chance(0.35)) { let q: Person | undefined; sim.pgrid.near(p.x, p.y, 2, (o) => { if (!q && o !== p && !o.dead) q = o; }); if (q) hurt(sim, q, 14 + rng.int(26), 'un ataque de locura', p.id); }
-  if (p.preg && sim.tick >= p.preg) { birth(sim, p); if (p.dead) return; }
+  if (p.preg && sim.tick >= p.preg && !isDeepWater(sim.w.biome[sim.idx(p.x, p.y)])) { birth(sim, p); if (p.dead) return; }
   if (!s || !k) return;
 
   // Ánimo: tiende a un objetivo que depende de la vida concreta de la persona.

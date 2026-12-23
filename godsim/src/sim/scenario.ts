@@ -13,6 +13,8 @@ import { hash2 } from '../core/rng';
 import { Sim } from './sim';
 import { R, type BuildingType, type Settlement } from './state';
 
+/** Distancia de cada pueblo al eje del brazo de mar. */
+export const STRAIT = 21;
 /** Técnicas con que arranca el valle: lo justo para que todos los oficios tengan sentido. */
 const KNOWN = ['agricultura', 'construccion', 'domesticacion', 'almacenaje', 'metalurgia', 'comercio', 'arqueria'];
 
@@ -21,19 +23,20 @@ const KNOWN = ['agricultura', 'construccion', 'domesticacion', 'almacenaje', 'me
  * (nordeste), una cantera (este), un río con orillas de arcilla y tierra fértil (sur). Sirve
  * para ver el ciclo económico entero en un solo lugar.
  */
-export function valley(n = 100, o: { seed?: number; name?: string; popCap?: number; /** Agranda el mapa sin sumar gente. */ room?: number } = {}): Sim {
-  const big = Math.sqrt((n * (o.room ?? 1)) / 100), w = Math.min(288, Math.round(84 + 40 * (big - 1))), h = Math.min(224, Math.round(64 + 32 * (big - 1))), seed = o.seed ?? 4242, m = emptyWorld(w, h), cx = w >> 1, cy = h >> 1;
+export function valley(n = 100, o: { seed?: number; name?: string; popCap?: number; /** Agranda el mapa sin sumar gente. */ room?: number; /** Un brazo de mar parte el valle en dos orillas espejadas; el pueblo queda en la del oeste. */ strait?: boolean } = {}): Sim {
+  const big = Math.sqrt((n * (o.room ?? 1)) / 100), w = Math.min(288, Math.round(84 + 40 * (big - 1))), h = Math.min(224, Math.round(64 + 32 * (big - 1))), seed = o.seed ?? 4242, m = emptyWorld(w, h), mid = w >> 1, cx = o.strait ? mid - STRAIT : mid, cy = h >> 1;
   const rnd = (i: number, k: number) => hash2(i, seed + k), k = Math.max(1, Math.min(w / 84, h / 64));
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x, dx = (x - cx) / k, dy = (y - cy) / k, river = Math.round(cy + 11 * k + Math.sin(x / (9 * k)) * 3 * k);
+    const i = y * w + x, dx = o.strait ? (Math.abs(x - mid) - STRAIT) / k : (x - cx) / k, dy = (y - cy) / k, river = Math.round(cy + 11 * k + Math.sin(x / (9 * k)) * 3 * k);
     let b: number = B.PLAINS, e = 130; if (dx < -9 + rnd(i, 1) * 3) b = B.FOREST; const hill = Math.hypot(dx - 23, dy + 18);
     if (hill < 8) { b = B.MOUNTAIN; e = 205; } else if (hill < 13 || Math.hypot(dx - 27, dy - 1) < 5) { b = B.HILLS; e = 176; }
     if (Math.abs(y - river) <= Math.max(1, k * 0.6)) { b = B.RIVER; e = 118; }
+    if (o.strait) { const c = Math.abs(x - mid - Math.sin(y / 11) * 2); if (c < 9) { b = c < 5 ? B.DEEP : B.SEA; e = c < 5 ? 60 : 88; } else if (c < 10.5) { b = B.BEACH; e = 112; } }
     m.biome[i] = b; m.elev[i] = e; m.temp[i] = 14; m.moist[i] = 130; settleTile(m, i); m.fert[i] = b === B.PLAINS && dy > 3 ? 82 : b === B.PLAINS ? 58 : m.fert[i];
-    m.grass[i] = b === B.RIVER ? 0 : BIOMES[b].grass * 0.8; if (b === B.FOREST && rnd(i, 2) < 0.5) m.trees[i] = 120 + rnd(i, 3) * 100; else if (b === B.PLAINS && rnd(i, 2) < 0.03) m.trees[i] = 90 + rnd(i, 3) * 60;
+    m.grass[i] = b <= B.RIVER ? 0 : BIOMES[b].grass * 0.8; if (b === B.FOREST && rnd(i, 2) < 0.5) m.trees[i] = 120 + rnd(i, 3) * 100; else if (b === B.PLAINS && rnd(i, 2) < 0.03) m.trees[i] = 90 + rnd(i, 3) * 60;
     const v = rnd(i, 4), ore = (t: number, q: number) => { m.ore[i] = t; m.oreN[i] = q; m.trees[i] = 0; };
     if (b === B.MOUNTAIN || (b === B.HILLS && hill < 13)) { if (v < 0.16) ore(ORE.IRON, 200); else if (v < 0.28) ore(ORE.COAL, 200); else if (v < 0.33) ore(ORE.COPPER, 140); else if (v < 0.36) ore(ORE.TIN, 100); else if (v < 0.375) ore(ORE.GOLD, 80); else if (v < 0.5) ore(ORE.STONE, 230); }
-    else if (b === B.HILLS) { if (v < 0.5) ore(ORE.STONE, 240); } else if (b !== B.RIVER && Math.abs(y - river) <= Math.max(1, k * 0.6) + 1 && v < 0.25) ore(ORE.CLAY, 220);
+    else if (b === B.HILLS) { if (v < 0.5) ore(ORE.STONE, 240); } else if (b > B.RIVER && Math.abs(y - river) <= Math.max(1, k * 0.6) + 1 && v < 0.25) ore(ORE.CLAY, 220);
   }
   for (let i = 0; i < w * h; i++) { m.fish[i] = fishCap(m.biome[i]); m.berry[i] = m.ore[i] ? 0 : bushCap(m, i); }
   const sim = Sim.create({ seed, w, h, shape: 'continentes', land: 0.5, warmth: 0, name: o.name ?? 'Valle de prueba', popCap: o.popCap ?? Math.max(600, n * 2) }, m);
