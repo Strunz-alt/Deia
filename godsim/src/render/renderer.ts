@@ -45,7 +45,8 @@ const spring = (t: number) => 1 - Math.exp(-t * 9) * Math.cos(t * 17);
 
 /** Dibuja la simulación. Sólo lee estado; sus posiciones suavizadas y partículas son propias. */
 export class Renderer {
-  cam: Camera; terrain: Terrain; overlay: Overlay; layer: Layer = 'ninguna'; night = true; labels = true; weather = true;
+  cam: Camera; terrain: Terrain; overlay: Overlay; layer: Layer = 'ninguna'; night = true; labels = true; weather = true; /** Muestra los vínculos entre capitales. */ bonds = false;
+  /** Primer elegido de una herramienta de dos pasos. */ from: { x: number; y: number } | null = null;
   selected: Pick | null = null; brush: Brush | null = null; clock = 20;
   private cx: CanvasRenderingContext2D; private pos = new Map<number, Pos>(); private apos = new Map<number, Pos>(); private live: Live[] = []; private frame = 0; private dpr = 1; private run = true;
   private vis: Seen[] = []; private avis: { a: Animal; q: Pos; x: number; y: number; s: HTMLCanvasElement; sc: number }[] = []; private bodies: Body[] = []; private falls: Fall[] = []; private sprout = new Map<number, number>(); private built = new Map<number, Built>(); private chopped = new Set<number>();
@@ -125,7 +126,7 @@ export class Renderer {
     if (this.frame % 240 === 0) { for (const [id, b] of this.built) if (this.frame - b.seen > 600) this.built.delete(id); for (const m of [this.pos, this.apos]) for (const [id, q] of m) if (this.frame - q.seen > 120) m.delete(id); }
 
     this.fires(inV, now); this.effects(dt); if (this.weather) { this.storms(now, dt); for (const f of this.sky) f(); this.sky.length = 0; }
-    this.selection(now); if (this.brush) this.drawBrush();
+    this.selection(now); if (this.bonds) this.drawBonds(now); if (this.brush) this.drawBrush(); if (this.from) this.drawFrom(now);
     cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (this.night) this.darkness(X, Y); if (this.labels) this.names();
   }
@@ -274,6 +275,19 @@ export class Renderer {
     else if (s.kind === 'edificio') { const b = sim.buildings.get(s.id); if (b) cx.strokeRect(b.x * TS - 3.5, b.y * TS - 10, 15, 19.5); }
     else if (s.kind === 'asentamiento') { const t = sim.sett(s.id); if (t) { cx.setLineDash([4, 4]); cx.beginPath(); cx.arc(t.x * TS + 4, t.y * TS + 4, t.radius * TS, 0, 7); cx.stroke(); cx.setLineDash([]); } }
     else cx.strokeRect((s.id % sim.w.w) * TS, ((s.id / sim.w.w) | 0) * TS, TS, TS);
+  }
+  /** Guerras, alianzas y vasallajes, de capital a capital. */
+  private drawBonds(now: number): void {
+    const { cx, sim } = this, L = sim.livingKings(), run = this.calm ? 0 : now / 60, z = Math.max(1, 1.7 / this.cam.z);
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const a = L[i], b = L[j], war = sim.atWar(a.id, b.id), lord = a.overlord === b.id || b.overlord === a.id, r = a.rel[b.id]; if (!war && !lord && !r?.ally) continue;
+      const s = sim.sett(b.overlord === a.id ? a.capital : b.capital), t = sim.sett(b.overlord === a.id ? b.capital : a.capital); if (!s || !t) continue; const x0 = s.x * TS + 4, y0 = s.y * TS + 4, x1 = t.x * TS + 4, y1 = t.y * TS + 4, mx = (x0 + x1) / 2 - (y1 - y0) * 0.12, my = (y0 + y1) / 2 + (x1 - x0) * 0.12;
+      for (const [c, w] of [['#1c1030', 4.5], [war ? '#ff5a48' : lord ? '#ffd24a' : '#7be06a', 2.6]] as [string, number][]) { cx.strokeStyle = c; cx.lineWidth = w * z; cx.setLineDash(war ? [6 * z, 4 * z] : []); cx.lineDashOffset = -run; cx.beginPath(); cx.moveTo(x0, y0); cx.quadraticCurveTo(mx, my, x1, y1); cx.stroke(); } cx.setLineDash([]);
+    }
+  }
+  private drawFrom(now: number): void {
+    const { cx, from: f, brush: b } = this; if (!f) return; const z = Math.max(1, 1.8 / this.cam.z), x = f.x * TS + 4, y = f.y * TS + 4; cx.strokeStyle = '#fff7da'; cx.lineWidth = 2 * z; cx.beginPath(); cx.arc(x, y, (10 + (this.calm ? 0 : Math.sin(now / 200))) * z, 0, 7); cx.stroke();
+    if (b) { cx.setLineDash([5 * z, 4 * z]); cx.beginPath(); cx.moveTo(x, y); cx.lineTo(b.x * TS + 4, b.y * TS + 4); cx.stroke(); cx.setLineDash([]); }
   }
   private drawBrush(): void { const { cx, brush: b } = this; if (!b) return; cx.strokeStyle = b.color; cx.lineWidth = Math.max(1, 1.6 / this.cam.z); cx.beginPath(); cx.arc(b.x * TS + 4, b.y * TS + 4, (b.r + 0.5) * TS, 0, 7); cx.stroke(); cx.globalAlpha = 0.14; cx.fillStyle = b.color; cx.fill(); cx.globalAlpha = 1; }
 

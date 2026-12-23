@@ -192,7 +192,7 @@ export function monthlyPerson(sim: Sim, p: Person): void {
   // Vejez: el riesgo crece de forma exponencial cerca de la esperanza de vida.
   const life = d.life * (p.traits.includes('longevo') ? 1.25 : 1) * (p.traits.includes('bendito') ? 1.15 : p.traits.includes('maldito') ? 0.7 : 1) * (hasTech(k, 'medicina') ? 1.08 : 1);
   if (!p.traits.includes('inmortal')) {
-    if (age > life * 0.72 && rng.chance(0.0025 * Math.exp((age / life - 0.72) * 13))) return kill(sim, p, 'vejez');
+    if (age > life * 0.72 && !sim.st.off.includes('vejez') && rng.chance(0.0025 * Math.exp((age / life - 0.72) * 13))) return kill(sim, p, 'vejez');
     if (age < 2 && rng.chance(hasTech(k, 'medicina') ? 0.002 : 0.0055)) return kill(sim, p, 'muerte infantil');
     if (p.traits.includes('enfermizo') && rng.chance(0.0008)) return kill(sim, p, 'dolencia crónica');
     if (p.sick) { sickness(sim, p); if (p.dead) return; }
@@ -200,6 +200,8 @@ export function monthlyPerson(sim: Sim, p: Person): void {
   const i = sim.idx(p.x, p.y);
   if (w.rad[i] > 30) { hurt(sim, p, w.rad[i] / 6, 'radiación'); if (p.dead) return; if (rng.chance(0.05) && !p.traits.includes('estéril')) { p.traits.push('estéril'); sim.bio(p, 'La radiación le arrebató la posibilidad de tener descendencia.'); } }
   if (w.corr[i] > 90) { p.pers[P.AGR] = clamp(p.pers[P.AGR] + 1); p.happy = clamp(p.happy - 3); }
+  // La locura ataca a quien tenga cerca.
+  if (p.traits.includes('loco') && !p.jail && rng.chance(0.35)) { let q: Person | undefined; sim.pgrid.near(p.x, p.y, 2, (o) => { if (!q && o !== p && !o.dead) q = o; }); if (q) hurt(sim, q, 14 + rng.int(26), 'un ataque de locura', p.id); }
   if (p.preg && sim.tick >= p.preg) { birth(sim, p); if (p.dead) return; }
   if (!s || !k) return;
 

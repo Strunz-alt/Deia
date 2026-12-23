@@ -48,7 +48,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
 function epidemics(sim: Sim, s: Settlement, m: Person[]): void {
   // El hacinamiento y la falta de agua limpia multiplican el riesgo.
   const filth = (s.pop > s.housing * 1.2 ? 2 : 1) * (s.stock[R.WATER] < s.pop * 0.05 ? 1.6 : 1) * (ruled(s, 'limpieza') ? 0.5 : 1);
-  if (s.pop > 45 && !sim.st.diseases.some((d) => d.id === s.plague && !d.end) && sim.rng.chance(Math.min(0.004, 0.00022 * (s.pop / 60) * filth))) startEpidemic(sim, s);
+  if (s.pop > 45 && !sim.st.off.includes('pestes') && !sim.st.diseases.some((d) => d.id === s.plague && !d.end) && sim.rng.chance(Math.min(0.004, 0.00022 * (s.pop / 60) * filth))) startEpidemic(sim, s);
   if (s.plague) {
     const d = sim.st.diseases.find((q) => q.id === s.plague);
     if (!d || !m.some((p) => p.sick === s.plague)) {

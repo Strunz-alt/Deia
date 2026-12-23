@@ -104,6 +104,7 @@ export function militaryMonth(sim: Sim, k: Kingdom): void {
   const m = k.mil, { rng } = sim; musterRoll(sim, k); const r = sim.person(k.ruler), fac = k.legal.fac.find((f) => f.k === 'militares'); if (!r) { m.plot = null; return; }
   const off = troops(sim, k).filter((p) => p.rank >= 2), all = off.map((p) => [p, fealty(sim, k, p)] as [Person, number]), mean = all.length ? all.reduce((a, [p, f]) => a + f * p.rank, 0) / all.reduce((a, [p]) => a + p.rank, 0) : 60;
   if (mean < 38 && k.treasury > 8 && sim.tick - m.relief > TPY / 2) bonus(sim, k);
+  if (sim.st.off.includes('rebeliones')) { m.plot = null; return; }
   if (m.plot) { conspire(sim, k, r); if (fac) fac.plot = m.plot ? Math.max(fac.plot, m.plot.heat) : 0; return; }
   if (fac && m.gen) fac.plot = Math.min(fac.plot, 30);
   // Relevar a quien no inspira confianza evita un golpe, pero deja un agraviado con amigos adentro.

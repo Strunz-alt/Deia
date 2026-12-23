@@ -13,13 +13,13 @@
   <div id="when"><b id="wname"></b><span><span id="date"></span><span id="season" class="long"></span></span></div>
   <div id="speed" role="group" aria-label="Velocidad"></div>
   <dl id="counts"></dl>
-  <div id="menu"><button data-act="new" aria-label="Mundo nuevo"><span class="long">Mundo </span>nuevo</button><button data-act="saves">Partidas</button><button data-act="help" aria-label="Ayuda">?</button></div>
 </header>
-<nav id="dock" aria-label="Herramientas"><div id="groups"></div><div id="tray" hidden></div></nav>
-<div id="tabs" role="group" aria-label="Paneles"></div>
-<aside id="side" hidden><div id="side-head"><button id="back" data-act="back" hidden>Volver</button><div id="controls"></div><button id="edit" data-act="edit" aria-pressed="false" hidden>Editar</button><button data-act="close-side" aria-label="Cerrar panel" class="x">×</button></div><div id="side-body" tabindex="-1"></div></aside>
-<div id="view"><label>Capa<select id="layer"></select></label><div id="toggles"></div></div>
+<aside id="side" role="dialog" aria-label="Ventana" hidden><div id="side-head"><button id="back" data-act="back" hidden>Volver</button><b id="side-title"></b><div id="controls"></div><button id="spot" data-act="spot" hidden>Ver en el mapa</button><button id="edit" data-act="edit" aria-pressed="false" hidden>Editar</button><button data-act="close-side" aria-label="Cerrar ventana" class="x">×</button></div><div id="side-body" tabindex="-1"></div></aside>
 <canvas id="mini" aria-label="Minimapa"></canvas>
+<nav id="bar" aria-label="Barra de poderes">
+  <div id="hint" hidden><img id="hint-img" alt=""><p><b id="hint-name"></b><span id="hint-text" role="status"></span></p><label id="size" hidden>Radio <input type="range" min="0" max="24"><output></output></label><button data-act="drop" aria-label="Soltar la herramienta" class="x">×</button></div>
+  <div id="groups" role="group" aria-label="Pestañas"></div><div id="tray" hidden></div>
+</nav>
 <div id="feed" aria-live="polite"></div>
 <div id="toast" role="status" hidden></div>
 <div id="busy" hidden><p>Modelando la tierra…</p></div>

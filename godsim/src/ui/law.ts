@@ -17,6 +17,7 @@ import { RESCOL } from '../render/palette';
 import type { Sim } from '../sim/sim';
 import { R, RES, type Government, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { bar, esc, row, sec, sw } from './html';
+import { ico } from './icons';
 import { settLink, who } from './inspector';
 
 export type KingTab = 'resumen' | 'gobierno' | 'leyes' | 'justicia' | 'ejercito' | 'tributos' | 'historia';
@@ -25,7 +26,8 @@ export interface LawUi { tab: KingTab; branch: Branch | 'todas'; list: 'vigentes
 export const newLawUi = (): LawUi => ({ tab: 'resumen', branch: 'todas', list: 'vigentes', order: 'fecha', mode: 'impulsar', cases: 'abiertos', hist: 'todo' });
 const TABS: [KingTab, string][] = [['resumen', 'Resumen'], ['gobierno', 'Gobierno'], ['leyes', 'Leyes'], ['justicia', 'Justicia'], ['ejercito', 'Ejército'], ['tributos', 'Tributos'], ['historia', 'Historia']];
 const pick = <T extends string>(ui: LawUi, key: keyof LawUi, l: [T, string][], label: string) => `<div class="sub" role="group" aria-label="${label}">${l.map(([v, n]) => `<button data-act="lui" data-id="${key}:${v}" aria-pressed="${ui[key] === v}">${n}</button>`).join('')}</div>`;
-export const kingTabs = (ui: LawUi) => pick(ui, 'tab', TABS, 'Secciones del reino').replace('class="sub"', 'class="sub six seven"');
+const TAB_ICON: Record<KingTab, string> = { resumen: 'reinos', gobierno: 'normas', leyes: 'carta', justicia: 'conflictos', ejercito: 'general', tributos: 'oro', historia: 'cronica' };
+export const kingTabs = (ui: LawUi) => `<div class="sub six" role="group" aria-label="Secciones del reino">${TABS.map(([v, n]) => `<button data-act="lui" data-id="tab:${v}" aria-pressed="${ui.tab === v}">${ico(TAB_ICON[v])}${n}</button>`).join('')}</div>`;
 const num = (v: number) => (v > 0 && v < 0.5 ? 'menos de 1' : Math.round(v).toLocaleString('es-AR'));
 const fold = (key: string, title: string, note: string, body: string) => `<details class="fold" data-key="${key}"><summary>${title}<span>${note}</span></summary>${body}</details>`;
 const more = (n: number, max: number) => (n > max ? `<p class="mute">Y ${n - max} más.</p>` : '');

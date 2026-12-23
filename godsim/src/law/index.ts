@@ -40,7 +40,7 @@ export function legalMonth(sim: Sim, k: Kingdom): Ctx {
   const back = lg.fac.reduce((a, f) => a + f.support * f.infl, 0), plot = lg.fac.reduce((a, f) => Math.max(a, f.plot), 0), was = lg.stab;
   lg.stab = clamp(lg.stab + (14 + k.legit * 0.38 + back * 0.4 + lg.trust * 0.2 - 4 - c.hungry * 0.7 - Math.min(18, lg.crime * (1 + lg.impunity * 4)) - k.exhaustion * 0.12 - plot * 0.12 - lg.stab) * 0.12); c.stab = lg.stab;
   if (was >= 30 && lg.stab < 30) fact(sim, k, 'crisis', `La estabilidad de ${k.name} se derrumba.`);
-  billsMonth(sim, k, c); agenda(sim, k, c); termsMonth(sim, k, c); plotsMonth(sim, k, c); if (!k.dead) militaryMonth(sim, k); return c;
+  billsMonth(sim, k, c); agenda(sim, k, c); termsMonth(sim, k, c); if (!sim.st.off.includes('rebeliones')) plotsMonth(sim, k, c); if (!k.dead) militaryMonth(sim, k); return c;
 }
 /** Apoyo conjunto de los bandos, ponderado por influencia. */
 export const backing = (k: Kingdom): number => (k.legal.fac.length ? k.legal.fac.reduce((a, f) => a + f.support * f.infl, 0) : 55);

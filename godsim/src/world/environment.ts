@@ -32,19 +32,20 @@ export function environmentTick(sim: Sim): void {
   if (sim.tick % 10 === 0) {
     st.droughts = st.droughts.filter((d) => d.until > sim.tick);
     // Clima global: deriva lenta hacia un objetivo que cambia cada varias décadas.
-    if (rng.chance(1 / (12 * 45))) {
+    const calm = st.off.includes('desastres');
+    if (!calm && rng.chance(1 / (12 * 45))) {
       const old = st.climateGoal; st.climateGoal = Math.round(rng.bell() * 5 * 10) / 10;
       if (Math.abs(st.climateGoal - old) > 2) sim.log('catastrofe', st.climateGoal < old ? 'Los inviernos empiezan a alargarse: comienza una era más fría.' : 'Los hielos retroceden: comienza una era más cálida.', 3);
     }
     st.climate += (st.climateGoal - st.climate) * 0.006;
-    if (rng.chance(1 / (12 * 22))) {
+    if (!calm && rng.chance(1 / (12 * 22))) {
       const x = rng.int(sim.w.w), y = rng.int(sim.w.h), r = 14 + rng.int(22);
       if (!isWater(sim.w.biome[sim.idx(x, y)])) startDrought(sim, x, y, r, TPY * (1 + rng.int(3)));
     }
     const spring = monthOf(sim.tick) < 3;
     if (st.storms.length < 5 && rng.chance(spring ? 0.55 : 0.3)) {
       const x = rng.int(sim.w.w), y = rng.int(sim.w.h), cold = tempNow(sim, sim.idx(x, y)) < 0;
-      st.storms.push({ id: sim.id(), kind: cold ? 'nieve' : rng.chance(0.3) ? 'tormenta' : 'lluvia', x, y, vx: rng.float(-0.25, 0.35), vy: rng.float(-0.12, 0.12), r: 9 + rng.int(12), until: sim.tick + 25 + rng.int(40) });
+      st.storms.push({ id: sim.id(), kind: cold ? 'nieve' : !calm && rng.chance(0.3) ? 'tormenta' : 'lluvia', x, y, vx: rng.float(-0.25, 0.35), vy: rng.float(-0.12, 0.12), r: 9 + rng.int(12), until: sim.tick + 25 + rng.int(40) });
     }
   }
 }

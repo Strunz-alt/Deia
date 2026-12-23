@@ -63,6 +63,7 @@ test('cada poder divino altera el mundo y deja el estado sano', () => {
     if (pw.id === 'purificar') { sim.send({ k: 'poder', p: 'radiacion', x, y, r: 5 }); }
     if (pw.id === 'resurreccion') { const p = sim.mem(s.id)[0]; kill(sim, p, 'vejez'); run(sim, 1); }
     if (pw.id === 'inmortalidad' || pw.id === 'maldicion') { const p = sim.st.people[0]; x = p.x; y = p.y; }
+    if (pw.id === 'cordura') { const p = sim.st.people[0]; x = p.x; y = p.y; sim.send({ k: 'poder', p: 'locura', x, y, r: 0, id: p.id }); }
     sim.flush(); const before = fingerprint(sim); sim.send({ k: 'poder', p: pw.id, x, y, r: pw.radius }); sim.flush();
     expect(fingerprint(sim), pw.id).not.toBe(before); run(sim, 150); check(sim);
   }

@@ -22,7 +22,7 @@ const clamp = (v: number) => Math.max(0, Math.min(100, v));
 
 // ================================================================== guerras
 export function startWar(sim: Sim, a: Kingdom, d: Kingdom, key: string): War | null {
-  if (a === d || a.dead || d.dead || sim.atWar(a.id, d.id)) return null;
+  if (a === d || a.dead || d.dead || sim.atWar(a.id, d.id) || (key !== 'divina' && sim.st.off.includes('guerras'))) return null;
   meetKingdoms(sim, a, d);
   const n = sim.st.wars.filter((w) => (w.a[0] === a.id && w.d[0] === d.id) || (w.a[0] === d.id && w.d[0] === a.id)).length;
   const base = key === 'independencia' ? `Guerra de Independencia de ${a.base}` : key === 'sucesion' ? `Guerra de Sucesión de ${d.base}` : key === 'religion' ? `Guerra Santa de ${a.base}` : key === 'venganza' ? `Guerra de los Agravios de ${a.base}` : key === 'recursos' ? `Guerra del Hambre de ${a.base}` : `Guerra de ${a.base} y ${d.base}`;

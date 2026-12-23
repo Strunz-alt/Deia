@@ -130,7 +130,7 @@ export interface State {
   storms: Storm[]; droughts: Drought[]; fires: number[]; lava: { i: number; t: number }[];
   events: HistEvent[]; routes: Route[]; drops: Drop[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
   /** Anomalía climática global (°C) y su objetivo de largo plazo. */
-  climate: number; climateGoal: number;
+  climate: number; climateGoal: number; /** Reglas del mundo que el jugador apagó (divine/realm.ts, NORMS). */ off: string[];
   wildlife: number[]; extinct: number[];
   /** Muestra anual: [año, población, animales, asentamientos, reinos vivos, guerras activas]. */
   stats: number[][];

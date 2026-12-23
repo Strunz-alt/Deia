@@ -1,11 +1,19 @@
+import { ico } from './icons';
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 export const $ = <T extends HTMLElement = HTMLElement>(q: string, r: ParentNode = document) => r.querySelector<T>(q)!;
 /** Enlace interno: al pulsarlo se inspecciona o centra la entidad. */
 export const link = (kind: string, id: number, text: string) => `<button class="lk" data-go="${kind}:${id}">${esc(text)}</button>`;
-export const bar = (label: string, v: number, max = 100, bad = false) => `<div class="bar${bad ? ' bad' : ''}"><span>${esc(label)}</span><i><b style="width:${Math.max(0, Math.min(100, (v / max) * 100)).toFixed(0)}%"></b></i><em>${Math.round(v)}</em></div>`;
+/** Ícono que acompaña a cada medidor y a cada sección conocida. */
+const SIGN: Record<string, string> = { Salud: 'amistad', Hambre: 'pan', Sed: 'gota', 'Energía': 'energia', 'Ánimo': 'animo', Lealtad: 'escudo', 'Lealtad de los mandos': 'escudo', Legitimidad: 'reinos', 'Hartazgo bélico': 'conflictos', Estabilidad: 'normas', 'Confianza judicial': 'normas', 'Corrupción': 'oro', Cumplimiento: 'carta', Desigualdad: 'datos', Vivienda: 'casa', Densidad: 'poblacion', Murallas: 'ciudades', Agua: 'gota', Comida: 'pan', Obras: 'martillo', Obra: 'martillo', Defensa: 'escudo', Fertilidad: 'fertil', Humedad: 'gota', Pasto: 'fertilidad', Arbolado: 'bosque', Habitabilidad: 'casa', Solidez: 'martillo', Agresividad: 'guerras', 'Ambición': 'reinos', Combate: 'guerras', Mando: 'reinos', Comercio: 'oro',
+  Estado: 'animo', Vida: 'persona', Familia: 'familia', Personalidad: 'cara', Habilidades: 'martillo', 'Vínculos': 'amistad', 'Biografía': 'cronica', 'Población': 'poblacion', Asentamientos: 'ciudades', Relaciones: 'alianza', Guerras: 'guerras', Saberes: 'tecnica', 'Quienes gobernaron': 'reinos', 'En campaña': 'guerras', Necesidades: 'pan', 'Lo próximo': 'martillo', Anales: 'cronica', Instituciones: 'normas', Bandos: 'familia', Provincias: 'ciudades', 'Cambiar el régimen': 'coronar', 'Cadena de mando': 'general', 'Conjura en marcha': 'golpe', 'Hechos de armas y de cuartel': 'cronica', Religiones: 'credos', Culturas: 'cultura', Balance: 'datos', 'De qué muere la gente': 'desastres', Pueblos: 'poblacion', 'Población del mundo': 'poblacion', 'Guerras en curso': 'guerras', Sustento: 'pan', Oficios: 'martillo', Saber: 'libro', Guerra: 'guerras', Recursos: 'recursos' };
+const sign = (t: string, cls = '') => { const i = SIGN[t.replace(/ \(.*$/, '')]; return i ? ico(i, cls) : ''; };
+/** Ficha con ícono y cifra grande. */
+export const tile = (icon: string, label: string, v: string | number, bad = false) => `<div class="tile${bad ? ' bad' : ''}">${ico(icon)}<b>${v}</b><span>${esc(label)}</span></div>`;
+export const tiles = (...l: string[]) => `<div class="tiles">${l.join('')}</div>`;
+export const bar = (label: string, v: number, max = 100, bad = false) => `<div class="bar${bad ? ' bad' : ''}"><span>${sign(label)}${esc(label)}</span><i><b style="width:${Math.max(0, Math.min(100, (v / max) * 100)).toFixed(0)}%"></b></i><em>${Math.round(v)}</em></div>`;
 export const row = (k: string, v: string) => `<div class="kv"><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
 export const sw = (c: string) => `<i class="sw" style="background:${c}"></i>`;
-export const sec = (t: string, body: string) => (body ? `<section><h3>${esc(t)}</h3>${body}</section>` : '');
+export const sec = (t: string, body: string) => (body ? `<section><h3>${sign(t)}${esc(t)}</h3>${body}</section>` : '');
 /** Curva de una sola serie con lectura al pasar el puntero. */
 export function lineChart(pts: [number, number][], label: string): string {
   if (pts.length < 2) return '<p class="mute">Hacen falta al menos dos años de datos.</p>';

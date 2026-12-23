@@ -3,7 +3,7 @@ import { spawnAnimal } from '../ai/animals';
 import { createPerson, infect, startEpidemic } from '../entities/life';
 import { familyName } from '../entities/names';
 import { SPECIES } from '../entities/species';
-import { orderArmy, startWar } from '../politics/war';
+import { orderArmy } from '../politics/war';
 import { destroyBuilding } from '../economy/buildings';
 import { ASSIGNABLE, assignJobs } from '../economy/labor';
 import { LAW } from '../law/catalog';
@@ -14,9 +14,10 @@ import type { BillOp, FactionKind } from '../law/types';
 import { setGov } from '../politics/kingdom';
 import type { Government, Job } from './state';
 import { makePeace } from '../politics/diplomacy';
-import { B, BIOMES, SEA_LEVEL, isWater, walkable } from '../world/biomes';
+import { climatic, B, BIOMES, SEA_LEVEL, isWater, walkable } from '../world/biomes';
 import { classify, inMap, settleTile } from '../world/world';
 import type { Sim } from './sim';
+import { carry, era, norm, preach, relocate, townDeed, treaty, wed, type RealmCommand } from '../divine/realm';
 import { appoint, command, edit, fuero, ordinance, type EditCommand } from './edit';
 
 /**
@@ -24,7 +25,7 @@ import { appoint, command, edit, fuero, ordinance, type EditCommand } from './ed
  * encola órdenes y la simulación las aplica al comienzo del siguiente día.
  */
 export type Command =
-  | { k: 'terreno'; x: number; y: number; r: number; op: 'subir' | 'bajar' | 'bioma' | 'bosque' | 'fertil' | 'talar'; b?: number }
+  | { k: 'terreno'; x: number; y: number; r: number; op: 'subir' | 'bajar' | 'bioma' | 'bosque' | 'fertil' | 'talar' | 'calor' | 'frio' | 'mena' | 'borrar'; b?: number }
   | { k: 'gente'; x: number; y: number; sp: number; n: number }
   | { k: 'animal'; x: number; y: number; sp: number; n: number }
   | { k: 'poder'; p: PowerId; x: number; y: number; r: number; id?: number }
@@ -35,7 +36,7 @@ export type Command =
   | { k: 'ley'; r: number; op: BillOp; law: string; p?: number; ex?: FactionKind[]; now: boolean }
   | { k: 'regimen'; r: number; gov: Government }
   | { k: 'guerra'; a: number; b: number } | { k: 'paz'; a: number; b: number }
-  | EditCommand;
+  | EditCommand | RealmCommand;
 
 export function disc(sim: Sim, x: number, y: number, r: number, fn: (i: number, d: number, x: number, y: number) => void): void {
   for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d = Math.sqrt(dx * dx + dy * dy); if (d <= r + 0.4 && inMap(sim.w, x + dx, y + dy)) fn(sim.idx(x + dx, y + dy), d, x + dx, y + dy); }
@@ -67,6 +68,9 @@ export function runCommand(sim: Sim, c: Command): void {
           sim.setBiome(i, b); settleTile(w, i); if (BIOMES[b].grass) w.grass[i] = BIOMES[b].grass * 0.7; w.trees[i] = BIOMES[b].trees >= 100 && rng.chance(0.75) ? BIOMES[b].trees * rng.float(0.6, 1) : 0;
         } else if (c.op === 'bosque') { if (BIOMES[w.biome[i]].trees > 30 && !w.crop[i] && !w.bld[i] && !w.road[i]) w.trees[i] = Math.max(w.trees[i], BIOMES[w.biome[i]].trees * rng.float(0.6, 1)); }
         else if (c.op === 'talar') w.trees[i] = 0;
+        else if (c.op === 'calor' || c.op === 'frio') { w.temp[i] = Math.max(-40, Math.min(50, w.temp[i] + (c.op === 'calor' ? 3 : -3))); if (climatic(w.biome[i])) { const nb = classify(w, i); if (nb !== w.biome[i] && !isWater(nb)) sim.setBiome(i, nb); } }
+        else if (c.op === 'mena') { if (isWater(w.biome[i]) || w.bld[i] || !rng.chance(c.r ? 0.45 : 1)) return; w.ore[i] = c.b ?? 0; w.oreN[i] = c.b ? 90 + rng.int(120) : 0; w.crop[i] = 0; w.trees[i] = 0; const s = sim.sett(w.owner[i]); if (s && c.b && !s.ores.includes(i)) s.ores.push(i); }
+        else if (c.op === 'borrar') { w.crop[i] = 0; w.road[i] = 0; const b = w.bld[i] ? sim.buildings.get(w.bld[i]) : undefined; if (b) destroyBuilding(sim, b); }
         else if (c.op === 'fertil') { w.fert[i] = Math.min(100, w.fert[i] + 12); w.grass[i] = Math.max(w.grass[i], BIOMES[w.biome[i]].grass * 0.8); w.rad[i] = w.rad[i] > 60 ? w.rad[i] - 60 : 0; w.corr[i] = w.corr[i] > 60 ? w.corr[i] - 60 : 0; }
         reconcile(sim, i);
       });
@@ -96,7 +100,9 @@ export function runCommand(sim: Sim, c: Command): void {
     }
     case 'regimen': { const k = sim.king(c.r); if (k && !k.dead && k.gov !== c.gov) { setGov(sim, k, c.gov, 'así lo quiso una voluntad superior'); refreshInstitutions(sim, k); } break; }
     case 'editar': edit(sim, c); break; case 'cargo': appoint(sim, c); break; case 'mando': command(sim, c); break; case 'ordenanza': ordinance(sim, c); break; case 'fuero': fuero(sim, c); break;
-    case 'guerra': { const a = sim.king(c.a), b = sim.king(c.b); if (a && b) startWar(sim, a, b, 'divina'); break; }
+    case 'trato': treaty(sim, c.op, c.a, c.b); break; case 'villa': townDeed(sim, c.op, c.s, c.r); break; case 'mover': carry(sim, c.ids, c.beasts, c.x, c.y); break; case 'mudar': relocate(sim, c.id, c.s); break;
+    case 'casar': wed(sim, c.a, c.b); break; case 'predicar': preach(sim, c.rel, c.s); break; case 'norma': norm(sim, c.id, c.on); break; case 'era': era(sim, c.v); break;
+    case 'guerra': treaty(sim, 'guerra', c.a, c.b); break;
     case 'paz': for (const q of sim.st.wars) if (!q.end && ((q.a.includes(c.a) && q.d.includes(c.b)) || (q.a.includes(c.b) && q.d.includes(c.a)))) makePeace(sim, q); break;
   }
 }

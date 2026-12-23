@@ -49,5 +49,7 @@ export function migrate(st: State): State {
     // La versión 5 trae el escalafón militar: los grados se reparten al mes siguiente.
     for (const p of [...st.people, ...st.graves]) { p.rank ??= 0; p.boss ??= 0; p.rankFix ??= 0; } for (const k of st.kingdoms) k.mil ??= blankMil(); st.version = 5;
   }
+  // La versión 6 permite apagar reglas del mundo.
+  if (st.version === 5) { st.off ??= []; st.version = 6; }
   return st;
 }

@@ -23,7 +23,7 @@ import type { Animal, Building, BuildingType, Culture, Drop, EventType, HistEven
 export interface Fx { k: 'rayo' | 'explosion' | 'golpe' | 'milagro' | 'humo' | 'temblor' | 'flecha' | 'ola'; x: number; y: number; x2?: number; y2?: number; r?: number }
 
 /** 2: economía física (nuevos recursos, capas de frutos y peces, obras con materiales). 3: orden jurídico, propiedad y hacienda. 4: gobierno de las ciudades y edición. Ver persistence/migrate.ts. */
-export const VERSION = 5;
+export const VERSION = 6;
 const NONE: Building[] = [], NO_CASES: Case[] = [];
 
 export class Sim {
@@ -82,7 +82,7 @@ export class Sim {
       tick: 0, rng: hashSeed('godsim:' + opts.seed), nextId: 1, popCap: opts.popCap ?? 2200, w,
       people: [], graves: [], animals: [], buildings: [], settlements: [], kingdoms: [], cultures: [], religions: [],
       armies: [], battles: [], wars: [], expeditions: [], diseases: [], storms: [], droughts: [], fires: [], lava: [], events: [], routes: [], drops: [], ruins: [], cases: [], debts: [],
-      climate: 0, climateGoal: 0, wildlife: ANIMALS.map(() => 0), extinct: ANIMALS.map(() => 0), stats: [],
+      climate: 0, climateGoal: 0, off: [], wildlife: ANIMALS.map(() => 0), extinct: ANIMALS.map(() => 0), stats: [],
       counters: { births: 0, deaths: 0, byCause: {} },
     };
     const sim = new Sim(st);

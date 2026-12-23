@@ -6,6 +6,7 @@ export interface InputHost {
   hover(sx: number, sy: number, on: boolean): void;
   stroke(sx: number, sy: number, first: boolean): void;
   tap(sx: number, sy: number): void;
+  /** Terminó un trazo con la herramienta. */ release(): void;
   panned(): void;
   key(k: string): boolean;
 }
@@ -19,7 +20,7 @@ export class Input {
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     c.addEventListener('pointerdown', (e) => {
       (document.activeElement as HTMLElement | null)?.blur?.(); const p = at(e); try { c.setPointerCapture(e.pointerId); } catch { /* puntero ya liberado */ } this.pts.set(e.pointerId, p); this.moved = 0;
-      if (this.pts.size === 2) { this.mode = 'pinch'; return; }
+      if (this.pts.size === 2) { if (this.mode === 'paint') h.release(); this.mode = 'pinch'; return; }
       if (h.armed() && e.button === 0) { this.mode = 'paint'; if (e.pointerType === 'mouse') h.stroke(p.x, p.y, true); else h.hover(p.x, p.y, true); } else this.mode = 'pan';
     });
     c.addEventListener('pointermove', (e) => {
@@ -34,6 +35,7 @@ export class Input {
     const up = (e: PointerEvent) => {
       const p = this.pts.get(e.pointerId); if (!p) return; this.pts.delete(e.pointerId);
       if (e.type === 'pointerup' && this.moved <= 8) { if (this.mode === 'pan' && e.button === 0) h.tap(p.x, p.y); else if (this.mode === 'paint' && e.pointerType !== 'mouse') h.stroke(p.x, p.y, true); }
+      if (this.mode === 'paint') h.release();
       if (!this.pts.size) this.mode = ''; else { this.mode = 'pan'; this.moved = 99; }
     };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('pointerleave', () => h.hover(0, 0, false));

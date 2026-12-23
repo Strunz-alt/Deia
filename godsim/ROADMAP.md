@@ -10,7 +10,7 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **4. Política**: reinos, sucesión, leyes, diplomacia, vasallaje, rebeliones, 21 técnicas.
 - [x] **5. Guerra**: ejércitos, batallas, asedios, conquista, tratados.
 - [x] **6. Cultura e historia**: religiones, cismas, culturas, crónica por siglos.
-- [x] **7. Poderes**: 6 dones y 13 desastres con consecuencias en el mundo.
+- [x] **7. Poderes**: 7 dones y 21 desastres con consecuencias en el mundo.
 - [x] **8. Economía física**: cada recurso tiene una fuente en el mapa que se agota o se regenera, y alguien que lo saca y lo acarrea. Depósitos con capacidad, cadenas de producción, obras con materiales en el lugar, campamentos de extracción, caravanas cargadas, víveres de campaña.
 - [x] **9. Ciudades que deciden**: necesidades ordenadas, proyectos según lo que se puede pagar, etapas que suben y bajan, nueve crisis, abandono, ruinas y reocupación.
 - [x] **10. Sociedad**: 19 oficios con experiencia, cupos que el jugador puede fijar, guardias por turnos, milicia, levas, escuadras con jefe y órdenes a los ejércitos.
@@ -18,6 +18,9 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **12. Orden jurídico, político y tributario**: 151 leyes en cinco ramas que otros sistemas consultan, proyectos que se votan, 10 regímenes, 11 instituciones, 9 bandos, delitos con investigación y juicio, propiedad, deudas, impuestos que se entregan a pie, provincias y reformas. Siete situaciones de arranque en Mundo nuevo.
 - [x] **13. Ciudades autónomas**: cada una con concejo votado, alcaldía, tesorería, alguacilazgo, arcas, 11 ordenanzas que votan y pagan, y fuero propio en 31 leyes civiles. El grado de autonomía sale del régimen y las leyes del reino; la conquista las interviene.
 - [x] **14. Edición directa**: aptitudes, personalidad, rasgos, oficio, cargos y bienes de una persona; recursos, arcas y autoridades de una ciudad; recursos, saberes, régimen, leyes, mandatarios y funcionarios de un reino; yacimientos y fertilidad de una casilla.
+- [x] **15. Cadena de mando y golpes de Estado**: escalafón militar en cada reino, lealtad de cada mando, conjuras que se descubren o estallan, y golpes que ganan o pierden según a quién siga la tropa.
+- [x] **16. Barra de poderes y ventana central**: todo se maneja desde una barra de ocho pestañas con íconos propios; crónica, reinos, ciudades, diplomacia y fichas se abren en el centro, con escudos y retratos.
+- [x] **17. Diplomacia y gente en manos del jugador**: guerra, paz, alianza, vasallaje, tributo, comercio, amistad, rencor, unión de reinos, ceder, independizar o sublevar ciudades, mano e imán para mover gente y animales, mudanzas, bodas, prédica, cinco edades del clima, siete reglas que se apagan, siete desastres nuevos y cordura.
 - [x] Arte y animación nuevos: figuras con contorno y sombrero de oficio, techos con el color del reino, árboles con volumen, acantilados y olas; caminata a saltos, embestidas, destellos de golpe, caídas, talas, rebotes de obra, banderas, fuego, nubes y tornado.
 
 ## Límites del orden jurídico
@@ -36,12 +39,18 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - La edición es de a uno: no hay cambios en lote ni deshacer. Para volver atrás hay que guardar antes.
 - Lo editado no queda congelado (salvo la autonomía, el oficio y la sucesión): la simulación lo sigue moviendo.
 
+## Límites de la barra de poderes
+
+- No hay deshacer: una orden dada queda dada.
+- La mano sólo mueve a la persona de lugar; si no se muda de ciudad, vuelve caminando a su casa.
+- Faltan herramientas conocidas del género: criaturas fantásticas, zombis, barcos sueltos y pinceles de distintas formas.
+
 ## Falta de la visión original
 
 - [ ] Sonido y música.
 - [ ] Formaciones de batalla elegidas por cada general y más unidades especiales.
 - [ ] Exploración naval con flotas propias (hoy sólo se cruza el mar para colonizar o comerciar).
-- [ ] Más capas: rutas comerciales y alianzas dibujadas en el mapa.
+- [ ] Rutas comerciales dibujadas en el mapa.
 - [ ] Obras de arte, libros y monumentos con autor.
 
 ## Equilibrio por ajustar

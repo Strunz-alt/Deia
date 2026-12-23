@@ -21,7 +21,10 @@ import type { Government, Job } from '../sim/state';
 import { valley } from '../sim/scenario';
 import { Minimap } from './minimap';
 import { PANELS, controls, newPanelState, panel, type PanelId } from './panels';
-import { GROUPS, toolById, type Tool } from './tools';
+import { tabsHtml, trayHtml } from './bar';
+import { ico } from './icons';
+import { GROUPS, aimAt, aimName, aimSpot, toolById, type Tool } from './tools';
+import { treatyLock, type Treaty } from '../divine/realm';
 
 type Target = Pick | { kind: 'reino' | 'religion'; id: number };
 type View = { panel: PanelId } | { target: Target };
@@ -34,10 +37,13 @@ const BUDGET = 22;
 const AUTOSAVE_MS = 30_000, REFRESH_MS = 600, AUTO = 'auto';
 
 /** Une simulación, dibujo e interfaz. Es el único lugar que conoce a los tres. */
+/** Título de la ventana según lo que muestra. */
+const KIND: Record<string, [string, string]> = { persona: ['persona', 'Persona'], asentamiento: ['ciudades', 'Ciudad'], reino: ['reinos', 'Reino'], religion: ['credos', 'Credo'], animal: ['animal', 'Animal'], edificio: ['casa', 'Edificio'], tile: ['terreno', 'Terreno'] };
+
 export class App {
   private sim!: Sim; private r!: Renderer; private input!: Input; private mini = new Minimap($<HTMLCanvasElement>('#mini'));
   private speed = 1; private paused = false; private acc = 0; private last = 0;
-  private group = ''; private tool: Tool | null = null; private radius = 0; private lastTile = -1;
+  private group = ''; private tool: Tool | null = null; private radius = 0; private lastTile = -1; private picked: number[] = []; private held: { ids: number[]; beasts: number[]; moved: boolean } | null = null; private wasLayer: Layer | null = null; private wasBonds = false;
   private view: View | null = null; private stack: View[] = []; private ps = newPanelState(); private html = ''; private kings = '';
   private tab: TownTab = 'resumen'; private law = newLawUi(); private editing = false;
   private follow = 0; private seen = 0; private nextUi = 0; private nextFeed = 0; private holding = false;
@@ -52,10 +58,10 @@ export class App {
   }
 
   /** Cambia de mundo. `preview`: es sólo el fondo del diálogo inicial y no debe guardarse. */
-  private preview = false;
+  private preview = false; private cn = '';
   private use(sim: Sim, preview = false): void {
     const old = this.r as Renderer | undefined; this.preview = preview; this.sim = sim; this.r = new Renderer($<HTMLCanvasElement>('#map'), sim);
-    if (old) { this.r.layer = old.layer; this.r.night = old.night; this.r.labels = old.labels; this.r.weather = old.weather; }
+    if (old) { this.r.layer = old.layer; this.r.night = old.night; this.r.labels = old.labels; this.r.weather = old.weather; this.r.bonds = old.bonds; }
     this.mini.reset(); this.acc = 0; this.follow = 0; this.stack = []; this.show(null); this.seen = sim.st.events.length; $('#feed').textContent = ''; this.savedAt = performance.now();
     const s = sim.livingSetts().sort((a, b) => b.pop - a.pop)[0] ?? sim.st.people[0]; if (s) this.r.cam.centerTile(s.x, s.y, innerWidth < 700 ? 2.2 : 3); else this.r.cam.centerTile(sim.w.w / 2, sim.w.h / 2, this.r.cam.minZ * 1.3);
     this.refresh(true);
@@ -99,34 +105,41 @@ export class App {
   // --------------------------------------------------------------- interfaz
   private buildChrome(): void {
     $('#speed').innerHTML = `<button id="pause" data-act="pause">Pausa</button>${SPEEDS.map((s) => `<button data-speed="${s}">×${s}</button>`).join('')}`;
-    $('#groups').innerHTML = `<button data-group="">Observar</button>${GROUPS.map((g) => `<button data-group="${g.id}">${g.name}</button>`).join('')}`;
-    $('#tabs').innerHTML = PANELS.map(([id, n]) => `<button data-panel="${id}">${n}</button>`).join('');
-    $('#layer').innerHTML = LAYERS.map((l) => `<option value="${l.id}" title="${l.desc}">${l.name}</option>`).join('');
-    $('#toggles').innerHTML = [['labels', 'Nombres'], ['night', 'Noche'], ['weather', 'Clima']].map(([k, n]) => `<button data-toggle="${k}" aria-pressed="true">${n}</button>`).join('');
-    this.marks();
+    $('#groups').innerHTML = tabsHtml(); this.group = 'mundo'; $('#tray').innerHTML = trayHtml('mundo'); $('#tray').hidden = false;
   }
   private marks(): void {
     const on = (q: string, f: (b: HTMLElement) => boolean) => document.querySelectorAll<HTMLElement>(q).forEach((b) => b.setAttribute('aria-pressed', String(f(b))));
     on('[data-speed]', (b) => !this.paused && +b.dataset.speed! === this.speed); on('#pause', () => this.paused); $('#pause').textContent = this.paused ? 'Seguir' : 'Pausa';
-    on('[data-group]', (b) => b.dataset.group === this.group); on('[data-tool]', (b) => b.dataset.tool === this.tool?.id); on('[data-panel]', (b) => !!this.view && 'panel' in this.view && this.view.panel === b.dataset.panel);
+    on('[data-group]', (b) => b.dataset.group === this.group); on('[data-tool]', (b) => b.dataset.tool === this.tool?.id); on('[data-panel]', (b) => !!this.view && 'panel' in this.view && this.view.panel === b.dataset.panel); on('[data-layer]', (b) => b.dataset.layer === this.r.layer); on('[data-toggle]', (b) => this.r[b.dataset.toggle as 'labels']);
     document.body.classList.toggle('armed', !!this.tool);
   }
   private setPaused(p: boolean): void { this.paused = p; this.marks(); }
 
-  private setGroup(id: string): void {
-    const same = this.group === id && id !== ''; this.group = same ? '' : id; this.tool = null; this.r.brush = null; const g = GROUPS.find((q) => q.id === this.group), t = $('#tray'); t.hidden = !g;
-    if (g) t.innerHTML = `<div class="tools">${g.tools.map((q) => `<button data-tool="${q.id}" title="${esc(q.desc)}">${q.icon ? `<img src="${q.icon}" alt="">` : q.swatch ? `<i class="sw" style="background:${q.swatch}"></i>` : ''}${q.name}</button>`).join('')}</div><p id="tool-desc">Elegí una herramienta y usala sobre el mapa.</p><label id="size" hidden>Radio <output></output><input type="range" min="0" max="24"></label>`;
-    this.marks();
+  /** Abre una pestaña de la barra; tocar la que está abierta la pliega. */
+  private setGroup(id: string, toggle = true): void {
+    this.drop(); this.group = toggle && this.group === id ? '' : id; const t = $('#tray'); t.hidden = !this.group; t.innerHTML = trayHtml(this.group); t.scrollLeft = 0; this.marks();
   }
-  private setTool(id: string): void {
-    this.tool = this.tool?.id === id ? null : toolById(id); this.follow = 0; const t = this.tool; $('#tool-desc').textContent = t ? t.desc : 'Elegí una herramienta y usala sobre el mapa.';
-    $('#size').hidden = !t || !t.radius; if (t) this.setRadius(t.radius); else this.r.brush = null; this.marks();
+  private setTool(id: string, first = 0): void {
+    const same = this.tool?.id === id && !first; this.drop(); if (same) return; const t = toolById(id); if (!t) return; if (this.view) this.show(null); this.tool = t; this.follow = 0; if (first) this.picked = [first]; this.setRadius(t.radius); const { r } = this;
+    const g = GROUPS.find((q) => q.sets.some((l) => l.includes(t)))!.id; if (this.group !== g) { this.group = g; $('#tray').hidden = false; $('#tray').innerHTML = trayHtml(g); }
+    if (t.layer) { this.wasLayer = r.layer; r.layer = t.layer; if (t.layer === 'politica') { this.wasBonds = r.bonds; r.bonds = true; } } this.hint(); this.marks();
   }
-  private setRadius(r: number): void { this.radius = Math.max(0, Math.min(24, r)); const s = document.getElementById('size'); if (s) { $<HTMLInputElement>('input', s).value = String(this.radius); $('output', s).textContent = String(this.radius); } if (this.r.brush) this.r.brush.r = this.radius; }
+  private drop(): void {
+    const { r } = this; if (this.wasLayer) { if (this.tool?.layer === 'politica') r.bonds = this.wasBonds; r.layer = this.wasLayer; this.wasLayer = null; } this.release(); this.tool = null; this.picked = []; r.brush = null; r.from = null; this.hint(); this.marks();
+  }
+  /** Renglón sobre la barra: qué herramienta hay en la mano y qué falta señalar, o qué hace la que está bajo el puntero. */
+  private hint(over?: HTMLElement): void {
+    const h = $('#hint'), t = this.tool, img = $<HTMLImageElement>('#hint-img'), size = $('#size'); h.hidden = !t && !over; h.classList.toggle('over', !!over); if (h.hidden) return;
+    const src = over ? $<HTMLImageElement>('img', over)?.src : t!.swatch ? '' : t!.icon(); img.hidden = !src; if (src) img.src = src; $('#hint-name').textContent = over ? over.dataset.name ?? over.textContent : t!.name; size.hidden = !!over || !t!.radius;
+    const st = t?.steps, from = st && this.picked.length ? aimName(this.sim, st[0].aim, this.picked[0]) : ''; $('#hint-text').textContent = over ? over.dataset.tip! : st ? `${from ? from + '. ' : t!.desc + ' '}${st[this.picked.length].ask}` : t!.desc;
+    this.r.from = st && this.picked.length ? aimSpot(this.sim, st[0].aim, this.picked[0]) : null;
+  }
+  private setRadius(r: number): void { this.radius = Math.max(0, Math.min(24, r)); const s = $('#size'); $<HTMLInputElement>('input', s).value = String(this.radius); $('output', s).textContent = String(this.radius); if (this.r.brush) this.r.brush.r = this.radius; }
 
   private show(v: View | null, push = true): void {
-    if (v && this.view && push) { this.stack.push(this.view); if (this.stack.length > 40) this.stack.shift(); } if (!v) this.stack = [];
-    this.view = v; this.html = ''; const side = $('#side'); side.hidden = !v; document.body.classList.toggle('sided', !!v); $('#back').hidden = !this.stack.length;
+    if (v && this.tool) this.drop(); if (v && this.view && push) { this.stack.push(this.view); if (this.stack.length > 40) this.stack.shift(); } if (!v) this.stack = [];
+    this.view = v; this.html = ''; const side = $('#side'); side.hidden = !v; document.body.classList.toggle('sided', !!v); $('#back').hidden = !this.stack.length; $('#spot').hidden = !v || !('target' in v) || v.target.kind === 'religion';
+    const pn = v && 'panel' in v ? PANELS.find((p) => p[0] === v.panel) : null; const tg = v && 'target' in v ? KIND[v.target.kind] : null; $('#side-title').innerHTML = pn ? ico(pn[0] === 'personas' ? 'poblacion' : pn[0]) + pn[1] : tg ? ico(tg[0]) + tg[1] : ''; this.hint();
     this.r.selected = v && 'target' in v && v.target.kind !== 'reino' && v.target.kind !== 'religion' ? (v.target as Pick) : null;
     this.unfocus(); this.drawControls(); this.drawBody(true); $('#side-body').scrollTop = 0; this.marks();
   }
@@ -135,14 +148,19 @@ export class App {
   private unfocus(): void { const f = document.activeElement as HTMLElement | null; if (f?.closest('#side-body')) f.blur(); }
   /** Lo que hay a la vista, si se puede editar. */
   private target(): { what: EditTarget; id: number } | null { const t = this.view && 'target' in this.view ? this.view.target : null, what = t && editable(this.sim, t); return t && what ? { what, id: t.id } : null; }
+  /** Las fichas usan dos columnas; lo que se lee de corrido va en una sola. */
+  private layout(on: boolean): string {
+    const v = this.view!; if ('panel' in v) return v.panel === 'datos' || v.panel === 'tecnica' || v.panel === 'credos' ? 'cols' : v.panel === 'cronica' ? 'read' : ''; const k = v.target.kind;
+    if (on) return 'cols'; if (k === 'persona') return 'cols'; if (k === 'reino') return this.law.tab === 'resumen' || this.law.tab === 'gobierno' || this.law.tab === 'tributos' ? 'cols' : 'read'; if (k === 'asentamiento') return this.tab === 'trabajo' ? 'read' : 'cols'; return 'read';
+  }
   private drawBody(force: boolean): void {
     if (!this.view) return; const b = $('#side-body'), ed = this.target(), on = this.editing && !!ed, eb = $('#edit'); eb.hidden = !ed; eb.setAttribute('aria-pressed', String(on)); if (!force && (this.holding || !!document.activeElement?.matches('#side-body select, #side-body input:not([type=range])') || !!getSelection()?.toString() || b.querySelector('figure:hover'))) return;
     const h = 'panel' in this.view ? panel(this.sim, this.view.panel, this.ps) : on ? editView(this.sim, ed.what, ed.id) : inspect(this.sim, this.view.target, this.tab, this.law); if (h === this.html) return; this.html = h;
-    const top = b.scrollTop, f = document.activeElement, all = 'button, input, select', i = f && b.contains(f) ? [...b.querySelectorAll<HTMLElement>(all)].indexOf(f as HTMLElement) : -1; const open = new Map([...b.querySelectorAll<HTMLDetailsElement>('details[data-key]')].map((d) => [d.dataset.key, d.open])); b.innerHTML = h; for (const d of b.querySelectorAll<HTMLDetailsElement>('details[data-key]')) d.open = open.get(d.dataset.key) ?? d.open; b.scrollTop = top; if (i >= 0) b.querySelectorAll<HTMLElement>(all)[i]?.focus({ preventScroll: true });
+    const top = b.scrollTop, f = document.activeElement, all = 'button, input, select', i = f && b.contains(f) ? [...b.querySelectorAll<HTMLElement>(all)].indexOf(f as HTMLElement) : -1; const open = new Map([...b.querySelectorAll<HTMLDetailsElement>('details[data-key]')].map((d) => [d.dataset.key, d.open])); b.innerHTML = `<div class="${this.layout(on)}">${h}</div>`; for (const d of b.querySelectorAll<HTMLDetailsElement>('details[data-key]')) d.open = open.get(d.dataset.key) ?? d.open; b.scrollTop = top; if (i >= 0) b.querySelectorAll<HTMLElement>(all)[i]?.focus({ preventScroll: true });
   }
   private refresh(force: boolean): void {
     const { sim } = this, st = sim.st; $('#wname').textContent = st.name; $('#date').textContent = dateText(sim.tick); $('#season').textContent = `. ${SEASONS[seasonOf(sim.tick)]}`;
-    const wars = st.wars.filter((w) => !w.end).length; $('#counts').innerHTML = [['Habitantes', st.people.length], ['Poblados', sim.livingSetts().length], ['Reinos', sim.livingKings().length], ['Guerras', wars], ['Animales', st.animals.length]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    const wars = st.wars.filter((w) => !w.end).length; const cn = ([['Habitantes', 'poblacion', st.people.length], ['Ciudades', 'ciudades', sim.livingSetts().length], ['Reinos', 'reinos', sim.livingKings().length], ['Guerras', 'guerras', wars], ['Animales', 'animal', st.animals.length]] as [string, string, number][]).map(([k, i, v]) => `<div title="${k}">${ico(i)}<dt>${k}</dt><dd>${v}</dd></div>`).join(''); if (cn !== this.cn) $('#counts').innerHTML = this.cn = cn;
     if (this.view && 'panel' in this.view && !$('#controls').contains(document.activeElement) && this.kings !== sim.livingKings().map((k) => k.id).join()) this.drawControls();
     this.drawBody(force);
   }
@@ -165,7 +183,7 @@ export class App {
   }
   private async create(o: NewWorld): Promise<void> {
     const { species, ...g } = o, sim = await this.busy(() => genesis(g, species)); if (!sim) return; this.use(sim); this.closeDialog(); this.setPaused(false); void this.autosave();
-    if (sim.st.people.length < species.length * 5) this.toast('Alguno de los pueblos no encontró dónde vivir. Podés soltarlo a mano desde Vida.'); else if (!species.length) { this.setGroup('vida'); this.toast('El mundo está vacío. Soltá un pueblo donde quieras.'); }
+    if (sim.st.people.length < species.length * 5) this.toast('Alguno de los pueblos no encontró dónde vivir. Podés soltarlo a mano desde Vida.'); else if (!species.length) { this.setGroup('vida', false); this.toast('El mundo está vacío. Soltá un pueblo donde quieras.'); }
   }
   private async open(f: () => Promise<Sim>): Promise<void> { const sim = await this.busy(f); if (!sim) return; this.use(sim); this.closeDialog(); this.setPaused(true); void this.autosave(); this.toast(`${sim.st.name}, año ${sim.year}.`); }
 
@@ -174,7 +192,7 @@ export class App {
     const [kind, n] = v.split(':'), id = +n, { sim } = this; this.show({ target: { kind, id } as Target });
     const s = kind === 'persona' ? sim.person(id) : kind === 'asentamiento' ? sim.setts.get(id) : kind === 'reino' ? sim.setts.get(sim.king(id)?.capital ?? 0) : undefined; if (s) { this.follow = 0; this.center(s.x, s.y); }
   }
-  private center(x: number, y: number): void { const c = this.r.cam; c.centerTile(x, y, Math.max(c.z, 1.8)); if (innerWidth < 700 && this.view) { c.y += (c.vh * 0.25) / c.z; c.clamp(); } }
+  private center(x: number, y: number): void { const c = this.r.cam; c.centerTile(x, y, Math.max(c.z, 1.8)); }
 
   private act(b: HTMLElement): void {
     const a = b.dataset.act!, id = b.dataset.id ?? '', { sim } = this, t = this.view && 'target' in this.view ? this.view.target : null, p = t?.kind === 'persona' ? sim.anyone(t.id) : undefined;
@@ -190,9 +208,12 @@ export class App {
       case 'close-side': this.show(null); break;
       case 'back': { const v = this.stack.pop(); if (v) this.show(v, false); break; }
       case 'more': this.ps.limit += 200; this.drawBody(true); break;
-      case 'follow': if (p) { this.follow = p.id; const c = this.r.cam; c.tz = Math.max(c.tz, 3.5); if (this.tool) this.setGroup(''); this.toast(`Siguiendo a ${p.name}. Mové el mapa para soltar.`); } break;
+      case 'follow': if (p) { this.follow = p.id; const c = this.r.cam; c.tz = Math.max(c.tz, 3.5); this.show(null); this.toast(`Siguiendo a ${p.name}. Mové el mapa para soltar.`); } break;
       case 'heal': power('curacion'); break; case 'immortal': power('inmortalidad'); break; case 'curse': power('maldicion'); break; case 'revive': power('resurreccion'); break;
-      case 'war': case 'peace': sim.send({ k: a === 'war' ? 'guerra' : 'paz', a: +b.dataset.a!, b: +b.dataset.b! }); sim.flush(); this.drawBody(true); break;
+case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no = treatyLock(sim, op, sim.king(x), sim.king(y)); if (no) this.toast(no); else { this.order({ k: 'trato', op, a: x, b: y }); this.html = ''; this.drawBody(true); } break; }
+      case 'arm': this.setTool(id, +b.dataset.n!); break; case 'drop': this.drop(); break;
+      case 'spot': { const s = this.view && 'target' in this.view ? this.view.target : null; if (!s) break; const q = s.kind === 'persona' ? sim.person(s.id) ?? sim.graves.get(s.id) : s.kind === 'asentamiento' ? sim.setts.get(s.id) : s.kind === 'reino' ? sim.setts.get(sim.king(s.id)?.capital ?? 0) : s.kind === 'animal' ? sim.animals.get(s.id) : s.kind === 'edificio' ? sim.buildings.get(s.id) : s.kind === 'tile' ? { x: s.id % sim.w.w, y: (s.id / sim.w.w) | 0 } : undefined; const sel = this.r.selected; this.show(null); this.r.selected = sel; if (q) { this.follow = 0; this.center(q.x, q.y); } break; }
+      case 'era': this.order({ k: 'era', v: +id }); this.drawBody(true); break; case 'norm': sim.send({ k: 'norma', id, on: b.dataset.n === '1' }); sim.flush(); this.drawBody(true); break;
       case 'tab': this.unfocus(); this.editing = false; this.tab = id as TownTab; this.drawBody(true); $('#side-body').scrollTop = 0; break;
       case 'lui': { const [key, v] = id.split(':'); Object.assign(this.law, { [key]: v }); this.drawBody(true); if (key === 'tab') $('#side-body').scrollTop = 0; break; }
       case 'edit': this.editing = !this.editing; this.drawBody(true); $('#side-body').scrollTop = 0; break;
@@ -224,31 +245,51 @@ export class App {
   private edit(f: string, i: string | undefined, v: number | string): void { const t = this.target(); if (!t) return; this.sim.send({ k: 'editar', what: t.what, id: t.id, f, i, v }); this.sim.flush(); this.html = ''; this.drawBody(true); }
   private post(post: Post, at: number, id: number, on: boolean): void { this.sim.send({ k: 'cargo', post, at, id, on }); this.sim.flush(); this.html = ''; this.drawBody(true); }
 
+  /** Da una orden y cuenta qué pasó con las palabras de la crónica. */
+  private order(c: Parameters<Sim['send']>[0], none = 'Hecho.'): void { const { sim } = this, n = sim.st.events.length; sim.send(c); sim.flush(); const e = sim.st.events; this.toast(e.length > n ? e.slice(n).reduce((a, b) => (b.imp >= a.imp ? b : a)).s : none); if (e.length > n) this.seen = e.length; }
   private cast(sx: number, sy: number, first: boolean): void {
-    const t = this.tool; if (!t || (!first && !t.drag)) return; const { sim, r } = this, [x, y] = r.cam.toTile(sx, sy); if (x < 0 || y < 0 || x >= sim.w.w || y >= sim.w.h) return;
-    const i = sim.idx(x, y); if (!first && i === this.lastTile) return; this.lastTile = i;
-    const c = t.cast(sim, x, y, t.radius ? this.radius : 0, r.pick(sx, sy)); if (typeof c === 'string') this.toast(c); else sim.send(c);
+    const t = this.tool; if (!t) return; const { sim, r } = this, [x, y] = r.cam.toTile(sx, sy); if (x < 0 || y < 0 || x >= sim.w.w || y >= sim.w.h) return; const i = sim.idx(x, y);
+    if (t.grab) { this.grab(t, sx, sy, x, y, i); return; } if (!first && !t.drag) return;
+    if (t.steps) {
+      const st = t.steps[this.picked.length], id = aimAt(sim, st.aim, r.pick(sx, sy), x, y); if (!id) { this.toast(st.aim === 'persona' ? 'Ahí no hay nadie.' : st.aim === 'ciudad' ? 'Ahí no hay ninguna ciudad.' : 'Esa tierra no es de ningún reino.'); return; }
+      this.picked.push(id); if (this.picked.length < t.steps.length) { this.hint(); return; }
+      const c = t.run!(sim, this.picked); if (typeof c === 'string') { this.toast(c); if (this.picked.length > 1) this.picked.pop(); else this.picked = []; } else { this.order(c); this.picked = []; } this.hint(); return;
+    }
+    if (!first && i === this.lastTile) return; this.lastTile = i;
+    const c = t.cast!(sim, x, y, t.radius ? this.radius : 0, r.pick(sx, sy)); if (typeof c === 'string') this.toast(c); else sim.send(c);
+  }
+  /** La mano levanta lo que toca; el imán, todo lo que entra en el círculo. */
+  private grab(t: Tool, sx: number, sy: number, x: number, y: number, i: number): void {
+    const { sim } = this, had = !!this.held, h = (this.held ??= { ids: [], beasts: [], moved: false }); if (had && i === this.lastTile) return; this.lastTile = i;
+    if (t.radius) { const R = this.radius; sim.pgrid.near(x, y, R, (p) => { if (!p.dead && h.ids.length < 300 && !h.ids.includes(p.id)) h.ids.push(p.id); }); sim.agrid.near(x, y, R, (a) => { if (a.hp > 0 && !a.rider && h.beasts.length < 200 && !h.beasts.includes(a.id)) h.beasts.push(a.id); }); }
+    else if (!h.ids.length && !h.beasts.length) { const k = this.r.pick(sx, sy); if (k.kind === 'persona') h.ids.push(k.id); else if (k.kind === 'animal') h.beasts.push(k.id); else { const id = aimAt(sim, 'persona', k, x, y); if (id) h.ids.push(id); else if (!had) this.toast('Ahí no hay nadie para levantar.'); } }
+    if (had && (h.ids.length || h.beasts.length) && (h.moved = true)) sim.send({ k: 'mover', ids: [...h.ids], beasts: [...h.beasts], x, y });
+  }
+  private release(): void {
+    const h = this.held; this.held = null; if (!h || !h.ids.length && !h.beasts.length || this.lastTile < 0) return; const { sim } = this, x = this.lastTile % sim.w.w, y = (this.lastTile / sim.w.w) | 0; if (!h.moved && !this.tool?.radius) { const p = sim.person(h.ids[0]); this.toast(p ? `${p.name}. Arrastrá para ${p.sex ? 'llevarlo' : 'llevarla'} a otro lado.` : 'Arrastrá para llevarlo a otro lado.'); return; }
+    sim.send({ k: 'mover', ids: h.ids, beasts: h.beasts, x, y });
   }
 
   // ----------------------------------------------------------------- eventos
   private bind(): void {
-    const map = $<HTMLCanvasElement>('#map'), side = $('#side'), mini = $<HTMLCanvasElement>('#mini');
+    const map = $<HTMLCanvasElement>('#map'), bar = $('#bar'), side = $('#side'), mini = $<HTMLCanvasElement>('#mini');
     this.input = new Input(map, {
       view: () => this.r, armed: () => !!this.tool, panned: () => { this.follow = 0; },
       hover: (sx, sy, on) => { if (!on || !this.tool) { this.r.brush = null; return; } const [x, y] = this.r.cam.toTile(sx, sy); this.r.brush = { x, y, r: this.tool.radius ? this.radius : 0, color: this.tool.color }; },
-      stroke: (sx, sy, first) => this.cast(sx, sy, first),
+      stroke: (sx, sy, first) => this.cast(sx, sy, first), release: () => this.release(),
       tap: (sx, sy) => { this.show({ target: this.r.pick(sx, sy) }, false); },
       key: (k) => {
-        if (k === ' ') this.setPaused(!this.paused); else if (k >= '1' && k <= '5') { this.speed = SPEEDS[+k - 1]; this.setPaused(false); } else if (k === 'escape') { if (this.tool || this.group) this.setGroup(''); else this.show(null); }
+        if (k === ' ') this.setPaused(!this.paused); else if (k >= '1' && k <= '5') { this.speed = SPEEDS[+k - 1]; this.setPaused(false); } else if (k === 'escape') { if (this.tool) this.drop(); else if (this.view) this.show(null); else if (this.group) this.setGroup(''); }
         else if (k === '[') this.setRadius(this.radius - 1); else if (k === ']') this.setRadius(this.radius + 1); else if (k === '+' || k === '=') this.r.cam.zoomAt(1.3); else if (k === '-') this.r.cam.zoomAt(1 / 1.3); else return false; return true;
       },
     });
     document.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return; const d = b.dataset;
-      if (d.go) this.go(d.go); else if (d.ev) { const v = this.sim.st.events.find((q) => q.id === +d.ev!); if (v && v.x >= 0) { this.follow = 0; this.center(v.x, v.y); } if (b.classList.contains('note')) b.remove(); }
+      if (d.go) this.go(d.go); else if (d.ev) { const v = this.sim.st.events.find((q) => q.id === +d.ev!); if (v && v.x >= 0) { this.show(null); this.follow = 0; this.center(v.x, v.y); this.toast(v.s); } if (b.classList.contains('note')) b.remove(); }
       else if (d.act) this.act(b); else if (d.speed) { this.speed = +d.speed; this.setPaused(false); } else if (d.group !== undefined) this.setGroup(d.group); else if (d.tool) this.setTool(d.tool);
       else if (d.panel) { const cur = this.view && 'panel' in this.view && this.view.panel === d.panel; this.stack = []; this.view = null; this.show(cur ? null : { panel: d.panel as PanelId }); }
-      else if (d.toggle) { const k = d.toggle as 'labels' | 'night' | 'weather'; this.r[k] = !this.r[k]; b.setAttribute('aria-pressed', String(this.r[k])); }
+else if (d.layer) { this.r.layer = d.layer as Layer; if (this.view) this.show(null); this.marks(); const l = LAYERS.find((q) => q.id === d.layer); if (l) this.toast(l.desc); }
+      else if (d.toggle) { const k = d.toggle as 'labels' | 'night' | 'weather' | 'bonds'; this.r[k] = !this.r[k]; this.marks(); }
     });
     const field = (e: Event) => {
       const t = e.target as HTMLInputElement, f = this.ps.filter, p = this.ps.people; this.ps.limit = 160;
@@ -259,8 +300,10 @@ export class App {
     side.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.type === 'range') { const o = t.parentElement?.querySelector('output'); if (o) o.textContent = t.value; } });
     side.addEventListener('change', (e) => { const t = e.target as HTMLInputElement, d = t.dataset; if (t.type === 'select-one') t.blur(); if (d.post && t.value) this.post(d.post as Post, +d.at!, +t.value, true); else if (d.ed && (t.type === 'text' || t.type === 'select-one' || t.value !== '')) this.edit(d.ed, d.i, t.type === 'text' || t.type === 'select-one' ? t.value : +t.value); });
     side.addEventListener('pointerdown', () => { this.holding = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { this.holding = false; }, 0));
-    $('#tray').addEventListener('input', (e) => this.setRadius(+(e.target as HTMLInputElement).value));
-    $('#layer').addEventListener('change', (e) => { this.r.layer = (e.target as HTMLSelectElement).value as Layer; const l = LAYERS.find((q) => q.id === this.r.layer); if (l && l.id !== 'ninguna') this.toast(l.desc); });
+    const tray = $('#tray'); tray.addEventListener('pointerover', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('.slot'); if (e.pointerType === 'mouse') this.hint(b ?? undefined); }); tray.addEventListener('pointerleave', () => this.hint());
+    tray.addEventListener('wheel', (e) => { if (tray.scrollWidth > tray.clientWidth) tray.scrollLeft += e.deltaY + e.deltaX; }, { passive: true });
+    new ResizeObserver(() => document.documentElement.style.setProperty('--bar', `${bar.offsetHeight}px`)).observe(bar);
+    $('#size').addEventListener('input', (e) => this.setRadius(+(e.target as HTMLInputElement).value));
     const jump = (e: PointerEvent) => { if (!e.buttons) return; const q = mini.getBoundingClientRect(); this.follow = 0; this.r.cam.centerTile(((e.clientX - q.left) / q.width) * this.sim.w.w, ((e.clientY - q.top) / q.height) * this.sim.w.h); }; mini.addEventListener('pointerdown', jump); mini.addEventListener('pointermove', jump);
     const dlg = $<HTMLDialogElement>('#dlg'); dlg.addEventListener('cancel', (e) => { if (this.preview) e.preventDefault(); });
     dlg.addEventListener('submit', (e) => { e.preventDefault(); void this.create(readNewWorld(e.target as HTMLFormElement)); });

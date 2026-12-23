@@ -25,7 +25,7 @@ interfaz ──Command──▶ Sim.step() ──▶ State ──(sólo lectura)
 | `economy` | edificios, oficios, producción, comercio, expansión |
 | `law` | leyes, instituciones, bandos, reformas, justicia, propiedad, deudas, impuestos y provincias |
 | `politics` | técnica, reinos, diplomacia, guerra, religión y cultura |
-| `divine` | poderes |
+| `divine` | poderes (`powers`) y órdenes sobre reinos, ciudades y personas (`realm`) |
 | `history` | redacción y crónica por siglos |
 | `persistence` | serialización, IndexedDB, archivos |
 | `render` | terreno, sprites (`render/art`), animaciones, capas, cámara |
@@ -90,6 +90,29 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - `hasIn(sim, pueblo, id)` mira primero el fuero de la ciudad, después el estatuto de la provincia y al final el reino. Todo sistema que actúa en un pueblo debe usar `hasIn` y no `has`.
 - `ruled(pueblo, id)` dice si una ordenanza rige y además se pudo pagar ese mes.
 
+## Cadena de mando y golpes de Estado
+
+`politics/command.ts` ordena a los soldados de cada reino en un escalafón: general, capitán de plaza, y los grados que dependen de ellos. Cada soldado guarda su grado (`rank`) y su superior (`boss`).
+
+- La lealtad de cada mando sale de su paga, su carácter, sus vínculos y la legitimidad de quien gobierna.
+- Un golpe se decide contando a quién sigue cada soldado (`sides`): el que duda sigue a su superior. `odds` da el pronóstico y `launch` lo ejecuta con esa misma cuenta.
+- Todos los meses los mandos desleales pueden conspirar; la conjura crece, puede descubrirse o estallar.
+
+## Reinos en manos del jugador
+
+`divine/realm.ts` reúne tratados, cambios de dueño de las ciudades, mudanzas, bodas, prédica, edades del clima y reglas del mundo.
+
+- Cada orden tiene su función `…Lock`, que devuelve por qué no se puede o `''`. La barra, las fichas y la propia orden usan la misma.
+- `State.off` guarda las reglas apagadas. Sólo frenan lo que el mundo hace solo: una guerra declarada por el jugador empieza igual.
+
+## Interfaz
+
+- `ui/bar.ts` arma la barra de poderes: ocho pestañas y una bandeja de casilleros. No hay otro menú.
+- `ui/tools.ts` define cada herramienta. Las hay de pincel (`cast`), de señalar una o dos cosas (`steps` y `run`) y de agarrar y soltar (`grab`).
+- Las ventanas se abren en el centro (`#side`). Tomar una herramienta cierra la ventana y abrir una ventana suelta la herramienta.
+- `ui/icons.ts` dibuja por código los íconos, los escudos de los reinos y los retratos, que son las mismas figuras del mapa. En las pruebas, sin documento, devuelve imágenes vacías.
+- Las herramientas políticas encienden la capa de fronteras y los vínculos entre capitales, y al soltarlas vuelve la vista anterior.
+
 ## Edición del jugador
 
 - `sim/edit.ts` define las órdenes `editar`, `cargo`, `ordenanza` y `fuero`. Son serializables, como el resto.
@@ -143,3 +166,4 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - **Ley**: entrada en `law/catalog.ts` y consultar su id donde tenga efecto; la interfaz y la agenda la toman solas.
 - **Ordenanza**: entrada en `CITY_LAWS` (`law/city.ts`) y consultar `ruled` donde tenga efecto; el concejo y la pestaña Gobierno la toman solos.
 - **Capa**: entrada en `LAYERS` y su color en `Overlay.update`.
+- **Herramienta de la barra**: entrada en `ui/tools.ts`, ícono en `DRAW` de `ui/icons.ts` y, si hace falta, orden nueva en `divine/realm.ts`. `tests/realm.test.ts` recorre todos los casilleros.

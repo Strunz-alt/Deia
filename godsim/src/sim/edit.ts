@@ -46,6 +46,7 @@ export const LAND_FIELDS: Record<string, Field> = { fert: { name: 'Fertilidad', 
 /** Rasgos con efecto en el juego. `no`: el que desplaza. */
 export const TRAITS: Record<string, { no?: string[]; d: string }> = {
   genio: { d: 'suma 35 de Erudición al recibirlo' }, 'fortachón': { no: ['enfermizo'], d: 'carga más, pega más fuerte y suma 15 de Combate' }, 'carismático': { d: 'suma 25 de Mando al recibirlo y da legitimidad si gobierna' }, 'ágil': { d: 'camina más rápido' }, longevo: { d: 'vive un cuarto más' }, enfermizo: { no: ['fortachón', 'bendito'], d: 'las enfermedades lo matan más' }, 'estéril': { d: 'no puede tener hijos' },
+  loco: { d: 'ataca a quien tenga cerca' },
   bendito: { no: ['maldito', 'enfermizo'], d: 'no se enferma y vive más' }, maldito: { no: ['bendito', 'inmortal'], d: 'vive menos' }, inmortal: { no: ['maldito'], d: 'no envejece ni muere' },
 };
 const BONUS: Record<string, [number, number]> = { genio: [3, 35], 'fortachón': [2, 15], 'carismático': [5, 25] };

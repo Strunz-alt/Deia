@@ -3,13 +3,13 @@ import { burnBuilding } from '../economy/buildings';
 import { fullName, g, hurt, kill, startEpidemic, infect } from '../entities/life';
 import { SPECIES } from '../entities/species';
 import type { Sim } from '../sim/sim';
-import type { Person } from '../sim/state';
+import { P, type Person } from '../sim/state';
 import { disc, reconcile } from '../sim/commands';
-import { B, SEA_LEVEL, isDeepWater, isSalt, isWater, walkable } from '../world/biomes';
+import { climatic, B, SEA_LEVEL, isDeepWater, isSalt, isWater, walkable } from '../world/biomes';
 import { ORE } from '../world/world';
 import { ignite, startDrought } from '../world/environment';
 
-export type PowerId = 'rayo' | 'fuego' | 'lluvia' | 'sequia' | 'tornado' | 'terremoto' | 'tsunami' | 'inundacion' | 'meteorito' | 'volcan' | 'plaga' | 'radiacion' | 'corrupcion' | 'bendicion' | 'curacion' | 'inmortalidad' | 'maldicion' | 'resurreccion' | 'purificar';
+export type PowerId = 'rayo' | 'fuego' | 'lluvia' | 'sequia' | 'tornado' | 'terremoto' | 'tsunami' | 'inundacion' | 'meteorito' | 'volcan' | 'plaga' | 'radiacion' | 'corrupcion' | 'bendicion' | 'curacion' | 'inmortalidad' | 'maldicion' | 'resurreccion' | 'purificar' | 'bomba' | 'atomica' | 'acido' | 'lava' | 'fuerza' | 'vacio' | 'locura' | 'cordura';
 export interface PowerDef { id: PowerId; name: string; kind: 'desastre' | 'don'; radius: number; desc: string }
 export const POWERS: PowerDef[] = [
   { id: 'rayo', name: 'Rayo', kind: 'desastre', radius: 1, desc: 'Fulmina un punto y puede iniciar un incendio.' },
@@ -25,6 +25,14 @@ export const POWERS: PowerDef[] = [
   { id: 'radiacion', name: 'Radiación', kind: 'desastre', radius: 6, desc: 'Contamina el suelo por generaciones: enferma y esteriliza.' },
   { id: 'corrupcion', name: 'Corrupción', kind: 'desastre', radius: 4, desc: 'Se arrastra sola, seca la tierra y vuelve violenta a la gente.' },
   { id: 'maldicion', name: 'Maldición', kind: 'desastre', radius: 0, desc: 'Marca a una persona: vida breve y desdichada.' },
+  { id: 'locura', name: 'Locura', kind: 'desastre', radius: 0, desc: 'Una persona pierde la razón y ataca a quien tenga cerca.' },
+  { id: 'acido', name: 'Lluvia ácida', kind: 'desastre', radius: 5, desc: 'Corroe casas, campos y bosques, y quema a los seres vivos.' },
+  { id: 'lava', name: 'Lava', kind: 'desastre', radius: 1, desc: 'Derrama roca fundida. Al enfriarse deja suelo fértil.' },
+  { id: 'fuerza', name: 'Empujón', kind: 'desastre', radius: 5, desc: 'Una onda lanza lejos a personas y animales.' },
+  { id: 'bomba', name: 'Bomba', kind: 'desastre', radius: 3, desc: 'Vuela casas, murallas y gente en un radio corto.' },
+  { id: 'atomica', name: 'Bomba atómica', kind: 'desastre', radius: 11, desc: 'Borra una ciudad y deja radiación por generaciones.' },
+  { id: 'vacio', name: 'Vacío', kind: 'desastre', radius: 2, desc: 'Quita toda vida del lugar sin tocar nada más.' },
+  { id: 'cordura', name: 'Cordura', kind: 'don', radius: 4, desc: 'Cura la locura y las maldiciones.' },
   { id: 'lluvia', name: 'Lluvia', kind: 'don', radius: 10, desc: 'Apaga incendios, rompe sequías y hace crecer los campos.' },
   { id: 'bendicion', name: 'Bendición', kind: 'don', radius: 3, desc: 'Fortalece a las personas alcanzadas y fertiliza el suelo.' },
   { id: 'curacion', name: 'Curación', kind: 'don', radius: 5, desc: 'Sana heridas, hambre y enfermedades.' },
@@ -93,6 +101,17 @@ export function castPower(sim: Sim, id: PowerId, x: number, y: number, r: number
     case 'plaga': { const s = near && Math.hypot(near.x - x, near.y - y) < near.radius + 3 ? near : undefined; if (s) startEpidemic(sim, s, 0.22 + rng.next() * 0.3); else { const p = one(); const ps = p && sim.sett(p.set); if (p && ps) { startEpidemic(sim, ps); infect(sim, p, ps.plague); } } break; }
     case 'radiacion': sim.fx.push({ k: 'explosion', x, y, r: r - 2 }); disc(sim, x, y, r, (i, d) => { w.rad[i] = Math.max(w.rad[i], 230 * (1 - d / (r + 2))); sim.touch(i); }); report('Una luz verdosa envenena el suelo', 3); break;
     case 'corrupcion': disc(sim, x, y, r, (i, d) => { if (!isDeepWater(w.biome[i])) { w.corr[i] = Math.max(w.corr[i], 200 * (1 - d / (r + 4))); sim.touch(i); } }); report('Una mancha oscura brota de la tierra', 3); break;
+    case 'locura': { const p = one(); if (!p || p.traits.includes('loco')) return; p.traits.push('loco'); p.pers[P.AGR] = 100; p.loyal = 0; sim.fx.push({ k: 'golpe', x: p.x, y: p.y }); sim.bio(p, 'Perdió la razón de un día para el otro.'); break; }
+    case 'cordura': sim.fx.push({ k: 'milagro', x, y, r }); folk(r, (p) => { if (!p.traits.includes('loco') && !p.traits.includes('maldito')) return; if (p.traits.includes('loco')) p.pers[P.AGR] = 45; p.traits = p.traits.filter((t) => t !== 'loco' && t !== 'maldito'); sim.bio(p, 'Recobró la paz que había perdido.'); }); break;
+    case 'acido': sim.st.storms.push({ id: sim.id(), kind: 'lluvia', x, y, vx: 0, vy: 0, r, until: sim.tick + 6 }); disc(sim, x, y, r, (i, d) => { if (isWater(w.biome[i]) || !rng.chance(1.1 - d / (r + 2))) return; w.trees[i] = 0; w.grass[i] = 0; w.crop[i] = 0; w.berry[i] = 0; w.road[i] = 0; w.fert[i] = Math.max(0, w.fert[i] - 45); if (w.bld[i]) burnBuilding(sim, w.bld[i], 60 + rng.int(90), 'ácido'); if (climatic(w.biome[i]) && rng.chance(0.4)) sim.setBiome(i, B.WASTE); reconcile(sim, i); }); folk(r, (p) => hurt(sim, p, 20 + rng.int(50), 'lluvia ácida')); beasts(r, 40); report('Cae una lluvia que quema la tierra', 3); break;
+    case 'lava': disc(sim, x, y, r, (i) => { if (isDeepWater(w.biome[i])) { w.elev[i] = SEA_LEVEL + 12; } if (w.bld[i]) burnBuilding(sim, w.bld[i], 999, 'lava'); sim.setBiome(i, B.LAVA); sim.st.lava.push({ i, t: sim.tick + 50 + rng.int(160) }); reconcile(sim, i); }); folk(r, (p) => hurt(sim, p, 90, 'lava')); beasts(r, 90); sim.invalidateRegions(); report('La tierra vomita lava', 2); break;
+    case 'fuerza': { sim.fx.push({ k: 'temblor', x, y, r }); const fly = (q: { x: number; y: number }, d: number) => { const a = d ? Math.atan2(q.y - y, q.x - x) : rng.next() * 6.283, n = r - d + 3; for (let k = n; k > 0; k -= 0.5) { const u = Math.round(q.x + Math.cos(a) * k), v = Math.round(q.y + Math.sin(a) * k); if (u >= 0 && v >= 0 && u < w.w && v < w.h && (walkable(w.biome[sim.idx(u, v)]) || isDeepWater(w.biome[sim.idx(u, v)]))) { q.x = u; q.y = v; return; } } }; folk(r, (p, d) => { fly(p, d); p.path = null; hurt(sim, p, 6 + rng.int(14), 'una caída'); }); const l: [{ x: number; y: number }, number][] = []; sim.agrid.near(x, y, r, (a, d) => { l.push([a, d]); }); for (const [a, d] of l) fly(a, d); break; }
+    case 'bomba': case 'atomica': {
+      const big = id === 'atomica', why = big ? 'una bomba atómica' : 'una bomba'; sim.fx.push({ k: 'explosion', x, y, r });
+      disc(sim, x, y, r, (i, d) => { const f = 1 - d / (r + 1.5); if (w.bld[i]) burnBuilding(sim, w.bld[i], (big ? 900 : 320) * f + 20, 'explosión'); if (!isWater(w.biome[i])) { if (rng.chance(f)) { w.trees[i] = 0; w.grass[i] = 0; w.crop[i] = 0; w.road[i] = 0; } if (big && d < r * 0.5) sim.setBiome(i, B.WASTE); if (rng.chance(big ? 0.35 : 0.2)) ignite(sim, i); } if (big) w.rad[i] = Math.max(w.rad[i], 220 * f); reconcile(sim, i); });
+      for (const s of sim.livingSetts()) if (Math.hypot(s.x - x, s.y - y) < r + 3) s.walls *= big ? 0.1 : 0.7; folk(r, (p, d) => hurt(sim, p, (big ? 420 : 190) * (1 - d / (r + 2)), why)); beasts(r, big ? 300 : 90); report(big ? 'Un sol cae sobre la tierra' : 'Estalla una bomba', big ? 4 : 2); break;
+    }
+    case 'vacio': folk(r, (p) => kill(sim, p, 'el vacío')); sim.agrid.near(x, y, r, (a) => { a.hp = 0; }); report('Un silencio se traga toda vida', 2); break;
     case 'purificar': disc(sim, x, y, r, (i) => { w.rad[i] = 0; w.corr[i] = 0; sim.touch(i); }); sim.fx.push({ k: 'milagro', x, y, r }); break;
     case 'bendicion': sim.fx.push({ k: 'milagro', x, y, r }); disc(sim, x, y, r, (i) => { if (walkable(w.biome[i])) w.fert[i] = Math.min(100, w.fert[i] + 10); }); folk(r, (p) => { if (p.traits.includes('bendito')) return; p.traits = [...p.traits.filter((t) => t !== 'maldito'), 'bendito']; p.happy = Math.min(100, p.happy + 25); p.fame += 6; sim.bio(p, 'Recibió una bendición del cielo.'); }); break;
     case 'curacion': sim.fx.push({ k: 'milagro', x, y, r }); folk(r, (p) => { if (p.sick || p.hp < 70) sim.bio(p, 'Sanó de manera milagrosa.'); if (p.sick) { p.immune.push(p.sick); p.sick = 0; } p.hp = SPECIES[p.sp].hp; p.hunger = 0; p.thirst = 0; }); break;

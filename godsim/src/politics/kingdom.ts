@@ -95,7 +95,7 @@ export function succession(sim: Sim, k: Kingdom, prev?: Person): void {
       const minor = !sim.adult(heir); if (minor) k.legit = clamp(k.legit - 12);
       crown(sim, k, heir, `hereda el mando de ${fullName(prev)}${minor ? ', aún menor de edad,' : ''}`);
       const setts = sim.livingSetts(k.id);
-      if (rival && setts.length >= 3 && k.legit < 62 && sim.rng.chance(0.45)) civilWar(sim, k, rival, setts);
+      if (rival && !sim.st.off.includes('rebeliones') && setts.length >= 3 && k.legit < 62 && sim.rng.chance(0.45)) civilWar(sim, k, rival, setts);
       return;
     }
     const n = best(all, charisma)!; k.legit = clamp(k.legit - 10); sim.log('coronacion', `La casa ${prev.fam} se extingue sin herederos.`, 2, { k: [k.id], set: k.capital }); crown(sim, k, n, 'es elegido por los jefes'); return;
@@ -240,7 +240,7 @@ export function settlementPolitics(sim: Sim, s: Settlement, m: Person[]): void {
   const recent = s.conquered ? Math.max(0, 20 - (sim.tick - s.conquered) / TPY * 0.7) : 0;
   const goal = s.id === k.capital ? 90 : 58 + (k.legit - 50) * 0.55 + (avg - 50) * 0.6 - dist * 0.42 - s.hungry * 0.4 - (s.culture !== k.culture ? 12 : 0) - (s.religion !== k.religion && s.religion && !tolerant ? (has(k, 'cultos_prohib') ? 16 : 9) : 0) - (s.sp !== k.sp ? 9 : 0) - recent - k.legal.burden * 40 - k.legal.corr * 0.06 + provincialLoyalty(sim, k, s);
   s.loyalty = clamp(s.loyalty + (goal - s.loyalty) * 0.05);
-  if (s.id === k.capital || s.loyalty > 22 || s.pop < 20 || sim.tick - s.alarm < 60 || (s.conquered && sim.tick - s.conquered < TPY * 6) || !sim.rng.chance((0.015 + (22 - s.loyalty) / 400) * (has(k, 'prohib_secesion') ? 0.5 : 1))) return;
+  if (s.id === k.capital || s.loyalty > 22 || sim.st.off.includes('rebeliones') || s.pop < 20 || sim.tick - s.alarm < 60 || (s.conquered && sim.tick - s.conquered < TPY * 6) || !sim.rng.chance((0.015 + (22 - s.loyalty) / 400) * (has(k, 'prohib_secesion') ? 0.5 : 1))) return;
   rebel(sim, s, k, m);
 }
 

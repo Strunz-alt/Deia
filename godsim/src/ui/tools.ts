@@ -1,37 +1,83 @@
-import type { Sim } from '../sim/sim';
-import type { Command } from '../sim/commands';
+import { moveLock, townLock, treatyLock, wedLock, type TownDeed, type Treaty } from '../divine/realm';
 import { POWERS, pickPerson } from '../divine/powers';
+import { fullName } from '../entities/life';
 import { ANIMALS, SPECIES } from '../entities/species';
+import { milLock } from '../politics/command';
+import type { Layer } from '../render/overlay';
 import { GROUND } from '../render/palette';
-import { animalSprite, personSprite } from '../render/sprites';
 import type { Pick } from '../render/renderer';
+import { animalSprite, personSprite } from '../render/sprites';
+import type { Command } from '../sim/commands';
+import { postLock } from '../sim/edit';
+import type { Sim } from '../sim/sim';
 import { B, BIOMES } from '../world/biomes';
+import { ORE } from '../world/world';
+import { iconUrl } from './icons';
 
+export type Aim = 'reino' | 'ciudad' | 'persona';
+export interface Step { aim: Aim; ask: string }
 export interface Tool {
-  id: string; name: string; desc: string; radius: number;
+  id: string; name: string; /** Rótulo del casillero cuando el nombre no entra. */ tag?: string; desc: string; radius: number;
   /** Se puede pintar arrastrando. */ drag: boolean;
-  color: string; icon?: string; swatch?: string;
+  color: string; icon: () => string; swatch?: string;
+  /** Capa que se enciende mientras está en la mano. */ layer?: Layer;
+  /** Agarra lo que toca y lo suelta donde termina el arrastre. */ grab?: boolean;
+  /** Se usa señalando una cosa tras otra; `run` recibe los ids en ese orden. */
+  steps?: Step[]; run?(sim: Sim, ids: number[]): Command | string;
   /** Orden que produce, o un aviso si ahí no se puede. */
-  cast(sim: Sim, x: number, y: number, r: number, hit: Pick): Command | string;
+  cast?(sim: Sim, x: number, y: number, r: number, hit: Pick): Command | string;
 }
-export interface ToolGroup { id: string; name: string; tools: Tool[] }
+export interface ToolGroup { id: string; name: string; sets: Tool[][] }
 
-const land = (id: 'subir' | 'bajar' | 'bosque' | 'fertil' | 'talar', name: string, desc: string, radius: number, color: string): Tool => ({ id, name, desc, radius, drag: true, color, cast: (_s, x, y, r) => ({ k: 'terreno', x, y, r, op: id }) });
-const biome = (b: number): Tool => ({ id: 'b' + b, name: BIOMES[b].name, desc: `Transforma el suelo en ${BIOMES[b].name.toLowerCase()}.`, radius: 3, drag: true, color: '#fff6d8', swatch: GROUND[b][0], cast: (_s, x, y, r) => ({ k: 'terreno', x, y, r, op: 'bioma', b }) });
-const img = (c: HTMLCanvasElement) => c.toDataURL();
+const ic = (id: string) => () => iconUrl(id);
+const land = (id: 'subir' | 'bajar' | 'bosque' | 'fertil' | 'talar' | 'calor' | 'frio' | 'borrar', name: string, desc: string, radius: number, color: string): Tool => ({ id, name, desc, radius, drag: true, color, icon: ic(id), cast: (_s, x, y, r) => ({ k: 'terreno', x, y, r, op: id }) });
+const biome = (b: number): Tool => ({ id: 'b' + b, name: BIOMES[b].name, desc: `Transforma el suelo en ${BIOMES[b].name.toLowerCase()}.`, radius: 3, drag: true, color: '#fff6d8', icon: () => '', swatch: GROUND[b][0], cast: (_s, x, y, r) => ({ k: 'terreno', x, y, r, op: 'bioma', b }) });
+const ore = (b: number, id: string, name: string): Tool => ({ id: 'm' + b, name, desc: `Siembra un yacimiento de ${name.toLowerCase()} en tierra firme.`, radius: 2, drag: true, color: '#ffd94a', icon: ic('mena_' + id), layer: 'recursos', cast: (s, x, y, r) => (BIOMES[s.w.biome[s.idx(x, y)]].cost >= 99 ? 'Los yacimientos van en tierra firme.' : { k: 'terreno', x, y, r, op: 'mena', b }) });
 const SHORT = [B.PLAINS, B.FOREST, B.HILLS, B.MOUNTAIN, B.PEAK, B.DESERT, B.SAVANNA, B.JUNGLE, B.SWAMP, B.TAIGA, B.TUNDRA, B.SNOW, B.BEACH, B.RIVER, B.LAKE, B.SEA, B.DEEP];
 
+const pact = (op: Treaty, name: string, desc: string, one: string, two: string, color = '#ffe26b'): Tool => ({ id: 't-' + op, name, desc, radius: 0, drag: false, color, icon: ic(op), layer: 'politica', steps: two ? [{ aim: 'reino', ask: one }, { aim: 'reino', ask: two }] : [{ aim: 'reino', ask: one }], run: (s, [a, b]) => treatyLock(s, op, s.king(a), s.king(b)) || { k: 'trato', op, a, b: b ?? 0 } });
+const deed = (op: TownDeed, name: string, desc: string, ask: string): Tool => ({ id: 'v-' + op, name, desc, radius: 0, drag: false, color: '#ffe26b', icon: ic(op), layer: 'politica', steps: op === 'ceder' ? [{ aim: 'ciudad', ask }, { aim: 'reino', ask: 'Tocá el reino que la recibe.' }] : [{ aim: 'ciudad', ask }], run: (s, [a, b]) => townLock(s, op, s.sett(a), s.king(b)) || { k: 'villa', op, s: a, r: b } });
+const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) + (t.endsWith('.') ? '' : '.') : '');
+const who = (id: string, name: string, desc: string, ask: string, run: (s: Sim, id: number) => Command | string): Tool => ({ id, name, desc, radius: 0, drag: false, color: '#ffe26b', icon: ic(id), steps: [{ aim: 'persona', ask }], run: (s, [a]) => run(s, a) });
+
 export const GROUPS: ToolGroup[] = [
-  { id: 'terreno', name: 'Terreno', tools: [
-    land('subir', 'Elevar', 'Levanta el suelo: del mar a la playa, de la llanura a la montaña.', 4, '#fff6d8'), land('bajar', 'Hundir', 'Rebaja el suelo hasta volverlo mar.', 4, '#7fd0f0'),
-    land('bosque', 'Forestar', 'Hace crecer árboles donde el bioma los admite.', 3, '#8fdc6a'), land('talar', 'Talar', 'Quita los árboles.', 3, '#e0b070'), land('fertil', 'Fertilizar', 'Mejora el suelo y lo limpia de males.', 4, '#d8f06a'),
-    ...SHORT.map(biome)] },
-  { id: 'vida', name: 'Vida', tools: [
-    ...SPECIES.map((d, sp): Tool => ({ id: 's' + sp, name: d.plural, desc: d.desc, radius: 0, drag: false, color: '#ffe26b', icon: img(personSprite(sp, 'agricultor', 0, 3, 0, false, ['#3b6fd8', '#17a398', '#ee7b30', '#d8433b'][sp], false)), cast: (s, x, y) => (BIOMES[s.w.biome[s.idx(x, y)]].cost >= 99 ? 'Necesitan tierra firme.' : { k: 'gente', x, y, sp, n: 14 }) })),
-    ...ANIMALS.map((d, sp): Tool => ({ id: 'a' + sp, name: d.plural, desc: `Suelta una manada. Viven en ${d.biomes.map((b) => BIOMES[b].name.toLowerCase()).join(', ')}.`, radius: 2, drag: false, color: '#ffe26b', icon: img(animalSprite(sp, 0)), cast: (s, x, y) => (BIOMES[s.w.biome[s.idx(x, y)]].cost >= 99 ? 'Los animales necesitan tierra firme.' : { k: 'animal', x, y, sp, n: d.herd }) }))] },
-  ...(['don', 'desastre'] as const).map((kind): ToolGroup => ({ id: kind, name: kind === 'don' ? 'Dones' : 'Desastres', tools: POWERS.filter((p) => p.kind === kind).map((p): Tool => ({
-    id: p.id, name: p.name, desc: p.desc, radius: p.radius, drag: false, color: kind === 'don' ? '#8ff0c8' : '#ff7a5c',
+  { id: 'terreno', name: 'Terreno', sets: [
+    [land('subir', 'Elevar', 'Levanta el suelo: del mar a la playa, de la llanura a la montaña.', 4, '#fff6d8'), land('bajar', 'Hundir', 'Rebaja el suelo hasta volverlo mar.', 4, '#7fd0f0'), land('bosque', 'Forestar', 'Hace crecer árboles donde el bioma los admite.', 3, '#8fdc6a'), land('talar', 'Talar', 'Quita los árboles.', 3, '#e0b070'),
+      land('fertil', 'Fertilizar', 'Mejora el suelo y lo limpia de males.', 4, '#d8f06a'), land('calor', 'Calentar', 'Sube la temperatura del lugar: la nieve cede y avanza el desierto.', 5, '#ff9a6a'), land('frio', 'Enfriar', 'Baja la temperatura del lugar: llegan la taiga, la tundra y la nieve.', 5, '#9adcff'), land('borrar', 'Demoler', 'Quita edificios, caminos y cultivos.', 1, '#ff7a5c')],
+    SHORT.map(biome),
+    [ore(ORE.STONE, 'piedra', 'Piedra'), ore(ORE.IRON, 'hierro', 'Hierro'), ore(ORE.COAL, 'carbon', 'Carbón'), ore(ORE.GOLD, 'oro_m', 'Oro'), ore(ORE.COPPER, 'cobre', 'Cobre'), ore(ORE.TIN, 'estano', 'Estaño'), ore(ORE.CLAY, 'arcilla', 'Arcilla')]] },
+  { id: 'vida', name: 'Vida', sets: [
+    SPECIES.map((d, sp): Tool => ({ id: 's' + sp, name: d.plural, desc: d.desc, radius: 0, drag: false, color: '#ffe26b', icon: () => personSprite(sp, 'agricultor', 0, 3, 0, false, ['#3b6fd8', '#17a398', '#ee7b30', '#d8433b'][sp], false).toDataURL(), cast: (s, x, y) => (BIOMES[s.w.biome[s.idx(x, y)]].cost >= 99 ? 'Necesitan tierra firme.' : { k: 'gente', x, y, sp, n: 14 }) })),
+    ANIMALS.map((d, sp): Tool => ({ id: 'a' + sp, name: d.plural, desc: `Suelta una manada. Viven en ${d.biomes.map((b) => BIOMES[b].name.toLowerCase()).join(', ')}.`, radius: 2, drag: false, color: '#ffe26b', icon: () => animalSprite(sp, 0).toDataURL(), cast: (s, x, y) => (BIOMES[s.w.biome[s.idx(x, y)]].cost >= 99 ? 'Los animales necesitan tierra firme.' : { k: 'animal', x, y, sp, n: d.herd }) }))] },
+  { id: 'reinos', name: 'Reinos', sets: [
+    [pact('guerra', 'Declarar guerra', 'Un reino le declara la guerra a otro. Los aliados pueden sumarse.', 'Tocá el reino que ataca.', 'Ahora tocá a su enemigo.', '#ff7a5c'), pact('paz', 'Imponer la paz', 'Termina la guerra entre dos reinos en el acto.', 'Tocá uno de los reinos en guerra.', 'Ahora tocá al otro.', '#8ff0c8'), pact('alianza', 'Alianza', 'Dos reinos quedan aliados y se defienden en la guerra.', 'Tocá el primer reino.', 'Ahora tocá a su aliado.', '#8ff0c8'), pact('romper', 'Romper pactos', 'Deshace la alianza y el pacto comercial entre dos reinos.', 'Tocá el primer reino.', 'Ahora tocá al otro.', '#ff7a5c')],
+    [pact('vasallo', 'Vasallaje', 'Un reino jura obediencia a otro: le paga tributo y lo sigue a la guerra.', 'Tocá el reino que será el señor.', 'Ahora tocá al vasallo.'), pact('liberar', 'Liberar vasallo', 'Un vasallo recupera su independencia.', 'Tocá al vasallo.', ''), pact('tributo', 'Tributo', 'Un reino le paga a otro durante diez años.', 'Tocá el reino que cobra.', 'Ahora tocá al que paga.'), pact('comercio', 'Pacto comercial', 'Abre el comercio entre dos reinos.', 'Tocá el primer reino.', 'Ahora tocá al otro.')],
+    [pact('amistad', 'Amistad', 'Mejora mucho lo que dos reinos piensan uno del otro.', 'Tocá el primer reino.', 'Ahora tocá al otro.', '#8ff0c8'), pact('rencor', 'Rencor', 'Siembra odio entre dos reinos. La guerra puede llegar sola.', 'Tocá el primer reino.', 'Ahora tocá al otro.', '#ff7a5c')],
+    [pact('unir', 'Unir reinos', 'Un reino absorbe a otro con todas sus ciudades.', 'Tocá el reino que queda.', 'Ahora tocá al que desaparece.'), deed('ceder', 'Ceder ciudad', 'Pasa una ciudad de un reino a otro sin pelear.', 'Tocá la ciudad.'), deed('independencia', 'Independencia', 'Una ciudad funda su propio reino en paz.', 'Tocá la ciudad que se independiza.'), deed('revuelta', 'Revuelta', 'Una ciudad se alza contra su reino, que puede combatirla o dejarla ir.', 'Tocá la ciudad que se rebela.'), deed('capital', 'Mudar capital', 'Hace de una ciudad la capital de su reino.', 'Tocá la nueva capital.'),
+      { id: 'golpe', name: 'Golpe militar', desc: 'El general se alza contra quien gobierna. Triunfa o cae según a quién siga la tropa.', radius: 0, drag: false, color: '#ff7a5c', icon: ic('golpe'), layer: 'politica', steps: [{ aim: 'reino', ask: 'Tocá el reino.' }], run: (s, [r]) => { const k = s.king(r)!, g = s.person(k.mil.gen); return !g ? `${k.name} no tiene un general que pueda alzarse.` : cap(milLock(s, k, 'golpe', g)) || { k: 'mando', r, op: 'golpe', id: g.id }; } }]] },
+  { id: 'personas', name: 'Personas', sets: [
+    [{ id: 'mano', name: 'Mano', desc: 'Agarrá a una persona o un animal, arrastralo y soltalo donde quieras.', radius: 0, drag: true, grab: true, color: '#ffe26b', icon: ic('mano') }, { id: 'iman', name: 'Imán', desc: 'Junta a todos los que estén en el círculo y los lleva mientras arrastrás.', radius: 4, drag: true, grab: true, color: '#ff7a5c', icon: ic('iman') },
+      { id: 'mudar', name: 'Mudar de ciudad', desc: 'Una persona y su familia dejan su ciudad y se van a vivir a otra.', radius: 0, drag: false, color: '#ffe26b', icon: ic('mudar'), layer: 'politica', steps: [{ aim: 'persona', ask: 'Tocá a la persona.' }, { aim: 'ciudad', ask: 'Ahora tocá la ciudad adonde va.' }], run: (s, [a, b]) => moveLock(s, s.person(a), s.sett(b)) || { k: 'mudar', id: a, s: b } }],
+    [who('coronar', 'Coronar', 'Pone a una persona al frente de su reino.', 'Tocá a quien va a gobernar.', (s, id) => { const p = s.person(id)!, k = s.kingOf(p); return !k ? `${p.name} no tiene reino.` : cap(postLock(s, 'gobernante', k.id, p)) || { k: 'cargo', post: 'gobernante', at: k.id, id, on: true }; }), who('general', 'Dar el mando', 'Pone a una persona al mando del ejército de su reino.', 'Tocá a quien va a ser general.', (s, id) => { const p = s.person(id)!, k = s.kingOf(p); return !k ? `${p.name} no tiene reino.` : cap(postLock(s, 'general', k.id, p)) || { k: 'cargo', post: 'general', at: k.id, id, on: true }; }),
+      { id: 'casar', name: 'Casar', desc: 'Une a dos personas en matrimonio, aunque vivan lejos.', radius: 0, drag: false, color: '#ff9ac0', icon: ic('casar'), steps: [{ aim: 'persona', ask: 'Tocá a la primera persona.' }, { aim: 'persona', ask: 'Ahora tocá a su pareja.' }], run: (s, [a, b]) => wedLock(s, s.person(a), s.person(b)) || { k: 'casar', a, b } },
+      { id: 'predicar', name: 'Predicar', desc: 'Lleva el credo de una persona a toda una ciudad.', radius: 0, drag: false, color: '#c9a0f0', icon: ic('predicar'), layer: 'religion', steps: [{ aim: 'persona', ask: 'Tocá a una persona creyente.' }, { aim: 'ciudad', ask: 'Ahora tocá la ciudad que se convierte.' }], run: (s, [a, b]) => { const p = s.person(a)!; return p.religion ? { k: 'predicar', rel: p.religion, s: b } : `${p.name} no sigue ningún credo.`; } }]] },
+  ...(['don', 'desastre'] as const).map((kind): ToolGroup => ({ id: kind, name: kind === 'don' ? 'Dones' : 'Desastres', sets: [POWERS.filter((p) => p.kind === kind).map((p): Tool => ({
+    id: p.id, name: p.name, desc: p.desc, radius: p.radius, drag: p.id === 'lava' || p.id === 'vacio', color: kind === 'don' ? '#8ff0c8' : '#ff7a5c', icon: ic(p.id),
     cast: (s, x, y, r, hit) => { if (p.radius) return { k: 'poder', p: p.id, x, y, r }; const id = hit.kind === 'persona' ? hit.id : pickPerson(s, x, y)?.id; return id ? { k: 'poder', p: p.id, x, y, r: 0, id } : 'Señalá a una persona.'; },
-  })) })),
+  }))] })),
 ];
-export const toolById = (id: string) => GROUPS.flatMap((g) => g.tools).find((t) => t.id === id) ?? null;
+const TAG: Record<string, string> = { 't-guerra': 'Guerra', 't-paz': 'Paz', 't-romper': 'Romper', 't-liberar': 'Liberar', 't-comercio': 'Comercio', 't-unir': 'Unir', 'v-ceder': 'Ceder', 'v-independencia': 'Secesión', 'v-capital': 'Capital', [`b${B.DEEP}`]: 'Océano', [`b${B.SEA}`]: 'Mar', golpe: 'Golpe', mudar: 'Mudar', general: 'General', atomica: 'Atómica' };
+for (const t of GROUPS.flatMap((g) => g.sets.flat())) t.tag = TAG[t.id];
+const ALL = new Map(GROUPS.flatMap((g) => g.sets.flat()).map((t) => [t.id, t]));
+export const toolById = (id: string) => ALL.get(id) ?? null;
+
+/** Qué señaló el jugador según lo que la herramienta espera; 0 si ahí no hay nada de eso. */
+export function aimAt(sim: Sim, aim: Aim, hit: Pick, x: number, y: number): number {
+  if (aim === 'persona') return hit.kind === 'persona' ? hit.id : pickPerson(sim, x, y)?.id ?? 0;
+  const town = hit.kind === 'asentamiento' ? hit.id : hit.kind === 'edificio' ? sim.buildings.get(hit.id)?.set ?? 0 : 0, s = sim.sett(town) ?? sim.sett(sim.w.owner[sim.idx(x, y)]);
+  if (aim === 'ciudad') { if (s) return s.id; const near = sim.livingSetts().map((q) => [q, Math.hypot(q.x - x, q.y - y)] as const).sort((a, b) => a[1] - b[1])[0]; return near && near[1] < 8 ? near[0].id : 0; }
+  return s?.kingdom ?? (hit.kind === 'persona' ? sim.kingOf(sim.person(hit.id)!)?.id ?? 0 : 0);
+}
+export const aimName = (sim: Sim, aim: Aim, id: number): string => (aim === 'persona' ? (sim.person(id) ? fullName(sim.person(id)!) : '') : aim === 'ciudad' ? sim.sett(id)?.name : sim.king(id)?.name) ?? '';
+/** Dónde está lo señalado, para dibujar la flecha hacia el puntero. */
+export function aimSpot(sim: Sim, aim: Aim, id: number): { x: number; y: number } | null { const q = aim === 'persona' ? sim.person(id) : aim === 'ciudad' ? sim.sett(id) : sim.sett(sim.king(id)?.capital ?? 0); return q ? { x: q.x, y: q.y } : null; }

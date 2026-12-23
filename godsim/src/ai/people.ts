@@ -32,7 +32,7 @@ export function refresh(p: Person, s: Settlement): boolean {
  */
 export function updatePerson(sim: Sim, p: Person): void {
   const { w, rng } = sim, d = SPECIES[p.sp], age = sim.age(p), kid = age < d.adult, i = sim.idx(p.x, p.y);
-  p.hunger += kid ? 0.75 : 1.25; p.thirst += 1.4; if (p.cd > 0) p.cd--;
+  if (sim.st.off.length && sim.st.off.includes('hambre')) p.hunger = p.thirst = 0; else { p.hunger += kid ? 0.75 : 1.25; p.thirst += 1.4; } if (p.cd > 0) p.cd--;
   if (p.hunger > 100) hurt(sim, p, 1.1, 'hambre'); else if (p.hp < d.hp && !p.sick) p.hp += hasTech(sim.kingOf(p), 'medicina') ? 0.4 : 0.2;
   if (p.dead) return;
   if (p.thirst > 130) { hurt(sim, p, 1.2, 'sed'); if (p.dead) return; }
