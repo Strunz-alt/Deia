@@ -1,3 +1,4 @@
+import { arm } from '../entities/gear';
 import { prebuilt } from '../economy/buildings';
 import { claimLand } from '../economy/expansion';
 import { elder } from '../economy/jobs';
@@ -62,7 +63,7 @@ export function legalCase(id: string, seed = 4242): Sim {
       open(go(480, 2.6)); const l = [s!, near(44, 6, 120, k!.id), near(-44, 6, 110, k!.id)]; order(sim!, k!, 'monarquia', ['prop_privada', 'del_estado', 'prision'], []); k!.legit = 44; k!.treasury = 6; k!.techs.estrategia ??= 0;
       l.forEach((t, i) => {
         const n = i ? 9 : 26; t.quota.soldado = n; build(sim!, t, [['cuartel', 1]]); const m = sim!.mem(t.id).filter((p) => sim!.adult(p) && p.id !== k!.ruler && !elder(sim!, p)).sort((a, b) => b.skills[S.COMBAT] + b.skills[S.LEAD] - a.skills[S.COMBAT] - a.skills[S.LEAD] || a.id - b.id).slice(0, n);
-        m.forEach((p, j) => { p.job = 'soldado'; p.xp.soldado = 300 + ((p.id * 37) % 900); p.weapon = 1; p.loyal = i === 1 ? 82 : 18 + (p.id % 5) * 11; if (!j) { p.skills[S.LEAD] = i ? 60 : 82; p.loyal = i === 1 ? 95 : i ? 40 : 16; p.pers[P.AMB] = i === 1 ? 40 : i ? 60 : 92; p.pers[P.COU] = 78; p.rank = i ? 3 : 4; p.fame += 15; if (!i) k!.mil.gen = p.id; } });
+        m.forEach((p, j) => { p.job = 'soldado'; p.xp.soldado = 300 + ((p.id * 37) % 900); p.weapon = 1; p.arm = 1 + (p.id % 4); p.loyal = i === 1 ? 82 : 18 + (p.id % 5) * 11; if (!j) { p.skills[S.LEAD] = i ? 60 : 82; p.loyal = i === 1 ? 95 : i ? 40 : 16; p.pers[P.AMB] = i === 1 ? 40 : i ? 60 : 92; p.pers[P.COU] = 78; p.rank = i ? 3 : 4; p.fame += 15; if (!i) k!.mil.gen = p.id; } });
       }); musterRoll(sim!, k!); break;
     }
     case 'judicial': {
@@ -76,5 +77,7 @@ export function legalCase(id: string, seed = 4242): Sim {
   // Estas crisis no empiezan hoy: los bandos ya vienen juntando bronca.
   if (id === 'politica') { census(sim!, k!); for (const f of k!.legal.fac) { f.support = f.k === 'gobernantes' ? 70 : f.k === 'militares' ? 38 : f.k === 'aristocratas' ? 18 : 24; f.plot = f.k === 'aristocratas' ? 45 : f.k === 'campesinos' ? 25 : 0; } }
   for (const q of sim!.livingKings()) { q.pop = sim!.livingSetts(q.id).reduce((a, t) => a + t.pop, 0); census(sim!, q); q.legal.load = load(sim!, q); }
+  // Quien ya servía llega con lo que su reino supo forjar: tres de cada cuatro con arma, y uno de cada tres con armadura.
+  for (const p of sim!.st.people) { const t = p.dead ? undefined : sim!.sett(p.set); if (!t || !sim!.adult(p) || (p.job !== 'soldado' && p.job !== 'guardia' && p.skills[S.COMBAT] < 24) || p.id % 4 === 0) continue; const own = t.stock.map(() => 0); own[R.WEAPONS] = 3; if (p.id % 3 === 0) { own[R.ARMOR] = 2; } else if (p.id % 3 === 1) own[R.LEATHER] = 3; if (p.id % 2) own[R.PLANKS] = 9; arm(sim!, p, t, 'todo', own); }
   sim!.st.rng = sim!.rng.s; sim!.reindex(); return sim!;
 }

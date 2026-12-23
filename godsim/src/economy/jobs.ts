@@ -1,3 +1,4 @@
+import { arm } from '../entities/gear';
 import { MONTH_TEMP, monthOf, seasonOf } from '../core/calendar';
 import { ANIMALS, SPECIES } from '../entities/species';
 import { convert, hurt } from '../entities/life';
@@ -109,18 +110,17 @@ export function waterSource(sim: Sim, s: Settlement, x: number, y: number): numb
 }
 
 /** Repone lo que gastó: herramienta, ropa. Quien tiene oro lo paga y ese oro vuelve al pueblo. */
-function equip(p: Person, s: Settlement): void {
+function equip(sim: Sim, p: Person, s: Settlement): void {
   if (p.tool <= 0 && s.stock[R.TOOLS] >= 1 && !['sacerdote', 'soldado', 'gobernante', 'juez', 'funcionario'].includes(p.job)) { take(s, R.TOOLS, 1); p.tool = 40; pay(p, s, 0.05); }
   if (p.cloth <= 0 && s.stock[R.CLOTH] >= 1) { take(s, R.CLOTH, 1); p.cloth = 40; pay(p, s, 0.05); }
-  if ((p.job === 'soldado' || p.job === 'guardia') && !p.weapon && s.stock[R.WEAPONS] >= 1) { take(s, R.WEAPONS, 1); p.weapon = 1; }
-  if (p.job === 'soldado' && !p.armor && s.stock[R.ARMOR] >= 1) { take(s, R.ARMOR, 1); p.armor = 1; }
+  if ((p.job === 'soldado' || p.job === 'guardia') && (!p.weapon || !p.armor || (p.weapon === 1 && sim.tick % 40 === p.id % 40))) arm(sim, p, s, p.job === 'soldado' ? 'todo' : 'arma');
 }
 const pay = (p: Person, s: Settlement, n: number) => { const m = Math.min(n, p.gold); p.gold -= m; s.stock[R.GOLD] += m; };
 
 export function startWork(sim: Sim, p: Person, s: Settlement): void {
   const { rng, w } = sim;
   if (p.energy > 0) p.energy -= 2;
-  equip(p, s);
+  equip(sim, p, s);
   if (laden(p) && haul(sim, p, s)) return;
   const old = elder(sim, p); if (old && rng.chance(0.55)) return;
   const manual = !['sacerdote', 'investigador', 'gobernante', 'soldado', 'médico', 'comerciante', 'juez', 'funcionario'].includes(p.job);

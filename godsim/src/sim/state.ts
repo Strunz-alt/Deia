@@ -39,6 +39,7 @@ export interface Person {
   sick: number; sickT: number; immune: number[];
   home: number; preg: number; pregBy: number; exp: number;
   bio: BioEntry[]; title: string; fame: number; kills: number;
+  /** Tipo de arma (entities/gear.ts), escudo, carga ya hecha, don arcano, escuela de magia, maná y partida de aventureros. */ arm: number; shield: number; charge: number; gift: number; magic: string; mana: number; party: number;
   dead: number; cause: string;
   // ---- Situación jurídica (law/types.ts, blankCivic) ----
   /** 0 forastero, 1 ciudadano, 2 noble, 3 liberto. */ civ: number; /** Dueño, si es esclavo. */ master: number;
@@ -106,7 +107,7 @@ export interface Religion { id: number; name: string; parent: number; born: numb
 
 /** `golpe`: desobedece y marcha sobre su propia capital. */
 export type ArmyState = 'reunion' | 'marcha' | 'asedio' | 'retirada' | 'golpe';
-export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Lleva máquinas de asedio. */ siege: boolean }
+export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Máquina de asedio que lleva (ENGINES), 0 ninguna. */ engine: number; /** Formación (FORMS). */ form: number; /** Ya hubo duelo de capitanes en este combate. */ duel: number }
 export interface Battle { id: number; war: number; x: number; y: number; name: string; start: number; last: number; lossA: number; lossD: number; winner: number; closed: boolean }
 export interface War { id: number; name: string; a: number[]; d: number[]; start: number; end: number; cause: string; causeKey: string; score: number; lossA: number; lossD: number; battles: number[]; result: string }
 

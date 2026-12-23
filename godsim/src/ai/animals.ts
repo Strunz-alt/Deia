@@ -1,3 +1,4 @@
+import { ARMS } from '../entities/gear';
 import { TPY } from '../core/calendar';
 import { ANIMALS, SPECIES } from '../entities/species';
 import { hurt } from '../entities/life';
@@ -96,7 +97,7 @@ export function updateAnimals(sim: Sim): void {
           done = true;
           if (dist <= 1) {
             hurt(sim, p, d.dmg * rng.float(0.5, 1), `el ataque de un ${d.name.toLowerCase()}`);
-            a.hp -= SPECIES[p.sp].str * (0.4 + p.weapon * 0.4 + p.skills[2] / 80) * rng.float(0.6, 1.6);
+            a.hp -= SPECIES[p.sp].str * (0.4 + (p.weapon ? p.weapon * 0.4 * ARMS[p.arm].dmg : 0) + p.skills[2] / 80) * rng.float(0.6, 1.6);
             if (p.dead) a.hunger = 10;
           } else go(sim, a, p.x - a.x, p.y - a.y);
           return true;

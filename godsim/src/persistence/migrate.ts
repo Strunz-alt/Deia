@@ -1,3 +1,4 @@
+import { blankGear } from '../entities/gear';
 import { blankEconomy } from '../economy/storage';
 import { blankMil } from '../politics/command';
 import { VERSION } from '../sim/sim';
@@ -24,7 +25,6 @@ export function migrate(st: State): State {
     for (const p of [...st.people, ...st.graves]) { p.bag ??= []; p.armor ??= 0; p.cloth ??= 20; p.xp ??= {}; p.past ??= []; p.pay ??= 0; if (p.task && (p.task.k === 'trabajar' || p.task.k === 'construir' || p.task.k === 'comerciar')) { p.task = null; p.path = null; } }
     for (const a of st.animals) { a.ripe ??= 0; a.rider ??= 0; }
     for (const b of st.buildings) { b.mat ??= []; b.res ??= -1; b.inv ??= []; }
-    for (const a of st.armies) a.siege ??= false;
     for (const s of st.settlements) { pad(s.stock, NRES); pad(s.price, NRES, 1); pad(s.prod, NRES); pad(s.cons, NRES); const e = blankEconomy(); for (const k of Object.keys(e) as (keyof typeof e)[]) (s as never as Record<string, unknown>)[k] ??= e[k]; }
     pad(st.wildlife, ANIMALS.length); pad(st.extinct, ANIMALS.length); st.version = 2;
   }
@@ -51,5 +51,11 @@ export function migrate(st: State): State {
   }
   // La versión 6 permite apagar reglas del mundo.
   if (st.version === 5) { st.off ??= []; st.version = 6; }
+  if (st.version === 6) {
+    // La versión 7 trae tipos de arma, formaciones y máquinas, escuelas, magia, criaturas y partidas de aventureros.
+    for (const p of [...st.people, ...st.graves]) { const o = blankGear(); for (const [k, v] of Object.entries(o)) (p as unknown as Record<string, unknown>)[k] ??= v; if (p.weapon && !p.arm) p.arm = 1 + (p.id % 4); if (p.armor === 1) p.armor = 2; }
+    for (const a of st.armies) { const o = a as unknown as { siege?: boolean }; a.engine ??= o.siege ? 1 : 0; a.form ??= 0; a.duel ??= 0; delete o.siege; }
+    st.version = 7;
+  }
   return st;
 }

@@ -1,3 +1,4 @@
+import { arm } from '../entities/gear';
 import { TPY, monthOf } from '../core/calendar';
 import { goTo } from '../ai/move';
 import { mkTask } from '../ai/people';
@@ -135,7 +136,7 @@ function relief(sim: Sim, s: Settlement, k: Kingdom): void {
 /** Un granero público repleto junto a una despensa vacía no dura: el excedente vuelve al pueblo como raciones. */
 function rations(s: Settlement, k: Kingdom, base: number): void { const over = s.fisc[R.FOOD] - Math.max(s.pop * 0.7, base * 14), y = foodYears(s); if (over <= 0 || y > 1.2) return; const n = over * (y < 0.6 ? 0.25 : 0.1); s.fisc[R.FOOD] -= n; s.stock[R.FOOD] += n; add(k.legal.fy.spent, 'raciones', n); }
 function works(sim: Sim, s: Settlement, k: Kingdom): void {
-  if (has(k, 'f_militar')) for (const p of sim.mem(s.id)) { if (p.job !== 'soldado' || p.dead) continue; if (!p.weapon && s.fisc[R.WEAPONS] >= 1) { s.fisc[R.WEAPONS]--; p.weapon = 1; } if (!p.armor && s.fisc[R.ARMOR] >= 1) { s.fisc[R.ARMOR]--; p.armor = 1; } }
+  if (has(k, 'f_militar')) for (const p of sim.mem(s.id)) { if (p.job !== 'soldado' || p.dead) continue; if (!p.weapon || !p.armor) arm(sim, p, s, 'todo', s.fisc); }
   if (has(k, 'f_obras')) { for (const r of [R.WOOD, R.STONE, R.PLANKS, R.MATS]) { const lack = Math.max(0, sim.owes(s.id, r) - s.stock[r]), n = Math.min(lack, s.fisc[r]); if (n > 0) { s.fisc[r] -= n; s.stock[r] += n; add(k.legal.fy.spent, 'obras', worth(s, r, n)); } } if (s.fisc[R.FOOD] > s.pop * 0.25) for (const p of sim.mem(s.id)) if (p.job === 'albañil' && !p.dead) { const w = wageOf(p); s.fisc[R.FOOD] -= w; p.grain += w; p.inc += w; add(k.legal.fy.spent, 'obras', w); } }
   if (has(k, 'viudas')) for (const p of sim.mem(s.id)) if (!p.sex && !p.spouse && p.children.length && p.grain < 0.6 && s.fisc[R.FOOD] > 3 && !p.dead && !p.master) { s.fisc[R.FOOD] -= 0.15; p.grain += 0.15; add(k.legal.fy.spent, 'auxilio', 0.15); }
 }

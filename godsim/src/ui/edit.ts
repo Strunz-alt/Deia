@@ -1,3 +1,4 @@
+import { ARMS } from '../entities/gear';
 import { SPECIES } from '../entities/species';
 import { fullName } from '../entities/life';
 import { chiefFit, clerkFit, fullTime, gradeOf } from '../law/city';
@@ -48,7 +49,7 @@ function person(sim: Sim, p: Person): string {
   ${sec('Rasgos', `<div class="acts">${Object.entries(TRAITS).map(([t, d]) => `<button data-act="ed" data-id="trait" data-i="${t}" data-n="${p.traits.includes(t) ? 0 : 1}" aria-pressed="${p.traits.includes(t)}" title="${esc(cap(d.d))}">${cap(t)}</button>`).join('')}</div>` + mute(Object.entries(TRAITS).filter(([t]) => p.traits.includes(t)).map(([t, d]) => `${cap(t)}: ${d.d}.`).join(' ') || 'Tocá uno para dárselo.'))}
   ${sec('Cargos', `<div class="acts">${open.map((o) => `<button data-act="${o.on ? 'unpost' : 'post'}" data-id="${o.q}" data-at="${o.at}" data-n="${p.id}" aria-pressed="${o.on}">${POST_NAMES[o.q]}</button>`).join('')}</div>` + (shut.length ? `<details class="fold" data-key="noposts"><summary>No puede ocupar<span>${shut.length}</span></summary>${shut.map((o) => `<div class="kv"><dt>${POST_NAMES[o.q]}</dt><dd>${cap(o.no)}.</dd></div>`).join('')}</details>` : ''))}
   ${sec('Estado', bars(sim, p, PERSON_BARS))}
-  ${sec('Bienes', nums(sim, p, PERSON_GOODS))}`;
+  ${sec('Bienes', choice('arm', 'Tipo de arma', p.arm, ARMS.map((a, i) => [i, a.name] as [number, string])) + nums(sim, p, PERSON_GOODS) + mute(ARMS[p.arm].desc))}`;
 }
 
 // ------------------------------------------------------------------ ciudad

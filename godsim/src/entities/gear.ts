@@ -1,0 +1,116 @@
+import { take } from '../economy/storage';
+import { hasTech } from '../politics/tech';
+import type { Sim } from '../sim/sim';
+import { P, R, S, type Army, type Kingdom, type Person, type Settlement } from '../sim/state';
+
+export interface ArmDef {
+  id: string; name: string; fem?: boolean; dmg: number; reach: number; /** Pasos de espera extra entre golpes. */ slow: number; /** No deja mano para el escudo. */ two?: boolean;
+  /** Daño extra contra jinetes, contra armadura (parte que ignora) y probabilidad de romper el escudo. */ cav: number; pierce: number; split: number;
+  tech?: string; desc: string;
+}
+/** Armas. El orden es el índice que guarda `Person.arm`; `Person.weapon` dice el material (0 madera, 1 hierro, 2 acero). */
+export const ARMS: ArmDef[] = [
+  { id: 'garrote', name: 'Garrote', dmg: 1, reach: 1, slow: 0, cav: 0, pierce: 0, split: 0, desc: 'Lo que hay a mano cuando el pueblo no tiene armas en su depósito.' },
+  { id: 'lanza', name: 'Lanza', fem: true, dmg: 0.98, reach: 1, slow: 0, cav: 0.35, pierce: 0.05, split: 0, desc: 'Barata y fácil de usar. Frena a los jinetes.' },
+  { id: 'espada', name: 'Espada', fem: true, dmg: 1.1, reach: 1, slow: 0, cav: 0, pierce: 0, split: 0, tech: 'metalurgia', desc: 'Equilibrada: el arma de quien ya sabe pelear.' },
+  { id: 'hacha', name: 'Hacha de guerra', fem: true, dmg: 1.16, reach: 1, slow: 0, cav: 0, pierce: 0.1, split: 0.22, desc: 'Parte escudos.' },
+  { id: 'maza', name: 'Maza', fem: true, dmg: 0.98, reach: 1, slow: 0, cav: 0, pierce: 0.6, split: 0.05, tech: 'metalurgia', desc: 'Abolla la armadura: más de la mitad de su protección no sirve contra ella.' },
+  { id: 'daga', name: 'Daga', fem: true, dmg: 0.78, reach: 1, slow: -1, cav: -0.2, pierce: 0.2, split: 0, desc: 'Rápida y fácil de esconder. Duplica el daño por sorpresa.' },
+  { id: 'pica', name: 'Pica', fem: true, dmg: 1, reach: 2, slow: 1, two: true, cav: 0.9, pierce: 0.1, split: 0, tech: 'estrategia', desc: 'Larga: golpea desde la segunda fila y detiene una carga.' },
+  { id: 'alabarda', name: 'Alabarda', fem: true, dmg: 1.34, reach: 2, slow: 1, two: true, cav: 0.45, pierce: 0.3, split: 0.12, tech: 'acero', desc: 'Hacha y pica en un mismo mango. Pide las dos manos.' },
+  { id: 'arco', name: 'Arco', dmg: 0.75, reach: 6, slow: 0, two: true, cav: 0, pierce: 0, split: 0, tech: 'arqueria', desc: 'Hiere de lejos. Los escudos lo detienen.' },
+  { id: 'ballesta', name: 'Ballesta', fem: true, dmg: 1.2, reach: 7, slow: 3, two: true, cav: 0.1, pierce: 0.55, split: 0, tech: 'ingenieria', desc: 'Atraviesa la armadura, pero tarda en cargarse.' },
+  { id: 'lanza_cab', name: 'Lanza de caballería', fem: true, dmg: 1.05, reach: 1, slow: 0, cav: 0.1, pierce: 0.25, split: 0.05, tech: 'equitacion', desc: 'Demoledora en la carga: el primer golpe de cada combate vale el doble.' },
+  { id: 'baston', name: 'Bastón arcano', dmg: 0.7, reach: 1, slow: 0, two: true, cav: 0, pierce: 0, split: 0, desc: 'Poca cosa como garrote. En manos de un hechicero encauza el maná.' },
+];
+export const A = Object.fromEntries(ARMS.map((a, i) => [a.id, i])) as Record<string, number>;
+export const METAL = ['madera', 'hierro', 'acero'];
+/** Armaduras: `keep` es la parte del golpe que llega al cuerpo; `slow` el freno al perseguir. */
+export const ARMORS = [
+  { name: 'Sin armadura', keep: 1, slow: 1, desc: '' },
+  { name: 'Cuero', keep: 0.86, slow: 1, desc: 'Se corta del cuero de los rebaños. Ligera.' },
+  { name: 'Cota de malla', keep: 0.72, slow: 0.97, desc: 'Sale de la herrería. Pide metalurgia.' },
+  { name: 'Placas de acero', keep: 0.58, slow: 0.88, desc: 'Para la élite, los oficiales y los ricos. Pide acero y gasta dos armaduras del depósito.' },
+];
+export const armName = (p: Person): string => (p.weapon ? `${ARMS[p.arm].name.toLowerCase()} de ${METAL[p.weapon]}` : p.arm === A.baston ? 'bastón arcano' : '');
+export const gearList = (p: Person): string[] => [armName(p), p.armor ? ARMORS[p.armor].name.toLowerCase() : '', p.shield ? 'escudo' : ''].filter(Boolean);
+export const ranged = (p: Person): boolean => ARMS[p.arm].reach > 2;
+export const cavalry = (p: Person): boolean => p.unit === 2 && !!p.army;
+
+/** Cuánto vale alguien en una pelea. Lo usan los golpes de Estado, las rebeliones, los duelos y las cacerías. */
+export const force = (p: Person): number => 8 + p.skills[S.COMBAT] * 0.5 + (p.weapon ? p.weapon * 10 * ARMS[p.arm].dmg : 0) + p.armor * 4 + p.shield * 3 + Math.min(10, p.kills * 0.6) + p.hp * 0.1;
+
+/** Qué arma le conviene, según su puesto, su raza, su maña y lo que el reino sabe hacer. */
+export function chooseArm(sim: Sim, p: Person, k: Kingdom | undefined): number {
+  const ok = (id: string) => !ARMS[A[id]].tech || hasTech(k, ARMS[A[id]].tech!), c = p.skills[S.COMBAT], n = p.id % 10;
+  if (p.unit === 1 || (!p.army && (p.sp === 1 || p.job === 'cazador') && ok('arco'))) return ok('ballesta') && p.sp !== 1 && n < 4 ? A.ballesta : A.arco;
+  if (p.unit === 2) return ok('lanza_cab') && c > 26 ? A.lanza_cab : A.lanza;
+  if (p.unit === 3) return ok('alabarda') && n < 5 ? A.alabarda : p.sp > 1 ? (n < 8 ? A.hacha : A.maza) : ok('espada') ? A.espada : A.hacha;
+  if (p.job === 'guardia') return n < 4 && ok('maza') ? A.maza : A.lanza;
+  if (!p.army && p.job !== 'soldado') return n < 4 ? A.daga : n < 7 ? A.hacha : A.lanza;
+  if (ok('pica') && n < 3) return A.pica;
+  if (p.sp > 1) return n < 7 ? A.hacha : ok('maza') ? A.maza : A.lanza;
+  return c > 30 && ok('espada') ? A.espada : n < 7 ? A.lanza : ok('maza') && n === 7 ? A.maza : A.hacha;
+}
+
+/** Arma a alguien con lo que haya en `stock`: armas y armaduras de la herrería, cuero de los rebaños y tablas para el escudo. */
+export function arm(sim: Sim, p: Person, s: Settlement, lvl: 'todo' | 'arma' = 'todo', stock: number[] = s.stock): void {
+  const k = sim.king(s.kingdom), steel = hasTech(k, 'acero'), use = (r: number, n: number) => { if (stock[r] < n) return false; if (stock === s.stock) take(s, r, n); else stock[r] -= n; return true; };
+  const best = p.arm === A.baston ? A.baston : chooseArm(sim, p, k);
+  if (!p.weapon && best !== A.baston) { if (use(R.WEAPONS, 1)) { p.weapon = steel ? 2 : 1; p.arm = best; } else p.arm = p.unit === 1 ? A.arco : A.garrote; }
+  else if (p.weapon && p.arm !== best && p.army) p.arm = best; // Al formar se cambia el arma por la que pide el puesto.
+  else if (p.weapon === 1 && steel && stock[R.WEAPONS] >= 4 && use(R.WEAPONS, 1)) p.weapon = 2;
+  if (lvl === 'arma') return;
+  if (p.armor < 2) { const plate = steel && (p.unit === 3 || p.rank >= 2 || p.fame > 60); if (plate && use(R.ARMOR, 2)) p.armor = 3; else if (hasTech(k, 'metalurgia') && use(R.ARMOR, 1)) p.armor = 2; else if (!p.armor && stock[R.LEATHER] >= 2 && use(R.LEATHER, 1.5)) p.armor = 1; }
+  if (ARMS[p.arm].two) p.shield = 0; else if (!p.shield && stock[R.PLANKS] > 6 && use(R.PLANKS, 0.6)) p.shield = 1;
+}
+
+/** Formaciones. Las elige quien manda, según a quién tenga delante y cuánto sepa. */
+export const FORMS = [
+  { id: 'linea', name: 'Línea', desc: 'Sin ventajas ni flancos débiles.' },
+  { id: 'muro', name: 'Muro de escudos', desc: 'Quien lleva escudo recibe un 30 % menos, y la mitad si son flechas. Todos pegan un 12 % menos.' },
+  { id: 'cuna', name: 'Cuña', desc: 'Pega un 20 % más y recibe un 10 % más. La caballería la aprovecha el doble.' },
+  { id: 'abierto', name: 'Orden abierto', desc: 'Las flechas aciertan un 35 % menos y los tiradores propios pegan un 12 % más. Los jinetes la destrozan.' },
+  { id: 'erizo', name: 'Erizo de picas', desc: 'Los jinetes enemigos pegan la mitad y los piqueros un 25 % más. Es blanco fácil para las flechas.' },
+];
+export function chooseForm(sim: Sim, a: Army, gen: Person, men: Person[]): number {
+  const know = gen.skills[S.LEAD] * 0.6 + gen.skills[S.COMBAT] * 0.3 + (hasTech(sim.king(a.kingdom), 'estrategia') ? 25 : 0); if (know < 16) return 0;
+  let bow = 0, cav = 0, n = 0; sim.pgrid.near(gen.x, gen.y, 14, (q) => { if (q.dead) return; const b = q.army ? sim.st.armies.find((x) => x.id === q.army)?.kingdom : q.task?.k === 'defender' ? sim.sett(q.set)?.kingdom : 0; if (!b || !sim.atWar(b, a.kingdom)) return; n++; if (ranged(q)) bow++; if (cavalry(q)) cav++; });
+  if (!n) return a.form;
+  const sh = men.filter((p) => p.shield).length / men.length, pk = men.filter((p) => ARMS[p.arm].cav >= 0.35).length / men.length, hs = men.filter(cavalry).length / men.length, ar = men.filter(ranged).length / men.length;
+  const sc = [0.12, sh * (0.35 + (bow / n) * 0.8), hs * 0.9 + (men.length > n * 1.25 ? 0.3 : 0) + (gen.pers[P.AGR] - 50) / 250, ar * 0.5 + (bow / n) * 0.45 - (cav / n) * 1.2, (cav / n) * 1.5 * pk + pk * 0.1 - (bow / n) * 0.4];
+  return sc.indexOf(Math.max(...sc));
+}
+
+/** Todo lo que cambia un golpe: arma, armadura, escudo, carga y formación. `fp` y `ff` son las formaciones de quien pega y de quien recibe. */
+export function blow(sim: Sim, p: Person, f: Person, fp: number, ff: number): { hit: number; dmg: number } {
+  const w = ARMS[p.arm], far = w.reach > 2, cp = cavalry(p), cf = cavalry(f); let hit = 0, dmg = (1 + p.weapon * 0.35) * w.dmg * (1 + Math.min(0.15, p.kills * 0.01));
+  if (f.shield) { hit -= far ? 0.14 : 0.06; if (w.split && sim.rng.chance(w.split)) f.shield = 0; }
+  if (cf) dmg *= 1 + w.cav;
+  if (cp) dmg *= p.charge ? 1 : p.arm === A.lanza_cab ? 2 : 1.35; if (cp) p.charge = 1;
+  dmg *= 1 - (1 - ARMORS[f.armor].keep) * (1 - w.pierce);
+  if (fp === 1) dmg *= 0.88; else if (fp === 2) dmg *= cp ? 1.4 : 1.2; else if (fp === 3 && far) dmg *= 1.12; else if (fp === 4 && w.reach === 2) dmg *= 1.25;
+  if (ff === 1 && f.shield) dmg *= far ? 0.5 : 0.7; else if (ff === 2) dmg *= 1.1; else if (ff === 3) { if (far) hit -= 0.2; if (cp) dmg *= 1.3; } else if (ff === 4) { if (cp) dmg *= 0.5; if (far) hit += 0.08; }
+  return { hit, dmg };
+}
+/** Quien vence se queda con lo mejor del caído. */
+export function loot(p: Person, f: Person): boolean {
+  let got = false; if (f.weapon > p.weapon && p.arm !== A.baston) { p.weapon = f.weapon; if (!p.army || ranged(p) === ranged(f)) p.arm = f.arm; f.weapon = 0; got = true; }
+  if (f.armor > p.armor) { p.armor = f.armor; f.armor = 0; got = true; } if (f.shield && !p.shield && !ARMS[p.arm].two) { p.shield = 1; f.shield = 0; }
+  if (ARMS[p.arm].two) p.shield = 0; return got;
+}
+
+/** Máquinas de asedio: tablas que cuestan, daño por asediante y paso, y si tiran desde lejos. */
+export const ENGINES = [
+  { name: '', planks: 0, wall: 0.15, far: 0 },
+  { name: 'Ariete', planks: 12, wall: 0.36, far: 0, tech: 'ingenieria', desc: 'Golpea la puerta. Hay que llegar hasta ella.' },
+  { name: 'Catapulta', planks: 20, wall: 0.44, far: 0.05, tech: 'matematicas', desc: 'Además de la muralla, alguna piedra cae dentro.' },
+  { name: 'Trabuquete', planks: 34, wall: 0.6, far: 0.1, tech: 'acero', desc: 'El contrapeso arroja rocas enormes sobre murallas y casas.' },
+];
+export function buildEngine(k: Kingdom, s: Settlement): number {
+  for (let i = 3; i > 0; i--) if (hasTech(k, 'ingenieria') && hasTech(k, ENGINES[i].tech!) && s.stock[R.PLANKS] >= ENGINES[i].planks) { take(s, R.PLANKS, ENGINES[i].planks); return i; }
+  return 0;
+}
+
+/** Campos nuevos de cada persona: equipo, don arcano y partida de aventureros. */
+export const blankGear = () => ({ arm: 0, shield: 0, /** Ya cargó en este combate. */ charge: 0, /** Don arcano innato, 0 a 100. */ gift: 0, /** Escuela de magia, vacío si no la estudia. */ magic: '', mana: 0, /** Partida de aventureros. */ party: 0 });

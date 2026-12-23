@@ -1,3 +1,4 @@
+import { force } from '../entities/gear';
 import { prose } from '../history/prose';
 import { TPY } from '../core/calendar';
 import { setJob } from '../economy/labor';
@@ -86,7 +87,6 @@ export function sides(sim: Sim, k: Kingdom, head: Person, sworn: number[], l = t
   }
   return out;
 }
-export const force = (p: Person): number => 8 + p.skills[S.COMBAT] * 0.5 + p.weapon * 10 + p.armor * 6 + p.hp * 0.1;
 /** Guardias de la capital: responden al alguacil y, salvo que ya no crean en nada, defienden el orden. */
 const guards = (sim: Sim, k: Kingdom, s: Settlement): Person[] => { const c = sim.person(s.city.chief), low = c && c.loyal < 25; return sim.mem(s.id).filter((p) => !p.dead && p.job === 'guardia' && !p.army && p.jail <= sim.tick && p.id !== k.ruler && p.loyal >= (low ? 60 : 30)); };
 /** Dónde se decide: en la capital si hay alguien de la conjura ahí; si no, en la plaza de quien la encabeza. */

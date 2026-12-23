@@ -1,3 +1,4 @@
+import { arm } from '../entities/gear';
 import { W, startWork, stepWork, stepBuild, stepHunt, waterSource } from '../economy/jobs';
 import { depot, dropAll, laden, take } from '../economy/storage';
 import { enemyNear } from '../economy/planning';
@@ -171,8 +172,7 @@ function act(sim: Sim, p: Person, t: Task, s?: Settlement): void {
     case 'defender': {
       if (!s || sim.tick - s.alarm > 14 || p.hp < 18) return done();
       if (Math.abs(p.x - s.x) + Math.abs(p.y - s.y) < 8) {
-        if (!p.weapon && s.stock[R.WEAPONS] >= 1) { take(s, R.WEAPONS, 1); p.weapon = hasTech(sim.king(s.kingdom), 'acero') ? 2 : 1; }
-        if (!p.armor && s.stock[R.ARMOR] >= 1) { take(s, R.ARMOR, 1); p.armor = 1; }
+        if (!p.weapon || !p.armor) arm(sim, p, s);
       }
       if (p.hunger > 60) refresh(p, s);
       if (!fightStep(sim, p, s.kingdom, 11, s) && (Math.abs(p.x - s.x) > 4 || Math.abs(p.y - s.y) > 4)) { if (!p.path) goTo(sim, p, s.x, s.y); walk(sim, p); }

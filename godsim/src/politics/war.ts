@@ -7,6 +7,7 @@ import { P, R, S, type Army, type Battle, type Kingdom, type Person, type Settle
 import { B, isDeepWater } from '../world/biomes';
 import { leaveRuin, releaseLand } from '../economy/expansion';
 import { campLoad } from '../economy/sources';
+import { A, ARMORS, ARMS, ENGINES, arm, blow, buildEngine, chooseForm, force, loot as strip, ranged } from '../entities/gear';
 import { carryCap, dropAll, laden, load, put, take, unload } from '../economy/storage';
 import { startConvoy } from '../economy/trade';
 import { buildingsOf, burnBuilding } from '../economy/buildings';
@@ -89,17 +90,18 @@ export function muster(sim: Sim, k: Kingdom, w: War, foes: number[]): Army | nul
   // Un gobernante temerario marcha al frente, con todo lo que eso arriesga.
   if (ruler && !ruler.army && sim.adult(ruler) && ruler.pers[P.COU] + ruler.pers[P.AGR] > 135 && ruler.hp > 60) men.push(ruler);
   const gen = men.includes(ruler!) ? ruler! : men.reduce((a, b) => (b.rank * 400 + b.skills[S.LEAD] * 1.5 + b.skills[S.COMBAT] > a.rank * 400 + a.skills[S.LEAD] * 1.5 + a.skills[S.COMBAT] ? b : a)); // Manda el de más grado; entre iguales, el más capaz.
-  const a: Army = { id: sim.id(), kingdom: k.id, war: w.id, general: gen.id, from: base.id, target: target.id, state: 'reunion', men: column(men).map((p) => p.id), start: sim.tick, since: sim.tick, morale: 0, food: 0, battle: 0, lastFight: 0, size0: men.length, ambushed: false, siege: false };
+  const a: Army = { id: sim.id(), kingdom: k.id, war: w.id, general: gen.id, from: base.id, target: target.id, state: 'reunion', men: column(men).map((p) => p.id), start: sim.tick, since: sim.tick, morale: 0, food: 0, battle: 0, lastFight: 0, size0: men.length, ambushed: false, engine: 0, form: 0, duel: 0 };
   a.morale = Math.min(100, 48 + cohesion(men) + gen.skills[S.LEAD] * 0.3 + (hasTech(k, 'estrategia') ? 10 : 0) + (sim.religion(k.religion)?.virtue === 'guerra' ? 8 : 0) + (k.legit - 50) * 0.15);
   a.food = take(base, R.FOOD, Math.min(base.stock[R.FOOD] * 0.4, men.length * 2.2));
   // Barcos y máquinas de asedio salen de la madera del pueblo.
   if (sim.regions()[sim.idx(target.x, target.y)] !== sim.regions()[sim.idx(base.x, base.y)]) take(base, R.WOOD, 10 + men.length * 0.35);
-  if (hasTech(k, 'ingenieria') && target.walls > 0 && base.stock[R.PLANKS] >= 12) { take(base, R.PLANKS, 12); a.siege = true; }
+  if (target.walls > 0) a.engine = buildEngine(k, base);
   const mounts = hasTech(k, 'equitacion') ? sim.st.animals.filter((x) => x.owner && !x.rider && x.hp > 0 && ANIMALS[x.sp].tame === 'montura' && sim.setts.get(x.owner)?.kingdom === k.id) : [];
   men.forEach((p, i) => {
     dropAll(sim, p); p.army = a.id; p.task = null; p.path = null; p.cd = 0;
-    const src = sim.sett(p.set)!; if (src.stock[R.WEAPONS] >= 1 && p.weapon < 1) { take(src, R.WEAPONS, 1); p.weapon = hasTech(k, 'acero') ? 2 : 1; } if (src.stock[R.ARMOR] >= 1 && !p.armor) { take(src, R.ARMOR, 1); p.armor = 1; }
+    
     p.unit = hasTech(k, 'acero') && p.skills[S.COMBAT] > 55 ? 3 : mounts.length > 0 && p.skills[S.COMBAT] > 18 ? ((mounts.pop()!.rider = p.id), 2) : hasTech(k, 'arqueria') && (i % 3 === 0 || (p.sp === 1 && i % 2 === 0)) ? 1 : 0;
+    arm(sim, p, sim.sett(p.set)!); p.charge = 0;
     if (p.bio.length < 45) sim.bio(p, `Marchó a la ${w.name}${p === gen ? ', al mando de la hueste' : ''}.`);
   });
   gen.fame += 8; sim.st.armies.push(a);
@@ -119,7 +121,7 @@ function pickTarget(sim: Sim, k: Kingdom, x: number, y: number, foes: number[], 
 export function disbandArmy(sim: Sim, a: Army): void {
   const home = sim.sett(a.from) ?? sim.sett(sim.king(a.kingdom)?.capital ?? 0), men = new Set(a.men);
   for (const id of a.men) {
-    const p = sim.person(id); if (!p) continue; p.army = 0; p.unit = 0; p.path = null; p.task = null;
+    const p = sim.person(id); if (!p) continue; p.army = 0; p.unit = 0; p.charge = 0; p.path = null; p.task = null;
     if (laden(p) && home && Math.max(Math.abs(p.x - home.x), Math.abs(p.y - home.y)) < 10) for (const [r, n] of unload(p)) put(sim, home, r, n, p.x, p.y, false); // Botín.
   }
   for (const h of sim.st.animals) if (h.rider && men.has(h.rider)) h.rider = 0;
@@ -140,6 +142,7 @@ export function updateArmies(sim: Sim): void {
     }
     const men = a.men.map((id) => sim.person(id)!);
     if (sim.tick % 5 === a.id % 5) {
+      const fm = chooseForm(sim, a, gen, men); a.form = fm; if (sim.tick - a.lastFight > TPY) a.duel = 0;
       const i = sim.idx(gen.x, gen.y), own = sim.setts.get(sim.w.owner[i]);
       if (own && sim.atWar(own.kingdom, a.kingdom)) { // Vivir sobre el terreno enemigo.
         for (const p of men) { const j = sim.idx(p.x, p.y); if (sim.w.crop[j] > 60) { a.food += 2; sim.w.crop[j] = 1; sim.touch(j); } }
@@ -164,7 +167,7 @@ export function updateArmies(sim: Sim): void {
       if (!t || !sim.atWar(t.kingdom, a.kingdom)) { a.state = 'marcha'; a.since = sim.tick; continue; }
       t.alarm = sim.tick; a.morale -= 0.05;
       const close = men.filter((p) => Math.max(Math.abs(p.x - t.x), Math.abs(p.y - t.y)) < 8);
-      if (t.walls > 0) { t.walls = Math.max(0, t.walls - close.filter((p) => p.unit !== 1).length * (a.siege ? 0.42 : 0.15)); if (!t.walls) sim.log('batalla', `Ceden las murallas de ${t.name}.`, 2, { set: t.id, k: [k.id, t.kingdom] }); }
+      if (t.walls > 0) { t.walls = Math.max(0, t.walls - close.filter((p) => !ranged(p)).length * ENGINES[a.engine].wall); bombard(sim, a, t, gen); if (!t.walls) sim.log('batalla', `Ceden las murallas de ${t.name}.`, 2, { set: t.id, k: [k.id, t.kingdom] }); }
       else {
         let def = 0; for (const p of sim.mem(t.id)) if (!p.dead && p.task?.k === 'defender' && Math.max(Math.abs(p.x - t.x), Math.abs(p.y - t.y)) < 8) def++;
         for (const o of st.armies) if (o !== a && sim.atWar(o.kingdom, a.kingdom)) { const og = sim.person(o.general); if (og && Math.max(Math.abs(og.x - t.x), Math.abs(og.y - t.y)) < 9) def += o.men.length; }
@@ -224,7 +227,7 @@ export function soldierStep(sim: Sim, p: Person): void {
   const gen = sim.person(a.general), t = sim.sett(a.target), home = sim.sett(a.from) ?? sim.sett(sim.king(a.kingdom)!.capital);
   p.thirst = Math.min(p.thirst, 40);
   if (a.state === 'reunion') { if (home && Math.max(Math.abs(p.x - home.x), Math.abs(p.y - home.y)) > 2) { if (!p.path && !goTo(sim, p, home.x, home.y)) { p.army = 0; return; } walk(sim, p); } return; }
-  if (a.state !== 'retirada' && fightStep(sim, p, a.kingdom, 9, undefined, a.state === 'asedio' ? t : undefined)) return;
+  if (a.state !== 'retirada' && fightStep(sim, p, a.kingdom, 9, undefined, a.state === 'asedio' ? t : undefined)) return; p.charge = 0;
   if (gen && gen !== p && a.state !== 'asedio') { const lead = sim.person(superior(sim, a, p.id)); follow(sim, p, lead && lead !== p && !lead.dead ? lead : gen, 1 + (p.id % 3)); return; }
   if (a.state === 'asedio' && t) { const ring = t.walls > 0 ? 5 : 1 + (p.id % 3); if (Math.max(Math.abs(p.x - t.x), Math.abs(p.y - t.y)) > ring) { if (p.path) walk(sim, p); else if (!stepToward(sim, p, t.x, t.y)) goTo(sim, p, t.x, t.y, true); } return; }
   const dst = a.state === 'retirada' ? home : t; if (!dst) return;
@@ -235,7 +238,20 @@ export function soldierStep(sim: Sim, p: Person): void {
   if (walk(sim, p, 0.72) < 0) p.path = null;
 }
 
-const isArcher = (sim: Sim, p: Person, kid: number) => (p.army ? p.unit === 1 : hasTech(sim.king(kid), 'arqueria') && (p.sp === 1 || p.id % 3 === 0));
+/** Las máquinas grandes tiran por encima de la muralla: alguna piedra da en una casa. */
+function bombard(sim: Sim, a: Army, t: Settlement, gen: Person): void {
+  const e = ENGINES[a.engine]; if (!e.far || sim.tick % 3) return; sim.fx.push({ k: 'roca', x: gen.x, y: gen.y, x2: t.x + sim.rng.int(5) - 2, y2: t.y + sim.rng.int(5) - 2 });
+  if (!sim.rng.chance(e.far)) return; const b = buildingsOf(sim, t).filter((q) => q.lvl); if (!b.length) return; const hit = sim.rng.pick(b); sim.fx.push({ k: 'humo', x: hit.x, y: hit.y }); burnBuilding(sim, hit.id, 30, `una piedra de ${e.name.toLowerCase()}`);
+}
+const isArcher = (_sim: Sim, p: Person, _kid: number) => ranged(p);
+const formOf = (sim: Sim, p: Person): number => (p.army ? sim.st.armies.find((x) => x.id === p.army)?.form ?? 0 : 0);
+/** Antes de que choquen las líneas, los dos jefes pueden medirse a solas. El resultado pesa en el ánimo de todos. */
+function captains(sim: Sim, p: Person, f: Person): void {
+  const a = sim.st.armies.find((x) => x.id === p.army), b = sim.st.armies.find((x) => x.id === f.army); if (!a || !b || a.general !== p.id || b.general !== f.id || a.duel || b.duel) return; a.duel = b.duel = 1;
+  if (p.pers[P.COU] + f.pers[P.COU] < 95) return; const win = sim.rng.chance(force(p) / (force(p) + force(f))), [w, l, wa, la] = win ? [p, f, a, b] : [f, p, b, a]; const dead = sim.rng.chance(0.4);
+  hurt(sim, l, dead ? 999 : l.hp * 0.6, 'un duelo de capitanes', w.id); wa.morale = Math.min(100, wa.morale + 14); la.morale -= dead ? 18 : 10; w.fame += 12;
+  sim.bio(w, `Venció a ${fullName(l)} en duelo, delante de las dos huestes.`); sim.log('batalla', `Duelo de capitanes: ${fullName(w)} ${dead ? 'mata' : 'derrota'} a ${fullName(l)} ante las dos huestes.`, 3, { x: p.x, y: p.y, who: [w.id, l.id], k: [wa.kingdom, la.kingdom] });
+}
 
 /** Busca al combatiente enemigo más próximo y actúa. Devuelve true si está peleando. */
 export function fightStep(sim: Sim, p: Person, kid: number, range: number, inside?: Settlement, siege?: Settlement): boolean {
@@ -248,11 +264,11 @@ export function fightStep(sim: Sim, p: Person, kid: number, range: number, insid
   });
   const f = foe as Person | null; if (!f) return false;
   const walled = !!inside && inside.walls > 0 && Math.max(Math.abs(p.x - inside.x), Math.abs(p.y - inside.y)) <= 5;
-  const reach = isArcher(sim, p, kid) ? 6 : walled ? 4 : 1;
-  if (bd <= reach) { if (p.cd <= 0) { strike(sim, p, f, walled && reach === 4 ? 0.6 : 1); p.cd = p.sp === 1 ? 2 : 3; if (bd > 1) sim.fx.push({ k: 'flecha', x: p.x, y: p.y, x2: f.x, y2: f.y }); } return true; }
+  const own = ARMS[p.arm].reach, reach = own > 2 ? own : walled ? 4 : own; if (p.army && f.army && bd < 9) captains(sim, p, f); if (p.dead || f.dead) return true;
+  if (bd <= reach) { if (p.cd <= 0) { strike(sim, p, f, walled && reach === 4 ? 0.6 : 1); p.cd = Math.max(1, (p.sp === 1 ? 2 : 3) + ARMS[p.arm].slow); if (bd > 2) sim.fx.push({ k: 'flecha', x: p.x, y: p.y, x2: f.x, y2: f.y }); } return true; }
   if (walled) return true; // Tras la muralla se resiste, no se sale.
   if (siege && siege.walls > 0 && Math.max(Math.abs(f.x - siege.x), Math.abs(f.y - siege.y)) <= 5) return false;
-  if (!stepToward(sim, p, f.x, f.y, 1.1)) return false;
+  if (!stepToward(sim, p, f.x, f.y, 1.1 * ARMORS[p.armor].slow)) return false;
   return true;
 }
 
@@ -261,13 +277,14 @@ function strike(sim: Sim, p: Person, f: Person, mult: number): void {
   const ka = p.army ? sim.st.armies.find((x) => x.id === p.army)?.kingdom ?? 0 : sim.sett(p.set)?.kingdom ?? 0;
   const archer = isArcher(sim, p, ka), home = !f.army ? sim.sett(f.set) : undefined;
   const b = battleFor(sim, ka, kf, f.x, f.y);
-  let hit = 0.52 + p.skills[S.COMBAT] / 260 - f.skills[S.COMBAT] / 420 - (f.unit === 2 ? 0.06 : 0) - (w.biome[i] === B.HILLS || w.trees[i] > 110 ? 0.09 : 0);
+  const bl = blow(sim, p, f, formOf(sim, p), formOf(sim, f));
+  let hit = 0.52 + bl.hit + p.skills[S.COMBAT] / 260 - f.skills[S.COMBAT] / 420 - (f.unit === 2 ? 0.06 : 0) - (w.biome[i] === B.HILLS || w.trees[i] > 110 ? 0.09 : 0);
   if (home && home.walls > 0 && Math.max(Math.abs(f.x - home.x), Math.abs(f.y - home.y)) <= 5) hit *= 0.5;
   if (p.skills[S.COMBAT] < 100 && rng.chance(0.18)) p.skills[S.COMBAT]++;
   if (!rng.chance(hit)) return;
-  const dmg = SPECIES[p.sp].str * (1 + p.weapon * 0.35) * (1 + p.skills[S.COMBAT] / 120) * (archer ? 0.75 : 1) * (p.unit === 2 ? 1.3 : p.unit === 3 ? 1.35 : 1) * (p.traits.includes('fortachón') ? 1.25 : 1) * (hasTech(sim.king(kf), 'acero') ? 0.9 : 1) * (f.armor ? 0.72 : 1) * rng.float(0.6, 1.25) * mult;
-  hurt(sim, f, dmg, archer ? 'una flecha en batalla' : 'heridas de batalla', p.id);
-  if (!f.dead) return;
+  const dmg = SPECIES[p.sp].str * bl.dmg * (p.arm === A.daga ? mult : 1) * (1 + p.skills[S.COMBAT] / 120) * (p.unit === 3 ? 1.35 : 1) * (p.traits.includes('fortachón') ? 1.25 : 1) * (hasTech(sim.king(kf), 'acero') ? 0.9 : 1) * rng.float(0.6, 1.25) * mult;
+  hurt(sim, f, dmg, archer ? (p.arm === A.ballesta ? 'un virote en batalla' : 'una flecha en batalla') : 'heridas de batalla', p.id);
+  if (!f.dead) return; strip(p, f);
   const war = sim.st.wars.find((x) => x.id === b?.war), sideA = war?.a.includes(ka);
   if (b) { if (sideA) b.lossD++; else b.lossA++; }
   if (war) { if (sideA) { war.lossD++; war.score += 0.6; } else { war.lossA++; war.score -= 0.6; } }

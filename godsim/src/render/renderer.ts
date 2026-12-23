@@ -1,3 +1,5 @@
+import { ARMS } from '../entities/gear';
+import { drawArms } from './art/arms';
 import { hash2 } from '../core/rng';
 import { maxHp, working } from '../economy/buildings';
 import type { Fx, Sim } from '../sim/sim';
@@ -153,10 +155,9 @@ export class Renderer {
     if (p.unit === 2 && p.army) { this.sprite(animalSprite(4, f), x, y, k, 1, hop * 0.7, 1, flash, lean * 0.4); ride = 3.4 + hop * 0.7; cx.drawImage(stamp(s, k), x - s.width * U / 2, y - s.height * U - ride, s.width * U, s.height * U); }
     else this.sprite(s, x, y, k, 1, hop, sq, flash, lean); y -= ride || hop;
     if (run && q.go && up < 0.4 && near) { cx.globalAlpha = 0.7; cx.drawImage(stamp(puff(1, '#e6d7b9')), x - 6 * k, foot - 2, 2.4, 2.4); cx.globalAlpha = 1; }
-    if (p.unit === 1 && p.army) { cx.fillStyle = '#5a3a26'; cx.fillRect(x + 3.4 * k, y - 6, 0.8, 5.4); cx.fillRect(x + 2.7 * k, y - 6.5, 0.8, 0.9); cx.fillRect(x + 2.7 * k, y - 0.9, 0.8, 0.9); }
-    else if ((fighting || p.job === 'soldado') && !kid) {
-      const m = p.weapon ? '#eef2f7' : '#a9793f'; if (q.atk > 0) { cx.fillStyle = '#3c2c34'; cx.fillRect(k > 0 ? x + 2.4 : x - 8.4, y - 3.7, 6, 1.8); cx.fillStyle = m; cx.fillRect(k > 0 ? x + 3.2 : x - 8, y - 3.3, 4.8, 1); if (near) { cx.globalAlpha = Math.min(1, q.atk * 5); cx.drawImage(stamp(slashSprite(), k), k > 0 ? x + 4 : x - 10, y - 7.4, 6, 7.4); cx.globalAlpha = 1; } }
-      else { cx.fillStyle = '#3c2c34'; const g = p.weapon ? 0.8 : 0.65; cx.fillRect(x + 3.4 * k - g, y - 7.6, g * 2, 6); cx.fillStyle = m; cx.fillRect(x + 3.4 * k - g + 0.35, y - 7.2, g * 2 - 0.7, 4.6); if (p.weapon) { cx.fillStyle = '#ffcf3f'; cx.fillRect(x + 3.4 * k - 1.1, y - 3.1, 2.2, 0.7); } }
+    if ((fighting || p.job === 'soldado' || p.job === 'guardia' || p.arm === 11) && !kid) {
+      const hit = q.atk > 0; drawArms(cx, p, x, y, k, hit ? 1 - Math.min(1, q.atk / 0.26) : 0, kcol(sim.kingOf(p)?.color ?? 0));
+      if (hit && near && ARMS[p.arm].reach < 3) { cx.globalAlpha = Math.min(1, q.atk * 5); cx.drawImage(stamp(slashSprite(), k), k > 0 ? x + 4 : x - 10, y - 7.4, 6, 7.4); cx.globalAlpha = 1; }
     }
     if (this.cam.z < 1) { if (p.carry >= 0) carried(cx, p, x, y, k); return; } // De lejos sólo se distingue la carga.
     if (!fighting && !kid) laboring(cx, sim, p, x, y, k, still ? 1 : beat, this.calm); carried(cx, p, x, y, k);
@@ -230,7 +231,7 @@ export class Renderer {
 
   private effects(dt: number): void {
     const { cx, sim } = this;
-    for (const f of sim.fx) { if (this.live.length > 260 && f.k === 'flecha') continue; this.live.push({ ...f, t: 0, life: { rayo: 0.5, explosion: 1.1, golpe: 0.6, milagro: 1.4, humo: 1.2, temblor: 1.2, flecha: 0.22, ola: 1.6 }[f.k] }); if (f.k === 'temblor' || f.k === 'explosion') this.cam.shake = Math.min(6, (f.r ?? 4) * 0.7); } sim.fx.length = 0;
+    for (const f of sim.fx) { if (this.live.length > 260 && f.k === 'flecha') continue; this.live.push({ ...f, t: 0, life: { rayo: 0.5, explosion: 1.1, golpe: 0.6, milagro: 1.4, humo: 1.2, temblor: 1.2, flecha: 0.22, ola: 1.6, roca: 0.7, fuego: 0.45, hielo: 0.4, arcano: 0.35, cura: 0.9 }[f.k] }); if (f.k === 'temblor' || f.k === 'explosion') this.cam.shake = Math.min(6, (f.r ?? 4) * 0.7); } sim.fx.length = 0;
     this.live = this.live.filter((e) => (e.t += dt) < e.life);
     for (const e of this.live) {
       const f = e.t / e.life, x = e.x * TS + 4, y = e.y * TS + 4, r = (e.r ?? 2) * TS;
@@ -244,6 +245,11 @@ export class Renderer {
         case 'golpe': cx.fillStyle = `rgba(120,50,150,${1 - f})`; for (let k = 0; k < 7; k++) cx.fillRect(x + Math.cos(k) * 9 * f, y + Math.sin(k) * 9 * f, 2, 2); break;
         case 'humo': for (let k = 0; k < 9; k++) { const a = k * 0.72, d = (3 + hash2(k, e.x) * 7) * Math.sqrt(f), s = 4 + f * 5; cx.globalAlpha = 0.9 * (1 - f); cx.drawImage(stamp(puff(4, k % 3 ? '#b8aca2' : '#8d8480')), x + Math.cos(a) * d * 1.2 - s / 2, y - Math.abs(Math.sin(a)) * d - f * 6 - s / 2, s, s); } cx.globalAlpha = 1; if (f < 0.6) for (let k = 0; k < 8; k++) { const v = (k - 3.5) * 9; cx.fillStyle = k % 2 ? '#8a5c36' : '#a9a6ab'; cx.fillRect(x + v * f, y - Math.sin(f / 0.6 * 3.14) * (8 + hash2(k, 9) * 8) + 3, 1.8, 1.4); } break;
         case 'flecha': { const tx = (e.x2 ?? e.x) * TS + 4, ty = (e.y2 ?? e.y) * TS + 2, px = x + (tx - x) * f, py = y - 4 + (ty - y) * f - Math.sin(f * 3.14) * 7; const an = Math.atan2(ty - y - Math.cos(f * 3.14) * 22, tx - x); cx.save(); cx.translate(px, py); cx.rotate(an); cx.fillStyle = '#5a3a26'; cx.fillRect(-3.4, -0.4, 4, 0.8); cx.fillStyle = '#eef2f7'; cx.fillRect(0.4, -0.7, 1.4, 1.4); cx.fillStyle = '#fff'; cx.fillRect(-3.8, -0.8, 1.1, 1.6); cx.restore(); break; }
+        case 'roca': case 'fuego': case 'hielo': case 'arcano': {
+          const tx = (e.x2 ?? e.x) * TS + 4, ty = (e.y2 ?? e.y) * TS + 2, up = e.k === 'roca' ? 26 : 4, at = (g: number): [number, number] => [x + (tx - x) * g, y - 4 + (ty - y) * g - Math.sin(g * 3.14) * up], C = { roca: ['#6f6a74', '#a19ba6', '#6f6a74'], fuego: ['#ff7a2e', '#ffd24a', '#c0392b'], hielo: ['#7fd4ff', '#ffffff', '#4aa3e0'], arcano: ['#b06bff', '#f4e2ff', '#6a35c9'] }[e.k];
+          if (e.k !== 'roca') for (let n = 1; n < 6; n++) { const [X, Y] = at(Math.max(0, f - n * 0.05)), z = 3 - n * 0.45; cx.globalAlpha = 0.7 - n * 0.11; cx.fillStyle = C[2]; cx.fillRect(X - z / 2, Y - z / 2, z, z); } cx.globalAlpha = 1;
+          const [X, Y] = at(f), z = e.k === 'roca' ? 4.4 : 3.4; cx.fillStyle = C[0]; cx.fillRect(X - z / 2, Y - z / 2, z, z); cx.fillStyle = C[1]; cx.fillRect(X - z / 2 + 0.6, Y - z / 2 + 0.6, z * 0.45, z * 0.45); break; }
+        case 'cura': for (let n = 0; n < 6; n++) { const g = (f + n / 6) % 1, X = x + Math.sin(n * 2.4 + f * 5) * 5, Y = y - g * 13; cx.globalAlpha = 1 - f; cx.fillStyle = n % 2 ? '#8df0a0' : '#e8ffe9'; cx.fillRect(X - 0.5, Y - 1.5, 1, 3); cx.fillRect(X - 1.5, Y - 0.5, 3, 1); } cx.globalAlpha = 1; break;
         case 'ola': case 'temblor': cx.strokeStyle = e.k === 'ola' ? `rgba(200,238,250,${1 - f})` : `rgba(90,70,55,${0.7 * (1 - f)})`; cx.lineWidth = e.k === 'ola' ? 5 : 1.5; for (let k = 0; k < 3; k++) { cx.beginPath(); cx.arc(x, y, r * Math.max(0, f - k * 0.16), 0, 7); cx.stroke(); } break;
       }
     }

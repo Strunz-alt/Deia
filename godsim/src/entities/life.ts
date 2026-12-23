@@ -1,3 +1,4 @@
+import { blankGear } from './gear';
 import { plague } from '../history/prose';
 import { TPY } from '../core/calendar';
 import { onRulerDeath } from '../politics/kingdom';
@@ -33,7 +34,7 @@ export function createPerson(sim: Sim, o: NewPerson): Person {
     id: sim.id(), name: personName(rng, o.sp, sex), fam: o.fam ?? pa?.fam ?? ma?.fam ?? familyName(rng, o.sp), sp: o.sp, sex, born: sim.tick - Math.round((o.ageYears ?? 0) * TPY),
     x: o.x, y: o.y, mother: ma?.id ?? 0, father: pa?.id ?? 0, spouse: 0, children: [],
     set: o.set ?? 0, culture: o.culture ?? 0, religion: o.religion ?? 0, job: 'ninguno', hp: d.hp, hunger: rng.int(30), thirst: rng.int(30), energy: 80, happy: 60,
-    pers, traits, skills, rel: [], loyal: 60 + Math.round((pers[P.LOY] - 50) / 3), carry: -1, carryN: 0, bag: [], weapon: 0, armor: 0, tool: 0, cloth: o.ageYears ? 20 : 0, gold: 0, xp: {}, past: [], pay: 0,
+    pers, traits, skills, rel: [], loyal: 60 + Math.round((pers[P.LOY] - 50) / 3), carry: -1, carryN: 0, bag: [], weapon: 0, armor: 0, ...blankGear(), tool: 0, cloth: o.ageYears ? 20 : 0, gold: 0, xp: {}, past: [], pay: 0,
     task: null, path: null, pi: 0, mp: 0, army: 0, unit: 0, cd: 0, sick: 0, sickT: 0, immune: [], home: ma?.home ?? 0, preg: 0, pregBy: 0, exp: 0,
     bio: [], title: '', fame: 0, kills: 0, dead: 0, cause: '', ...blankCivic(),
   };

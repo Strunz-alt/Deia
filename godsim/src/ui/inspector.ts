@@ -1,3 +1,4 @@
+import { gearList } from '../entities/gear';
 import { TPY, dateText, yearOf } from '../core/calendar';
 import { BUILDINGS, HOUSE_CAP, buildingName, maxHp, supplied, working } from '../economy/buildings';
 import { PH, WORK_NAMES } from '../economy/jobs';
@@ -43,7 +44,7 @@ export function doing(sim: Sim, p: Person): string {
 function person(sim: Sim, p: Person): string {
   const d = SPECIES[p.sp], age = Math.floor(sim.age(p)), k = sim.kingOf(p), kin = new Set([p.mother, p.father].flatMap((id) => sim.anyone(id)?.children ?? [])); kin.delete(p.id);
   const rel = [...p.rel].sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).filter((r) => sim.anyone(r.id));
-  const goods = [p.weapon ? (p.weapon > 1 ? 'arma de acero' : 'arma') : '', p.tool > 0 ? 'herramienta' : '', p.gold > 0.05 ? `${p.gold.toFixed(1)} de oro` : '', p.armor ? 'armadura' : '', p.cloth > 0 ? 'ropa de abrigo' : '', ...(p.carry >= 0 && p.carryN > 0.1 ? [[p.carry, p.carryN] as [number, number], ...p.bag] : p.bag).map(([r, n]) => `${n.toFixed(1)} de ${RES[r].toLowerCase()}`)].filter(Boolean);
+  const goods = [...gearList(p), p.tool > 0 ? 'herramienta' : '', p.gold > 0.05 ? `${p.gold.toFixed(1)} de oro` : '', p.cloth > 0 ? 'ropa de abrigo' : '', ...(p.carry >= 0 && p.carryN > 0.1 ? [[p.carry, p.carryN] as [number, number], ...p.bag] : p.bag).map(([r, n]) => `${n.toFixed(1)} de ${RES[r].toLowerCase()}`)].filter(Boolean);
   return `${hero(portrait(sim, p, 'face xl'), `${p.title ? esc(p.title) + ', ' : ''}${esc(d.name)}, ${p.sex ? 'varón' : 'mujer'}`, esc(fullName(p)), p.dead ? `Murió en el año ${yearOf(p.dead)}, a los ${age} años: ${esc(p.cause)}.` : `${age} años. Ahora ${esc(doing(sim, p))}.`)}
   ${p.dead ? '' : `<div class="acts"><button data-act="follow">${ico('seguir')}Seguir</button><button data-act="arm" data-id="mudar" data-n="${p.id}">${ico('mudar')}Mudar</button><button data-act="arm" data-id="casar" data-n="${p.id}">${ico('casar')}Casar</button><button data-act="heal">${ico('curacion')}Curar</button><button data-act="immortal">${ico('inmortalidad')}Volver inmortal</button><button data-act="curse">${ico('maldicion')}Maldecir</button></div>`}
   ${p.dead ? `<div class="acts"><button data-act="revive">${ico('resurreccion')}Resucitar</button></div>` : sec('Estado', bar('Salud', (p.hp / d.hp) * 100, 100, p.hp < d.hp * 0.4) + bar('Hambre', Math.min(100, p.hunger), 100, p.hunger > 70) + bar('Sed', Math.min(100, p.thirst), 100, p.thirst > 80) + bar('Energía', p.energy) + bar('Ánimo', p.happy, 100, p.happy < 30) + bar('Lealtad', p.loyal, 100, p.loyal < 30) + (p.sick ? `<p class="warn">Enfermedad: ${esc(sim.st.diseases.find((q) => q.id === p.sick)?.name)}</p>` : ''))}

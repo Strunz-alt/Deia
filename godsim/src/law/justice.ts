@@ -1,3 +1,4 @@
+import { force } from '../entities/gear';
 import { TPY } from '../core/calendar';
 import { fullName, hurt, kill, relate } from '../entities/life';
 import { hasBuilding } from '../economy/buildings';
@@ -89,7 +90,7 @@ export function sentence(sim: Sim, c: Case, j: Person, k: Kingdom): void {
   const bribe = cash(p) > 14 && j.pers[P.LOY] < 48 && rng.chance((has(k, 'juicio_publico') ? 0.12 : has(k, 'juicio_privado') ? 0.45 : 0.28) * (has(k, 'resp_judicial') ? 0.4 : 1) * (1 + lg.corr / 60));
   if (bribe) { const n = transfer(p, j, Math.min(12, cash(p) * 0.3)); j.loot += n; ev -= 45; lg.fy.stolen += n; openCase(sim, s, k, { crime: 'corrupcion', author: j.id, x: s.x, y: s.y, loss: n, note: 'por recibir un soborno', ev: has(k, 'resp_judicial') ? 34 : has(k, 'auditoria') ? 18 : 4 }); }
   let guilty: boolean;
-  if (d.cat !== 'civil' && has(k, 'combate') && !again) { const a = sim.person(c.accuser) ?? sim.person(c.guard), pow = (q?: Person) => (q ? q.skills[S.COMBAT] + q.hp * 0.4 + q.weapon * 15 : 25); guilty = pow(a) + rng.next() * 40 > pow(p) + rng.next() * 40; const loser = guilty ? p : a; if (loser) hurt(sim, loser, 22, 'un duelo judicial'); c.how = 'combate'; if (p.dead) { close(sim, c, 'cerrado', 'murió en el duelo'); return; } }
+  if (d.cat !== 'civil' && has(k, 'combate') && !again) { const a = sim.person(c.accuser) ?? sim.person(c.guard), pow = (q?: Person) => (q ? force(q) * 2 : 25); guilty = pow(a) + rng.next() * 40 > pow(p) + rng.next() * 40; const loser = guilty ? p : a; if (loser) hurt(sim, loser, 22, 'un duelo judicial'); c.how = 'combate'; if (p.dead) { close(sim, c, 'cerrado', 'murió en el duelo'); return; } }
   else if (d.cat !== 'civil' && has(k, 'ordalia') && !again) { hurt(sim, p, 14, 'una ordalía'); c.how = 'ordalía'; if (p.dead) { close(sim, c, 'cerrado', 'no sobrevivió a la prueba'); return; } guilty = rng.chance(0.5 + (50 - p.hp) / 200); }
   else if (has(k, 'jurado')) { const m = sim.mem(s.id), jury: Person[] = []; for (let t = 0; t < 60 && jury.length < 7; t++) { const q = rng.pick(m); if (eligible(sim, q) && q !== p && q !== j && q.id !== c.victim && !jury.includes(q)) jury.push(q); } c.yes = c.no = 0; for (const q of jury) if (ev + rng.bell() * 22 - (q.rel.find((r) => r.id === p.id)?.v ?? 0) * 0.3 + (q.fam === p.fam ? -25 : 0) > bar) c.yes++; else c.no++; guilty = c.yes > c.no; c.how = 'jurado'; }
   else guilty = ev + rng.bell() * 14 - (j.rel.find((r) => r.id === p.id)?.v ?? 0) * 0.25 - (has(k, 'privilegios') && p.civ === 2 ? 14 : 0) + (p.civ === 0 && !has(k, 'igualdad') ? 6 : 0) > bar;
