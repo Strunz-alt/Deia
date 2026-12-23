@@ -10,6 +10,9 @@ import { helpHtml, newWorldHtml, randomSeed, readNewWorld, savesHtml, type NewWo
 import { $, esc } from './html';
 import { Input } from './input';
 import { inspect } from './inspector';
+import type { TownTab } from './town';
+import type { Job } from '../sim/state';
+import { valley } from '../sim/scenario';
 import { Minimap } from './minimap';
 import { PANELS, controls, newPanelState, panel, type PanelId } from './panels';
 import { GROUPS, toolById, type Tool } from './tools';
@@ -30,6 +33,7 @@ export class App {
   private speed = 1; private paused = false; private acc = 0; private last = 0;
   private group = ''; private tool: Tool | null = null; private radius = 0; private lastTile = -1;
   private view: View | null = null; private stack: View[] = []; private ps = newPanelState(); private html = ''; private kings = '';
+  private tab: TownTab = 'resumen';
   private follow = 0; private seen = 0; private nextUi = 0; private nextFeed = 0; private holding = false;
   private savedAt = 0; private saving = false; private canSave = true; private armed = ''; private slots: store.SaveMeta[] | null = null;
 
@@ -108,7 +112,7 @@ export class App {
   private drawControls(): void { this.kings = this.sim.livingKings().map((k) => k.id).join(); $('#controls').innerHTML = this.view && 'panel' in this.view ? controls(this.sim, this.view.panel, this.ps) : ''; }
   private drawBody(force: boolean): void {
     if (!this.view) return; const b = $('#side-body'); if (!force && (this.holding || !!getSelection()?.toString() || b.querySelector('figure:hover'))) return;
-    const h = 'panel' in this.view ? panel(this.sim, this.view.panel, this.ps) : inspect(this.sim, this.view.target); if (h === this.html) return; this.html = h;
+    const h = 'panel' in this.view ? panel(this.sim, this.view.panel, this.ps) : inspect(this.sim, this.view.target, this.tab); if (h === this.html) return; this.html = h;
     const top = b.scrollTop, f = document.activeElement, i = f && b.contains(f) ? [...b.querySelectorAll('button')].indexOf(f as HTMLButtonElement) : -1; b.innerHTML = h; b.scrollTop = top; if (i >= 0) b.querySelectorAll('button')[i]?.focus({ preventScroll: true });
   }
   private refresh(force: boolean): void {
@@ -164,6 +168,11 @@ export class App {
       case 'follow': if (p) { this.follow = p.id; const c = this.r.cam; c.tz = Math.max(c.tz, 3.5); if (this.tool) this.setGroup(''); this.toast(`Siguiendo a ${p.name}. Mové el mapa para soltar.`); } break;
       case 'heal': power('curacion'); break; case 'immortal': power('inmortalidad'); break; case 'curse': power('maldicion'); break; case 'revive': power('resurreccion'); break;
       case 'war': case 'peace': sim.send({ k: a === 'war' ? 'guerra' : 'paz', a: +b.dataset.a!, b: +b.dataset.b! }); sim.flush(); this.drawBody(true); break;
+      case 'tab': this.tab = id as TownTab; this.drawBody(true); $('#side-body').scrollTop = 0; break;
+      case 'quota': if (t?.kind === 'asentamiento') { sim.send({ k: 'oficio', s: t.id, job: id as Job, n: +b.dataset.n! }); sim.flush(); this.drawBody(true); } break;
+      case 'quota-all': if (t?.kind === 'asentamiento') { for (const j of Object.keys(sim.sett(t.id)?.quota ?? {})) sim.send({ k: 'oficio', s: t.id, job: j as Job, n: -1 }); sim.flush(); this.drawBody(true); } break;
+      case 'army': { const set = +b.dataset.n!; sim.send({ k: 'ejercito', id: +id, op: set ? 'objetivo' : 'retirar', set }); sim.flush(); this.drawBody(true); break; }
+      case 'valley': void this.busy(() => valley(+id, { seed: Math.floor(Math.random() * 1e6) })).then((v) => { if (!v) return; this.use(v); this.closeDialog(); this.setPaused(false); const c = v.livingSetts()[0]; if (c) this.show({ target: { kind: 'asentamiento', id: c.id } }); void this.autosave(); }); break;
       case 'save-new': void this.busy(() => store.save(sim, 'm' + Date.now())).then(() => this.openSaves()); break;
       case 'over': twice('o' + id, () => store.save(sim, id)); break;
       case 'del': twice('d' + id, () => store.remove(id)); break;

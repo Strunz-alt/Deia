@@ -3,67 +3,98 @@ import { mkTask, refresh } from '../ai/people';
 import { infect } from '../entities/life';
 import { hasTech } from '../politics/tech';
 import { meetKingdoms } from '../politics/diplomacy';
+import { TPY } from '../core/calendar';
 import type { Sim } from '../sim/sim';
-import { NRES, R, S, type Person, type Settlement, type Task } from '../sim/state';
-import { stockCap } from './jobs';
+import { NRES, R, S, type Army, type Person, type Settlement, type Task } from '../sim/state';
+import { CART, depot, drop, dropAll, laden, load, put, take, unload } from './storage';
 
-/** Reserva que el asentamiento no vende. */
-const reserve = (s: Settlement, r: number) => (r === R.FOOD ? s.pop * 0.9 : r === R.TOOLS || r === R.WEAPONS ? s.adults * 0.12 : 14 + s.pop * 0.15);
+/** Lo que el pueblo se guarda para sí. Por un pueblo hermano hambriento se ajusta el cinturón. */
+const reserve = (s: Settlement, r: number, kin = false) => (r === R.FOOD ? s.pop * (kin ? 0.45 : 0.9) : r === R.BREAD ? s.pop * 0.3 : s.goal[r] * 0.6);
+/** Fases de una caravana. */
+export const TR = { GO: 0, DEAL: 1, BACK: 2, LOAD: 5, SUPPLY: 6 } as const;
 
 /**
- * El comerciante busca la mejor diferencia de precio entre su pueblo y los demás,
- * carga la mercancía y camina (o navega) hasta el destino. No hay teletransporte de bienes.
+ * El comerciante busca la mejor diferencia de precio entre su pueblo y los demás, carga en el
+ * depósito y camina (o navega) hasta el destino. No hay teletransporte de bienes.
  */
 export function startTrade(sim: Sim, p: Person, s: Settlement): boolean {
   const k = sim.king(s.kingdom); if (!k) return false;
-  const cap = (hasTech(k, 'moneda') ? 16 : 8) * (1 + p.skills[S.TRADE] / 150);
+  const cap = (hasTech(k, 'moneda') ? 20 : 12) * (1 + p.skills[S.TRADE] / 150);
   let best: Settlement | null = null, br = -1, bs = 2.5;
   for (const t of sim.st.settlements) {
     if (t === s || t.dead) continue;
     const d = Math.hypot(t.x - s.x, t.y - s.y); if (d > 75) continue;
-    if (t.kingdom !== s.kingdom) { if (sim.atWar(t.kingdom, s.kingdom)) continue; const rel = k.rel[t.kingdom]; if (rel && !rel.trade && rel.op < -10) continue; }
+    if (sim.tick - t.alarm < 30) continue; // Nadie entra en un pueblo sitiado.
+    const kin = t.kingdom === s.kingdom; if (!kin) { if (sim.atWar(t.kingdom, s.kingdom)) continue; const rel = k.rel[t.kingdom]; if (rel && !rel.trade && rel.op < -10) continue; }
+    let want = 0; for (let q = 0; q < NRES; q++) if (q !== R.WATER && q !== R.GOLD && t.stock[q] > reserve(t, q) + 3) want = Math.max(want, s.price[q] - t.price[q]);
     for (let r = 0; r < NRES; r++) {
-      if (r === R.GOLD || s.stock[r] - reserve(s, r) < cap * 0.6) continue;
-      const sc = (t.price[r] - s.price[r]) * cap - d * 0.16 + (t.kingdom === s.kingdom && r === R.FOOD && t.hungry > 30 ? 25 : 0) + sim.rng.next() * 3; if (sc > bs) { bs = sc; best = t; br = r; }
+      const aid = kin && t.hungry > 18 && (r === R.FOOD || r === R.BREAD); if (r === R.GOLD || r === R.WATER || s.stock[r] - reserve(s, r, aid) < cap * 0.5 || t.stock[r] >= t.cap[r] * 0.95) continue;
+      const sc = (t.price[r] - s.price[r] + want * 0.5) * cap - d * 0.16 + (aid ? 60 : 0) + sim.rng.next() * 3; if (sc > bs) { bs = sc; best = t; br = r; }
     }
   }
-  if (!best || !goTo(sim, p, best.x, best.y)) return false;
-  const n = Math.min(cap, s.stock[br] - reserve(s, br)); s.stock[br] -= n; p.carry = br; p.carryN = n;
-  p.task = mkTask('comerciar', best.x, best.y, 0, best.id, Math.round(s.price[br] * 100)); return true;
+  if (!best) return false; const [x, y] = depot(sim, s, p, br); if (!goTo(sim, p, x, y)) return false;
+  p.task = mkTask('comerciar', x, y, 2, best.id, br); p.task.ph = TR.LOAD; p.task.b = Math.round(cap * 10); return true;
+}
+/** Convoy de víveres desde la base hasta un ejército en campaña. */
+export function startConvoy(sim: Sim, p: Person, s: Settlement, a: Army): boolean {
+  if (s.stock[R.FOOD] < s.pop * 0.5 + CART) return false; const g = sim.person(a.general); if (!g || !goTo(sim, p, g.x, g.y)) return false;
+  load(p, R.FOOD, take(s, R.FOOD, CART)); p.task = mkTask('comerciar', g.x, g.y, 0, a.id); p.task.ph = TR.SUPPLY; return true;
 }
 
-/** Fases: 0 ida, 1 negociación, 2 vuelta con el pago. */
+/** Una hueste enemiga cerca del camino se queda con la carga. */
+function robbed(sim: Sim, p: Person, s: Settlement): boolean {
+  if (!laden(p) || (sim.tick + p.id) % 2) return false; let foe: Person | undefined;
+  sim.pgrid.near(p.x, p.y, 3, (q) => { if (q.army && !q.dead) { const a = sim.st.armies.find((o) => o.id === q.army); if (a && sim.atWar(a.kingdom, s.kingdom)) { foe = q; return true; } } });
+  const f = foe as Person | undefined; if (!f) return false; const a = sim.st.armies.find((o) => o.id === f.army)!;
+  for (const [r, n] of unload(p)) { if (r === R.FOOD || r === R.BREAD) a.food += n; else if (f.carry < 0 || f.carry === r) load(f, r, n); else drop(sim, p.x, p.y, r, n); }
+  sim.log('economia', `La hueste de ${sim.king(a.kingdom)?.name ?? 'un reino enemigo'} saquea una caravana de ${s.name}.`, 2, { x: p.x, y: p.y, k: [a.kingdom, s.kingdom], who: [p.id] });
+  return true;
+}
+/** En viaje se come de la carga si es alimento, y se bebe en el camino. */
+function ration(p: Person): void { if (p.hunger > 75 && (p.carry === R.FOOD || p.carry === R.BREAD) && p.carryN >= 1) { p.carryN--; p.hunger = Math.max(0, p.hunger - 60); } if (p.thirst > 90) p.thirst = 30; }
+
 export function stepTrade(sim: Sim, p: Person, t: Task, s?: Settlement): void {
-  const quit = () => { p.task = null; p.path = null; p.carry = -1; p.carryN = 0; };
-  if (!s) return quit();
-  const dst = sim.sett(t.id);
-  if (t.ph === 0) {
-    if (!dst || sim.atWar(dst.kingdom, s.kingdom)) { if (!goTo(sim, p, s.x, s.y)) return quit(); t.ph = 2; return; }
-    if (p.hunger > 75 && p.carry === R.FOOD && p.carryN >= 1) { p.carryN--; p.hunger -= 60; } if (p.thirst > 90) p.thirst = 30;
-    const r = walk(sim, p); if (r < 0) { if (!goTo(sim, p, t.x, t.y)) quit(); return; } if (!r) return;
-    t.ph = 1; t.t = 4; return;
+  const quit = () => { p.task = null; p.path = null; }; if (!s) { dropAll(sim, p); return quit(); }
+  const home = () => { t.ph = TR.BACK; if (!goTo(sim, p, s.x, s.y)) { dropAll(sim, p); quit(); } };
+  if (t.ph !== TR.LOAD && robbed(sim, p, s)) return home();
+  if (t.ph === TR.LOAD) {
+    const r = walk(sim, p); if (r < 0) return quit(); if (!r || --t.t > 0) return;
+    const dst = sim.sett(t.id), res = t.a, n = Math.min(t.b / 10, s.stock[res] - reserve(s, res, !!dst && dst.kingdom === s.kingdom)); if (!dst || n < 2 || !goTo(sim, p, dst.x, dst.y)) return quit();
+    s.stock[res] -= n; load(p, res, n); s.sold += n; t.x = dst.x; t.y = dst.y; t.ph = TR.GO; t.a = Math.round(s.price[res] * 100); t.b = 0; return;
   }
-  if (t.ph === 1) {
-    if (--t.t > 0) return; if (!dst) { t.ph = 2; goTo(sim, p, s.x, s.y); return; }
-    const r = p.carry, room = Math.max(0, stockCap(sim, dst, r) - dst.stock[r]), n = Math.min(room, p.carryN), value = n * dst.price[r];
-    dst.stock[r] += n; p.carryN = 0; p.carry = -1; refresh(p, dst);
+  if (t.ph === TR.SUPPLY) {
+    ration(p); const a = sim.st.armies.find((q) => q.id === t.id), g = a && sim.person(a.general); if (!a || !g || a.state === 'retirada' || !laden(p)) return home();
+    if (Math.max(Math.abs(g.x - p.x), Math.abs(g.y - p.y)) < 5) { for (const [, n] of unload(p)) a.food += n; return home(); }
+    const r = walk(sim, p, 0.85); if (r && !goTo(sim, p, g.x, g.y)) return home(); return;
+  }
+  const dst = sim.sett(t.id);
+  if (t.ph === TR.GO) {
+    if (!dst || sim.atWar(dst.kingdom, s.kingdom) || sim.tick - dst.alarm < 8) return home();
+    ration(p); const r = walk(sim, p, 0.9); if (r < 0) { if (!goTo(sim, p, t.x, t.y)) home(); return; } if (!r) return;
+    t.ph = TR.DEAL; t.t = 4; return;
+  }
+  if (t.ph === TR.DEAL) {
+    if (--t.t > 0) return; if (!dst || p.carry < 0) return home();
+    const r = p.carry, n = Math.min(Math.max(0, dst.cap[r] - dst.stock[r]), p.carryN), value = n * dst.price[r];
+    dst.stock[r] += n; dst.bought += n; p.carryN -= n; if (p.carryN < 0.01) { p.carryN = 0; p.carry = -1; } refresh(p, dst);
     // Pago: primero en oro, luego en especie, con el bien que más falte en casa.
     let owed = value * 0.85; const gold = Math.min(dst.stock[R.GOLD], owed / Math.max(1, dst.price[R.GOLD])); dst.stock[R.GOLD] -= gold; owed -= gold * dst.price[R.GOLD]; t.b = Math.round(gold * 100);
-    let br = -1, bv = 0; for (let q = 0; q < NRES; q++) { if (q === r || q === R.GOLD) continue; const v = s.price[q] - dst.price[q] * 0.8; if (v > bv && dst.stock[q] > reserve(dst, q) + 2) { bv = v; br = q; } }
-    if (br >= 0 && owed > 0) { const m = Math.min(owed / Math.max(0.3, dst.price[br]), dst.stock[br] - reserve(dst, br), 18); dst.stock[br] -= m; p.carry = br; p.carryN = m; }
-    if (p.skills[S.TRADE] < 100) p.skills[S.TRADE]++;
+    let br = -1, bv = 0; for (let q = 0; q < NRES; q++) { if (q === r || q === R.GOLD || q === R.WATER) continue; const v = s.price[q] - dst.price[q] * 0.8; if (v > bv && dst.stock[q] > reserve(dst, q) + 2) { bv = v; br = q; } }
+    if (br >= 0 && owed > 0) { const m = Math.min(owed / Math.max(0.3, dst.price[br]), dst.stock[br] - reserve(dst, br), CART); dst.stock[br] -= m; dst.sold += m; load(p, br, m); }
+    if (p.skills[S.TRADE] < 100) p.skills[S.TRADE]++; p.xp.comerciante = (p.xp.comerciante ?? 0) + 40;
     // El comercio lleva mucho más que mercancías.
     if (dst.plague && p.sick === 0) { const src = sim.rng.pick(sim.mem(dst.id)); if (src?.sick) infect(sim, p, src.sick); }
     const k = sim.king(s.kingdom), k2 = sim.king(dst.kingdom);
     if (k && k2 && k !== k2) { meetKingdoms(sim, k, k2, 0.8); if (k2.knowTotal > k.knowTotal && sim.rng.chance(0.5)) { k.know += 0.8; k.knowTotal += 0.8; } }
     let route = sim.st.routes.find((q) => (q.a === s.id && q.b === dst.id) || (q.b === s.id && q.a === dst.id)); if (!route) { route = { a: s.id, b: dst.id, n: 0, last: 0 }; sim.st.routes.push(route); if (k !== k2) sim.log('economia', `Se abre una ruta comercial entre ${s.name} y ${dst.name}.`, 1, { set: s.id, who: [p.id], k: [s.kingdom, dst.kingdom] }); }
-    route.n++; route.last = sim.tick; t.ph = 2; if (!goTo(sim, p, s.x, s.y)) quit(); return;
+    route.n++; route.last = sim.tick; return home();
   }
-  if (p.hunger > 75 && p.carry === R.FOOD && p.carryN >= 1) { p.carryN--; p.hunger -= 60; } if (p.thirst > 90) p.thirst = 30;
-  const r = walk(sim, p); if (r < 0) { if (!goTo(sim, p, s.x, s.y)) quit(); return; }
+  ration(p); const r = walk(sim, p, 0.9); if (r < 0) { if (!goTo(sim, p, s.x, s.y)) { dropAll(sim, p); quit(); } return; }
   if (r) {
     const gold = t.b / 100; s.stock[R.GOLD] += gold * 0.8; p.gold += gold * 0.2;
-    if (p.carry >= 0) s.stock[p.carry] = Math.min(stockCap(sim, s, p.carry), s.stock[p.carry] + p.carryN);
+    for (const [q, n] of unload(p)) { s.bought += n; put(sim, s, q, n, p.x, p.y, false); }
     refresh(p, s); quit();
   }
 }
+/** Rutas vivas de un pueblo, para la interfaz. */
+export const routesOf = (sim: Sim, s: Settlement) => sim.st.routes.filter((r) => (r.a === s.id || r.b === s.id) && sim.tick - r.last < TPY * 2);

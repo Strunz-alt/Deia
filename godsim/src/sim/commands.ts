@@ -3,7 +3,10 @@ import { spawnAnimal } from '../ai/animals';
 import { createPerson, infect, startEpidemic } from '../entities/life';
 import { familyName } from '../entities/names';
 import { SPECIES } from '../entities/species';
-import { startWar } from '../politics/war';
+import { orderArmy, startWar } from '../politics/war';
+import { destroyBuilding } from '../economy/buildings';
+import { ASSIGNABLE, assignJobs } from '../economy/labor';
+import type { Job } from './state';
 import { makePeace } from '../politics/diplomacy';
 import { B, BIOMES, SEA_LEVEL, isWater, walkable } from '../world/biomes';
 import { classify, inMap, settleTile } from '../world/world';
@@ -18,6 +21,9 @@ export type Command =
   | { k: 'gente'; x: number; y: number; sp: number; n: number }
   | { k: 'animal'; x: number; y: number; sp: number; n: number }
   | { k: 'poder'; p: PowerId; x: number; y: number; r: number; id?: number }
+  /** Cupo de un oficio en un pueblo: n < 0 lo devuelve al criterio de sus autoridades. */
+  | { k: 'oficio'; s: number; job: Job; n: number }
+  | { k: 'ejercito'; id: number; op: 'retirar' | 'objetivo'; set?: number }
   | { k: 'guerra'; a: number; b: number } | { k: 'paz'; a: number; b: number };
 
 export function disc(sim: Sim, x: number, y: number, r: number, fn: (i: number, d: number, x: number, y: number) => void): void {
@@ -29,8 +35,7 @@ export function reconcile(sim: Sim, i: number): void {
   const w = sim.w;
   if (isWater(w.biome[i]) || !walkable(w.biome[i])) {
     w.crop[i] = 0; w.trees[i] = 0; w.grass[i] = 0; w.fire[i] = 0; w.ore[i] = 0; if (w.biome[i] !== B.RIVER) w.road[i] = 0;
-    const b = w.bld[i] ? sim.buildings.get(w.bld[i]) : undefined;
-    if (b) { sim.buildings.delete(b.id); sim.st.buildings = sim.st.buildings.filter((q) => q !== b); w.bld[i] = 0; const s = sim.setts.get(b.set); if (s) { s.bld = s.bld.filter((q) => q !== b.id); if (b.type === 'muralla') s.walls = s.wallsMax = 0; } }
+    w.berry[i] = 0; const b = w.bld[i] ? sim.buildings.get(w.bld[i]) : undefined; if (b) destroyBuilding(sim, b);
   }
   sim.touch(i);
 }
@@ -67,6 +72,11 @@ export function runCommand(sim: Sim, c: Command): void {
     }
     case 'animal': for (let n = 0; n < c.n; n++) { const x = c.x + rng.range(-2, 2), y = c.y + rng.range(-2, 2); if (inMap(w, x, y) && walkable(w.biome[sim.idx(x, y)])) spawnAnimal(sim, c.sp, x, y); } break;
     case 'poder': castPower(sim, c.p, c.x, c.y, c.r, c.id); break;
+    case 'oficio': {
+      const s = sim.sett(c.s); if (!s || !ASSIGNABLE.includes(c.job)) return; if (c.n < 0) delete s.quota[c.job]; else s.quota[c.job] = Math.min(s.adults, Math.round(c.n));
+      assignJobs(sim, s, sim.mem(s.id).filter((p) => !p.dead && sim.adult(p))); break;
+    }
+    case 'ejercito': { const a = sim.st.armies.find((q) => q.id === c.id); if (a) orderArmy(sim, a, c.op, c.set); break; }
     case 'guerra': { const a = sim.king(c.a), b = sim.king(c.b); if (a && b) startWar(sim, a, b, 'divina'); break; }
     case 'paz': for (const q of sim.st.wars) if (!q.end && ((q.a.includes(c.a) && q.d.includes(c.b)) || (q.a.includes(c.b) && q.d.includes(c.a)))) makePeace(sim, q); break;
   }

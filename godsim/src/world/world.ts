@@ -1,8 +1,8 @@
 import { B, BIOMES, SEA_LEVEL, climateBiome, isDeepWater, isFresh, isWater, walkable } from './biomes';
 
 /** Depósitos minerales de un tile. */
-export const ORE = { NONE: 0, STONE: 1, IRON: 2, COAL: 3, GOLD: 4 } as const;
-export const ORE_NAMES = ['Ninguno', 'Piedra', 'Hierro', 'Carbón', 'Oro'];
+export const ORE = { NONE: 0, STONE: 1, IRON: 2, COAL: 3, GOLD: 4, COPPER: 5, TIN: 6, CLAY: 7, /** Mina agotada: queda el hoyo. */ PIT: 8 } as const;
+export const ORE_NAMES = ['Ninguno', 'Piedra', 'Hierro', 'Carbón', 'Oro', 'Cobre', 'Estaño', 'Arcilla', 'Cantera agotada'];
 
 /** Capas del mapa: una entrada por tile, índice = y * w + x. Todo es serializable tal cual. */
 export interface WorldData {
@@ -25,9 +25,11 @@ export interface WorldData {
   rad: Uint8Array; corr: Uint8Array;
   /** Días de inundación restantes. */
   flood: Uint8Array;
+  /** Frutos en los arbustos y peces en el agua. */
+  berry: Uint8Array; fish: Uint8Array;
 }
 
-const LAYERS = ['elev', 'moist', 'temp', 'fert', 'biome', 'grass', 'trees', 'ore', 'oreN', 'owner', 'bld', 'road', 'traffic', 'crop', 'fire', 'rad', 'corr', 'flood'] as const;
+const LAYERS = ['elev', 'moist', 'temp', 'fert', 'biome', 'grass', 'trees', 'ore', 'oreN', 'owner', 'bld', 'road', 'traffic', 'crop', 'fire', 'rad', 'corr', 'flood', 'berry', 'fish'] as const;
 export const WORLD_LAYERS = LAYERS;
 
 export function emptyWorld(w: number, h: number): WorldData {
@@ -35,7 +37,7 @@ export function emptyWorld(w: number, h: number): WorldData {
   return {
     w, h, elev: u8(), moist: u8(), temp: new Int8Array(n), fert: u8(), biome: u8(), grass: u8(), trees: u8(),
     ore: u8(), oreN: u8(), owner: new Uint16Array(n), bld: new Int32Array(n), road: u8(),
-    traffic: new Uint16Array(n), crop: u8(), fire: u8(), rad: u8(), corr: u8(), flood: u8(),
+    traffic: new Uint16Array(n), crop: u8(), fire: u8(), rad: u8(), corr: u8(), flood: u8(), berry: u8(), fish: u8(),
   };
 }
 

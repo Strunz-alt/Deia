@@ -2,12 +2,12 @@ import type { WorldData } from '../world/world';
 import type { GenOptions } from '../world/worldgen';
 
 /** Recursos almacenables. El orden es el índice usado en stock, precios y carga. */
-export const RES = ['Alimento', 'Madera', 'Piedra', 'Hierro', 'Carbón', 'Oro', 'Herramientas', 'Armas', 'Materiales'] as const;
-export const R = { FOOD: 0, WOOD: 1, STONE: 2, IRON: 3, COAL: 4, GOLD: 5, TOOLS: 6, WEAPONS: 7, MATS: 8 } as const;
+export const RES = ['Alimento', 'Madera', 'Piedra', 'Mineral de hierro', 'Carbón', 'Oro', 'Herramientas', 'Armas', 'Ladrillos', 'Cobre', 'Estaño', 'Arcilla', 'Tablas', 'Lingotes', 'Armaduras', 'Cuero', 'Lana', 'Ropa', 'Agua', 'Pan'] as const;
+export const R = { FOOD: 0, WOOD: 1, STONE: 2, IRON: 3, COAL: 4, GOLD: 5, TOOLS: 6, WEAPONS: 7, MATS: 8, COPPER: 9, TIN: 10, CLAY: 11, PLANKS: 12, INGOTS: 13, ARMOR: 14, LEATHER: 15, WOOL: 16, CLOTH: 17, WATER: 18, BREAD: 19 } as const;
 export const NRES = RES.length;
 
-export type Job = 'ninguno' | 'agricultor' | 'leñador' | 'minero' | 'albañil' | 'herrero' | 'cazador' | 'comerciante' | 'soldado' | 'sacerdote' | 'investigador';
-export const JOBS: Job[] = ['ninguno', 'agricultor', 'leñador', 'minero', 'albañil', 'herrero', 'cazador', 'comerciante', 'soldado', 'sacerdote', 'investigador'];
+export const JOBS = ['ninguno', 'agricultor', 'pastor', 'cazador', 'pescador', 'leñador', 'minero', 'herrero', 'carpintero', 'albañil', 'artesano', 'comerciante', 'médico', 'cocinero', 'gobernante', 'guardia', 'soldado', 'sacerdote', 'investigador'] as const;
+export type Job = (typeof JOBS)[number];
 
 /** Ejes de personalidad, 0-100. */
 export const PERS = ['Ambición', 'Agresividad', 'Sociabilidad', 'Piedad', 'Curiosidad', 'Lealtad', 'Coraje'] as const;
@@ -16,7 +16,7 @@ export const SKILLS = ['Campo', 'Oficio', 'Combate', 'Erudición', 'Comercio', '
 export const S = { FIELD: 0, CRAFT: 1, COMBAT: 2, LORE: 3, TRADE: 4, LEAD: 5 } as const;
 
 export type TaskKind = 'comer' | 'beber' | 'descansar' | 'trabajar' | 'socializar' | 'pasear' | 'forrajear' | 'rezar' | 'huir' | 'comerciar' | 'explorar' | 'colonizar' | 'migrar' | 'defender' | 'cazar' | 'construir';
-export interface Task { k: TaskKind; x: number; y: number; /** fase */ ph: number; /** temporizador */ t: number; /** id asociado */ id: number; a: number; b: number }
+export interface Task { k: TaskKind; x: number; y: number; /** fase */ ph: number; /** temporizador */ t: number; /** id asociado */ id: number; a: number; b: number; /** día en que empezó */ s?: number }
 
 export interface Rel { id: number; v: number }
 export interface BioEntry { t: number; s: string }
@@ -29,7 +29,10 @@ export interface Person {
   job: Job; hp: number; hunger: number; thirst: number; energy: number; happy: number;
   pers: number[]; traits: string[]; skills: number[];
   rel: Rel[]; loyal: number;
-  carry: number; carryN: number; weapon: number; tool: number; gold: number;
+  /** Carga principal (recurso y cantidad) y lo que lleva además en el morral. */
+  carry: number; carryN: number; bag: [number, number][]; weapon: number; armor: number; tool: number; /** Meses de abrigo que le quedan a su ropa. */ cloth: number; gold: number;
+  /** Días de experiencia por oficio, oficios pasados y paga del último año. */
+  xp: Partial<Record<Job, number>>; past: { j: Job; t: number }[]; pay: number;
   task: Task | null; path: number[] | null; pi: number; mp: number;
   army: number; /** 0 infantería 1 arquero 2 caballería 3 élite */ unit: number; cd: number;
   sick: number; sickT: number; immune: number[];
@@ -42,10 +45,18 @@ export interface Animal {
   id: number; sp: number; x: number; y: number; hp: number; hunger: number; born: number; sex: 0 | 1;
   /** Asentamiento dueño, si es doméstico. */
   owner: number; cd: number;
+  /** Próximo día en que rinde leche, huevos o lana. */ ripe: number; /** Jinete que lo monta en campaña. */ rider: number;
 }
 
-export type BuildingType = 'casa' | 'almacen' | 'pozo' | 'herreria' | 'templo' | 'mercado' | 'biblioteca' | 'cuartel' | 'puerto' | 'muralla' | 'corral' | 'palacio';
-export interface Building { id: number; type: BuildingType; x: number; y: number; set: number; /** 0..need */ prog: number; need: number; hp: number; lvl: number; born: number }
+export type BuildingType = 'casa' | 'almacen' | 'pozo' | 'herreria' | 'templo' | 'mercado' | 'biblioteca' | 'cuartel' | 'puerto' | 'muralla' | 'corral' | 'palacio'
+  | 'granero' | 'deposito' | 'armeria' | 'establo' | 'granja' | 'aserradero' | 'horno' | 'taller' | 'molino' | 'taberna' | 'hospital' | 'ayuntamiento' | 'torre' | 'campamento';
+export interface Building { id: number; type: BuildingType; x: number; y: number; set: number; /** 0..need */ prog: number; need: number; hp: number; lvl: number; born: number;
+  /** Materiales que todavía faltan llevar a la obra. */ mat: [number, number][];
+  /** Recurso que explota un campamento (-1 si no lo es) y lo que tiene acopiado en el lugar. */ res: number; inv: number[] }
+/** Montón de bienes tirado en el suelo, a la espera de que alguien lo recoja. */
+export interface Drop { x: number; y: number; r: number; n: number; t: number }
+/** Restos de un pueblo abandonado. */
+export interface Ruin { set: number; name: string; x: number; y: number; t: number; at: number[] }
 
 export interface Settlement {
   id: number; name: string; x: number; y: number; kingdom: number; sp: number; culture: number; religion: number;
@@ -54,6 +65,15 @@ export interface Settlement {
   jobs: Record<string, number>; water: number; dead: number; conquered: number; hungry: number;
   /** Último tick con enemigos cerca. */ alarm: number;
   capProg: number; capBy: number; lastExp: number; origin: number; prod: number[]; cons: number[]; plague: number; left: number;
+  /** Alcalde, etapa de desarrollo y cupos de oficio fijados por el jugador. */
+  mayor: number; stage: number; quota: Partial<Record<Job, number>>;
+  /** Reserva deseada y capacidad por recurso; edificios que almacenan. Se recalculan cada mes. */
+  goal: number[]; cap: number[]; stores: number[];
+  /** Conocimiento geográfico: yacimientos descubiertos y fuentes cercanas relevadas. */
+  ores: number[]; near: { trees: number[]; berries: number[]; fish: number[] }; scouted: number;
+  /** Necesidades en orden de urgencia, próximos proyectos con lo que les falta y crisis en curso. */
+  needs: [string, number][]; next: { t: string; lack: [number, number][] }[]; crises: { k: string; t: number }[]; lastCrisis: Record<string, number>;
+  /** Campamento que pide escolta. */ escort: number; sold: number; bought: number;
 }
 
 export type Government = 'tribu' | 'monarquia' | 'republica' | 'oligarquia' | 'imperio' | 'ciudad-estado' | 'confederacion';
@@ -72,7 +92,7 @@ export interface Culture { id: number; name: string; sp: number; parent: number;
 export interface Religion { id: number; name: string; parent: number; born: number; dead: number; founder: number; gods: { name: string; domain: string }[]; virtue: string; taboo: string; rite: string; festival: number; myth: string; color: number; followers: number; peak: number }
 
 export type ArmyState = 'reunion' | 'marcha' | 'asedio' | 'retirada';
-export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean }
+export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Lleva máquinas de asedio. */ siege: boolean }
 export interface Battle { id: number; war: number; x: number; y: number; name: string; start: number; last: number; lossA: number; lossD: number; winner: number; closed: boolean }
 export interface War { id: number; name: string; a: number[]; d: number[]; start: number; end: number; cause: string; causeKey: string; score: number; lossA: number; lossD: number; battles: number[]; result: string }
 
@@ -94,7 +114,7 @@ export interface State {
   settlements: Settlement[]; kingdoms: Kingdom[]; cultures: Culture[]; religions: Religion[];
   armies: Army[]; battles: Battle[]; wars: War[]; expeditions: Expedition[]; diseases: Disease[];
   storms: Storm[]; droughts: Drought[]; fires: number[]; lava: { i: number; t: number }[];
-  events: HistEvent[]; routes: Route[];
+  events: HistEvent[]; routes: Route[]; drops: Drop[]; ruins: Ruin[];
   /** Anomalía climática global (°C) y su objetivo de largo plazo. */
   climate: number; climateGoal: number;
   wildlife: number[]; extinct: number[];

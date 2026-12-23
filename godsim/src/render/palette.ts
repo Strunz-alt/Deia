@@ -13,7 +13,8 @@ export const KCOL = ['#d8433b', '#3b6fd8', '#f0b429', '#8e4fd0', '#17a398', '#ee
 export const kcol = (c: number) => KCOL[c % KCOL.length];
 export const RCOL = ['#f2c14e', '#6ec6ca', '#e4572e', '#b388eb', '#9bc53d', '#f78fb3', '#4f8ef7', '#c8a27c', '#2ec4b6', '#d7263d'];
 export const rcol = (c: number) => RCOL[c % RCOL.length];
-export const RESCOL = ['#e9c46a', '#9c6b3f', '#a9a9a9', '#c58b6b', '#33333a', '#ffd94a', '#7f8fa6', '#cfd6df', '#c97b52'];
+/** Color de cada recurso, en el mismo orden que RES. */
+export const RESCOL = ['#e9c46a', '#8f5f34', '#b4b0a8', '#b5603c', '#2b2930', '#ffd94a', '#7f8fa6', '#cfd6df', '#c9714a', '#3fa58a', '#c3ccd6', '#bd7f56', '#d2a56a', '#9fb0c4', '#6f7f9c', '#8a5230', '#f4efe2', '#8e6fc0', '#57b0d6', '#d99a4e'];
 /** #rrggbb -> entero ABGR (formato de ImageData en little-endian). */
 export const abgr = (hex: string) => { const n = parseInt(hex.slice(1), 16); return (0xff000000 | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0; };
 export function mix(a: number, b: number, t: number): number {

@@ -8,6 +8,7 @@ npm run dev        # desarrollo
 npm run build      # genera dist/index.html, un único archivo que se abre con doble clic
 npm test           # pruebas de los sistemas críticos
 npm run sim -- alfa 200   # simulación sin interfaz: semilla y años
+npm run valle -- 500 30    # valle de prueba: habitantes y años
 ```
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): cómo está hecho y por qué.

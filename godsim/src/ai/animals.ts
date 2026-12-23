@@ -1,6 +1,7 @@
 import { TPY } from '../core/calendar';
 import { ANIMALS, SPECIES } from '../entities/species';
 import { hurt } from '../entities/life';
+import { herdCap, mountCap } from '../economy/jobs';
 import type { Sim } from '../sim/sim';
 import type { Animal } from '../sim/state';
 import { tempNow } from '../world/environment';
@@ -11,7 +12,7 @@ const PACE = 3;
 
 export function spawnAnimal(sim: Sim, sp: number, x: number, y: number, owner = 0, adult = true): Animal {
   const d = ANIMALS[sp], rng = sim.rng;
-  const a: Animal = { id: sim.id(), sp, x, y, hp: d.hp, hunger: rng.int(30), born: sim.tick - (adult ? Math.round((d.adult + rng.next() * d.life * 0.45) * TPY) : 0), sex: rng.chance(0.5) ? 1 : 0, owner, cd: sim.tick + rng.int(TPY) };
+  const a: Animal = { id: sim.id(), sp, x, y, hp: d.hp, hunger: rng.int(30), born: sim.tick - (adult ? Math.round((d.adult + rng.next() * d.life * 0.45) * TPY) : 0), sex: rng.chance(0.5) ? 1 : 0, owner, cd: sim.tick + rng.int(TPY), ripe: 0, rider: 0 };
   sim.st.animals.push(a); sim.animals.set(a.id, a);
   return a;
 }
@@ -39,7 +40,7 @@ export function censusWildlife(sim: Sim): void {
   const st = sim.st, c = ANIMALS.map(() => 0);
   for (const a of st.animals) if (a.hp > 0) c[a.sp]++;
   for (let k = 0; k < c.length; k++) {
-    if (!c[k] && st.wildlife[k] > 0) { st.extinct[k] = sim.tick; sim.log('extincion', `Se extinguen los ${ANIMALS[k].plural.toLowerCase()}: nadie vuelve a ver uno en el mundo.`, 4); }
+    if (!c[k] && st.wildlife[k] > 0) { st.extinct[k] = sim.tick; sim.log('extincion', `Se extinguen ${ANIMALS[k].plural.endsWith('as') ? 'las' : 'los'} ${ANIMALS[k].plural.toLowerCase()}: nadie vuelve a ver uno en el mundo.`, 4); }
     if (c[k]) st.extinct[k] = 0;
   }
   st.wildlife = c;
@@ -126,16 +127,18 @@ export function updateAnimals(sim: Sim): void {
 /** Ganado: pasta cerca del poblado; si el dueño desaparece vuelve a ser salvaje. */
 function domestic(sim: Sim, a: Animal, age: number): void {
   const s = sim.sett(a.owner), { w, rng } = sim, d = ANIMALS[a.sp];
-  if (!s) { a.owner = 0; return; }
+  if (!s) { a.owner = 0; a.rider = 0; return; }
+  if (a.rider) { const p = sim.person(a.rider); if (p && !p.dead && p.army) { a.x = p.x; a.y = p.y; if (a.hunger > 40) { const j = sim.idx(a.x, a.y); if (w.grass[j] >= 20) w.grass[j] -= 12; a.hunger -= 30; } return; } a.rider = 0; }
   const i = sim.idx(a.x, a.y);
   if (a.hunger > 35 && w.grass[i] >= 24 && d.diet !== 'c') { w.grass[i] -= 14; a.hunger -= 36; return; }
-  if (d.diet === 'c' && a.hunger > 50 && s.stock[0] > 20) { s.stock[0] -= 0.3; a.hunger = 0; }
+  // Sin pasto (invierno, sequía) come forraje del granero; los guardianes, siempre.
+  if (a.hunger > (d.diet === 'c' ? 50 : 72) && s.stock[0] > s.pop * 0.25) { const n = d.diet === 'c' ? 0.3 : 0.08 * d.size; s.stock[0] -= n; s.cons[0] += n; a.hunger = d.diet === 'c' ? 0 : 30; }
   const dist = Math.max(Math.abs(a.x - s.x), Math.abs(a.y - s.y));
   if (dist > s.radius) go(sim, a, s.x - a.x, s.y - a.y);
   else if (rng.chance(0.7)) go(sim, a, rng.range(-1, 1), rng.range(-1, 1));
   if (!a.sex && age > d.adult && a.hunger < 70 && sim.tick > a.cd) {
     a.cd = sim.tick + TPY;
-    let herd = 0; for (const o of sim.st.animals) if (o.owner === s.id) herd++;
-    if (herd < 6 + s.pop * 0.35 && herd > 1 && rng.chance(d.breed)) spawnAnimal(sim, a.sp, a.x, a.y, s.id, false);
+    const kind = (o: Animal) => ANIMALS[o.sp].tame === d.tame, herd = sim.herd(s.id).filter(kind).length, room = d.tame === 'montura' ? mountCap(sim, s) : d.tame === 'guardian' ? 4 : herdCap(sim, s) * 1.15;
+    if (herd < room && herd > 1 && rng.chance(d.breed)) spawnAnimal(sim, a.sp, a.x, a.y, s.id, false);
   }
 }

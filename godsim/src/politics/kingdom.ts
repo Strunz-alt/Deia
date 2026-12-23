@@ -2,6 +2,7 @@ import { TPY, roman } from '../core/calendar';
 import { fullName, g, kill } from '../entities/life';
 import { SPECIES } from '../entities/species';
 import { hasBuilding } from '../economy/buildings';
+import { setJob } from '../economy/labor';
 import type { Sim } from '../sim/sim';
 import { P, R, S, type Government, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { diplomacyYear, power, relOf } from './diplomacy';
@@ -46,7 +47,7 @@ function crown(sim: Sim, k: Kingdom, p: Person, how: string): void {
   const old = sim.anyone(k.ruler); if (old && !old.dead) old.title = '';
   const last = k.rulers.at(-1); if (last && !last.to) last.to = sim.tick;
   k.ruler = p.id; k.rulers.push({ id: p.id, from: sim.tick, to: 0 });
-  p.title = g(p, GOVS[k.gov].m, GOVS[k.gov].f); p.fame += 45; p.job = 'ninguno'; p.exp = 0;
+  p.title = g(p, GOVS[k.gov].m, GOVS[k.gov].f); p.fame += 45; setJob(sim, p, 'gobernante'); p.exp = 0;
   if (dynastic(k)) k.dynasty = p.fam;
   const how2 = p.sex ? how : how.replace('reconocido', 'reconocida').replace('elegido', 'elegida').replace('impuesto', 'impuesta').replace('designado', 'designada');
   sim.log('coronacion', `${fullName(p)} ${how2} y gobierna ${k.name} como ${p.title}.`, k.rulers.length === 1 ? 2 : 3, { who: [p.id], k: [k.id], set: k.capital });
@@ -139,9 +140,8 @@ export function kingdomMonth(sim: Sim, k: Kingdom): void {
   if (k.tributeTo && sim.tick > k.tributeUntil) k.tributeTo = 0;
   if (lord && !lord.dead) { const t = k.treasury * 0.06; k.treasury -= t; lord.treasury += t; }
   if (k.treasury > 25 && k.legit < 55) { k.treasury -= 12; k.legit = clamp(k.legit + 5); } // obras y repartos públicos
-  // Auxilio: el tesoro compra grano al pueblo más abastecido para el más hambriento.
-  const needy = setts.filter((s) => s.hungry > 30)[0], rich = setts.filter((s) => s.stock[R.FOOD] > s.pop * 1.6)[0];
-  if (needy && rich && k.treasury > 6) { const n = Math.min(40, rich.stock[R.FOOD] - rich.pop); rich.stock[R.FOOD] -= n; needy.stock[R.FOOD] += n; k.treasury -= 6; }
+  // Auxilio: el tesoro da oro al más hambriento para que las caravanas de grano vayan hacia allá (trade.ts).
+  const needy = setts.find((s) => s.hungry > 30); if (needy && k.treasury > 10) { k.treasury -= 3; needy.stock[R.GOLD] += 3; }
 
   // Saber: trabajo de investigadores (se suma en jobs.ts) + experiencia cotidiana.
   const gain = k.pop * 0.013 * (k.laws.includes('Mecenazgo del saber') ? 1.6 : 1) + (hasTech(k, 'imprenta') ? k.pop * 0.02 : 0); k.know += gain; k.knowTotal += gain;

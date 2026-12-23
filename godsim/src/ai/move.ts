@@ -2,7 +2,8 @@ import { SPECIES } from '../entities/species';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import type { Person } from '../sim/state';
-import { isDeepWater, walkable } from '../world/biomes';
+import { R } from '../sim/state';
+import { B, isDeepWater, walkable } from '../world/biomes';
 import { findPath, stepCost } from './path';
 
 /** Traza la ruta hacia un tile. Si está en otra masa de tierra exige navegación (o `sail`). */
@@ -10,7 +11,7 @@ export function goTo(sim: Sim, p: Person, x: number, y: number, sail = false): b
   p.path = null; p.pi = 0;
   if (p.x === x && p.y === y) return true;
   const reg = sim.regions(), a = reg[sim.idx(p.x, p.y)], b = reg[sim.idx(x, y)], sea = a !== b;
-  if (!b || (sea && !sail && !hasTech(sim.kingOf(p), 'navegacion'))) return false;
+  if ((!b && !isDeepWater(sim.w.biome[sim.idx(x, y)])) || (sea && !sail && !hasTech(sim.kingOf(p), 'navegacion'))) return false;
   const far = Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) > 30;
   p.path = findPath(sim.w, p.x, p.y, x, y, sea, SPECIES[p.sp].climb, sea || far ? 30000 : 5000);
   return !!p.path;
@@ -21,7 +22,9 @@ function enter(sim: Sim, p: Person, i: number): void {
   if (w.traffic[i] < 60000 && !isDeepWater(w.biome[i])) {
     const t = ++w.traffic[i];
     // Los caminos nacen del uso repetido, no de un trazado previo.
-    if (t > 70 && !w.road[i] && !w.crop[i] && !w.bld[i]) { const s = sim.setts.get(w.owner[i]); if (hasTech(s ? sim.king(s.kingdom) : sim.kingOf(p), 'construccion')) { w.road[i] = 1; w.trees[i] = 0; sim.touch(i); } }
+    if (t > 70 && !w.road[i] && !w.crop[i] && !w.bld[i]) { const s = sim.setts.get(w.owner[i]); if (hasTech(s ? sim.king(s.kingdom) : sim.kingOf(p), 'construccion')) {
+      if (w.biome[i] === B.RIVER) { if (!s || s.dead || s.stock[R.WOOD] < 26) return; s.stock[R.WOOD] -= 6; s.cons[R.WOOD] += 6; } // El puente cuesta tablones.
+      w.road[i] = 1; w.berry[i] = 0; w.trees[i] = 0; sim.touch(i); } }
   }
 }
 

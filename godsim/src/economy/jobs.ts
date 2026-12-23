@@ -1,264 +1,391 @@
-import { seasonOf } from '../core/calendar';
-import { ANIMALS } from '../entities/species';
+import { MONTH_TEMP, monthOf, seasonOf } from '../core/calendar';
+import { ANIMALS, SPECIES } from '../entities/species';
 import { convert, hurt } from '../entities/life';
 import { mkTask, refresh } from '../ai/people';
 import { goTo, stepToward, walk } from '../ai/move';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
-import { P, R, S, type Person, type Settlement, type Task } from '../sim/state';
-import { BIOMES, isDeepWater } from '../world/biomes';
-import { ORE, coastal, inMap } from '../world/world';
-import { finishBuilding, hasBuilding, working } from './buildings';
+import { P, R, S, type Animal, type Building, type BuildingType, type Drop, type Job, type Person, type Settlement, type Task } from '../sim/state';
+import { isDeepWater, walkable } from '../world/biomes';
+import { PER_BERRY, PER_FISH, PER_WOOD } from '../world/deposits';
+import { ORE, inMap } from '../world/world';
+import { droughtAt } from '../world/environment';
+import { buildingsOf, finishBuilding, hasBuilding, maxHp, nearestBuilding, supplied, working } from './buildings';
+import { ORE_RES, bankOf, campFor, campToEmpty, cheb, discover, findBush, findOre, findShoal, findTree, knows } from './sources';
+import { CART, carryCap, depot, drop, dropAll, free, full, laden, load, put, take, unload } from './storage';
 import { startTrade } from './trade';
 
 /** Subtareas de 'trabajar' (campo `a` de la tarea). */
-export const W = { GATHER: 1, SOW: 2, HARVEST: 3, CHOP: 4, MINE: 5, SMITH: 6, STUDY: 7, PRIEST: 8, CRAFT: 9, DRILL: 10, FISH: 11 } as const;
-export const WORK_NAMES: Record<number, string> = { 1: 'recolectando', 2: 'sembrando', 3: 'cosechando', 4: 'talando', 5: 'picando piedra', 6: 'forjando', 7: 'estudiando', 8: 'oficiando el culto', 9: 'preparando materiales', 10: 'entrenando', 11: 'pescando' };
+export const W = { GATHER: 1, SOW: 2, HARVEST: 3, CHOP: 4, MINE: 5, SMITH: 6, STUDY: 7, PRIEST: 8, BRICK: 9, DRILL: 10, FISH: 11, WATER: 12, COOK: 13, SMELT: 14, SAW: 15, WEAVE: 16, HEAL: 17, HERD: 18, RULE: 19, PICK: 20, CART: 21, GUARD: 22, EXPLORE: 23, HAUL: 24 } as const;
+export const WORK_NAMES: Record<number, string> = { 1: 'recoge frutos', 2: 'siembra', 3: 'cosecha', 4: 'tala un árbol', 5: 'pica la roca', 6: 'forja', 7: 'estudia', 8: 'oficia el culto', 9: 'cuece ladrillos', 10: 'entrena', 11: 'pesca', 12: 'saca agua', 13: 'amasa y hornea', 14: 'funde mineral', 15: 'asierra tablas', 16: 'cose ropa', 17: 'atiende a un enfermo', 18: 'cuida el ganado', 19: 'gobierna', 20: 'recoge bienes del suelo', 21: 'carga la carretilla', 22: 'monta guardia', 23: 'explora', 24: 'lleva lo que carga' };
+/** Fases de 'trabajar' y 'construir'. */
+export const PH = { GO: 0, WORK: 1, HAUL: 2, PICK: 3, UNLOAD: 4, FETCH: 5, SITE: 6 } as const;
 
-const skillF = (p: Person, k: number) => 1 + p.skills[k] / 130;
-const learn = (sim: Sim, p: Person, k: number) => { if (p.skills[k] < 100 && sim.rng.chance(0.35 * (1 - p.skills[k] / 110))) p.skills[k]++; };
-const toolF = (sim: Sim, p: Person) => { if (p.tool <= 0) return 1; p.tool -= 1; return hasTech(sim.kingOf(p), 'acero') ? 1.55 : 1.35; };
+// ------------------------------------------------------------------ rendimiento
+export const JOB_SKILL: Partial<Record<Job, number>> = { agricultor: S.FIELD, pastor: S.FIELD, pescador: S.FIELD, leñador: S.CRAFT, minero: S.CRAFT, 'albañil': S.CRAFT, herrero: S.CRAFT, carpintero: S.CRAFT, artesano: S.CRAFT, cocinero: S.CRAFT, cazador: S.COMBAT, comerciante: S.TRADE, 'médico': S.LORE, gobernante: S.LEAD, guardia: S.COMBAT, soldado: S.COMBAT, sacerdote: S.LORE, investigador: S.LORE };
+const LEVELS: [number, string][] = [[1500, 'maestro'], [500, 'oficial'], [120, 'aprendiz'], [0, 'novato']];
+export const levelOf = (p: Person, j: Job = p.job): string => LEVELS.find(([n]) => (p.xp[j] ?? 0) >= n)![1];
+export const elder = (sim: Sim, p: Person) => sim.age(p) > SPECIES[p.sp].life * 0.82;
+const learn = (sim: Sim, p: Person, k: number, days = 0) => { if (p.skills[k] < 100 && sim.rng.chance(0.35 * (1 - p.skills[k] / 110))) p.skills[k]++; if (days) p.xp[p.job] = Math.round((p.xp[p.job] ?? 0) + days); };
+/** Ritmo de trabajo: habilidad × experiencia en el oficio × herramienta × edad. Quien cambia de oficio arranca más lento. */
+export function pace(sim: Sim, p: Person, k: number, spend = true): number {
+  let f = (1 + p.skills[k] / 130) * (0.85 + 0.35 * Math.min(1, (p.xp[p.job] ?? 0) / 1200));
+  if (p.tool > 0) { if (spend) p.tool--; f *= hasTech(sim.kingOf(p), 'acero') ? 1.55 : 1.35; }
+  if (elder(sim, p)) f *= 0.65; return f;
+}
+/** Días de labor. A la intemperie, la helada y la falta de abrigo pesan. */
+function days(sim: Sim, p: Person, base: number, k: number, out = false): number {
+  let d = base / pace(sim, p, k); if (out) { const i = sim.idx(p.x, p.y), T = sim.w.temp[i] + MONTH_TEMP[monthOf(sim.tick)] + sim.st.climate; if (T < -3) d *= p.cloth > 0 ? 1.15 : 1.5; if (sim.w.flood[i]) d *= 1.3; }
+  return Math.max(1, Math.round(d));
+}
+/** Carga hasta su límite; el resto queda en el suelo para otro viaje. */
+function heap(sim: Sim, p: Person, r: number, n: number): void { const room = Math.max(0, carryCap(p, r) - (p.carry === r ? p.carryN : 0)), m = Math.min(n, room); load(p, r, m); if (n - m > 0.3) drop(sim, p.x, p.y, r, n - m); }
 
-export function stockCap(sim: Sim, s: Settlement, r: number): number {
-  let n = 0; for (const id of s.bld) { const b = sim.buildings.get(id); if (b && b.type === 'almacen' && b.lvl) n++; }
-  const big = hasTech(sim.king(s.kingdom), 'almacenaje') ? 1.6 : 1;
-  return (r === R.FOOD ? 130 + s.pop * 1.2 + n * 170 : 90 + n * 90) * big;
+// ------------------------------------------------------------------ talleres
+export interface Recipe { a: number; at: BuildingType; alt?: BuildingType; job: Job; in: [number, number][]; fuel: number; out: [number, number]; days: number }
+/** Transformaciones. Las cantidades son fijas: la destreza acorta el tiempo, nunca crea materia. `fuel` se paga en carbón o el doble en madera. */
+export const RECIPES: Recipe[] = [
+  { a: W.SAW, at: 'aserradero', job: 'carpintero', in: [[R.WOOD, 6]], fuel: 0, out: [R.PLANKS, 6], days: 9 },
+  { a: W.BRICK, at: 'horno', job: 'albañil', in: [[R.CLAY, 5]], fuel: 1, out: [R.MATS, 5.5], days: 10 },
+  { a: W.SMELT, at: 'horno', alt: 'herreria', job: 'herrero', in: [[R.IRON, 4]], fuel: 1.5, out: [R.INGOTS, 3], days: 11 },
+  { a: W.SMELT, at: 'horno', alt: 'herreria', job: 'herrero', in: [[R.COPPER, 3], [R.TIN, 1]], fuel: 1, out: [R.INGOTS, 3], days: 9 },
+  { a: W.SMITH, at: 'herreria', job: 'herrero', in: [[R.INGOTS, 2]], fuel: 0.5, out: [R.TOOLS, 2.5], days: 10 },
+  { a: W.SMITH, at: 'herreria', job: 'herrero', in: [[R.INGOTS, 2], [R.PLANKS, 1]], fuel: 0.5, out: [R.WEAPONS, 2], days: 11 },
+  { a: W.SMITH, at: 'herreria', job: 'herrero', in: [[R.INGOTS, 3], [R.LEATHER, 1]], fuel: 0.5, out: [R.ARMOR, 1.5], days: 15 },
+  { a: W.WEAVE, at: 'taller', job: 'artesano', in: [[R.WOOL, 3]], fuel: 0, out: [R.CLOTH, 3], days: 11 },
+  { a: W.WEAVE, at: 'taller', job: 'artesano', in: [[R.LEATHER, 2.5]], fuel: 0, out: [R.CLOTH, 2.5], days: 11 },
+  { a: W.COOK, at: 'molino', job: 'cocinero', in: [[R.FOOD, 8]], fuel: 0.5, out: [R.BREAD, 11], days: 7 },
+];
+const fuelOf = (sim: Sim, s: Settlement, n: number): [number, number] | null => (!n ? null : free(sim, s, R.COAL) >= n ? [R.COAL, n] : [R.WOOD, n * 2]);
+/** ¿Hay insumos libres y falta el producto? Un taller sin materiales no trabaja. */
+export function canMake(sim: Sim, s: Settlement, q: Recipe): boolean {
+  if (full(s, q.out[0]) || s.stock[q.out[0]] >= s.goal[q.out[0]] * 1.25) return false; if (!nearestBuilding(sim, s, q.at, s.x, s.y) && !(q.alt && nearestBuilding(sim, s, q.alt, s.x, s.y))) return false;
+  if (q.a === W.COOK && s.stock[R.FOOD] < s.pop * 0.35) return false; if (q.out[0] === R.ARMOR && !hasTech(sim.king(s.kingdom), 'metalurgia')) return false;
+  const f = fuelOf(sim, s, q.fuel); return q.in.every(([r, n]) => free(sim, s, r) >= n) && (!f || free(sim, s, f[0]) >= f[1]);
+}
+function startCraft(sim: Sim, p: Person, s: Settlement): boolean {
+  let bi = -1, bs = 1e9; RECIPES.forEach((q, i) => { if (q.job !== p.job || !canMake(sim, s, q)) return; const v = s.stock[q.out[0]] / Math.max(1, s.goal[q.out[0]]) + sim.rng.next() * 0.15; if (v < bs) { bs = v; bi = i; } });
+  if (bi < 0) return false; const [x, y] = depot(sim, s, p, RECIPES[bi].in[0][0]); if (!goTo(sim, p, x, y)) return false;
+  p.task = mkTask('trabajar', x, y, 1, bi, RECIPES[bi].a); p.task.ph = PH.FETCH; return true;
 }
 
-/** Punto de entrega más cercano: plaza central o almacén terminado. */
-function depot(sim: Sim, s: Settlement, p: Person): [number, number] {
-  let bx = s.x, by = s.y, bd = Math.max(Math.abs(s.x - p.x), Math.abs(s.y - p.y));
-  for (const id of s.bld) { const b = sim.buildings.get(id); if (!b || b.type !== 'almacen' || !b.lvl) continue; const d = Math.max(Math.abs(b.x - p.x), Math.abs(b.y - p.y)); if (d < bd) { bd = d; bx = b.x; by = b.y; } }
-  return [bx, by];
-}
-
-function sample(sim: Sim, s: Settlement, r: number, n: number, score: (i: number) => number): number {
-  let best = -1, bs = 0;
-  for (let k = 0; k < n; k++) {
-    const x = s.x + sim.rng.range(-r, r), y = s.y + sim.rng.range(-r, r); if (!inMap(sim.w, x, y)) continue;
-    const i = sim.idx(x, y); if (sim.w.fire[i] || sim.w.flood[i] || !sim.regions()[i]) continue;
-    const own = sim.w.owner[i]; if (own && own !== s.id && sim.king(sim.setts.get(own)!.kingdom)?.id !== s.kingdom) continue;
-    const sc = score(i) - Math.max(Math.abs(x - s.x), Math.abs(y - s.y)) * 4; if (sc > bs) { bs = sc; best = i; }
+// ------------------------------------------------------------------ elegir trabajo
+function at(sim: Sim, p: Person, i: number, kind: number, t: number, id = 0): boolean {
+  const x = i % sim.w.w, y = (i / sim.w.w) | 0, s = sim.sett(p.set);
+  // Antes de una salida larga se come y se bebe: nadie parte a la mina con el estómago vacío.
+  if (s && !p.task && (p.thirst > 35 || p.hunger > 45) && Math.max(Math.abs(x - p.x), Math.abs(y - p.y), Math.abs(x - s.x), Math.abs(y - s.y)) > 9) {
+    const r = p.thirst > 35 && s.stock[R.WATER] >= 1 ? R.WATER : p.hunger <= 45 ? -1 : s.stock[R.BREAD] >= 1 ? R.BREAD : s.stock[R.FOOD] >= 1 ? R.FOOD : -1;
+    if (r >= 0) { const [a, b] = depot(sim, s, p, r); if (goTo(sim, p, a, b)) { p.task = mkTask('comer', a, b); return true; } }
   }
-  return best;
-}
-
-/** Yacimiento explotable más cercano del tipo pedido. */
-export function findOre(sim: Sim, s: Settlement, ore: number): number {
-  const w = sim.w, max = Math.min(20, s.radius + 8);
-  let best = -1, bd = 1e9;
-  for (let dy = -max; dy <= max; dy++) for (let dx = -max; dx <= max; dx++) {
-    const x = s.x + dx, y = s.y + dy; if (!inMap(w, x, y)) continue; const i = sim.idx(x, y);
-    if (w.ore[i] !== ore || !w.oreN[i] || !sim.regions()[i]) continue;
-    const d = dx * dx + dy * dy + BIOMES[w.biome[i]].cost * 12; if (d < bd) { bd = d; best = i; }
-  }
-  return best;
-}
-
-function at(sim: Sim, p: Person, i: number, kind: number, t: number): boolean {
-  const x = i % sim.w.w, y = (i / sim.w.w) | 0;
+  // El trabajo diario no cruza el mar: una orilla ajena enfrente está cerca a vuelo de pájaro, no a pie.
+  const reg = sim.regions(), land = reg[i]; if (s && land && land !== reg[sim.idx(s.x, s.y)] && land !== reg[sim.idx(p.x, p.y)]) return false;
   if (!goTo(sim, p, x, y)) return false;
-  p.task = mkTask('trabajar', x, y, t, 0, kind); return true;
+  p.task = mkTask('trabajar', x, y, t, id, kind); sim.claim(i); return true;
 }
+/** Lleva lo cargado al depósito adecuado, o al campamento si queda mucho más cerca. */
+function haul(sim: Sim, p: Person, s: Settlement): boolean {
+  const camp = p.bag.length ? undefined : campFor(sim, s, p, p.carry), [x, y] = camp ? [camp.x, camp.y] : depot(sim, s, p, p.carry); if (!goTo(sim, p, x, y)) return false;
+  const a = p.task?.k === 'trabajar' ? p.task.a : W.HAUL; p.task = mkTask('trabajar', x, y, 1, camp?.id ?? 0, a); p.task.ph = PH.HAUL; return true;
+}
+const SCOUTS: Job[] = ['cazador', 'guardia', 'minero', 'leñador', 'ninguno', 'soldado'];
+/** Minerales que el pueblo sabría usar y todavía no encontró. */
+export const unknownNeeds = (sim: Sim, s: Settlement): number[] => { const k = sim.king(s.kingdom); return [R.STONE, ...(hasTech(k, 'construccion') ? [R.CLAY] : []), ...(hasTech(k, 'metalurgia') ? [R.COAL, ...(knows(sim, s, R.COPPER) && knows(sim, s, R.TIN) ? [] : [R.IRON]), R.GOLD] : [])].filter((r) => !knows(sim, s, r)); };
+function scouting(sim: Sim, p: Person, s: Settlement): boolean {
+  for (let k = 0; k < 6; k++) { const r = s.radius + 5 + sim.rng.int(24), a = sim.rng.next() * Math.PI * 2, x = Math.round(s.x + Math.cos(a) * r), y = Math.round(s.y + Math.sin(a) * r); if (inMap(sim.w, x, y) && sim.regions()[sim.idx(x, y)] === sim.regions()[sim.idx(s.x, s.y)] && at(sim, p, sim.idx(x, y), W.EXPLORE, 2)) { s.scouted = sim.tick; return true; } } return false;
+}
+
+function nearDrop(sim: Sim, p: Person, s: Settlement): Drop | undefined {
+  let b: Drop | undefined, bd = 12; for (const d of sim.st.drops) { if (d.n < 0.8) continue; const e = Math.max(Math.abs(d.x - p.x), Math.abs(d.y - p.y)); if (e >= bd || Math.max(Math.abs(d.x - s.x), Math.abs(d.y - s.y)) > s.radius + 12 || full(s, d.r) || sim.claimed(sim.idx(d.x, d.y))) continue; bd = e; b = d; } return b;
+}
+/** Agua: del pozo si no está seco; si no, del río o lago más cercano. */
+export function waterSource(sim: Sim, s: Settlement, x: number, y: number): number {
+  const b = nearestBuilding(sim, s, 'pozo', x, y); if (b && !(droughtAt(sim, sim.idx(b.x, b.y)) && !hasTech(sim.king(s.kingdom), 'irrigacion') && b.id % 2)) return sim.idx(b.x, b.y);
+  return s.water >= 0 && !sim.w.bld[s.water] ? bankOf(sim, s.water, sim.regions()[sim.idx(s.x, s.y)]) : -1;
+}
+
+/** Repone lo que gastó: herramienta, ropa. Quien tiene oro lo paga y ese oro vuelve al pueblo. */
+function equip(p: Person, s: Settlement): void {
+  if (p.tool <= 0 && s.stock[R.TOOLS] >= 1 && p.job !== 'sacerdote' && p.job !== 'soldado' && p.job !== 'gobernante') { take(s, R.TOOLS, 1); p.tool = 40; pay(p, s, 0.05); }
+  if (p.cloth <= 0 && s.stock[R.CLOTH] >= 1) { take(s, R.CLOTH, 1); p.cloth = 40; pay(p, s, 0.05); }
+  if ((p.job === 'soldado' || p.job === 'guardia') && !p.weapon && s.stock[R.WEAPONS] >= 1) { take(s, R.WEAPONS, 1); p.weapon = 1; }
+  if (p.job === 'soldado' && !p.armor && s.stock[R.ARMOR] >= 1) { take(s, R.ARMOR, 1); p.armor = 1; }
+}
+const pay = (p: Person, s: Settlement, n: number) => { const m = Math.min(n, p.gold); p.gold -= m; s.stock[R.GOLD] += m; };
 
 export function startWork(sim: Sim, p: Person, s: Settlement): void {
-  const { rng, w } = sim, k = sim.king(s.kingdom);
+  const { rng, w } = sim;
   if (p.energy > 0) p.energy -= 2;
-  if (p.tool <= 0 && s.stock[R.TOOLS] >= 1 && p.job !== 'sacerdote' && p.job !== 'soldado') { s.stock[R.TOOLS]--; s.cons[R.TOOLS]++; p.tool = 26; }
+  equip(p, s);
+  if (laden(p) && haul(sim, p, s)) return;
+  const old = elder(sim, p); if (old && rng.chance(0.55)) return;
+  const manual = !['sacerdote', 'investigador', 'gobernante', 'soldado', 'médico', 'comerciante'].includes(p.job);
+  if (manual) {
+    if (s.stock[R.WATER] < s.goal[R.WATER] * 0.6 && rng.chance(s.stock[R.WATER] < s.goal[R.WATER] * 0.2 ? 0.5 : 0.18)) { const i = waterSource(sim, s, p.x, p.y); if (i >= 0 && at(sim, p, i, W.WATER, 2)) return; }
+    if (sim.st.drops.length && rng.chance(0.4)) { const d = nearDrop(sim, p, s); if (d && at(sim, p, sim.idx(d.x, d.y), W.PICK, 1)) return; }
+  }
+  if (!old && SCOUTS.includes(p.job) && sim.tick - s.scouted > (unknownNeeds(sim, s).length ? 50 : 420) / (1 + s.pop / 200) && rng.chance(0.3) && scouting(sim, p, s)) return;
   const center = sim.idx(s.x, s.y);
   switch (p.job) {
     case 'agricultor': {
-      const season = seasonOf(sim.tick);
-      if (s.fields.length) {
-        const f = nextField(sim, s, p, season < 2);
-        if (f >= 0 && at(sim, p, f, w.crop[f] >= 200 ? W.HARVEST : W.SOW, w.crop[f] >= 200 ? 3 : 2)) return;
-      }
+      if (s.fields.length) { const f = nextField(sim, s, p, seasonOf(sim.tick) < 2); if (f >= 0 && at(sim, p, f, w.crop[f] >= 200 ? W.HARVEST : W.SOW, w.crop[f] >= 200 ? 3 : 2)) return; }
       return gather(sim, p, s);
     }
+    case 'pastor': if (startHerd(sim, p, s)) return; return hunt(sim, p, s);
+    case 'pescador': if (fish(sim, p, s)) return; return gather(sim, p, s);
     case 'leñador': {
-      const i = sample(sim, s, s.radius + 5, 18, (j) => (w.trees[j] > 70 && !w.bld[j] ? w.trees[j] : 0));
-      if (i >= 0 && at(sim, p, i, W.CHOP, 7)) return;
+      if (cart(sim, p, s)) return;
+      if (!full(s, R.WOOD)) { const i = findTree(sim, s, p); if (i >= 0 && at(sim, p, i, W.CHOP, days(sim, p, 13, S.CRAFT, true))) return; }
       return gather(sim, p, s);
     }
     case 'minero': {
-      const metal = hasTech(k, 'metalurgia');
-      const wants = [[ORE.STONE, R.STONE, 1], ...(metal ? [[ORE.IRON, R.IRON, 1.5], [ORE.COAL, R.COAL, 1.3], [ORE.GOLD, R.GOLD, 1.2]] : [])].map(([o, r, f]) => ({ o, sc: s.price[r] * f * (0.6 + rng.next()) })).sort((a, b) => b.sc - a.sc);
-      for (const q of wants) { const i = findOre(sim, s, q.o); if (i >= 0 && at(sim, p, i, W.MINE, 9)) return; }
+      if (cart(sim, p, s)) return;
+      const wants = mineable(sim, s).map((r) => ({ r, v: shortage(s, r) * (0.7 + rng.next() * 0.6) })).filter((q) => q.v > 0).sort((a, b) => b.v - a.v);
+      for (const q of wants) { const i = findOre(sim, s, q.r, p); if (i >= 0 && at(sim, p, i, W.MINE, days(sim, p, q.r === R.STONE || q.r === R.CLAY ? 10 : 13, S.CRAFT, true))) return; }
       return gather(sim, p, s);
     }
-    case 'albañil': {
-      for (const id of s.bld) { const b = sim.buildings.get(id); if (b && working(b) && goTo(sim, p, b.x, b.y)) { p.task = mkTask('construir', b.x, b.y, 8, b.id); return; } }
-      if (s.walls < s.wallsMax && s.stock[R.STONE] >= 2) { p.task = mkTask('construir', s.x, s.y, 8, -1); goTo(sim, p, s.x, s.y); return; }
-      if (hasTech(k, 'construccion') && s.stock[R.STONE] >= 6 && s.stock[R.WOOD] >= 6 && s.stock[R.MATS] < 20 + s.pop * 0.4) { if (at(sim, p, center, W.CRAFT, 8)) return; }
-      return gather(sim, p, s);
-    }
-    case 'herrero': {
-      const f = hasBuilding(sim, s, 'herreria');
-      if (f && s.stock[R.IRON] >= 2 && s.stock[R.COAL] + s.stock[R.WOOD] / 3 >= 2 && at(sim, p, sim.idx(f.x, f.y), W.SMITH, 10)) return;
-      return gather(sim, p, s);
-    }
+    case 'albañil': if (startBuild(sim, p, s) || startCraft(sim, p, s)) return; return gather(sim, p, s);
+    case 'carpintero': case 'herrero': case 'artesano': case 'cocinero': if (startCraft(sim, p, s)) return; return gather(sim, p, s);
     case 'cazador': return hunt(sim, p, s);
-    case 'comerciante': { if (startTrade(sim, p, s)) return; return gather(sim, p, s); }
-    case 'investigador': { const l = hasBuilding(sim, s, 'biblioteca'); if (at(sim, p, l ? sim.idx(l.x, l.y) : center, W.STUDY, 14)) return; break; }
-    case 'sacerdote': { const t = hasBuilding(sim, s, 'templo'); if (at(sim, p, t ? sim.idx(t.x, t.y) : center, W.PRIEST, 14)) return; break; }
+    case 'comerciante': { if (startTrade(sim, p, s) || cart(sim, p, s)) return; return gather(sim, p, s); }
+    case 'médico': { const q = patient(sim, s, p); if (q && at(sim, p, sim.idx(q.x, q.y), W.HEAL, 4, q.id)) return; const h = hasBuilding(sim, s, 'hospital'); if (at(sim, p, h ? sim.idx(h.x, h.y) : center, W.STUDY, 10)) return; break; }
+    case 'investigador': { const l = nearestBuilding(sim, s, 'biblioteca', p.x, p.y); if (at(sim, p, l ? sim.idx(l.x, l.y) : center, W.STUDY, 14)) return; break; }
+    case 'sacerdote': { const t = nearestBuilding(sim, s, 'templo', p.x, p.y); if (at(sim, p, t ? sim.idx(t.x, t.y) : center, W.PRIEST, 14)) return; break; }
+    case 'gobernante': { const h = hasBuilding(sim, s, 'palacio') ?? hasBuilding(sim, s, 'ayuntamiento'); if (at(sim, p, h ? sim.idx(h.x, h.y) : center, W.RULE, 14)) return; break; }
+    case 'guardia': if (onDuty(sim, p)) { const i = guardPost(sim, s); if (i >= 0 && at(sim, p, i, W.GUARD, 5)) return; } return drill(sim, p, s);
     case 'soldado': {
-      const b = hasBuilding(sim, s, 'cuartel');
-      if (rng.chance(0.5)) { const x = s.x + rng.range(-s.radius, s.radius), y = s.y + rng.range(-s.radius, s.radius); if (inMap(w, x, y) && goTo(sim, p, x, y)) { p.task = mkTask('pasear', x, y, 4); return; } }
-      if (at(sim, p, b ? sim.idx(b.x, b.y) : center, W.DRILL, 10)) return; break;
+      const c = s.escort ? sim.buildings.get(s.escort) : undefined; if (c && rng.chance(0.6) && at(sim, p, sim.idx(c.x, c.y), W.GUARD, 25)) return;
+      if (rng.chance(0.35)) { const i = guardPost(sim, s); if (i >= 0 && at(sim, p, i, W.GUARD, 4)) return; } return drill(sim, p, s);
     }
     default: return gather(sim, p, s);
   }
 }
+/** Turnos de guardia: dos de cada tres quincenas. */
+export const onDuty = (sim: Sim, p: Person) => (Math.floor(sim.tick / 15) + p.id) % 3 !== 0;
+function drill(sim: Sim, p: Person, s: Settlement): void { const b = nearestBuilding(sim, s, 'cuartel', p.x, p.y); at(sim, p, b ? sim.idx(b.x, b.y) : sim.idx(s.x, s.y), W.DRILL, 10); }
+function guardPost(sim: Sim, s: Settlement): number {
+  const { rng, w } = sim, list = s.stores.length && rng.chance(0.5) ? s.stores : s.bld; if (list.length && rng.chance(0.6)) { const b = sim.buildings.get(rng.pick(list)); if (b && Math.max(Math.abs(b.x - s.x), Math.abs(b.y - s.y)) <= s.radius) return sim.idx(b.x, b.y); }
+  const x = s.x + rng.range(-s.radius, s.radius), y = s.y + rng.range(-s.radius, s.radius); return inMap(w, x, y) && walkable(w.biome[sim.idx(x, y)]) ? sim.idx(x, y) : -1;
+}
+export const shortage = (s: Settlement, r: number): number => (full(s, r) ? 0 : Math.max(0, 1 - s.stock[r] / Math.max(1, s.goal[r] * 1.2)));
+/** Lo que los mineros saben extraer con la técnica del reino. */
+export const mineable = (sim: Sim, s: Settlement): number[] => { const k = sim.king(s.kingdom); return [R.STONE, ...(hasTech(k, 'construccion') ? [R.CLAY] : []), ...(hasTech(k, 'metalurgia') ? [R.IRON, R.COAL, R.COPPER, R.TIN, R.GOLD] : [])]; };
 
 function nextField(sim: Sim, s: Settlement, p: Person, canSow: boolean): number {
-  const w = sim.w, n = s.fields.length, off = sim.rng.int(n); let best = -1, bs = 1e9;
-  for (let k = 0; k < Math.min(n, 40); k++) {
-    const i = s.fields[(off + k) % n], ripe = w.crop[i] >= 200; if (!ripe && !(canSow && w.crop[i] === 1)) continue;
-    const d = Math.max(Math.abs((i % w.w) - p.x), Math.abs(((i / w.w) | 0) - p.y)) + (ripe ? 0 : 8); if (d < bs) { bs = d; best = i; }
+  const w = sim.w, n = s.fields.length, off = sim.rng.int(n), noRoom = full(s, R.FOOD); let best = -1, bs = 1e9;
+  // Primero lo que está a mano, en anillos; después, una muestra del resto del ejido.
+  for (let r = 0; r <= 12 && bs > r; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx += Math.abs(dy) === r ? 1 : 2 * r || 1) {
+    const x = p.x + dx, y = p.y + dy; if (!inMap(w, x, y)) continue; const i = sim.idx(x, y), c = w.crop[i]; if (!c || w.owner[i] !== s.id || sim.claimed(i)) continue;
+    if (c >= 200 ? noRoom : !canSow || c !== 1) continue; const d = r + (c >= 200 ? 0 : 5); if (d < bs) { bs = d; best = i; }
+  }
+  if (best >= 0) return best;
+  for (let k = 0; k < Math.min(n, 60); k++) {
+    const i = s.fields[(off + k) % n], ripe = w.crop[i] >= 200; if ((!ripe && !(canSow && w.crop[i] === 1)) || (ripe && full(s, R.FOOD)) || sim.claimed(i)) continue;
+    const d = cheb(w.w, i, p.x, p.y) + (ripe ? 0 : 8); if (d < bs) { bs = d; best = i; }
   }
   return best;
 }
-
-function gather(sim: Sim, p: Person, s: Settlement): void {
-  const w = sim.w;
-  if (hasBuilding(sim, s, 'puerto') && sim.rng.chance(0.5)) {
-    const i = sample(sim, s, s.radius, 14, (j) => { const x = j % w.w, y = (j / w.w) | 0; return coastal(w, x, y, 1) ? 90 : 0; });
-    if (i >= 0 && at(sim, p, i, W.FISH, 7)) return;
-  }
-  const i = sample(sim, s, s.radius + 4, 14, (j) => (w.crop[j] || w.bld[j] || w.rad[j] > 40 ? 0 : w.grass[j] + w.trees[j] * 0.25 + (w.biome[j] === 3 ? 90 : 0)));
-  if (i >= 0) at(sim, p, i, w.biome[i] === 3 ? W.FISH : W.GATHER, 5);
+function fish(sim: Sim, p: Person, s: Settlement): boolean {
+  if (full(s, R.FOOD)) return false; const i = findShoal(sim, s, p); if (i < 0) return false; const w = sim.w;
+  if (isDeepWater(w.biome[i]) && hasTech(sim.king(s.kingdom), 'navegacion')) { const b = nearestBuilding(sim, s, 'puerto', i % w.w, (i / w.w) | 0); if (b && cheb(w.w, i, b.x, b.y) <= 6 && at(sim, p, i, W.FISH, days(sim, p, 7, S.FIELD), i)) return true; }
+  const j = bankOf(sim, i, sim.regions()[sim.idx(s.x, s.y)]); if (j < 0) return false; if (j !== i) sim.claim(i); return at(sim, p, j, W.FISH, days(sim, p, 8, S.FIELD), i);
 }
+function gather(sim: Sim, p: Person, s: Settlement): void {
+  if (full(s, R.FOOD)) return; if (sim.rng.chance(0.25) && fish(sim, p, s)) return;
+  const i = findBush(sim, s, p); if (i >= 0 && at(sim, p, i, W.GATHER, days(sim, p, 5, S.FIELD, true))) return; fish(sim, p, s);
+}
+function cart(sim: Sim, p: Person, s: Settlement): boolean { const b = campToEmpty(sim, s); return !!b && Math.max(Math.abs(b.x - p.x), Math.abs(b.y - p.y)) < 70 && sim.rng.chance(0.6) && at(sim, p, sim.idx(b.x, b.y), W.CART, 2, b.id); }
+function patient(sim: Sim, s: Settlement, doc: Person): Person | undefined { let b: Person | undefined, bv = 0; for (const q of sim.mem(s.id)) { if (q.dead || q === doc || q.army || q.exp || !(q.sick || q.hp < SPECIES[q.sp].hp * 0.45) || sim.claimed(sim.idx(q.x, q.y))) continue; const v = 60 - Math.max(Math.abs(q.x - doc.x), Math.abs(q.y - doc.y)) + (q.sick ? 20 : 0); if (v > bv) { bv = v; b = q; } } return b; }
 
-/** Resuelve el final de una jornada de trabajo. Devuelve true si encadena otra sin volver. */
-function yieldWork(sim: Sim, p: Person, t: Task, s: Settlement): boolean {
+// ------------------------------------------------------------------ resultado de cada jornada
+/** Resuelve el final de una labor. 'mas' si encadena otra sin volver, 'suelo' si dejó algo para recoger, 'fin' si no. */
+function yieldWork(sim: Sim, p: Person, t: Task, s: Settlement): 'mas' | 'suelo' | 'fin' {
   const { w, rng } = sim, i = sim.idx(p.x, p.y), k = sim.king(s.kingdom);
   switch (t.a) {
     case W.GATHER: {
-      const v = w.grass[i] + w.trees[i] * 0.25; if (v < 20) return false;
-      w.grass[i] = Math.max(0, w.grass[i] - 42); learn(sim, p, S.FIELD);
-      load(p, R.FOOD, Math.min(1.6, v / 65) * skillF(p, S.FIELD) * toolF(sim, p));
-      if (p.carryN < 3.4 && ++t.b < 3) { const j = sample(sim, s, s.radius + 4, 8, (q) => (w.crop[q] || w.bld[q] ? 0 : w.grass[q])); return j >= 0 && at(sim, p, j, W.GATHER, 5) && ((p.task!.b = t.b), true); }
-      return false;
+      const n = Math.min(4, w.berry[i] / PER_BERRY); if (n < 0.5) return 'fin'; w.berry[i] = Math.max(0, w.berry[i] - Math.ceil(n * PER_BERRY)); sim.touch(i); heap(sim, p, R.FOOD, n); learn(sim, p, S.FIELD, 5);
+      if (p.carryN < 7 && ++t.b < 3) { const j = findBush(sim, s, p), b = t.b; if (j >= 0 && cheb(w.w, j, p.x, p.y) < 7 && at(sim, p, j, W.GATHER, days(sim, p, 5, S.FIELD, true))) { p.task!.b = b; return 'mas'; } } return 'fin';
     }
-    case W.FISH: load(p, R.FOOD, 2.6 * skillF(p, S.FIELD) * (hasBuilding(sim, s, 'puerto') ? 1.5 : 1)); learn(sim, p, S.FIELD); return false;
+    case W.FISH: {
+      const j = t.id || i, boat = isDeepWater(w.biome[i]), n = Math.min(boat ? 7 : 4, (w.fish[j] / PER_FISH) * 0.5); w.fish[j] = Math.max(0, w.fish[j] - Math.ceil(n * PER_FISH)); heap(sim, p, R.FOOD, n); learn(sim, p, S.FIELD, 7);
+      if (++t.b < 3 && p.carryN < 7 && w.fish[j] > 30) { t.ph = PH.WORK; t.t = days(sim, p, 7, S.FIELD); return 'mas'; } return 'fin';
+    }
     case W.SOW: case W.HARVEST: {
       if (w.crop[i] === 1) w.crop[i] = 2;
       else if (w.crop[i] >= 200) {
-        const bonus = (hasTech(k, 'irrigacion') ? 1.25 : 1) * (k && sim.culture(s.culture)?.values.includes('agraria') ? 1.12 : 1);
-        load(p, R.FOOD, (1.1 + w.fert[i] / 34) * skillF(p, S.FIELD) * toolF(sim, p) * bonus);
+        const farm = nearestBuilding(sim, s, 'granja', p.x, p.y), bonus = (hasTech(k, 'irrigacion') ? 1.25 : 1) * (k && sim.culture(s.culture)?.values.includes('agraria') ? 1.12 : 1) * (farm && Math.max(Math.abs(farm.x - p.x), Math.abs(farm.y - p.y)) <= 6 ? 1.2 : 1);
+        heap(sim, p, R.FOOD, (1.1 + w.fert[i] / 34) * Math.min(1.9, pace(sim, p, S.FIELD)) * bonus);
         w.crop[i] = 1; w.fert[i] = Math.max(15, w.fert[i] - (rng.chance(0.25) ? 1 : 0));
       }
-      sim.touch(i); learn(sim, p, S.FIELD);
-      if (p.carryN < 11 && ++t.b < 5) { const f = nextField(sim, s, p, seasonOf(sim.tick) < 2); if (f >= 0) { const b = t.b; if (at(sim, p, f, w.crop[f] >= 200 ? W.HARVEST : W.SOW, 2)) { p.task!.b = b; return true; } } }
-      return false;
+      sim.touch(i); learn(sim, p, S.FIELD, 3);
+      if (p.carryN < 9 && ++t.b < 5) { const f = nextField(sim, s, p, seasonOf(sim.tick) < 2), b = t.b; if (f >= 0 && at(sim, p, f, w.crop[f] >= 200 ? W.HARVEST : W.SOW, 2)) { p.task!.b = b; return 'mas'; } }
+      return 'fin';
     }
     case W.CHOP: {
-      if (w.trees[i] < 40) return false;
-      w.trees[i] = Math.max(0, w.trees[i] - 75); sim.touch(i); learn(sim, p, S.CRAFT);
-      load(p, R.WOOD, 3.4 * skillF(p, S.CRAFT) * toolF(sim, p)); return false;
+      if (w.trees[i] < 40) return 'fin'; const n = Math.min(Math.floor(carryCap(p, R.WOOD)), Math.floor(w.trees[i] / PER_WOOD)); const left = w.trees[i] - n * PER_WOOD; w.trees[i] = left < 45 ? 6 : left; sim.touch(i); learn(sim, p, S.CRAFT, 12);
+      drop(sim, p.x, p.y, R.WOOD, n); return 'suelo';
     }
     case W.MINE: {
-      if (!w.oreN[i]) return false;
-      const n = Math.min(w.oreN[i], (w.ore[i] === ORE.STONE ? 3.4 : w.ore[i] === ORE.GOLD ? 1.2 : 2.4) * skillF(p, S.CRAFT) * toolF(sim, p));
-      load(p, [0, R.STONE, R.IRON, R.COAL, R.GOLD][w.ore[i]], n);
-      w.oreN[i] = Math.max(0, w.oreN[i] - 1); if (!w.oreN[i]) { w.ore[i] = 0; sim.touch(i); }
-      learn(sim, p, S.CRAFT); if (rng.chance(0.0012)) hurt(sim, p, 90, 'derrumbe en la mina'); return false;
+      const r = ORE_RES[w.ore[i]] ?? -1; if (r < 0 || !w.oreN[i]) return 'fin'; const n = Math.min(w.oreN[i], r === R.GOLD ? 2 : Math.max(3, Math.floor(carryCap(p, r)))), before = w.oreN[i] >> 5; w.oreN[i] -= n; if (!w.oreN[i]) w.ore[i] = ORE.PIT; if (w.oreN[i] >> 5 !== before || !w.oreN[i]) sim.touch(i);
+      learn(sim, p, S.CRAFT, 12); if (rng.chance(0.0012)) { hurt(sim, p, 90, 'derrumbe en la mina'); if (p.dead) return 'fin'; } drop(sim, p.x, p.y, r, n); return 'suelo';
     }
-    case W.SMITH: {
-      if (s.stock[R.IRON] < 2) return false;
-      if (s.stock[R.COAL] >= 1) s.stock[R.COAL]--; else if (s.stock[R.WOOD] >= 3) s.stock[R.WOOD] -= 3; else return false;
-      s.stock[R.IRON] -= 2;
-      const war = k && sim.st.wars.some((q) => !q.end && (q.a.includes(k.id) || q.d.includes(k.id)));
-      const arms = s.stock[R.WEAPONS] < s.adults * (war ? 0.5 : 0.18) && (s.stock[R.TOOLS] > s.adults * 0.12 || war);
-      const n = 1.5 * skillF(p, S.CRAFT) * (hasTech(k, 'acero') ? 1.3 : 1); s.stock[arms ? R.WEAPONS : R.TOOLS] += n; s.prod[arms ? R.WEAPONS : R.TOOLS] += n;
-      learn(sim, p, S.CRAFT); return false;
+    case W.WATER: load(p, R.WATER, carryCap(p, R.WATER)); return 'fin';
+    case W.PICK: return sim.dropAt(p.x, p.y) ? 'suelo' : 'fin';
+    case W.CART: { const b = sim.buildings.get(t.id); if (!b || b.res < 0) return 'fin'; const n = Math.min(CART, b.inv[b.res]); b.inv[b.res] -= n; load(p, b.res, n); sim.touch(sim.idx(b.x, b.y)); return 'fin'; }
+    case W.EXPLORE: { const n = discover(sim, s, p.x, p.y); if (p.skills[S.LORE] < 60 && rng.chance(0.3)) p.skills[S.LORE]++; if (++t.b < 4 && p.hunger < 55) { const b = t.b; for (let q = 0; q < 4; q++) { const x = p.x + rng.range(-11, 11), y = p.y + rng.range(-11, 11); if (inMap(w, x, y) && at(sim, p, sim.idx(x, y), W.EXPLORE, 1)) { p.task!.b = b; return 'mas'; } } } if (n > 2 && p.bio.length < 40 && !p.bio.some((b) => b.s.startsWith('Descubrió'))) sim.bio(p, `Descubrió un yacimiento lejos de ${s.name}.`); return 'fin'; }
+    case W.SMITH: case W.SMELT: case W.SAW: case W.BRICK: case W.WEAVE: case W.COOK: {
+      // Los insumos se trajeron a mano: se consumen acá, y sale exactamente lo que dice la receta.
+      const q = RECIPES[t.id], had = unload(p); if (had.length < q.in.length) { for (const [r, n] of had) load(p, r, n); return 'fin'; } load(p, q.out[0], q.out[1]); learn(sim, p, S.CRAFT, q.days); return 'fin';
     }
+    case W.HEAL: {
+      const q = sim.person(t.id); learn(sim, p, S.LORE, 5); if (!q || q.dead || Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) > 3) return 'fin';
+      const f = (0.25 + p.skills[S.LORE] / 250) * (hasTech(k, 'medicina') ? 1.4 : 0.8) * (hasBuilding(sim, s, 'hospital') ? 1.6 : 1); q.hp = Math.min(SPECIES[q.sp].hp, q.hp + 20 * (1 + f)); if (q.sick && rng.chance(f)) { q.immune.push(q.sick); if (q.immune.length > 8) q.immune.shift(); q.sick = 0; sim.bio(q, `Un médico de ${s.name} le salvó la vida.`); p.fame = Math.min(40, p.fame + 1); } return 'fin';
+    }
+    case W.HERD: return shear(sim, p, t, s);
+    case W.RULE: learn(sim, p, S.LEAD, 14); s.loyalty = Math.min(100, s.loyalty + 0.25 + p.skills[S.LEAD] / 300); return 'fin';
+    case W.GUARD: { learn(sim, p, S.COMBAT, 5); for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (inMap(w, p.x + dx, p.y + dy)) { const j = sim.idx(p.x + dx, p.y + dy); if (w.fire[j] > 1) w.fire[j] = 1; } return 'fin'; }
     case W.STUDY: {
-      if (!k) return false;
+      if (!k) return 'fin';
       const lib = hasBuilding(sim, s, 'biblioteca');
-      let n = 0.85 * (1 + p.skills[S.LORE] / 100) * (0.7 + p.pers[P.CUR] / 160) * (lib ? 1.8 : 1) * (hasTech(k, 'escritura') ? 1.5 : 1) * (hasTech(k, 'matematicas') ? 1.3 : 1) * (hasTech(k, 'imprenta') ? 2 : 1);
+      let n = (p.job === 'médico' ? 0.3 : 0.85) * (1 + p.skills[S.LORE] / 100) * (0.7 + p.pers[P.CUR] / 160) * (lib ? 1.8 : 1) * (hasTech(k, 'escritura') ? 1.5 : 1) * (hasTech(k, 'matematicas') ? 1.3 : 1) * (hasTech(k, 'imprenta') ? 2 : 1);
       if (sim.culture(s.culture)?.values.includes('erudita')) n *= 1.2; if (sim.religion(s.religion)?.virtue === 'sabiduría') n *= 1.15;
-      k.know += n; k.knowTotal += n; learn(sim, p, S.LORE); p.fame = Math.min(35, p.fame + (rng.chance(0.03) ? 1 : 0)); return false;
+      k.know += n; k.knowTotal += n; learn(sim, p, S.LORE, 14); p.fame = Math.min(35, p.fame + (rng.chance(0.03) ? 1 : 0)); return 'fin';
     }
     case W.PRIEST: {
-      const m = sim.mem(s.id), r = p.religion; learn(sim, p, S.LORE);
+      const m = sim.mem(s.id), r = p.religion; learn(sim, p, S.LORE, 14);
       for (let n = 0; n < 3; n++) {
         const q = rng.pick(m); if (q.dead) continue;
         if (r && q.religion !== r && rng.chance((q.religion ? 0.1 : 0.4) * (1 - q.pers[P.PIE] / 250) * (sim.religion(r)?.virtue === 'proselitismo' ? 1.7 : 1) * (hasTech(k, 'filosofia') && q.religion ? 0.5 : 1))) convert(sim, q, r);
         q.happy = Math.min(100, q.happy + 1); if (q.hp < 60) q.hp += 8;
       }
-      return false;
+      return 'fin';
     }
-    case W.CRAFT: if (s.stock[R.STONE] >= 2 && s.stock[R.WOOD] >= 2) { s.stock[R.STONE] -= 2; s.stock[R.WOOD] -= 2; const n = 3 * skillF(p, S.CRAFT); s.stock[R.MATS] += n; s.prod[R.MATS] += n; learn(sim, p, S.CRAFT); } return false;
-    case W.DRILL: learn(sim, p, S.COMBAT); if (hasBuilding(sim, s, 'cuartel')) learn(sim, p, S.COMBAT); if (rng.chance(0.1)) learn(sim, p, S.LEAD); if (!p.weapon && s.stock[R.WEAPONS] >= 1) { s.stock[R.WEAPONS]--; p.weapon = 1; } return false;
+    case W.DRILL: learn(sim, p, S.COMBAT, 10); if (hasBuilding(sim, s, 'cuartel')) learn(sim, p, S.COMBAT); if (rng.chance(0.1)) learn(sim, p, S.LEAD); return 'fin';
   }
+  return 'fin';
+}
+
+export function deliver(sim: Sim, p: Person, s: Settlement, camp?: Building): void {
+  for (const [r, n] of unload(p)) { if (camp && camp.res === r) { camp.inv[r] += n; sim.touch(sim.idx(camp.x, camp.y)); } else put(sim, s, r, n, p.x, p.y); }
+  if (!camp) refresh(p, s);
+}
+
+/** Máquina de un trabajo: buscar insumos → ir → hacer → recoger → acarrear → descargar. */
+export function stepWork(sim: Sim, p: Person, t: Task, s?: Settlement): void {
+  const quit = () => { p.task = null; p.path = null; }; if (!s) { dropAll(sim, p); return quit(); }
+  const go = t.ph === PH.GO || t.ph === PH.HAUL || t.ph === PH.FETCH, r = go ? walk(sim, p, p.carryN > 14 ? 0.72 : p.carryN > 4 ? 0.88 : 1) : 1; if (r < 0) return quit(); if (!r) return;
+  switch (t.ph) {
+    case PH.FETCH: {
+      const q = RECIPES[t.id], f = fuelOf(sim, s, q.fuel), need = f ? [...q.in, f] : q.in; if (!canMake(sim, s, q)) return quit();
+      const b = nearestBuilding(sim, s, q.at, p.x, p.y) ?? (q.alt && nearestBuilding(sim, s, q.alt, p.x, p.y)); if (!b || !goTo(sim, p, b.x, b.y)) return quit();
+      for (const [x, n] of need) load(p, x, take(s, x, n)); t.x = b.x; t.y = b.y; t.ph = PH.GO; t.t = days(sim, p, q.days * (b.type === q.at ? 1 : 1.5), S.CRAFT); return;
+    }
+    case PH.GO: t.ph = PH.WORK; return;
+    case PH.WORK: {
+      p.energy -= 1.3; if (--t.t > 0) return;
+      const out = yieldWork(sim, p, t, s); if (p.dead || out === 'mas') return;
+      if (out === 'suelo') { t.ph = PH.PICK; t.t = 2; return; }
+      break;
+    }
+    case PH.PICK: {
+      if (--t.t > 0) return;
+      for (let n = 0; n < 3; n++) { const d = sim.dropAt(p.x, p.y); if (!d) break; const m = Math.min(d.n, Math.max(0, carryCap(p, d.r) - (p.carry === d.r ? p.carryN : 0))); if (m <= 0 || (p.carry >= 0 && p.carry !== d.r && p.carryN > 0)) break; load(p, d.r, m); d.n -= m; }
+      break;
+    }
+    case PH.HAUL: t.ph = PH.UNLOAD; t.t = 1 + Math.round(p.carryN / 12); return;
+    case PH.UNLOAD: if (--t.t > 0) return; deliver(sim, p, s, t.id ? sim.buildings.get(t.id) : undefined); return quit();
+  }
+  if (!laden(p) || !haul(sim, p, s)) quit();
+}
+
+// ------------------------------------------------------------------ obras
+/** Lo que otros ya están llevando a una obra. */
+const inTransit = (sim: Sim, id: number, r: number): number => sim.brought(id, r);
+const wants = (b: Building): [number, number][] => b.mat.filter((m) => m[1] > 0.01);
+function fetchFor(sim: Sim, p: Person, s: Settlement, id: number, r: number, repair = 0): boolean {
+  if (s.stock[r] < 0.5) return false; const [x, y] = depot(sim, s, p, r); if (!goTo(sim, p, x, y)) return false; p.task = mkTask('construir', x, y, 1, id, r); p.task.ph = PH.FETCH; p.task.b = repair; if (id > 0 && !repair) sim.bring(id, r, Math.floor(carryCap(p, r))); return true;
+}
+function goBuild(sim: Sim, p: Person, b: Building): boolean { if (!goTo(sim, p, b.x, b.y)) return false; p.task = mkTask('construir', b.x, b.y, 8, b.id); return true; }
+/** Un albañil busca: obra con materiales pendientes, obra ya abastecida, reparaciones, murallas dañadas. */
+function startBuild(sim: Sim, p: Person, s: Settlement): boolean {
+  const open = buildingsOf(sim, s).filter(working).sort((a, b) => Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)) - Math.max(Math.abs(b.x - p.x), Math.abs(b.y - p.y)) || a.id - b.id);
+  for (const b of open) { for (const [r, n] of wants(b)) if (s.stock[r] >= 0.5 && n > inTransit(sim, b.id, r) + 0.01 && fetchFor(sim, p, s, b.id, r)) return true; if (b.prog < b.need * supplied(b) - 0.01 && goBuild(sim, p, b)) return true; }
+  if (s.walls < s.wallsMax * 0.95 && s.stock[R.STONE] >= 4 && fetchFor(sim, p, s, -1, R.STONE)) return true;
+  let worst: Building | undefined, bw = 0.62; for (const id of s.bld) { const b = sim.buildings.get(id); if (!b || working(b) || b.type === 'muralla') continue; const f = b.hp / maxHp(b); if (f < bw && !sim.claimed(sim.idx(b.x, b.y))) { bw = f; worst = b; } }
+  if (worst) { const r = worst.lvl > 1 || ['horno', 'herreria', 'templo', 'cuartel', 'torre', 'pozo', 'palacio', 'ayuntamiento'].includes(worst.type) ? R.STONE : R.WOOD, q = free(sim, s, r) >= 2 ? r : r === R.STONE ? R.WOOD : R.STONE; if (free(sim, s, q) >= 2 && fetchFor(sim, p, s, worst.id, q, 1)) { sim.claim(sim.idx(worst.x, worst.y)); return true; } }
   return false;
 }
-function load(p: Person, r: number, n: number): void { if (p.carry !== r) { p.carry = r; p.carryN = 0; } p.carryN += n; }
-
-export function deliver(sim: Sim, p: Person, s: Settlement): void {
-  if (p.carry >= 0 && p.carryN > 0) {
-    const r = p.carry, room = Math.max(0, stockCap(sim, s, r) - s.stock[r]);
-    s.stock[r] += Math.min(room, p.carryN); s.prod[r] += p.carryN;
-    if (r === R.GOLD) p.gold += p.carryN * 0.1;
-  }
-  p.carry = -1; p.carryN = 0; refresh(p, s);
-}
-
-/** Fases de un trabajo: 0 ir, 1 hacer, 2 acarrear hasta el depósito. */
-export function stepWork(sim: Sim, p: Person, t: Task, s?: Settlement): void {
-  const quit = () => { p.task = null; p.path = null; }; if (!s) return quit();
-  const r = t.ph === 1 ? 1 : walk(sim, p); if (r < 0) return quit(); if (!r) return;
-  if (t.ph === 0) { t.ph = 1; return; }
-  if (t.ph === 1) {
-    p.energy -= 1.3;
-    if (--t.t > 0) return;
-    if (yieldWork(sim, p, t, s)) return;
-    if (p.carry < 0 || !p.carryN) return quit();
-    const [x, y] = depot(sim, s, p); if (!goTo(sim, p, x, y)) return quit(); t.ph = 2; t.x = x; t.y = y; return;
-  }
-  deliver(sim, p, s); quit();
-}
-
+/** Obra física: buscar material en el depósito, llevarlo, descargarlo y recién entonces construir. */
 export function stepBuild(sim: Sim, p: Person, t: Task, s?: Settlement): void {
-  const quit = () => { p.task = null; p.path = null; }; if (!s) return quit();
-  const r = walk(sim, p); if (r < 0) return quit(); if (!r) return;
+  const quit = () => { p.task = null; p.path = null; }; if (!s) { dropAll(sim, p); return quit(); }
+  const r = walk(sim, p, p.carryN > 4 ? 0.88 : 1); if (r < 0) return quit(); if (!r) return;
+  const b = t.id > 0 ? sim.buildings.get(t.id) : undefined; if (t.id > 0 && !b) return quit();
+  if (t.ph === PH.FETCH) {
+    const cap = Math.floor(carryCap(p, t.a)), want = t.id < 0 ? 4 : t.b ? 2 : (b!.mat.find((m) => m[0] === t.a)?.[1] ?? 0) - inTransit(sim, t.id, t.a) + cap, n = Math.min(cap, want, s.stock[t.a]); if (n < 0.05) return quit();
+    if (p.carry >= 0 && p.carry !== t.a) deliver(sim, p, s); load(p, t.a, take(s, t.a, n));
+    const x = t.id < 0 ? s.x + (p.id % 2 ? 4 : -4) : b!.x, y = t.id < 0 ? s.y + (p.id % 3 ? 3 : -3) : b!.y; if (!goTo(sim, p, x, y) && !goTo(sim, p, s.x, s.y)) return quit(); t.x = x; t.y = y; t.ph = PH.SITE; t.t = 2; return;
+  }
+  if (t.ph === PH.SITE) {
+    if (--t.t > 0) return;
+    if (t.id < 0) { const n = unload(p)[0]?.[1] ?? 0; s.walls = Math.min(s.wallsMax, s.walls + n * 7); learn(sim, p, S.CRAFT, 5); return quit(); }
+    if (t.b) { const n = unload(p)[0]?.[1] ?? 0; b!.hp = Math.min(maxHp(b!), b!.hp + maxHp(b!) * 0.25 * n); learn(sim, p, S.CRAFT, 5); return quit(); }
+    const m = b!.mat.find((q) => q[0] === p.carry); if (m) { const n = Math.min(m[1], p.carryN); m[1] -= n; p.carryN -= n; if (p.carryN < 0.01) { p.carry = -1; p.carryN = 0; } b!.mat = b!.mat.filter((q) => q[1] > 0.01); sim.touch(sim.idx(b!.x, b!.y)); }
+    if (laden(p)) return quit(); // Sobró: lo devuelve al depósito.
+    for (const [q, n] of wants(b!)) if (s.stock[q] >= 0.5 && n > inTransit(sim, b!.id, q) + 0.01 && fetchFor(sim, p, s, b!.id, q)) return;
+    t.ph = PH.GO; t.t = 8; return;
+  }
   p.energy -= 1; if (--t.t > 0) return;
-  const k = sim.king(s.kingdom), n = 12 * skillF(p, S.CRAFT) * toolF(sim, p) * (hasTech(k, 'ingenieria') ? 1.5 : 1) * (sim.culture(s.culture)?.values.includes('artesana') ? 1.2 : 1);
-  learn(sim, p, S.CRAFT);
-  if (t.id === -1) { if (s.stock[R.STONE] >= 2) { s.stock[R.STONE] -= 2; s.walls = Math.min(s.wallsMax, s.walls + n); } return quit(); }
-  const b = sim.buildings.get(t.id); if (!b || !working(b)) return quit();
-  b.prog = Math.min(b.need, b.prog + n); sim.touch(sim.idx(b.x, b.y));
-  if (!working(b)) { finishBuilding(sim, b); return quit(); }
+  if (!working(b!)) return quit();
+  const k = sim.king(s.kingdom), n = 11 * pace(sim, p, S.CRAFT) * (hasTech(k, 'ingenieria') ? 1.5 : 1) * (sim.culture(s.culture)?.values.includes('artesana') ? 1.2 : 1), top = b!.need * supplied(b!); learn(sim, p, S.CRAFT, 8);
+  if (b!.prog >= top - 0.01) return quit();
+  b!.prog = Math.min(top, b!.prog + n); if (b!.prog > b!.need - 0.01) b!.prog = b!.need; sim.touch(sim.idx(b!.x, b!.y));
+  if (!working(b!)) { finishBuilding(sim, b!); return quit(); }
   t.t = 8; if (p.hunger > 60 || p.energy < 15) quit();
 }
+
+// ------------------------------------------------------------------ ganado
+export const herdCap = (sim: Sim, s: Settlement): number => (hasBuilding(sim, s, 'corral') ? 6 + s.pop * 0.3 : 0);
+export const mountCap = (sim: Sim, s: Settlement): number => buildingsOf(sim, s, 'establo').filter((b) => b.lvl).length * 14;
+function startHerd(sim: Sim, p: Person, s: Settlement): boolean {
+  const herd = sim.herd(s.id).filter((a) => a.hp > 0 && ANIMALS[a.sp].tame === 'ganado'); if (!herd.length) return false; let best: Animal | undefined, bd = 1e9;
+  const spare = herd.length > herdCap(sim, s) * 0.85 || (herd.length > 4 && s.stock[R.FOOD] < s.pop * 0.3);
+  if (spare && !full(s, R.FOOD)) { const old = herd.reduce((a, b) => (b.born < a.born ? b : a)); if (at(sim, p, sim.idx(old.x, old.y), W.HERD, 2, old.id)) { p.task!.b = 1; return true; } }
+  for (const a of herd) { if (a.ripe > sim.tick || sim.claimed(sim.idx(a.x, a.y))) continue; const d = Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)); if (d < bd) { bd = d; best = a; } }
+  return !!best && at(sim, p, sim.idx(best.x, best.y), W.HERD, 2, best.id);
+}
+function shear(sim: Sim, p: Person, t: Task, s: Settlement): 'mas' | 'suelo' | 'fin' {
+  const a = sim.animals.get(t.id); if (!a || a.hp <= 0 || a.owner !== s.id) return 'fin';
+  if (Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)) > 2) { const b = t.b; if (b < 8 && at(sim, p, sim.idx(a.x, a.y), W.HERD, 1, a.id)) { p.task!.b = b + 2; return 'mas'; } return 'fin'; }
+  const d = ANIMALS[a.sp]; learn(sim, p, S.FIELD, 4);
+  if (t.b % 2) { a.hp = 0; carcass(sim, p, a.sp); return 'fin'; }
+  if (a.ripe <= sim.tick) { a.ripe = sim.tick + 40; const fed = a.hunger < 60 ? 1 : 0.4; if (d.milk) heap(sim, p, R.FOOD, d.milk * fed); if (d.wool) load(p, R.WOOL, d.wool * fed); }
+  if (p.carryN < 7 && startHerd(sim, p, s)) return 'mas'; return 'fin';
+}
+/** De un animal se aprovechan la carne y el cuero. */
+function carcass(sim: Sim, p: Person, sp: number): void { const m = ANIMALS[sp].meat; heap(sim, p, R.FOOD, m); if (m >= 4) load(p, R.LEATHER, m / 6); }
 
 // ------------------------------------------------------------------ caza
 function hunt(sim: Sim, p: Person, s: Settlement): void {
   const taboo = sim.religion(p.religion)?.taboo === 'cazar'; let best = 0, bs = 0;
-  const tame = hasTech(sim.king(s.kingdom), 'domesticacion') && !!hasBuilding(sim, s, 'corral');
-  if (!taboo || tame) sim.agrid.near(s.x, s.y, s.radius + 9, (a, d) => {
-    if (a.hp <= 0 || a.owner) return; const def = ANIMALS[a.sp], wantTame = tame && def.tame !== '';
-    if (taboo && !wantTame) return;
-    const sc = def.meat * 4 - d * 1.2 - def.dmg * 0.8 + (wantTame ? 30 : 0) + (def.diet === 'c' && d < 7 ? 14 : 0) + (sim.st.wildlife[a.sp] < 45 ? -30 : 24) - Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)); if (sc > bs) { bs = sc; best = a.id; }
+  const own = sim.herd(s.id), horses = own.filter((a) => ANIMALS[a.sp].tame === 'montura').length, tameG = hasTech(sim.king(s.kingdom), 'domesticacion') && own.length - horses < herdCap(sim, s), tameM = horses < mountCap(sim, s);
+  const wantTame = (sp: number) => (ANIMALS[sp].tame === 'montura' ? tameM : ANIMALS[sp].tame !== '' && tameG);
+  if (!taboo || tameG || tameM) sim.agrid.near(s.x, s.y, s.radius + 9, (a, d) => {
+    if (a.hp <= 0 || a.owner) return; const def = ANIMALS[a.sp], tame = wantTame(a.sp); if ((taboo || full(s, R.FOOD)) && !tame) return;
+    const sc = def.meat * 4 - d * 1.2 - def.dmg * 0.8 + (tame ? 30 : 0) + (def.diet === 'c' && d < 7 ? 14 : 0) + (sim.st.wildlife[a.sp] < 45 ? -30 : 24) - Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)); if (sc > bs) { bs = sc; best = a.id; }
   });
-  if (best) { const a = sim.animals.get(best)!; if (sim.regions()[sim.idx(a.x, a.y)] === sim.regions()[sim.idx(p.x, p.y)]) { p.task = mkTask('cazar', a.x, a.y, 70, best); return; } }
+  if (best) { const a = sim.animals.get(best)!; if (sim.regions()[sim.idx(a.x, a.y)] === sim.regions()[sim.idx(p.x, p.y)]) { p.task = mkTask('cazar', a.x, a.y, 70, best, wantTame(a.sp) ? 1 : 0); return; } }
   gather(sim, p, s);
 }
 export function stepHunt(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   const quit = () => { p.task = null; p.path = null; }; if (!s) return quit();
-  if (t.ph === 1) { const r = walk(sim, p); if (r < 0) return quit(); if (r) { deliver(sim, p, s); quit(); } return; }
   const a = sim.animals.get(t.id); if (!a || a.hp <= 0 || a.owner || --t.t <= 0 || p.hunger > 95) return quit();
   const d = Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)), k = sim.king(s.kingdom), def = ANIMALS[a.sp], range = hasTech(k, 'arqueria') ? 5 : 3;
-  if (d > range) { if (d > 26 || !stepToward(sim, p, a.x, a.y, 1.15) || isDeepWater(sim.w.biome[sim.idx(p.x, p.y)])) { if (++t.b > 6) quit(); } return; }
-  if (p.cd) return; p.cd = 4; learn(sim, p, S.COMBAT); p.energy -= 1;
-  if (def.tame && hasTech(k, 'domesticacion') && hasBuilding(sim, s, 'corral')) {
-    if (d > 1) { stepToward(sim, p, a.x, a.y, 1.3); p.cd = 0; return; }
-    if (sim.rng.chance(0.3 * skillF(p, S.FIELD))) { a.owner = s.id; a.cd = sim.tick + 60; quit(); } return;
-  }
+  if (d > (t.a ? 1 : range)) { if (d > 26 || !stepToward(sim, p, a.x, a.y, t.a ? 1.3 : 1.15) || isDeepWater(sim.w.biome[sim.idx(p.x, p.y)])) { if (++t.b > 6) quit(); } return; }
+  if (p.cd) return; p.cd = 4; learn(sim, p, S.COMBAT, 5); p.energy -= 1;
+  if (t.a) { if (sim.rng.chance(0.3 * (1 + p.skills[S.FIELD] / 130))) { a.owner = s.id; a.cd = sim.tick + 60; a.ripe = sim.tick + 40; quit(); } return; }
+  if (d > 1) sim.fx.push({ k: 'flecha', x: p.x, y: p.y, x2: a.x, y2: a.y });
   if (sim.rng.chance(0.45 + p.skills[S.COMBAT] / 220)) {
-    a.hp -= 15 * skillF(p, S.COMBAT) * (p.tool > 0 ? 1.3 : 1);
-    if (a.hp <= 0) { load(p, R.FOOD, def.meat); if (def.dmg > 18) sim.bio(p, `Abatió ${def.name === 'Oso' ? 'un oso' : `un ${def.name.toLowerCase()}`} en una cacería.`); const [x, y] = depot(sim, s, p); if (!goTo(sim, p, x, y)) return quit(); t.ph = 1; return; }
+    a.hp -= 15 * pace(sim, p, S.COMBAT);
+    if (a.hp <= 0) { if (def.dmg > 18) sim.bio(p, `Abatió ${def.name === 'Oso' ? 'un oso' : `un ${def.name.toLowerCase()}`} en una cacería.`); drop(sim, a.x, a.y, R.FOOD, def.meat); if (def.meat >= 4) drop(sim, a.x, a.y, R.LEATHER, def.meat / 6); if (!at(sim, p, sim.idx(a.x, a.y), W.PICK, 2)) return quit(); return; }
   }
   if (def.dmg > 7 && d <= 2 && sim.rng.chance(0.35)) hurt(sim, p, def.dmg * sim.rng.float(0.4, 1), `el ataque de un ${def.name.toLowerCase()}`);
 }

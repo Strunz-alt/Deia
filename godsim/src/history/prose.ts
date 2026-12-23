@@ -24,3 +24,6 @@ export function prose(s: string): string {
     .replace(TITLE_END, (_m, t: string) => `como ${t.toLowerCase()}`)
     .replace(/\b1 (muert[oe]|caído|refugiado|enfermo|habitante|combatiente|soldado|colono|año)s\b/g, '1 $1');
 }
+
+/** Nombre de una epidemia con su artículo: «la Peste gris», «el Mal del sueño». */
+export const plague = (name: string, cap = false): string => { const a = /^(Mal|Sudor) /.test(name) ? 'el' : 'la'; return `${cap ? (a === 'el' ? 'El' : 'La') : a} ${name}`; };

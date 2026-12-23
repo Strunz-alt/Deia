@@ -1,11 +1,14 @@
 import { hash2 } from '../core/rng';
-import { working } from '../economy/buildings';
+import { maxHp, working } from '../economy/buildings';
 import type { Fx, Sim } from '../sim/sim';
-import type { Person } from '../sim/state';
+import type { Building, Person } from '../sim/state';
 import { B, isDeepWater } from '../world/biomes';
 import { Camera } from './camera';
 import { Overlay, type Layer } from './overlay';
-import { RESCOL, kcol } from './palette';
+import { R } from '../sim/state';
+import { fishCap } from '../world/deposits';
+import { carried, dropPile, pile, working as laboring } from './activity';
+import { kcol } from './palette';
 import { animalSprite, bannerSprite, boatSprite, buildingSprite, personSprite } from './sprites';
 import { TS, Terrain } from './terrain';
 
@@ -15,10 +18,17 @@ interface Pos { x: number; y: number; face: number; moving: number; seen: number
 interface Live extends Fx { t: number; life: number }
 
 /** Dibuja la simulación. Sólo lee estado; sus posiciones suavizadas y partículas son propias. */
+const MIRROR = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+/** Espejar cada figura con transformaciones cuesta más que dibujarla: se guarda ya dada vuelta. */
+function mirrored(s: HTMLCanvasElement): HTMLCanvasElement {
+  let m = MIRROR.get(s); if (!m) { m = document.createElement('canvas'); m.width = s.width; m.height = s.height; const c = m.getContext('2d')!; c.translate(s.width, 0); c.scale(-1, 1); c.drawImage(s, 0, 0); MIRROR.set(s, m); }
+  return m;
+}
+
 export class Renderer {
   cam: Camera; terrain: Terrain; overlay: Overlay; layer: Layer = 'ninguna'; night = true; labels = true; weather = true;
   selected: Pick | null = null; brush: Brush | null = null; clock = 20;
-  private cx: CanvasRenderingContext2D; private pos = new Map<number, Pos>(); private apos = new Map<number, Pos>(); private live: Live[] = []; private frame = 0; private dpr = 1;
+  private cx: CanvasRenderingContext2D; private pos = new Map<number, Pos>(); private apos = new Map<number, Pos>(); private live: Live[] = []; private frame = 0; private dpr = 1; private run = true;
   private vis: { p: Person; x: number; y: number }[] = [];
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -37,7 +47,7 @@ export class Renderer {
 
   draw(dt: number, now: number, rate: number): void {
     const { cx, cam, sim } = this, { st, w } = sim; this.frame++;
-    if (rate > 0 && !this.calm) this.clock = (this.clock + dt) % 120;
+    this.run = rate > 0; if (rate > 0 && !this.calm) this.clock = (this.clock + dt) % 120;
     cam.update(dt); this.terrain.update(); this.overlay.update(this.layer, now);
     const sh = cam.shake && !this.calm ? cam.shake : 0, ox = (Math.random() - 0.5) * sh * 3, oy = (Math.random() - 0.5) * sh * 3;
     cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); cx.imageSmoothingEnabled = cam.z < 0.9; cx.fillStyle = '#173a5c'; cx.fillRect(0, 0, cam.vw, cam.vh);
@@ -59,11 +69,12 @@ export class Renderer {
       }
       for (const b of st.buildings) if (inV(b.x, b.y)) {
         const s = sim.setts.get(b.set), spr = buildingSprite(b.type, Math.min(3, b.lvl), s?.sp ?? 0, kcol(sim.king(s?.kingdom ?? 0)?.color ?? 0), working(b) ? Math.min(0.99, Math.floor(b.prog / b.need * 5) / 5) : 1);
-        items.push({ y: b.y * TS + 7, f: () => { cx.drawImage(spr, b.x * TS - 2, b.y * TS - 6); if ((b.type === 'herreria' || (b.type === 'casa' && b.id % 3 === 0)) && b.lvl && !this.calm && z > 1.4) this.smoke(b.x * TS + 7, b.y * TS - 5, now + b.id * 431); } });
+        items.push({ y: b.y * TS + 7, f: () => { cx.drawImage(spr, b.x * TS - 2, b.y * TS - 6); if (z > 1) this.details(b, now); if ((['herreria', 'horno', 'molino', 'taberna'].includes(b.type) || (b.type === 'casa' && b.id % 3 === 0)) && b.lvl && !this.calm && z > 1.4) this.smoke(b.x * TS + 7, b.y * TS - 5, now + b.id * 431); } });
       }
     }
+    if (z > 0.8) { for (const d of st.drops) if (inV(d.x, d.y)) items.push({ y: d.y * TS + 6, f: () => dropPile(cx, d, TS) }); for (const r of st.ruins) if (r.x > x0 - 12 && r.x < x1 + 12 && r.y > y0 - 12 && r.y < y1 + 12) for (const i of r.at) this.rubble(i, items); }
     if (z > 0.6) for (const a of st.animals) {
-      if (a.hp <= 0 || !inV(a.x, a.y)) continue; const q = this.ease(this.apos, a.id, a.x, a.y, k * 0.5), spr = animalSprite(a.sp, q.moving ? (step + a.id) & 1 : 0), baby = sim.tick - a.born < 90 ? 0.65 : 1;
+      if (a.rider || a.hp <= 0 || !inV(a.x, a.y)) continue; const q = this.ease(this.apos, a.id, a.x, a.y, k * 0.5), spr = animalSprite(a.sp, q.moving ? (step + a.id) & 1 : 0), baby = sim.tick - a.born < 90 ? 0.65 : 1;
       const jx = (hash2(a.id, 1) - 0.5) * 6, jy = (hash2(a.id, 2) - 0.5) * 5, px = q.x * TS + 4 + jx, py = q.y * TS + 7 + jy;
       items.push({ y: py, f: () => { this.sprite(spr, px, py, q.face, baby); if (a.owner) { cx.fillStyle = kcol(sim.king(sim.setts.get(a.owner)?.kingdom ?? 0)?.color ?? 0); cx.fillRect(px - 1, py - spr.height * baby - 1, 2, 1); } } });
     }
@@ -84,22 +95,36 @@ export class Renderer {
   }
 
   private sprite(s: HTMLCanvasElement, x: number, y: number, face: number, sc = 1): void {
-    const { cx } = this, W = s.width * sc, H = s.height * sc; cx.fillStyle = 'rgba(20,15,25,.22)'; cx.fillRect(x - W / 2 + 0.5, y - 0.6, W - 1, 1.1);
-    if (face < 0) { cx.save(); cx.translate(x, y); cx.scale(-1, 1); cx.drawImage(s, -W / 2, -H, W, H); cx.restore(); } else cx.drawImage(s, x - W / 2, y - H, W, H);
+    const { cx } = this, W = s.width * sc, H = s.height * sc; if (this.cam.z > 1.3) { cx.fillStyle = 'rgba(20,15,25,.22)'; cx.fillRect(x - W / 2 + 0.5, y - 0.6, W - 1, 1.1); }
+    cx.drawImage(face < 0 ? mirrored(s) : s, x - W / 2, y - H, W, H);
   }
   private person(p: Person, q: Pos, x: number, y: number, step: number): void {
     const { cx, sim } = this, col = kcol(sim.kingOf(p)?.color ?? 7), sea = isDeepWater(sim.w.biome[sim.idx(p.x, p.y)]);
     if (sea) { if (!p.army && !p.exp || p.id === this.leaderOf(p)) this.sprite(boatSprite(col), x, y + 1, q.face); return; }
-    const kid = sim.age(p) < (p.sp === 1 ? 14 : 9), fighting = !!p.army || p.task?.k === 'defender', mv = q.moving, f = mv ? (step + p.id) & 1 : 0;
+    const kid = sim.age(p) < (p.sp === 1 ? 14 : 9), fighting = !!p.army || p.task?.k === 'defender', mv = q.moving, run = p.task?.k === 'huir' || p.task?.k === 'cazar', f = mv ? ((run ? Math.floor(performance.now() / 85) : step) + p.id) & 1 : 0;
     if (p.unit === 2 && p.army) { this.sprite(animalSprite(4, f), x, y, q.face); y -= 3; }
     const s = personSprite(p.sp, p.job, p.sex, p.id >> 2, f, kid, col, fighting || p.job === 'soldado');
-    this.sprite(s, x, y - (mv && f ? 0.5 : 0), q.face); const h = s.height, k = q.face;
+    this.sprite(s, x, y - (mv && f ? (run ? 1.2 : 0.5) : 0), q.face); if (run && mv && f) { cx.fillStyle = 'rgba(230,215,185,.7)'; cx.fillRect(x - 4.5 * q.face, y - 1, 1.5, 1); } const h = s.height, k = q.face;
     if (p.unit === 1 && p.army) { cx.fillStyle = '#7a4b2a'; cx.fillRect(x + 3 * k, y - 5, 0.8, 4.5); } else if ((fighting || p.job === 'soldado') && !kid) { cx.fillStyle = p.weapon ? '#dfe5ec' : '#8a6338'; const up = p.cd > 1 ? 2 : 0; cx.fillRect(x + 3 * k, y - 6 - up, 1, 4); }
-    if (p.carry >= 0 && p.carryN > 0.4) { cx.fillStyle = RESCOL[p.carry]; cx.fillRect(x - 3.5 * k, y - 5, 2, 2); }
+    if (this.cam.z < 1) { if (p.carry >= 0) carried(cx, p, x, y, k); return; } // De lejos sólo se distingue la carga.
+    if (!fighting && !kid) laboring(cx, sim, p, x, y, k, this.calm || !this.run ? 1 : (step + p.id) & 3, this.calm); carried(cx, p, x, y, k);
     if (sim.kingOf(p)?.ruler === p.id) { cx.fillStyle = '#ffd447'; cx.fillRect(x - 2, y - h - 1.4, 4, 1); cx.fillRect(x - 2, y - h - 2.4, 1, 1); cx.fillRect(x - 0.5, y - h - 2.4, 1, 1); cx.fillRect(x + 1, y - h - 2.4, 1, 1); }
     if (p.sick) { cx.fillStyle = '#8bdc4a'; cx.fillRect(x + 1.5, y - h - 1.5, 1.5, 1.5); }
     if (p.traits.includes('inmortal')) { cx.fillStyle = 'rgba(255,240,170,.8)'; cx.fillRect(x - 0.5, y - h - 3.5, 1, 1); }
-    if (p.task?.k === 'trabajar' && p.task.ph === 1 && !mv && !this.calm && (step & 3) === 0) { cx.fillStyle = 'rgba(255,250,230,.8)'; cx.fillRect(x + 3 * k, y - 2, 1, 1); }
+  }
+  /** Lo que un edificio tiene a la vista: acopio, materiales de obra, aspas, daños. */
+  private details(b: Building, now: number): void {
+    const { cx, sim } = this, x = b.x * TS, y = b.y * TS;
+    if (working(b)) { b.mat.slice(0, 2).forEach(([r, n], k) => { if (n > 0.5) { cx.globalAlpha = 0.45; pile(cx, x + 1 + k * 7, y + 9, r, n); cx.globalAlpha = 1; } }); return; }
+    if (b.res >= 0) { if (b.inv[b.res] > 0.5) pile(cx, x + 8, y + 9, b.res, b.inv[b.res] / 3); return; }
+    const s = sim.setts.get(b.set); if (!s) return;
+    if (b.type === 'deposito') { const fill = (r: number) => Math.min(1, s.stock[r] / Math.max(1, s.cap[r])); if (s.stock[R.WOOD] > 1) pile(cx, x + 1.6, y + 8, R.WOOD, fill(R.WOOD) * 18); if (s.stock[R.STONE] > 1) pile(cx, x + 7, y + 8, R.STONE, fill(R.STONE) * 18); }
+    else if (b.type === 'molino') { cx.save(); cx.translate(x + 4, y - 1); cx.rotate(this.calm || !this.run ? 0.4 : now / 900 + b.id); cx.fillStyle = '#f6efdf'; for (let k = 0; k < 4; k++) { cx.rotate(Math.PI / 2); cx.fillRect(-0.7, 0, 1.6, 6); } cx.restore(); }
+    if (b.hp < maxHp(b) * 0.5) { cx.fillStyle = 'rgba(40,30,28,.6)'; cx.fillRect(x + 1, y, 2, 3); cx.fillRect(x + 5, y + 3, 2, 2); }
+  }
+  private rubble(i: number, items: { y: number; f: () => void }[]): void {
+    const { cx, sim } = this, x = (i % sim.w.w) * TS, y = ((i / sim.w.w) | 0) * TS; if (sim.w.bld[i] || sim.w.crop[i]) return;
+    items.push({ y: y + 6, f: () => { cx.fillStyle = '#7d756b'; cx.fillRect(x, y + 5, 8, 2); cx.fillStyle = '#a49c90'; cx.fillRect(x, y + 1, 1.8, 5); if (hash2(i, 3) > 0.4) cx.fillRect(x + 6, y + 3, 1.6, 3); cx.fillStyle = '#5f9444'; cx.fillRect(x + 2, y + 4, 2, 1.4); cx.fillStyle = '#5b4636'; cx.fillRect(x + 3, y + 6, 3, 1); } });
   }
   private leaderOf(p: Person): number { const st = this.sim.st; return (p.army ? st.armies.find((a) => a.id === p.army)?.general : st.expeditions.find((e) => e.id === p.exp)?.leader) ?? p.id; }
 
@@ -112,7 +137,7 @@ export class Renderer {
   }
   private water(x0: number, y0: number, x1: number, y1: number, now: number): void {
     if (this.calm) return; const { cx, sim } = this, w = sim.w, t = Math.floor(now / 420);
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const b = w.biome[y * w.w + x]; if (b === B.LAVA) { cx.fillStyle = hash2(x, y, t) > 0.5 ? 'rgba(255,200,70,.4)' : 'rgba(255,90,30,.25)'; cx.fillRect(x * TS, y * TS, TS, TS); continue; } if (b > 3 || hash2(x, y, t) < 0.86) continue; cx.fillStyle = 'rgba(225,245,250,.42)'; cx.fillRect(x * TS + Math.floor(hash2(x, y, t + 1) * 5), y * TS + Math.floor(hash2(x, y, t + 2) * 7), 3, 1); }
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const b = w.biome[y * w.w + x]; if (b === B.LAVA) { cx.fillStyle = hash2(x, y, t) > 0.5 ? 'rgba(255,200,70,.4)' : 'rgba(255,90,30,.25)'; cx.fillRect(x * TS, y * TS, TS, TS); continue; } if (b > 3 || hash2(x, y, t) < 0.86) continue; if (b < B.LAKE + 2 && hash2(x, y, t + 5) < 0.1 && w.fish[y * w.w + x] > fishCap(b) * 0.55) { cx.fillStyle = '#d7dee6'; cx.fillRect(x * TS + 3, y * TS + 2, 2.4, 1); cx.fillRect(x * TS + 2.2, y * TS + 1.4, 0.8, 2); } cx.fillStyle = 'rgba(225,245,250,.42)'; cx.fillRect(x * TS + Math.floor(hash2(x, y, t + 1) * 5), y * TS + Math.floor(hash2(x, y, t + 2) * 7), 3, 1); }
   }
   private smoke(x: number, y: number, now: number): void { const { cx } = this; for (let k = 0; k < 3; k++) { const f = ((now / 1900 + k / 3) % 1); cx.fillStyle = `rgba(225,222,218,${0.4 * (1 - f)})`; cx.fillRect(x + Math.sin(f * 5 + k) * 1.5, y - f * 9, 1 + f * 1.6, 1 + f * 1.6); } }
   private fires(inV: (x: number, y: number) => boolean, now: number): void {

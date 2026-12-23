@@ -1,6 +1,7 @@
 import { fbm, ridged } from '../core/noise';
 import { Rng } from '../core/rng';
 import { B, BIOMES, SEA_LEVEL, isWater } from './biomes';
+import { enrich } from './deposits';
 import { ORE, classify, emptyWorld, settleTile, type WorldData } from './world';
 
 export type Shape = 'continentes' | 'pangea' | 'archipielago';
@@ -146,6 +147,7 @@ export function generateWorld(o: GenOptions): WorldData {
     w.trees[i] = def.trees >= 100 ? (patch > 0.36 ? Math.round(def.trees * (0.55 + 0.45 * rng.next())) : Math.round(def.trees * 0.2)) : (rng.chance(0.07) ? def.trees : 0);
     placeOre(w, i, rng, seed);
   }
+  enrich(w, seed);
   return w;
 }
 

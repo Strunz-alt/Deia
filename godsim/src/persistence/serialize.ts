@@ -1,13 +1,14 @@
 import { Sim, VERSION } from '../sim/sim';
 import type { State } from '../sim/state';
 import { WORLD_LAYERS } from '../world/world';
+import { LATE_LAYERS, migrate } from './migrate';
 
 /** Copia independiente del estado, apta para IndexedDB (conserva los arreglos tipados). */
 export const snapshot = (sim: Sim): State => structuredClone(sim.st);
 export const restore = (st: State): Sim => {
   if (!st || typeof st !== 'object' || !st.w || !Array.isArray(st.people)) throw new Error('El archivo no es una partida de GODSIM.');
   if (st.version > VERSION) throw new Error('La partida es de una versión más nueva del juego.');
-  return new Sim(st);
+  return new Sim(migrate(st));
 };
 
 const CTORS = { Uint8Array, Int8Array, Uint16Array, Int32Array } as const;
@@ -23,7 +24,7 @@ export function toText(sim: Sim): string {
 }
 export function fromText(text: string): Sim {
   const o = JSON.parse(text); if (!o?.w) throw new Error('El archivo no es una partida de GODSIM.');
-  for (const l of WORLD_LAYERS) { const p = o.w[l] as Packed; const C = CTORS[p?.t]; if (!C) throw new Error(`Falta la capa «${l}» del mapa.`); o.w[l] = new C(un64(p.b).buffer); }
+  for (const l of WORLD_LAYERS) { const p = o.w[l] as Packed; if (!p && o.version < VERSION && LATE_LAYERS.includes(l)) continue; const C = CTORS[p?.t]; if (!C) throw new Error(`Falta la capa «${l}» del mapa.`); o.w[l] = new C(un64(p.b).buffer); }
   return restore(o as State);
 }
 

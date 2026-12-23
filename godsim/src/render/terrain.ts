@@ -2,6 +2,7 @@ import { MONTH_TEMP, monthOf, seasonOf } from '../core/calendar';
 import { hash2 } from '../core/rng';
 import type { Sim } from '../sim/sim';
 import { B, isWater } from '../world/biomes';
+import { STUMP, bushCap } from '../world/deposits';
 import { ORE } from '../world/world';
 import { GROUND, abgr, mix } from './palette';
 import { TREES } from './sprites';
@@ -16,7 +17,8 @@ const WN = 128, WARP = (() => {
   o.forEach((t, k) => { for (let y = 0; y < WN; y++) for (let x = 0; x < WN; x++) { const a = (x / S) | 0, b = (y / S) | 0, f = (x % S) / S, g = (y % S) / S, top = lat(a, b, 60 + k) * (1 - f) + lat(a + 1, b, 60 + k) * f, bot = lat(a, b + 1, 60 + k) * (1 - f) + lat(a + 1, b + 1, 60 + k) * f; t[y * WN + x] = Math.round((top * (1 - g) + bot * g - 0.5) * 9); } });
   return o;
 })();
-const ORECOL = [0, abgr('#b9b4ac'), abgr('#b5603c'), abgr('#26242a'), abgr('#ffd447')];
+const ORECOL: Record<number, number> = { [ORE.STONE]: abgr('#c4bfb6'), [ORE.IRON]: abgr('#b5603c'), [ORE.COAL]: abgr('#26242a'), [ORE.GOLD]: abgr('#ffd447'), [ORE.COPPER]: abgr('#3fa58a'), [ORE.TIN]: abgr('#c3ccd6'), [ORE.CLAY]: abgr('#c08255') };
+const ROCK = abgr('#8f8a83'), ROCK2 = abgr('#6d6863'), PITC = abgr('#4f4741'), PIT2 = abgr('#352f2b'), STUMPC = abgr('#a97b48'), BARK = abgr('#5e4128'), LEAF = abgr('#3f7a37'), LEAF2 = abgr('#5c9a47'), FRUIT = abgr('#d43f63');
 
 /**
  * Terreno pintado por software en un lienzo de 8 px por tile. Sólo se repintan los tiles que
@@ -100,7 +102,19 @@ export class Terrain {
       px[o0 + y * stride + x] = c;
     }
     if (road && b === B.RIVER) for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) if (y > 0 && y < 7) px[o0 + y * stride + x] = x % 3 === 0 ? SOIL2 : BRIDGE;
-    if (ore && !crop && !road && !w.bld[i]) { const col = ORECOL[ore], n = ore === ORE.STONE ? 1 : 3; if (ore === ORE.STONE || hash2(i, 5, 23) < 0.6) for (let k = 0; k < n; k++) { const x = 1 + Math.floor(hash2(i, k, 21) * 5), y = 3 + Math.floor(hash2(i, k, 22) * 4); px[o0 + y * stride + x] = col; px[o0 + y * stride + x + 1] = ore === ORE.STONE ? dark : col; } }
+    if (!crop && !road && !w.bld[i]) {
+      const dot = (x: number, y: number, c: number) => { if (x >= 0 && y >= 0 && x < TS && y < TS) px[o0 + y * stride + x] = c; };
+      if (ore) { // La roca se achica a medida que se la pica; las motas de color dicen qué mineral es.
+        const big = Math.min(3, 1 + (w.oreN[i] >> 6)), cx = 3 + Math.floor(hash2(i, 0, 21) * 2), col = ORECOL[ore] ?? ROCK;
+        for (let y = -big; y <= 1; y++) { const half = big + 1 - Math.max(0, -y - 1); for (let x = -half; x < half; x++) dot(cx + x, 6 + y, y === 1 ? ROCK2 : ore === ORE.CLAY ? (x + y & 1 ? col : mix(col, 0xff000000, 0.12)) : y === -big || x === -half ? mix(ROCK, 0xffffffff, 0.25) : ROCK); }
+        if (ore !== ORE.CLAY) for (let k = 0; k < big + 2; k++) { const x = cx - big + Math.floor(hash2(i, k, 22) * big * 2), y = 6 - Math.floor(hash2(i, k, 23) * big); dot(x, y, col); if (ore !== ORE.STONE) dot(x + 1, y, col); }
+      } else if (w.ore[i] === ORE.PIT) { for (let y = 3; y < 7; y++) for (let x = y === 3 || y === 6 ? 2 : 1; x < (y === 3 || y === 6 ? 6 : 7); x++) dot(x, y, y < 5 ? PIT2 : PITC); }
+      else if (w.trees[i] > 0 && w.trees[i] < 66 && (b === B.FOREST || b === B.TAIGA || b === B.JUNGLE || w.trees[i] <= STUMP)) { // Tocón; con los años, un brote.
+        dot(3, 5, STUMPC); dot(4, 5, STUMPC); dot(3, 6, BARK); dot(4, 6, BARK); if (w.trees[i] > 28) { dot(5, 4, LEAF2); dot(5, 3, LEAF); dot(6, 3, LEAF2); dot(5, 5, LEAF); }
+      } else if (w.berry[i] > 0 || bushCap(w, i)) { // Arbusto: los frutos se ven, y se ven faltar.
+        const x0 = 2 + Math.floor(hash2(i, 1, 31) * 2); for (let y = 4; y < 7; y++) for (let x = 0; x < 4; x++) if (!(y === 4 && (x === 0 || x === 3))) dot(x0 + x, y, y === 6 || x === 3 ? LEAF : LEAF2); for (let k = 0; k < Math.ceil(w.berry[i] / 45); k++) dot(x0 + Math.floor(hash2(i, k, 32) * 4), 4 + Math.floor(hash2(i, k, 33) * 3), FRUIT);
+      }
+    }
     // Árbol propio y copa del árbol de abajo.
     this.stamp(this.treeKind(i, T), o0, 0, stride, i); if (ty + 1 < this.H) this.stamp(this.treeKind(i + W, T), o0, 1, stride, i + W);
   }

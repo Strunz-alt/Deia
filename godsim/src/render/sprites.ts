@@ -12,7 +12,7 @@ function paint(rows: string[], pal: Pal): HTMLCanvasElement {
 }
 const memo = (k: string, f: () => HTMLCanvasElement) => { let c = cache.get(k); if (!c) cache.set(k, (c = f())); return c; };
 
-export const JOBCOL: Record<Job, string> = { ninguno: '#b9ad97', agricultor: '#c9973a', leñador: '#7d5a2f', minero: '#6e7683', 'albañil': '#d17b45', herrero: '#4c4a55', cazador: '#5d7a3a', comerciante: '#8d4fa8', soldado: '#a33a3a', sacerdote: '#f0ead8', investigador: '#3f6fb0' };
+export const JOBCOL: Record<Job, string> = { ninguno: '#b9ad97', agricultor: '#c9973a', pastor: '#a9b98a', cazador: '#5d7a3a', pescador: '#3f8f9c', leñador: '#7d5a2f', minero: '#6e7683', herrero: '#4c4a55', carpintero: '#b98448', 'albañil': '#d17b45', artesano: '#b3568a', comerciante: '#8d4fa8', 'médico': '#e9f1ee', cocinero: '#f2dcb8', gobernante: '#8f2f52', guardia: '#56648a', soldado: '#a33a3a', sacerdote: '#f0ead8', investigador: '#3f6fb0' };
 const SKIN = [['#f0c8a0', '#d29b6c', '#8d5a3b', '#e3b088'], ['#f7dfc6', '#e9cfae', '#d9b896', '#f0d4bb'], ['#e2b08c', '#d59a75', '#c68a68', '#e8bd9d'], ['#7fa650', '#6a9446', '#8db25c', '#5e8540']];
 const HAIR = [['#4a2f1b', '#7a4a22', '#2b2320', '#b98a3c'], ['#e8d9a0', '#c9b27a', '#8c5a34', '#dfe5ea'], ['#a5532a', '#5e4636', '#8a8580', '#c77f3a'], ['#241f1f', '#3a2c26', '#241f1f', '#4c1f1f']];
 
@@ -46,6 +46,7 @@ const A: Record<number, [string[], string[], Pal]> = {
   6: [['.....g.', 'g...ggg', '.ggggg.', '.ggwg..', '.g..g..'], ['.....g.', 'g...ggg', '.ggggg.', '.ggwg..', '..gg...'], { g: '#7c8490', w: '#d5d9de' }],
   7: [['..bbb.b.', '.bbbbbbb', 'bbbbbbbe', 'bbbbbb..', '.bb.bb..'], ['..bbb.b.', '.bbbbbbb', 'bbbbbbbe', 'bbbbbb..', '..bbb...'], { b: '#57392a', e: '#c49a74' }],
   8: [['......o.', 'o..ooooo', '.oodood.', '.ooooo..', '.o...o..'], ['......o.', 'o..ooooo', '.oodood.', '.ooooo..', '..o.o...'], { o: '#e0a03a', d: '#5a3a16' }],
+  10: [['...r.', 'w..wo', 'wwww.', '.ww..', '.o.o.'], ['...r.', 'w..wo', 'wwww.', '.ww..', '..o..'], { w: '#f3e6cf', r: '#d8433b', o: '#e39a3a' }],
   9: [['...c...cc', '..ccc..c.', '.ccccccc.', '.cccccc..', '.c....c..', '.c....c..'], ['...c...cc', '..ccc..c.', '.ccccccc.', '.cccccc..', '..c..c...', '..c..c...'], { c: '#cfa468' }],
 };
 export const animalSprite = (sp: number, frame: number) => memo(`a${sp}|${frame}`, () => paint(A[sp][frame ? 1 : 0], A[sp][2]));
@@ -78,6 +79,20 @@ export function buildingSprite(type: BuildingType, lvl: number, sp: number, colo
       case 'puerto': r('#8a6338', 0, 11, 12, 2); r('#6e4d2a', 1, 13, 1, 2); r('#6e4d2a', 10, 13, 1, 2); r('#a87c4a', 1, 7, 5, 4); r(rf, 0, 5, 7, 2); r('#5e4128', 9, 3, 1, 8); r('#f6efdf', 10, 4, 2, 4); break;
       case 'corral': r('#9c7a4c', 0, 9, 12, 1); r('#9c7a4c', 0, 12, 12, 1); for (const k of [0, 4, 7, 11]) r('#7a5a35', k, 8, 1, 6); r('#e6cf7c', 5, 10, 2, 2); break;
       case 'muralla': r('#a49e95', 1, 3, 10, 11); r('#857f77', 1, 12, 10, 2); for (const k of [1, 5, 9]) r('#a49e95', k, 1, 2, 2); r('#4a3b30', 4, 9, 4, 5); r(color, 5, 4, 2, 3); break;
+      case 'granero': r('#c98a4b', 1, 7, 10, 7); r('#a86f38', 1, 13, 10, 1); r('#a86f38', 3, 7, 1, 7); r('#a86f38', 8, 7, 1, 7); gable(2, 12, 5); r('#f0cf6a', 5, 5, 2, 2); r(door, 4, 10, 4, 4); r('#f0cf6a', 5, 12, 2, 2); break;
+      case 'deposito': r('#9b8560', 0, 12, 12, 2); r('#7a5a35', 0, 5, 1, 9); r('#7a5a35', 11, 5, 1, 9); r('#a87c4a', 0, 4, 12, 2); r('#8a6338', 0, 6, 12, 1); break;
+      case 'armeria': r('#7f828c', 1, 6, 10, 8); r('#62656e', 1, 13, 10, 1); r('#4d5059', 0, 4, 12, 2); r(door, 5, 10, 2, 4); r('#dfe5ec', 2, 7, 1, 5); r('#dfe5ec', 1, 8, 3, 1); r(color, 8, 8, 2, 3); break;
+      case 'establo': r('#94683c', 0, 7, 12, 7); r('#744e2b', 0, 13, 12, 1); gable(3, 12, 4); r('#3a2b20', 1, 9, 4, 5); r('#3a2b20', 7, 9, 4, 5); r('#744e2b', 1, 11, 4, 1); r('#744e2b', 7, 11, 4, 1); r('#e6cf7c', 2, 13, 2, 1); break;
+      case 'granja': r(wl, 0, 9, 7, 5); r(wd, 0, 13, 7, 1); r(rf, 0, 6, 7, 2); r(rd, 0, 8, 7, 1); r(door, 2, 11, 2, 3); r('#d9b64e', 8, 10, 4, 4); r('#ecd27a', 9, 9, 2, 1); r('#b8923a', 8, 13, 4, 1); break;
+      case 'aserradero': r('#a87c4a', 0, 5, 12, 2); r('#7a5a35', 0, 7, 1, 7); r('#7a5a35', 11, 7, 1, 7); r('#8f5f34', 2, 11, 9, 2); r('#d2a56a', 10, 11, 1, 2); r('#cfd6df', 5, 8, 3, 3); r('#8b93a0', 6, 9, 1, 1); r('#d2a56a', 1, 13, 5, 1); break;
+      case 'horno': r('#b0694a', 2, 7, 8, 7); r('#8d5038', 1, 11, 10, 3); r('#8d5038', 4, 3, 4, 4); r('#3a2420', 4, 10, 4, 4); r('#ff8c32', 4, 12, 4, 2); r('#ffd05a', 5, 12, 2, 1); break;
+      case 'taller': r(wl, 0, 7, 12, 7); r(wd, 0, 13, 12, 1); r('#b3568a', 0, 5, 12, 2); r(win, 2, 9, 3, 2); r(door, 8, 10, 2, 4); r('#f4efe2', 5, 11, 2, 2); break;
+      case 'molino': r('#e8dfcc', 3, 6, 6, 8); r('#c7bba2', 3, 13, 6, 1); r(rf, 3, 4, 6, 2); r(door, 5, 11, 2, 3); break;
+      case 'taberna': r('#b78a55', 0, 7, 12, 7); r('#8a6338', 0, 13, 12, 1); r('#8a6338', 0, 10, 12, 1); gable(3, 12, 4); r(door, 5, 10, 2, 4); r(win, 2, 8, 2, 2); r(win, 8, 8, 2, 2); r('#f2c14e', 10, 11, 2, 2); break;
+      case 'hospital': r('#eef1ee', 0, 5, 12, 9); r('#cdd4cf', 0, 13, 12, 1); r('#8fa9a4', 0, 3, 12, 2); r('#d8433b', 5, 6, 2, 4); r('#d8433b', 4, 7, 4, 2); r(door, 5, 11, 2, 3); r(win, 1, 7, 2, 2); r(win, 9, 7, 2, 2); break;
+      case 'ayuntamiento': r('#dfcfab', 0, 6, 12, 8); r('#bda97f', 0, 13, 12, 1); r(rf, 0, 4, 12, 2); r('#dfcfab', 4, 1, 4, 4); r(color, 4, 0, 4, 1); r('#4a3222', 5, 2, 2, 2); r(door, 5, 10, 2, 4); r(win, 2, 8, 1, 3); r(win, 9, 8, 1, 3); break;
+      case 'torre': r('#a49e95', 3, 3, 6, 11); r('#857f77', 3, 13, 6, 1); r('#a49e95', 2, 1, 2, 3); r('#a49e95', 5, 1, 2, 3); r('#a49e95', 8, 1, 2, 3); r('#4a3b30', 5, 6, 2, 2); r(door, 5, 11, 2, 3); r(color, 5, 0, 2, 1); break;
+      case 'campamento': r('#e2d3ae', 3, 8, 6, 1); r('#e2d3ae', 2, 9, 8, 2); r('#c9b78c', 1, 11, 10, 3); r('#4a3222', 5, 11, 2, 3); r(color, 5, 4, 3, 2); r('#5e4128', 5, 4, 1, 5); break;
       case 'palacio': r('#e9dcc0', 0, 5, 12, 9); r('#c7b48c', 0, 13, 12, 1); r('#e9dcc0', 0, 2, 3, 3); r('#e9dcc0', 9, 2, 3, 3); r(color, 0, 1, 3, 1); r(color, 9, 1, 3, 1); r('#f4c542', 4, 3, 4, 2); r('#f4c542', 5, 1, 2, 2); r(win, 2, 7, 1, 2); r(win, 9, 7, 1, 2); r(door, 5, 9, 2, 5); break;
     }
     if (stage < 1) { r('#c9a36a', 0, 7, 1, 7); r('#c9a36a', 11, 7, 1, 7); r('#c9a36a', 0, 9, 12, 1); }

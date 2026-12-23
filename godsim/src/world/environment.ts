@@ -2,6 +2,7 @@ import { MONTH_TEMP, TPY, monthOf } from '../core/calendar';
 import { burnBuilding } from '../economy/buildings';
 import { hurt } from '../entities/life';
 import type { Sim } from '../sim/sim';
+import { bushCap, growFish } from './deposits';
 import { B, BIOMES, climateBiome, climatic, isDeepWater, isWater, walkable } from './biomes';
 
 /** El mapa se recorre por franjas: cada tile se actualiza cada STRIPE días. */
@@ -61,14 +62,16 @@ function vegetation(sim: Sim): void {
     if (w.flood[i]) { w.flood[i] = w.flood[i] > STRIPE ? w.flood[i] - STRIPE : 0; if (!w.flood[i]) { sim.touch(i); w.fert[i] = Math.min(100, w.fert[i] + 8); } }
     if (w.rad[i] && rng.chance(0.3)) w.rad[i]--;
     if (w.corr[i]) corruption(sim, i);
-    if (isWater(b)) continue;
+    if (isWater(b)) { growFish(w, i); continue; }
     const T = w.temp[i] + MONTH_TEMP[monthOf(sim.tick)] + sim.st.climate, dry = droughtAt(sim, i), def = BIOMES[b];
     if (w.traffic[i]) {
       const t = (w.traffic[i] = Math.floor(w.traffic[i] * 0.82));
       if (w.road[i] && t < 2 && rng.chance(0.12)) { w.road[i] = 0; sim.touch(i); }
     }
     if (w.crop[i] || w.bld[i]) continue;
-    const g0 = w.grass[i] >> 5, t0 = w.trees[i] >> 5;
+    const g0 = w.grass[i] >> 5, t0 = w.trees[i] >> 5, r0 = w.berry[i] > 60;
+    const bush = bushCap(w, i);
+    if (dry) w.berry[i] = Math.max(0, w.berry[i] - 25); else if (T > 5 && w.berry[i] < bush) w.berry[i] = Math.min(bush, w.berry[i] + 16 + (w.fert[i] >> 3)); else if (w.berry[i] > bush) w.berry[i] = bush;
     const poison = w.rad[i] > 40 || w.corr[i] > 90;
     // Pasto: rebrota con calor, se agosta con sequía o frío.
     const gt = poison ? 0 : def.grass * (w.fert[i] + 30) / 115;
@@ -89,7 +92,7 @@ function vegetation(sim: Sim): void {
       const nb = climateBiome(w.temp[i] + sim.st.climate, w.moist[i]);
       if (nb !== b && !poison) sim.setBiome(i, nb);
     } else if (b === B.WASTE && !poison && rng.chance(0.05)) sim.setBiome(i, climateBiome(w.temp[i], w.moist[i]));
-    if (w.grass[i] >> 5 !== g0 || w.trees[i] >> 5 !== t0) sim.touch(i);
+    if (w.grass[i] >> 5 !== g0 || w.trees[i] >> 5 !== t0 || w.berry[i] > 60 !== r0) sim.touch(i);
   }
 }
 
@@ -129,7 +132,7 @@ function fires(sim: Sim): void {
     sim.agrid.near(x, y, 0, (a) => { a.hp -= 7; });
     if (wet && rng.chance(0.4)) w.fire[i] = 0;
     if (!w.fire[i]) {
-      w.trees[i] = 0; w.grass[i] = 0; w.crop[i] = w.crop[i] ? 1 : 0; w.fert[i] = Math.min(100, w.fert[i] + 6);
+      w.trees[i] = 0; w.grass[i] = 0; w.berry[i] = 0; w.crop[i] = w.crop[i] ? 1 : 0; w.fert[i] = Math.min(100, w.fert[i] + 6);
     } else keep.push(i);
     sim.touch(i);
   }

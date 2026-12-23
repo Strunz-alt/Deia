@@ -1,4 +1,6 @@
-import { startWork, stepWork, stepBuild, stepHunt } from '../economy/jobs';
+import { W, startWork, stepWork, stepBuild, stepHunt, waterSource } from '../economy/jobs';
+import { depot, dropAll, laden, take } from '../economy/storage';
+import { enemyNear } from '../economy/planning';
 import { stepTrade } from '../economy/trade';
 import { nomad, settleHere } from '../economy/expansion';
 import { hurt, meet } from '../entities/life';
@@ -6,9 +8,9 @@ import { SPECIES } from '../entities/species';
 import { hasTech } from '../politics/tech';
 import { fightStep, soldierStep } from '../politics/war';
 import type { Sim } from '../sim/sim';
-import { P, type Person, type Settlement, type Task, type TaskKind } from '../sim/state';
+import { P, R, type Person, type Settlement, type Task, type TaskKind } from '../sim/state';
 import { B, isDeepWater, isFresh } from '../world/biomes';
-import { hasBuilding } from '../economy/buildings';
+import { nearestBuilding } from '../economy/buildings';
 import { inMap, nearestFresh } from '../world/world';
 import { goTo, walk } from './move';
 
@@ -16,8 +18,8 @@ export const mkTask = (k: TaskKind, x: number, y: number, t = 0, id = 0, a = 0):
 
 /** Come y bebe en el asentamiento, si hay con qué. */
 export function refresh(p: Person, s: Settlement): boolean {
-  if (s.water >= 0) p.thirst = 0;
-  while (p.hunger > 30 && s.stock[0] >= 1) { s.stock[0] -= 1; s.cons[0] += 1; p.hunger = Math.max(0, p.hunger - 60); }
+  if (p.thirst > 25 && s.stock[R.WATER] >= 1) { take(s, R.WATER, 1); p.thirst = 0; }
+  while (p.hunger > 30) { const r = s.stock[R.BREAD] >= 1 ? R.BREAD : R.FOOD; if (s.stock[r] < 1) break; take(s, r, 1); p.hunger = Math.max(0, p.hunger - 60); }
   return p.hunger < 60;
 }
 
@@ -33,7 +35,7 @@ export function updatePerson(sim: Sim, p: Person): void {
   if (p.thirst > 130) { hurt(sim, p, 1.2, 'sed'); if (p.dead) return; }
   const b = w.biome[i];
   if (b === B.LAVA) { hurt(sim, p, 60, 'lava'); if (p.dead) return; }
-  else if (isDeepWater(b) && !p.path && !p.army && !p.exp) { hurt(sim, p, 12, 'ahogamiento'); if (p.dead) return; escapeWater(sim, p); }
+  else if (isDeepWater(b) && !p.path && !p.army && !p.exp && !(p.task?.k === 'trabajar' && p.task.a === W.FISH)) { hurt(sim, p, 12, 'ahogamiento'); if (p.dead) return; escapeWater(sim, p); }
   else if (w.flood[i] && rng.chance(0.03)) { hurt(sim, p, 25, 'ahogamiento'); if (p.dead) return; }
 
   if (p.exp) return; // La expedición mueve a sus miembros.
@@ -42,6 +44,10 @@ export function updatePerson(sim: Sim, p: Person): void {
   if (!s && p.set) { p.set = 0; p.home = 0; p.job = 'ninguno'; p.task = null; }
 
   if (s && age < d.adult * 0.35 && p.task?.k !== 'migrar') { toddler(sim, p, s); return; }
+  // Lejos de casa se abandona la carga y se huye si aparece una hueste enemiga.
+  if (s && p.task && (sim.tick + p.id) % 4 === 0 && (p.task.k === 'trabajar' || p.task.k === 'construir' || p.task.k === 'cazar') && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) > s.radius && sim.st.armies.length && enemyNear(sim, s, p.x, p.y, 7)) { dropAll(sim, p); p.task = null; if (goTo(sim, p, s.x, s.y)) p.task = mkTask('huir', s.x, s.y, 4); }
+  // Vigía: ninguna tarea dura para siempre.
+  if (p.task) { p.task.s ??= sim.tick; if (sim.tick - p.task.s > 260 && p.task.k !== 'comerciar' && p.task.k !== 'migrar') { dropAll(sim, p); p.task = null; p.path = null; } }
   if (p.task) act(sim, p, p.task, s); else decide(sim, p, s, kid);
 }
 
@@ -80,7 +86,7 @@ function decide(sim: Sim, p: Person, s: Settlement | undefined, kid: boolean): v
     const r = rng.next(), festive = isFestival(sim, s);
     if (r < 0.03 + p.pers[P.SOC] / 900) { socialize(sim, p); if (p.task) return; }
     if (p.religion && r > 1 - (0.01 + p.pers[P.PIE] / 1400) * (festive ? 6 : 1)) {
-      const t = hasBuilding(sim, s, 'templo'), x = t?.x ?? s.x, y = t?.y ?? s.y;
+      const t = nearestBuilding(sim, s, 'templo', p.x, p.y), x = t?.x ?? s.x, y = t?.y ?? s.y;
       if (goTo(sim, p, x, y)) { p.task = mkTask('rezar', x, y, 5); return; }
     }
     startWork(sim, p, s); if (p.task) return;
@@ -92,9 +98,13 @@ export const isFestival = (sim: Sim, s: Settlement) => { const r = s.religion ? 
 /** Resuelve hambre y sed: despensa, agua cercana o forrajeo personal. */
 function satisfy(sim: Sim, p: Person, s?: Settlement): boolean {
   const { w, rng } = sim;
-  if (s && s.stock[0] >= 1 && (p.hunger > 62 || s.water >= 0)) { if (goTo(sim, p, s.x, s.y)) { p.task = mkTask('comer', s.x, s.y); return true; } }
+  if (p.hunger > 62 && (p.carry === R.FOOD || p.carry === R.BREAD) && p.carryN >= 1) { p.carryN--; p.hunger -= 60; if (p.thirst <= 70) return false; }
+  if (s) {
+    const r = p.hunger > 62 && s.stock[R.BREAD] >= 1 ? R.BREAD : p.hunger > 62 && s.stock[R.FOOD] >= 1 ? R.FOOD : p.thirst > 70 && s.stock[R.WATER] >= 1 ? R.WATER : -1;
+    if (r >= 0) { const [x, y] = depot(sim, s, p, r); if (goTo(sim, p, x, y)) { p.task = mkTask('comer', x, y); return true; } }
+  }
   if (p.thirst > 70 && (p.thirst > p.hunger || p.hunger < 62)) {
-    const near = s && s.water >= 0 ? sim.idx(s.x, s.y) : nearestFresh(w, p.x, p.y, 16);
+    const src = s ? waterSource(sim, s, p.x, p.y) : -1, near = src >= 0 && Math.max(Math.abs((src % w.w) - p.x), Math.abs(((src / w.w) | 0) - p.y)) < 24 ? src : nearestFresh(w, p.x, p.y, 16);
     if (near >= 0) { let x = near % w.w, y = (near / w.w) | 0;
       if (!sim.regions()[near]) { // Orilla del lago.
         let bd = 99, bx = -1, by = -1; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inMap(w, x + dx, y + dy) && sim.regions()[sim.idx(x + dx, y + dy)]) { const dd = Math.hypot(x + dx - p.x, y + dy - p.y); if (dd < bd) { bd = dd; bx = x + dx; by = y + dy; } }
@@ -126,7 +136,9 @@ function socialize(sim: Sim, p: Person): void {
 
 function act(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   const { w, rng } = sim, done = () => { p.task = null; p.path = null; };
-  if (s && sim.tick - s.alarm < 3 && t.k !== 'defender' && t.k !== 'huir' && t.k !== 'comerciar' && t.k !== 'migrar') { dropToGround(p); return done(); }
+  if (s && sim.tick - s.alarm < 3 && t.k !== 'defender' && t.k !== 'huir' && t.k !== 'comerciar' && t.k !== 'migrar' && t.k !== 'comer' && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= s.radius + 9) { if (laden(p)) dropAll(sim, p); return done(); }
+  // Cualquier labor se interrumpe por una necesidad seria; la carga sigue en las manos y se entrega después.
+  if ((p.thirst > 88 || p.hunger > 88) && (t.k === 'trabajar' || t.k === 'construir' || t.k === 'cazar' || t.k === 'pasear' || t.k === 'socializar') && (sim.tick + p.id) % 5 === 0) { const path = p.path, pi = p.pi; p.task = null; if (satisfy(sim, p, s) && p.task) return; p.task = t; p.path = path; p.pi = pi; }
   switch (t.k) {
     case 'comer': { const r = walk(sim, p); if (r) { if (r > 0 && s) refresh(p, s); done(); } return; }
     case 'beber': { const r = walk(sim, p); if (r < 0) return done(); if (r && --t.t <= 0) { p.thirst = 0; done(); } return; }
@@ -145,7 +157,10 @@ function act(sim: Sim, p: Person, t: Task, s?: Settlement): void {
     case 'huir': { const r = walk(sim, p, 1.2); if (r < 0) return done(); if (r) { if (s) refresh(p, s); if (--t.t <= 0) done(); } return; }
     case 'defender': {
       if (!s || sim.tick - s.alarm > 14 || p.hp < 18) return done();
-      if (!p.weapon && s.stock[7] >= 1 && Math.abs(p.x - s.x) + Math.abs(p.y - s.y) < 6) { s.stock[7]--; p.weapon = hasTech(sim.king(s.kingdom), 'acero') ? 2 : 1; }
+      if (Math.abs(p.x - s.x) + Math.abs(p.y - s.y) < 8) {
+        if (!p.weapon && s.stock[R.WEAPONS] >= 1) { take(s, R.WEAPONS, 1); p.weapon = hasTech(sim.king(s.kingdom), 'acero') ? 2 : 1; }
+        if (!p.armor && s.stock[R.ARMOR] >= 1) { take(s, R.ARMOR, 1); p.armor = 1; }
+      }
       if (p.hunger > 60) refresh(p, s);
       if (!fightStep(sim, p, s.kingdom, 11, s) && (Math.abs(p.x - s.x) > 4 || Math.abs(p.y - s.y) > 4)) { if (!p.path) goTo(sim, p, s.x, s.y); walk(sim, p); }
       return;
@@ -172,4 +187,3 @@ function act(sim: Sim, p: Person, t: Task, s?: Settlement): void {
     default: return done();
   }
 }
-function dropToGround(p: Person): void { if (p.task?.k === 'comerciar') return; p.carry = -1; p.carryN = 0; }

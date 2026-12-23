@@ -90,3 +90,11 @@ dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 
 }
 @media (max-width: 460px) { .two { grid-template-columns: 1fr; } .seg span { font-size: 15px; } dialog .kv { grid-template-columns: 120px 1fr; } }
 @media (prefers-reduced-motion: reduce) { .note { animation: none; } }
+
+.sub { display: flex; gap: 2px; margin-bottom: 14px; } .sub button { flex: 1 1 auto; padding: 4px 5px; } .gap { margin-top: 12px; } .bar { grid-template-columns: 146px 1fr 42px; }
+td small { color: var(--dim); font-size: 13px; } tr.low td { color: var(--bad); } tr.low td small { color: inherit; } td .sw { width: 9px; height: 9px; }
+.jobs { margin-top: 12px; } .jobs td:first-child small { display: block; line-height: 1.1; } .jobs tr.off td { color: var(--dim); } .step { display: inline-flex; gap: 2px; align-items: center; } .step button { padding: 0 9px; min-height: 30px; } .step output { min-width: 38px; text-align: center; font-variant-numeric: tabular-nums; }
+.seg button { flex: 1; } .card dl { margin: 5px 0; } details summary { cursor: pointer; color: var(--dim); padding: 3px 0; }
+@media (max-width: 980px) { .step button { min-height: 38px; min-width: 36px; } }
+dd .sw, small .sw { margin-left: 3px; }
+.card .bar { display: grid; justify-content: stretch; } .card .acts { justify-content: flex-start; } .card .acts button { background: var(--bg); }

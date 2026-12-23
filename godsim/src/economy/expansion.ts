@@ -8,9 +8,14 @@ import { newCulture } from '../politics/beliefs';
 import { createKingdom } from '../politics/kingdom';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
-import { NRES, P, type Person, type Settlement } from '../sim/state';
+import { NRES, P, R, type Person, type Settlement } from '../sim/state';
 import { buildable } from '../world/biomes';
 import { ORE, inMap, nearestFresh } from '../world/world';
+import { buildingsOf } from './buildings';
+import { cityComfort } from '../entities/life';
+import { setGoals } from './planning';
+import { survey } from './sources';
+import { blankEconomy, drop, dropAll, load, put, refreshStores, take, unload } from './storage';
 
 export const MIN_DIST = 13;
 
@@ -26,6 +31,8 @@ export function siteScore(sim: Sim, sp: number, x: number, y: number): number {
   }
   if (land < n * 0.45) return -1;
   sc += fert / n * 0.62 + like / n * 34 + Math.min(16, ore * 2) + Math.min(12, wood * 1.5);
+  // Las ruinas atraen: hay piedra cortada, tierra roturada y caminos.
+  if (sim.st.ruins.some((r) => Math.max(Math.abs(r.x - x), Math.abs(r.y - y)) < 5)) sc += 22;
   const t = w.temp[i]; if (t < d.tmin + 8) sc -= (d.tmin + 8 - t) * 2.2; if (t > d.tmax - 6) sc -= (t - d.tmax + 6) * 3;
   return sc;
 }
@@ -35,7 +42,7 @@ export function foundSettlement(sim: Sim, x: number, y: number, founder: Person,
   const s: Settlement = {
     id: sim.id(), name: placeName(rng, founder.sp, (n) => st.settlements.some((q) => q.name === n)), x, y, kingdom, sp: founder.sp, culture: founder.culture, religion: founder.religion,
     founded: sim.tick, founder: founder.id, stock: new Array(NRES).fill(0), price: new Array(NRES).fill(1), bld: [], fields: [], radius: 5, walls: 0, wallsMax: 0, loyalty: 75, pop: 1, adults: 1, housing: 0, peak: 1,
-    jobs: {}, water: -1, dead: 0, conquered: 0, hungry: 0, alarm: -999, capProg: 0, capBy: 0, lastExp: sim.tick, origin, prod: new Array(NRES).fill(0), cons: new Array(NRES).fill(0), plague: 0, left: 0,
+    jobs: {}, water: -1, dead: 0, conquered: 0, hungry: 0, alarm: -999, capProg: 0, capBy: 0, lastExp: sim.tick, origin, prod: new Array(NRES).fill(0), cons: new Array(NRES).fill(0), plague: 0, left: 0, ...blankEconomy(),
   };
   // El id de dueño se guarda en 16 bits: los asentamientos usan su propio contador compacto.
   s.id = st.settlements.length ? st.settlements[st.settlements.length - 1].id + 1 : 1;
@@ -44,12 +51,25 @@ export function foundSettlement(sim: Sim, x: number, y: number, founder: Person,
     if (!founder.culture) { founder.culture = newCulture(sim, founder.sp, 0, s).id; s.culture = founder.culture; }
     s.kingdom = createKingdom(sim, founder, s, 'tribu').id;
   }
-  s.stock[0] = 22; s.stock[1] = 10;
-  claimLand(sim, s); s.water = nearestFresh(sim.w, x, y, 10);
+  if (!origin) { s.stock[R.FOOD] = 22; s.stock[R.WOOD] = 10; } // Las colonias llegan con lo que cargaron de su pueblo.
+  claimLand(sim, s); s.water = nearestFresh(sim.w, x, y, 18); refreshStores(sim, s); survey(sim, s); setGoals(sim, s);
   founder.set = s.id; founder.fame += 22; sim.bio(founder, `Fundó ${s.name}.`);
   const from = origin ? sim.setts.get(origin) : undefined, k = sim.king(s.kingdom)!;
   sim.log('fundacion', from ? `${fullName(founder)} guía a colonos de ${from.name} y funda ${s.name}, en tierras de ${k.name}.` : `${fullName(founder)} funda ${s.name}.`, from ? 2 : 3, { set: s.id, who: [founder.id] });
+  const old = st.ruins.find((r) => Math.max(Math.abs(r.x - x), Math.abs(r.y - y)) < 7);
+  if (old) { // Los escombros se reaprovechan, pero hay que juntarlos a mano.
+    st.ruins = st.ruins.filter((r) => r !== old); for (const i of old.at) { sim.touch(i); if (!sim.w.bld[i]) drop(sim, i % sim.w.w, (i / sim.w.w) | 0, R.STONE, 3); }
+    sim.log('fundacion', `${s.name} se levanta sobre las ruinas de ${old.name}, abandonada hacía ${Math.max(1, Math.floor((sim.tick - old.t) / TPY))} años.`, 3, { set: s.id });
+  }
   return s;
+}
+
+/** Un pueblo abandonado deja ruinas y bienes desparramados. Sus edificios desaparecen. */
+export function leaveRuin(sim: Sim, s: Settlement): void {
+  const st = sim.st, at: number[] = []; for (let r = 0; r < NRES; r++) if (s.stock[r] > 5) { drop(sim, s.x + (r % 3) - 1, s.y + ((r / 3) | 0) % 3 - 1, r, s.stock[r] * 0.5); s.stock[r] = 0; }
+  for (const b of buildingsOf(sim, s)) { sim.buildings.delete(b.id); const i = sim.idx(b.x, b.y); sim.w.bld[i] = 0; sim.touch(i); if (b.lvl && b.type !== 'campamento' && at.length < 60) at.push(i); b.inv.forEach((n, r) => drop(sim, b.x, b.y, r, n)); }
+  st.buildings = st.buildings.filter((b) => b.set !== s.id); s.bld = []; sim.rebuilt(s.id);
+  if (at.length > 2) { st.ruins.push({ set: s.id, name: s.name, x: s.x, y: s.y, t: sim.tick, at }); if (st.ruins.length > 60) for (const i of st.ruins.shift()!.at) sim.touch(i); }
 }
 
 /** Reclama los tiles libres dentro del radio de influencia. */
@@ -100,7 +120,8 @@ export function tryExpand(sim: Sim, s: Settlement): void {
   family(lead);
   for (let n = 0; n < 60 && men.length < Math.min(16, 9 + s.pop * 0.05); n++) { const p = rng.pick(free); if (p.spouse || rng.chance(0.3)) family(p); }
   if (men.length < 6) return;
-  const food = Math.min(s.stock[0] * 0.35, men.length * 2.5); s.stock[0] -= food; s.lastExp = sim.tick;
+  const food = take(s, R.FOOD, Math.min(s.stock[0] * 0.35, men.length * 2.5)); s.lastExp = sim.tick;
+  for (const id of men) { const p = sim.person(id)!; dropAll(sim, p); if (sim.adult(p) && s.stock[R.WOOD] > 12) load(p, R.WOOD, take(s, R.WOOD, 5)); }
   const e = { id: sim.id(), from: s.id, kingdom: k.id, x: t.x, y: t.y, leader: lead.id, men, food, start: sim.tick };
   sim.st.expeditions.push(e);
   for (const id of men) { const p = sim.person(id)!; p.exp = e.id; p.task = null; p.path = null; p.home = 0; sim.bio(p, `Partió de ${s.name} en una expedición colonizadora guiada por ${fullName(lead)}.`); }
@@ -124,14 +145,14 @@ export function updateExpeditions(sim: Sim): void {
       const k = sim.king(e.kingdom);
       if (siteScore(sim, lead.sp, lead.x, lead.y) < 0 || !sim.adult(lead)) { disband(sim, men); continue; }
       const s = foundSettlement(sim, lead.x, lead.y, lead, k && !k.dead ? k.id : 0, e.from);
-      s.stock[0] += e.food;
+      s.stock[0] += e.food; for (const p of men) for (const [r, n] of unload(p)) put(sim, s, r, n, p.x, p.y, false);
       for (const p of men) { p.set = s.id; p.exp = 0; p.home = 0; p.path = null; if (p !== lead) sim.bio(p, `Fue parte de la fundación de ${s.name}.`); }
     }
   }
   if (done.size) st.expeditions = st.expeditions.filter((e) => !done.has(e.id));
 }
 /** Los colonos vuelven a su origen o quedan como nómadas. */
-function disband(sim: Sim, men: Person[]): void { for (const p of men) { p.exp = 0; p.path = null; if (!sim.sett(p.set)) p.set = 0; } }
+function disband(sim: Sim, men: Person[]): void { for (const p of men) { dropAll(sim, p); p.exp = 0; p.path = null; if (!sim.sett(p.set)) p.set = 0; } }
 
 /** Una familia deja su asentamiento por otro mejor de su reino o de un reino en paz. */
 export function startMigration(sim: Sim, p: Person, s: Settlement): void {
@@ -139,14 +160,14 @@ export function startMigration(sim: Sim, p: Person, s: Settlement): void {
   for (const t of sim.st.settlements) {
     if (t.dead || t === s || t.hungry > 30 || sim.atWar(t.kingdom, s.kingdom)) continue;
     const d = Math.hypot(t.x - s.x, t.y - s.y); if (d > 60) continue;
-    const sc = Math.min(40, t.stock[0] / Math.max(1, t.pop) * 25) + (t.housing > t.pop ? 14 : -20) - Math.max(0, t.pop - 80) * 0.22 + Math.max(0, s.pop - 120) * 0.12 - d * 0.7 + (t.sp === p.sp ? 14 : -34) + (t.culture === p.culture ? 6 : 0) + (t.kingdom === s.kingdom ? 5 : 0);
+    const crowd = (q: Settlement) => Math.max(0, q.pop - cityComfort(sim, q)), sc = Math.min(40, t.stock[0] / Math.max(1, t.pop) * 25) + (t.housing > t.pop ? 14 : -20) - Math.max(0, t.pop - 80) * 0.05 - Math.min(60, crowd(t) * 0.3) + Math.min(30, crowd(s) * 0.2) - d * 0.7 + (t.sp === p.sp ? 14 : -34) + (t.culture === p.culture ? 6 : 0) + (t.kingdom === s.kingdom ? 5 : 0);
     if (sc > bs) { bs = sc; best = t; }
   }
   if (!best) return;
   const group = [p, sim.person(p.spouse), ...p.children.map((c) => sim.person(c)).filter((c) => c && !sim.adult(c))].filter((q): q is Person => !!q && !q.dead && q.set === s.id && !q.army && !q.exp);
   if (group.some((q) => sim.king(s.kingdom)?.ruler === q.id) || !goTo(sim, p, best.x, best.y)) return;
   for (const q of group) {
-    q.set = best.id; q.home = 0; q.path = null; q.job = 'ninguno'; q.happy = Math.max(q.happy, 45);
+    dropAll(sim, q); q.set = best.id; q.home = 0; q.path = null; q.job = 'ninguno'; q.happy = Math.max(q.happy, 45);
     q.task = { k: 'migrar', x: best.x, y: best.y, ph: 0, t: 0, id: best.id, a: 0, b: 0 };
     sim.bio(q, `Emigró de ${s.name} a ${best.name}${s.hungry > 40 ? ' huyendo del hambre' : ' en busca de una vida mejor'}.`);
     s.left++;

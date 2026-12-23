@@ -1,7 +1,7 @@
 import { TPY, yearOf } from '../core/calendar';
 import { Rng, hashSeed } from '../core/rng';
 import { ANIMALS, SPECIES } from '../entities/species';
-import { computeRegions, settleTile } from '../world/world';
+import { computeRegions, settleTile, type WorldData } from '../world/world';
 import { generateWorld, type GenOptions } from '../world/worldgen';
 import { updateAnimals, seedWildlife, censusWildlife } from '../ai/animals';
 import { updatePerson } from '../ai/people';
@@ -15,12 +15,15 @@ import { environmentTick } from '../world/environment';
 import { runCommand, type Command } from './commands';
 import { prose } from '../history/prose';
 import { Grid } from './spatial';
-import type { Animal, Building, Culture, EventType, HistEvent, Kingdom, Person, Religion, Settlement, State } from './state';
+import { carryCap } from '../economy/storage';
+import type { Animal, Building, BuildingType, Culture, Drop, EventType, HistEvent, Kingdom, Person, Religion, Settlement, State } from './state';
 
 /** Efecto visual efímero: sale de la simulación hacia el render y nunca vuelve a entrar. */
 export interface Fx { k: 'rayo' | 'explosion' | 'golpe' | 'milagro' | 'humo' | 'temblor' | 'flecha' | 'ola'; x: number; y: number; x2?: number; y2?: number; r?: number }
 
-export const VERSION = 1;
+/** 2: economía física (nuevos recursos, capas de frutos y peces, obras con materiales). Ver persistence/migrate.ts. */
+export const VERSION = 2;
+const NONE: Building[] = [];
 
 export class Sim {
   rng: Rng;
@@ -34,6 +37,14 @@ export class Sim {
   members = new Map<number, Person[]>();
   pgrid: Grid<Person>; agrid: Grid<Animal>;
   wars = new Set<number>();
+  /** Animales por pueblo dueño, montones en el suelo por tile y objetivos de trabajo ya tomados. */
+  herds = new Map<number, Animal[]>();
+  private piles = new Map<number, Drop[]>();
+  claims = new Map<number, number>();
+  /** Edificios de cada pueblo por tipo, material comprometido en obras y material que ya viene en camino. */
+  private types = new Map<number, Map<BuildingType, Building[]>>();
+  private owed = new Map<number, number>();
+  private coming = new Map<number, number>();
   /** Habitantes vivos por especie. */
   spCount: number[] = SPECIES.map(() => 0);
   private regionCache: Int32Array | null = null;
@@ -54,21 +65,22 @@ export class Sim {
     for (const b of st.buildings) this.buildings.set(b.id, b);
     for (const s of st.settlements) this.setts.set(s.id, s);
     for (const k of st.kingdoms) this.kings.set(k.id, k);
+    for (const d of st.drops) this.pile(d);
     this.refreshWars(); this.reindex();
   }
 
-  static create(opts: GenOptions & { name?: string; popCap?: number }): Sim {
-    const w = generateWorld(opts);
+  static create(opts: GenOptions & { name?: string; popCap?: number }, map?: WorldData): Sim {
+    const w = map ?? generateWorld(opts);
     const st: State = {
       version: VERSION, opts: { seed: opts.seed, w: opts.w, h: opts.h, shape: opts.shape, land: opts.land, warmth: opts.warmth }, name: opts.name ?? 'Mundo sin nombre',
       tick: 0, rng: hashSeed('godsim:' + opts.seed), nextId: 1, popCap: opts.popCap ?? 2200, w,
       people: [], graves: [], animals: [], buildings: [], settlements: [], kingdoms: [], cultures: [], religions: [],
-      armies: [], battles: [], wars: [], expeditions: [], diseases: [], storms: [], droughts: [], fires: [], lava: [], events: [], routes: [],
+      armies: [], battles: [], wars: [], expeditions: [], diseases: [], storms: [], droughts: [], fires: [], lava: [], events: [], routes: [], drops: [], ruins: [],
       climate: 0, climateGoal: 0, wildlife: ANIMALS.map(() => 0), extinct: ANIMALS.map(() => 0), stats: [],
       counters: { births: 0, deaths: 0, byCause: {} },
     };
     const sim = new Sim(st);
-    seedWildlife(sim); sim.reindex(); censusWildlife(sim);
+    if (!map) seedWildlife(sim); sim.reindex(); censusWildlife(sim);
     st.rng = sim.rng.s;
     return sim;
   }
@@ -124,6 +136,40 @@ export class Sim {
     for (const m of this.members.values()) m.length = 0;
     this.spCount.fill(0);
     for (const p of this.st.people) { this.spCount[p.sp]++; let m = this.members.get(p.set); if (!m) this.members.set(p.set, (m = [])); m.push(p); }
+    for (const h of this.herds.values()) h.length = 0;
+    for (const a of this.st.animals) if (a.owner && a.hp > 0) { let h = this.herds.get(a.owner); if (!h) this.herds.set(a.owner, (h = [])); h.push(a); }
+    this.claims.clear(); this.owed.clear(); this.coming.clear(); this.types.clear();
+    for (const b of this.st.buildings) for (const [r, n] of b.mat) this.owe(b.set, r, n);
+    for (const p of this.st.people) {
+      const t = p.task; if (!t) continue;
+      if (t.k === 'trabajar' && t.ph < 2) this.claim(this.idx(t.x, t.y));
+      else if (t.k === 'construir' && t.id > 0 && !t.b) { if (t.ph === 5) this.bring(t.id, t.a, Math.floor(carryCap(p, t.a))); else if (t.ph === 6 && p.carry >= 0) this.bring(t.id, p.carry, p.carryN); }
+    }
+  }
+  /** Reserva un objetivo: así no va todo el mundo al mismo árbol. */
+  claim(i: number): void { this.claims.set(i, (this.claims.get(i) ?? 0) + 1); }
+  claimed(i: number): number { return this.claims.get(i) ?? 0; }
+  owe(set: number, r: number, n: number): void { const k = set * 64 + r; this.owed.set(k, (this.owed.get(k) ?? 0) + n); }
+  owes(set: number, r: number): number { return this.owed.get(set * 64 + r) ?? 0; }
+  bring(id: number, r: number, n: number): void { const k = id * 64 + r; this.coming.set(k, (this.coming.get(k) ?? 0) + n); }
+  brought(id: number, r: number): number { return this.coming.get(id * 64 + r) ?? 0; }
+  /** Edificios de un tipo, en el orden en que se levantaron. */
+  ofType(s: Settlement, t: BuildingType): Building[] {
+    let m = this.types.get(s.id); if (!m) { m = new Map(); for (const id of s.bld) { const b = this.buildings.get(id); if (!b) continue; const l = m.get(b.type); if (l) l.push(b); else m.set(b.type, [b]); } this.types.set(s.id, m); }
+    return m.get(t) ?? NONE;
+  }
+  /** Avisar cuando cambia la lista de edificios de un pueblo. */
+  rebuilt(set: number): void { this.types.delete(set); }
+  herd(set: number): Animal[] { return this.herds.get(set) ?? []; }
+
+  private pile(d: Drop): void { const i = this.idx(d.x, d.y), l = this.piles.get(i); if (l) l.push(d); else this.piles.set(i, [d]); }
+  addDrop(d: Drop): void { this.st.drops.push(d); this.pile(d); }
+  dropAt(x: number, y: number, r?: number): Drop | undefined { const l = this.piles.get(this.idx(x, y)); return r === undefined ? l?.find((d) => d.n > 0) : l?.find((d) => d.r === r); }
+  /** Lo vaciado se limpia a diario; lo olvidado se arruina: la comida en meses, el resto en un par de años. */
+  private rot(): void {
+    const st = this.st; if (!st.drops.length) return;
+    const ok = (d: Drop) => d.n > 0.05 && st.tick - d.t < (d.r === 0 || d.r === 19 ? 60 : 260); if (st.drops.every(ok)) return;
+    st.drops = st.drops.filter(ok); this.piles.clear(); for (const d of st.drops) this.pile(d);
   }
 
   send(c: Command): void { this.queue.push(c); }
@@ -159,7 +205,7 @@ export class Sim {
     }
     if (st.tick % 10 === 5) warMonth(this);
     if (st.tick % TPY === 0) this.yearEnd();
-    this.bury();
+    this.rot(); this.bury();
     st.rng = this.rng.s;
   }
 

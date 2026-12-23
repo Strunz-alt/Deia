@@ -38,12 +38,34 @@ interfaz ──Command──▶ Sim.step() ──▶ State ──(sólo lectura)
 
 Un día dura 0,17 s a ×1, así que el ciclo visual de día y noche es ambiental (120 s) y no afecta a la simulación.
 
+## Economía física
+
+Regla: **ningún bien aparece en un depósito si alguien no lo sacó de su fuente y lo llevó.** `tests/economy.test.ts` compara lo que hay arriba con lo que falta abajo.
+
+| Módulo (`economy/`) | Qué resuelve |
+|---|---|
+| `sources` | qué fuentes conoce cada pueblo, cuál conviene, exploración y campamentos |
+| `jobs` | ciclo de cada oficio: ir, trabajar, levantar, acarrear, descargar |
+| `storage` | carga personal, suelo, capacidad, pérdidas por fuego, saqueo, agua y podredumbre |
+| `planning` | metas, necesidades, precios y consejo mensual de proyectos |
+| `labor` | censo, demanda por oficio, reasignación, cupos del jugador y salarios |
+| `status` | etapas, crisis y el estado legible de cada persona |
+| `buildings`, `settlement`, `trade`, `expansion` | obras, consumo mensual, caravanas y convoyes, fundación |
+
+- Fuentes en capas del mapa: `oreN` (finito), `trees`, `berry`, `fish`, `crop` y `fert` (`world/deposits.ts`). Un yacimiento vacío queda como mina agotada.
+- La extracción es 1 a 1. Pericia y herramientas cambian el **tiempo**, nunca la cantidad que sale de la tierra.
+- Una tarea es `{k, ph, …}`: `k` dice qué y `ph` en qué fase va. Hambre, sed, sueño, peligro y guerra la interrumpen; lo cargado cae al suelo y otro puede recogerlo. Ninguna tarea dura más de 260 días.
+- Un proyecto se abre sólo si el pueblo tiene sus materiales. Si no, lo que falta pasa a ser meta de producción.
+- El trabajo diario no cruza el mar. Sin esa regla, un pescador elegía la orilla de enfrente y cada búsqueda de camino recorría 27.000 casillas.
+- El relevamiento de fuentes se guarda en el estado (`s.near`, `s.ores`): si se recalculara al cargar, la partida seguiría otro rumbo.
+
 ## Rendimiento
 
 - Trabajo escalonado por id: animales cada 3 días, vegetación en 60 franjas, revisiones mensuales y anuales repartidas.
 - Vecindad con rejilla de celdas de 8×8; caminos con A* acotado y descarte por regiones conexas.
 - El terreno se pinta una vez en un lienzo y sólo se repintan los tiles sucios.
-- Medido en Chromium sin GPU, mapa 192×144, año 225 y 1.650 habitantes: 60 cuadros por segundo a ×1 y ×10, 30 a ×30.
+- Medido en Chromium sin GPU, mapa 192×144, año 225 y 1.650 habitantes: 57 cuadros por segundo a ×1, 35 a ×10 y 22 a ×30.
+- Valle de prueba, costo de un año simulado: unos 0,2 s con 100 habitantes, 0,4 con 500, 1 con 2.000 y 5 con 10.000. Con 10.000 y sin GPU el navegador dibuja unos 5 cuadros por segundo a ×1.
 
 **No** se simulan con menos detalle las zonas fuera de cámara: la historia dependería de dónde se mira y se perdería la reproducibilidad.
 
@@ -61,11 +83,13 @@ Un día dura 0,17 s a ×1, así que el ciclo visual de día y noche es ambiental
 ## Riesgos conocidos
 
 - `Math.pow` y `Math.exp` pueden diferir en el último bit entre motores. Una semilla es idéntica en un mismo navegador; entre navegadores distintos podría divergir. Las partidas guardadas no dependen de esto.
-- La simulación corre en el hilo de la interfaz. Con más de ~3.000 habitantes convendría un Web Worker; la separación por órdenes ya lo permite.
-- `State.version` rechaza partidas de versiones más nuevas. Todavía no hay migraciones porque existe una sola versión.
+- La simulación corre en el hilo de la interfaz. Con más de unos 3.000 habitantes convendría un Web Worker; la separación por órdenes ya lo permite.
+- `State.version` rechaza partidas de versiones más nuevas; las viejas pasan por `persistence/migrate.ts`. Todo campo nuevo del estado necesita su valor por defecto ahí.
 
 ## Agregar contenido
 
+- **Recurso**: entrada en `RES` y `R` (`sim/state.ts`), color en `render/palette.ts` y, si se fabrica, su receta en `RECIPES`.
+- **Edificio**: entrada en `BUILDINGS`, puntaje en `planning.ts` y dibujo en `render/sprites.ts`.
 - **Especie**: entrada en `entities/species.ts`, sílabas en `entities/names.ts`, colores en `render/sprites.ts`.
 - **Técnica**: entrada en `politics/tech.ts` y consultar su id donde tenga efecto.
 - **Poder**: entrada en `POWERS` y su caso en `castPower`; la interfaz lo muestra sola.

@@ -1,6 +1,6 @@
 # Hoja de ruta
 
-Estado: **primera versión jugable terminada**. Actualizar este archivo en cada etapa.
+Estado: **primera versión jugable terminada y economía física en funcionamiento**. Actualizar este archivo en cada etapa.
 
 ## Terminado
 
@@ -11,6 +11,10 @@ Estado: **primera versión jugable terminada**. Actualizar este archivo en cada 
 - [x] **5. Guerra**: ejércitos, batallas, asedios, conquista, tratados.
 - [x] **6. Cultura e historia**: religiones, cismas, culturas, crónica por siglos.
 - [x] **7. Poderes**: 6 dones y 13 desastres con consecuencias en el mundo.
+- [x] **8. Economía física**: cada recurso tiene una fuente en el mapa que se agota o se regenera, y alguien que lo saca y lo acarrea. Depósitos con capacidad, cadenas de producción, obras con materiales en el lugar, campamentos de extracción, caravanas cargadas, víveres de campaña.
+- [x] **9. Ciudades que deciden**: necesidades ordenadas, proyectos según lo que se puede pagar, etapas que suben y bajan, nueve crisis, abandono, ruinas y reocupación.
+- [x] **10. Sociedad**: 19 oficios con experiencia, cupos que el jugador puede fijar, guardias por turnos, milicia, levas, escuadras con jefe y órdenes a los ejércitos.
+- [x] **11. Valle de prueba** con 100, 500, 2.000 o 10.000 habitantes, desde el juego o con `npm run valle`.
 
 ## Falta de la visión original
 
@@ -23,6 +27,8 @@ Estado: **primera versión jugable terminada**. Actualizar este archivo en cada 
 
 ## Equilibrio por ajustar
 
+- Los pueblos hijos de una ciudad grande crecen poco (15 a 40 habitantes): la ciudad retiene a la gente.
+- La falta de agua es la crisis más frecuente en pueblos nuevos lejos de un río; se resuelve al construir pozos.
 - Algunas semillas terminan dominadas por una sola especie (en la semilla `beta` los humanos y los elfos se extinguen antes del año 220).
 - Los grandes carnívoros y los uros suelen extinguirse en dos siglos.
 - Un mismo pueblo puede rebelarse muchas veces: aparecen guerras de independencia numeradas hasta X.
@@ -30,7 +36,6 @@ Estado: **primera versión jugable terminada**. Actualizar este archivo en cada 
 
 ## Técnica
 
-- [ ] Mover la simulación a un Web Worker para más de 3.000 habitantes.
+- [ ] Mover la simulación a un Web Worker y agrupar el dibujo de multitudes: con 10.000 habitantes a la vista el juego anda, pero a unos 5 cuadros por segundo sin placa gráfica.
 - [ ] Reproducir una bitácora de órdenes desde la interfaz.
-- [ ] Migraciones de partidas cuando cambie `State.version`.
 - [ ] Pruebas automáticas de interfaz (hoy se verifica con un guion de navegador manual).

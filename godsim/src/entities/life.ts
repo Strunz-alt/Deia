@@ -1,9 +1,12 @@
+import { plague } from '../history/prose';
 import { TPY } from '../core/calendar';
 import { onRulerDeath } from '../politics/kingdom';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
-import { P, S, type Kingdom, type Person, type Settlement } from '../sim/state';
+import { P, S, type Person, type Settlement } from '../sim/state';
 import { startMigration } from '../economy/expansion';
+import { buildingsOf } from '../economy/buildings';
+import { dropAll } from '../economy/storage';
 import { familyName, personName, plagueName } from './names';
 import { SPECIES } from './species';
 
@@ -27,7 +30,7 @@ export function createPerson(sim: Sim, o: NewPerson): Person {
     id: sim.id(), name: personName(rng, o.sp, sex), fam: o.fam ?? pa?.fam ?? ma?.fam ?? familyName(rng, o.sp), sp: o.sp, sex, born: sim.tick - Math.round((o.ageYears ?? 0) * TPY),
     x: o.x, y: o.y, mother: ma?.id ?? 0, father: pa?.id ?? 0, spouse: 0, children: [],
     set: o.set ?? 0, culture: o.culture ?? 0, religion: o.religion ?? 0, job: 'ninguno', hp: d.hp, hunger: rng.int(30), thirst: rng.int(30), energy: 80, happy: 60,
-    pers, traits, skills, rel: [], loyal: 60 + Math.round((pers[P.LOY] - 50) / 3), carry: -1, carryN: 0, weapon: 0, tool: 0, gold: 0,
+    pers, traits, skills, rel: [], loyal: 60 + Math.round((pers[P.LOY] - 50) / 3), carry: -1, carryN: 0, bag: [], weapon: 0, armor: 0, tool: 0, cloth: o.ageYears ? 20 : 0, gold: 0, xp: {}, past: [], pay: 0,
     task: null, path: null, pi: 0, mp: 0, army: 0, unit: 0, cd: 0, sick: 0, sickT: 0, immune: [], home: ma?.home ?? 0, preg: 0, pregBy: 0, exp: 0,
     bio: [], title: '', fame: 0, kills: 0, dead: 0, cause: '',
   };
@@ -49,6 +52,7 @@ export function kill(sim: Sim, p: Person, cause: string, by = 0): void {
   const st = sim.st, killer = by ? sim.person(by) : undefined, s = sim.sett(p.set);
   p.dead = sim.tick; p.cause = cause; p.hp = 0; p.task = null; p.path = null;
   st.counters.deaths++; st.counters.byCause[causeKey(cause)] = (st.counters.byCause[causeKey(cause)] ?? 0) + 1;
+  dropAll(sim, p);
   const age = Math.floor(sim.age(p));
   sim.bio(p, killer ? `Murió a los ${age} años a manos de ${fullName(killer)} (${cause}).` : `Murió a los ${age} años. Causa: ${cause}.`);
   if (killer) { killer.kills++; killer.fame += p.fame > 30 ? 12 : 1; if (p.fame > 20 || killer.kills === 1 || killer.kills % 5 === 0) sim.bio(killer, `Dio muerte a ${fullName(p)}${killer.kills > 1 ? ` (${killer.kills}.ª víctima)` : ''}.`); }
@@ -127,7 +131,7 @@ function conception(sim: Sim, p: Person, age: number, s: Settlement): void {
   const foodYears = s.stock[0] / Math.max(1, s.pop * 2.6);
   let pr = (10.5 * Math.sqrt(d.fertility) * Math.sqrt(window / 348) / window) * (age < d.adult + (d.fertEnd - d.adult) * 0.45 ? 1.5 : 0.6);
   pr *= foodYears > 0.35 ? 1.15 : foodYears > 0.12 ? 0.8 : 0.3;
-  pr *= p.home ? 1 : 0.5;
+  pr *= p.home ? 1 : s.pop > s.housing * 1.25 + 8 ? 0.25 : 0.5;
   pr *= p.children.length > 6 ? 0.35 : 1;
   // Tope técnico blando de población total; las especies minoritarias casi no lo sufren.
   const room = Math.max(0, 1 - Math.pow(sim.st.people.length / sim.st.popCap, 3)); pr *= sim.spCount[p.sp] < sim.st.popCap * 0.12 ? Math.max(room, 0.7) : room;
@@ -154,7 +158,7 @@ export function startEpidemic(sim: Sim, s: Settlement, lethal = 0.1 + sim.rng.ne
   const d = { id: sim.id(), name: plagueName(sim.rng), lethal, contagion: 0.25 + sim.rng.next() * 0.35, start: sim.tick, end: 0, deaths: 0, cases: 0 };
   sim.st.diseases.push(d); s.plague = d.id;
   const m = sim.mem(s.id); for (let k = 0; k < Math.min(3, m.length); k++) infect(sim, sim.rng.pick(m), d.id);
-  sim.log('epidemia', `Estalla la ${d.name} en ${s.name}.`, 3, { set: s.id });
+  sim.log('epidemia', `Estalla ${plague(d.name)} en ${s.name}.`, 3, { set: s.id });
 }
 export function infect(sim: Sim, p: Person, id: number): void {
   if (p.dead || p.sick || p.immune.includes(id) || p.traits.includes('bendito')) return;
@@ -163,16 +167,19 @@ export function infect(sim: Sim, p: Person, id: number): void {
 }
 function sickness(sim: Sim, p: Person): void {
   const { rng } = sim, d = sim.st.diseases.find((q) => q.id === p.sick); if (!d) { p.sick = 0; return; }
-  const med = hasTech(sim.kingOf(p), 'medicina') ? 0.45 : 1;
-  for (let k = 0; k < 3; k++) { const m = sim.mem(p.set); if (m.length > 1) { const q = rng.pick(m); if (rng.chance(d.contagion * (med < 1 ? 0.7 : 1))) infect(sim, q, d.id); } }
+  const med = hasTech(sim.kingOf(p), 'medicina') ? 0.45 : 1, home = sim.sett(p.set), filth = home && home.pop > home.housing * 1.2 ? 1.3 : 1;
+  for (let k = 0; k < 3; k++) { const m = sim.mem(p.set); if (m.length > 1) { const q = rng.pick(m); if (rng.chance(d.contagion * filth * (med < 1 ? 0.7 : 1))) infect(sim, q, d.id); } }
   const age = sim.age(p), frail = age < 5 || age > SPECIES[p.sp].life * 0.7 ? 1.8 : 1;
   if (rng.chance(d.lethal * 0.3 * med * frail * (p.traits.includes('enfermizo') ? 1.6 : 1))) { d.deaths++; kill(sim, p, `enfermedad: ${d.name}`); return; }
   p.hp = Math.max(5, p.hp - 12); p.energy = Math.max(0, p.energy - 30);
-  if (--p.sickT <= 0) { p.sick = 0; p.immune.push(d.id); if (p.immune.length > 8) p.immune.shift(); sim.bio(p, `Sobrevivió a la ${d.name}.`); }
+  if (--p.sickT <= 0) { p.sick = 0; p.immune.push(d.id); if (p.immune.length > 8) p.immune.shift(); sim.bio(p, `Sobrevivió a ${plague(d.name)}.`); }
 }
 
 /** Habitantes que una ciudad aloja sin hacinamiento, según su saneamiento y construcción. */
-export const cityComfort = (k: Kingdom) => 90 + (hasTech(k, 'construccion') ? 40 : 0) + (hasTech(k, 'ingenieria') ? 60 : 0) + (hasTech(k, 'arquitectura') ? 70 : 0) + (hasTech(k, 'medicina') ? 40 : 0);
+export function cityComfort(sim: Sim, s: Settlement): number {
+  const k = sim.king(s.kingdom), n = (t: 'pozo' | 'hospital' | 'taberna' | 'templo' | 'mercado' | 'ayuntamiento') => buildingsOf(sim, s, t).filter((b) => b.lvl).length;
+  return 80 + (hasTech(k, 'construccion') ? 30 : 0) + (hasTech(k, 'ingenieria') ? 50 : 0) + (hasTech(k, 'arquitectura') ? 60 : 0) + (hasTech(k, 'medicina') ? 40 : 0) + n('pozo') * 60 + n('hospital') * 120 + n('taberna') * 70 + n('templo') * 50 + n('mercado') * 30 + n('ayuntamiento') * 60;
+}
 
 /** Revisión mensual de cada persona: edad, familia, salud, ánimo y rencores. */
 export function monthlyPerson(sim: Sim, p: Person): void {
@@ -192,7 +199,8 @@ export function monthlyPerson(sim: Sim, p: Person): void {
   if (!s || !k) return;
 
   // Ánimo: tiende a un objetivo que depende de la vida concreta de la persona.
-  let goal = 52 + (p.home ? 9 : -9) + (p.spouse ? 7 : 0) - s.hungry * 0.35 - (p.sick ? 18 : 0) - k.tax * 45 + (p.religion && p.religion === s.religion ? 5 : 0) - Math.max(0, s.pop - cityComfort(k)) * 0.16 + p.rel.reduce((a, r) => a + (r.v > 40 ? 3 : r.v < -40 ? -3 : 0), 0);
+  let goal = 52 + (p.home ? 9 : -9) + (p.spouse ? 7 : 0) - s.hungry * 0.35 - (p.sick ? 18 : 0) - k.tax * 45 + (p.religion && p.religion === s.religion ? 5 : 0) - Math.min(26, Math.max(0, s.pop - cityComfort(sim, s)) * 0.16) - (p.thirst > 100 ? 12 : 0) - (p.cloth <= 0 && w.temp[i] + sim.st.climate < 4 ? 5 : 0) + (p.pay > 0.2 ? 2 : 0) - (p.job === 'soldado' && p.pay < 0.05 ? 5 : 0) + p.rel.reduce((a, r) => a + (r.v > 40 ? 3 : r.v < -40 ? -3 : 0), 0);
+  if (p.cloth > 0) p.cloth--;
   if (p.culture !== k.culture) goal -= 6;
   if (p.traits.includes('maldito')) goal -= 20;
   p.happy = clamp(p.happy + (goal - p.happy) * 0.15);
