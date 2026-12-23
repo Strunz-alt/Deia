@@ -1,3 +1,5 @@
+import { M, MYTHS } from '../myth/bestiary';
+import { mythScale, mythSprite } from './art/myths';
 import { ARMS } from '../entities/gear';
 import { drawArms } from './art/arms';
 import { hash2 } from '../core/rng';
@@ -15,7 +17,7 @@ import { kcol } from './palette';
 import { FLAG, U, animalSprite, bannerSprite, boatSprite, buildingSprite, cloudSprite, flameSprite, personSprite, puff, shadowSprite, slashSprite, treeSprite, wallSprite } from './sprites';
 import { TS, Terrain, treeV, treeX, treeY } from './terrain';
 
-export interface Pick { kind: 'persona' | 'animal' | 'edificio' | 'asentamiento' | 'tile'; id: number }
+export interface Pick { kind: 'persona' | 'animal' | 'criatura' | 'edificio' | 'asentamiento' | 'tile'; id: number }
 export interface Brush { x: number; y: number; r: number; color: string }
 /** Posición suavizada y gestos: `go` 0-1 cuánto camina, `ph` fase del paso, `age` desde que se lo ve, `hit` y `atk` golpes recién recibidos y dados (s). */
 interface Pos { x: number; y: number; face: number; go: number; ph: number; seen: number; age: number; hp: number; cd: number; hit: number; atk: number }
@@ -50,7 +52,7 @@ export class Renderer {
   cam: Camera; terrain: Terrain; overlay: Overlay; layer: Layer = 'ninguna'; night = true; labels = true; weather = true; /** Muestra los vínculos entre capitales. */ bonds = false;
   /** Primer elegido de una herramienta de dos pasos. */ from: { x: number; y: number } | null = null;
   selected: Pick | null = null; brush: Brush | null = null; clock = 20;
-  private cx: CanvasRenderingContext2D; private pos = new Map<number, Pos>(); private apos = new Map<number, Pos>(); private live: Live[] = []; private frame = 0; private dpr = 1; private run = true;
+  private cx: CanvasRenderingContext2D; private pos = new Map<number, Pos>(); private apos = new Map<number, Pos>(); private mpos = new Map<number, Pos>(); private live: Live[] = []; private frame = 0; private dpr = 1; private run = true;
   private vis: Seen[] = []; private avis: { a: Animal; q: Pos; x: number; y: number; s: HTMLCanvasElement; sc: number }[] = []; private bodies: Body[] = []; private falls: Fall[] = []; private sprout = new Map<number, number>(); private built = new Map<number, Built>(); private chopped = new Set<number>();
   /** Cada fila: personas, animales y edificios, o el número de tile de un árbol. */
   private rows: (Seen | { y: number; f: () => void } | number)[][] = []; private dt = 0; private now = 0;
@@ -113,6 +115,16 @@ export class Renderer {
       const px = q.x * TS + 4 + (hash2(a.id, 1) - 0.5) * 6, py = q.y * TS + 7 + (hash2(a.id, 2) - 0.5) * 5, sc = baby * (q.age < 0.6 ? spring(q.age) : 1); this.avis.push({ a, q, x: px, y: py, s: spr, sc });
       items.push({ y: py, f: () => { const hop = Math.abs(sn) * q.go * (HOPPER.has(a.sp) ? 2.6 : 1.1), graze = !q.go && !this.calm && hash2(a.id, Math.floor(now / 1400)) > 0.7 ? 0.05 * Math.sin(now / 130) : 0; this.sprite(spr, px + (q.atk > 0 ? Math.sin(q.atk / 0.26 * 3.14) * 3 * q.face : 0), py, q.face, sc, hop, 1 - 0.12 * q.go * (1 - Math.abs(sn)) + graze, q.hit > 0 && !this.calm, 0); if (a.owner) { cx.fillStyle = kcol(sim.king(sim.setts.get(a.owner)?.kingdom ?? 0)?.color ?? 0); cx.fillRect(px - 1.4, py - spr.height * U * baby - 1.6 - hop, 2.8, 1.4); } } });
     }
+    for (const c of st.creatures) {
+      if (c.hp <= 0 || c.x < x0 - 4 || c.x > x1 + 4 || c.y < y0 - 6 || c.y > y1 + 6) continue; const d = MYTHS[c.sp], q = this.ease(this.mpos, c.id, c.x, c.y, k * 0.6, c.hp, c.cd, sim.tick - c.born < 2, d.fly ? 7 : 9), px = q.x * TS + 4, py = q.y * TS + 7, big = mythScale(d.id) * (z < 0.9 ? 1.5 : 1);
+      const beat = this.calm ? 0 : d.fly ? (Math.floor(now / (d.rank > 3 ? 260 : 150) + c.id) & 1) : q.go > 0.3 ? (Math.sin(q.ph) > 0 ? 0 : 1) : Math.floor(now / 900 + c.id) & 1, lift = d.fly ? (d.rank > 3 ? 9 : 5) + (this.calm ? 0 : Math.sin(now / 340 + c.id) * 1.6) : 0, spr = mythSprite(d.id, beat);
+      items.push({ y: py + 0.5, f: () => {
+        if (lift) { cx.fillStyle = 'rgba(20,14,34,.25)'; cx.beginPath(); cx.ellipse(px, py, spr.width * U * big * 0.3, 2.2, 0, 0, 7); cx.fill(); }
+        if (c.sp === M.espectro) cx.globalAlpha = 0.78; this.sprite(spr, px + (q.atk > 0 ? Math.sin(q.atk / 0.26 * 3.14) * 5 * q.face : 0), py - lift, q.face, big, d.fly ? 0 : Math.abs(Math.sin(q.ph)) * q.go * 1.4, 1, q.hit > 0 && !this.calm, 0); cx.globalAlpha = 1;
+        const top = py - lift - spr.height * U * big - 3; if (c.hp < d.hp * 0.98 || d.rank >= 4) { const W = 8 + d.rank * 3; cx.fillStyle = '#2b1c2c'; cx.fillRect(px - W / 2 - 0.6, top - 0.6, W + 1.2, 2.6); cx.fillStyle = d.good ? '#7fe08a' : '#ff5a4a'; cx.fillRect(px - W / 2, top, W * Math.max(0, c.hp / d.hp), 1.4); }
+        if (c.sp === M.hada && !this.calm) for (let n = 0; n < 3; n++) { const a = now / 500 + n * 2.1 + c.id; cx.fillStyle = n ? '#fff6b0' : '#bff4ff'; cx.fillRect(px + Math.cos(a) * 5, py - lift - 5 + Math.sin(a * 1.3) * 5, 0.9, 0.9); }
+      } });
+    }
     this.vis.length = 0; const crowd = st.people.length > 1500; if (this.heap.length !== w.w * w.h) this.heap = new Float64Array(w.w * w.h);
     for (const p of st.people) {
       if (p.dead || !inV(p.x, p.y)) continue; const run = p.task?.k === 'huir' || p.task?.k === 'cazar', q = this.ease(this.pos, p.id, p.x, p.y, k, p.hp, p.cd, sim.tick - p.born < 2, run ? 15 : 10.5), px = q.x * TS + 4 + (hash2(p.id, 5) - 0.5) * 6, py = q.y * TS + 7 + (hash2(p.id, 6) - 0.5) * 5;
@@ -125,7 +137,7 @@ export class Renderer {
     this.nature(near, x0, y0, x1, y1); this.mourn(items);
     for (const it of items) this.row(it.y).push(it); // Orden por filas de un píxel: con miles de figuras, ordenar todo cuesta más que dibujar.
     for (const l of rows) if (l?.length) { for (const it of l) if (typeof it === 'number') this.tree(it); else if ('f' in it) it.f(); else this.person(it.p, it.q, it.x, it.y, step); l.length = 0; }
-    if (this.frame % 240 === 0) { for (const [id, b] of this.built) if (this.frame - b.seen > 600) this.built.delete(id); for (const m of [this.pos, this.apos]) for (const [id, q] of m) if (this.frame - q.seen > 120) m.delete(id); }
+    if (this.frame % 240 === 0) { for (const [id, b] of this.built) if (this.frame - b.seen > 600) this.built.delete(id); for (const m of [this.pos, this.apos, this.mpos]) for (const [id, q] of m) if (this.frame - q.seen > 120) m.delete(id); }
 
     this.fires(inV, now); this.effects(dt); if (this.weather) { this.storms(now, dt); for (const f of this.sky) f(); this.sky.length = 0; }
     this.selection(now); if (this.bonds) this.drawBonds(now); if (this.brush) this.drawBrush(); if (this.from) this.drawFrom(now);
@@ -277,6 +289,7 @@ export class Renderer {
     if (s.kind === 'persona') {
       const p = sim.person(s.id), q = this.pos.get(s.id); if (!p) return; const x = (q?.x ?? p.x) * TS + 4 + (hash2(p.id, 5) - 0.5) * 6, y = (q?.y ?? p.y) * TS + 7 + (hash2(p.id, 6) - 0.5) * 5; ring(x, y, 5);
       if (p.path && p.pi < p.path.length) { cx.fillStyle = 'rgba(255,247,218,.6)'; for (let k = p.pi; k < p.path.length; k++) { const i = p.path[k]; cx.fillRect((i % sim.w.w) * TS + 3.4, ((i / sim.w.w) | 0) * TS + 3.4, 1.2, 1.2); } }
+    } else if (s.kind === 'criatura') { const c = sim.st.creatures.find((q) => q.id === s.id), q = c && this.mpos.get(c.id); if (c) ring((q?.x ?? c.x) * TS + 4, (q?.y ?? c.y) * TS + 7, 9 + MYTHS[c.sp].rank * 2);
     } else if (s.kind === 'animal') { const a = sim.animals.get(s.id), q = this.apos.get(s.id); if (a) ring((q?.x ?? a.x) * TS + 4 + (hash2(a.id, 1) - 0.5) * 6, (q?.y ?? a.y) * TS + 7 + (hash2(a.id, 2) - 0.5) * 5, 6); }
     else if (s.kind === 'edificio') { const b = sim.buildings.get(s.id); if (b) cx.strokeRect(b.x * TS - 3.5, b.y * TS - 10, 15, 19.5); }
     else if (s.kind === 'asentamiento') { const t = sim.sett(s.id); if (t) { cx.setLineDash([4, 4]); cx.beginPath(); cx.arc(t.x * TS + 4, t.y * TS + 4, t.radius * TS, 0, 7); cx.stroke(); cx.setLineDash([]); } }
@@ -303,6 +316,7 @@ export class Renderer {
     const d = this.dark; if (d <= 0.01) return; const { cx, cam, sim } = this; cx.globalCompositeOperation = 'multiply'; cx.fillStyle = `rgb(${255 - d * 165},${255 - d * 145},${255 - d * 85})`; cx.fillRect(0, 0, cam.vw, cam.vh); cx.globalCompositeOperation = 'lighter';
     const glow = (wx: number, wy: number, r: number, a: number) => { const x = wx * cam.z + X, y = wy * cam.z + Y, R = r * cam.z; if (x < -R || y < -R || x > cam.vw + R || y > cam.vh + R) return; const g = cx.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, `rgba(255,170,70,${a * d})`); g.addColorStop(1, 'rgba(255,140,40,0)'); cx.fillStyle = g; cx.fillRect(x - R, y - R, R * 2, R * 2); };
     for (const s of sim.st.settlements) if (!s.dead) glow(s.x * TS + 4, s.y * TS + 4, 34 + s.radius * 3, 0.42);
+    for (const c of sim.st.creatures) if (c.sp === M.hada || c.sp === M.fenix || c.sp === M.unicornio || c.sp === M.dragon) glow(c.x * TS + 4, c.y * TS, c.sp === M.hada ? 12 : 26, 0.4);
     if (cam.z > 1) for (const b of sim.st.buildings) if (b.lvl && (b.type !== 'casa' || b.id % 2)) glow(b.x * TS + 4, b.y * TS + 4, 13, 0.34);
     for (let k = 0; k < sim.st.fires.length && k < 70; k++) { const i = sim.st.fires[k]; glow((i % sim.w.w) * TS + 4, ((i / sim.w.w) | 0) * TS + 4, 26, 0.35); } cx.globalCompositeOperation = 'source-over';
   }
@@ -316,6 +330,7 @@ export class Renderer {
   /** Qué hay bajo el puntero, priorizando lo más pequeño y visible. */
   pick(sx: number, sy: number): Pick {
     const { cam, sim } = this, [wx, wy] = cam.toWorld(sx, sy), tol = Math.max(5, 12 / cam.z); let best: Pick | null = null, bd = tol;
+    for (const c of sim.st.creatures) { const q = this.mpos.get(c.id), big = MYTHS[c.sp].rank * 2.2; if (!q) continue; const d = Math.hypot(q.x * TS + 4 - wx, q.y * TS - 2 - (MYTHS[c.sp].fly ? 8 : 2) - wy) - big; if (d < bd) { bd = d; best = { kind: 'criatura', id: c.id }; } } if (best && bd < 2) return best;
     if (cam.z > 0.6) { for (const v of this.vis) { const d = Math.hypot(v.x - wx, v.y - 3 - wy); if (d < bd) { bd = d; best = { kind: 'persona', id: v.p.id }; } } if (!best) for (const a of sim.st.animals) { const q = this.apos.get(a.id); if (!q || this.frame - q.seen > 2) continue; const d = Math.hypot(q.x * TS + 4 + (hash2(a.id, 1) - 0.5) * 6 - wx, q.y * TS + 4 + (hash2(a.id, 2) - 0.5) * 5 - wy); if (d < bd) { bd = d; best = { kind: 'animal', id: a.id }; } } }
     if (best) return best;
     for (const s of sim.livingSetts()) if (Math.hypot(s.x * TS + 4 - wx, s.y * TS - wy) < Math.max(8, 24 / cam.z)) return { kind: 'asentamiento', id: s.id };

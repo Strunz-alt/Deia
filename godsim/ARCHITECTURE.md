@@ -25,6 +25,8 @@ interfaz ──Command──▶ Sim.step() ──▶ State ──(sólo lectura)
 | `economy` | edificios, oficios, producción, comercio, expansión |
 | `law` | leyes, instituciones, bandos, reformas, justicia, propiedad, deudas, impuestos y provincias |
 | `politics` | técnica, reinos, diplomacia, guerra, religión y cultura |
+| `magic` | escuelas de magia, conjuros en combate y vida arcana de la ciudad (`spells`) |
+| `myth` | bestiario, comportamiento de las criaturas y partidas de aventureros |
 | `divine` | poderes (`powers`) y órdenes sobre reinos, ciudades y personas (`realm`) |
 | `history` | redacción y crónica por siglos |
 | `persistence` | serialización, IndexedDB, archivos |
@@ -98,6 +100,21 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - Un golpe se decide contando a quién sigue cada soldado (`sides`): el que duda sigue a su superior. `odds` da el pronóstico y `launch` lo ejecuta con esa misma cuenta.
 - Todos los meses los mandos desleales pueden conspirar; la conjura crece, puede descubrirse o estallar.
 
+## Armas y combate
+
+`entities/gear.ts` define armas (`ARMS`), armaduras (`ARMORS`), formaciones (`FORMS`) y máquinas (`ENGINES`). `blow` resuelve un golpe entre dos personas y es el único lugar donde se cruzan arma, armadura, escudo y formación. `person.weapon` sigue siendo la calidad del metal; `person.arm`, el tipo de arma. `politics/war.ts` decide a quién se golpea y desde qué distancia.
+
+## Escuelas y dificultad de las leyes
+
+`law/tiers.ts` da a cada ley y ordenanza una dificultad de 1 a 3 y calcula el lugar que tiene un reino (`realmRoom`) o una ciudad (`cityRoom`) según su escuela de derecho y sus juristas. `possible` mira los requisitos de siempre; `allowed` suma el lugar. Quien legisla dentro del mundo usa `allowed`; la orden del jugador usa `possible`. `law/schools.ts` lleva las corrientes filosóficas (`THOUGHTS`) y sus efectos mensuales.
+
+## Magia, criaturas y partidas
+
+- `magic/spells.ts`: `awaken` da una escuela a alguien con don, `battleCast` lanza en combate gastando maná y `magicMonth` corre la vida arcana de cada ciudad.
+- `myth/creatures.ts`: `mythMonth` decide qué aparece, con un tope por tamaño del mapa; `updateCreatures` mueve y hace pelear; `fightBeast` es la vía por la que cualquier persona enfrenta a una criatura. Contra las de peligro 4 y 5 sólo pelean soldados, aventureros y gente curtida.
+- `myth/parties.ts`: una partida tiene meta (`GOALS`) y `person.party` apunta a ella; `-1` marca a un nigromante prófugo.
+- Las reglas `magia` y `criaturas` se apagan desde el panel Reglas.
+
 ## Reinos en manos del jugador
 
 `divine/realm.ts` reúne tratados, cambios de dueño de las ciudades, mudanzas, bodas, prédica, edades del clima y reglas del mundo.
@@ -165,5 +182,7 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - **Poder**: entrada en `POWERS` y su caso en `castPower`; la interfaz lo muestra sola.
 - **Ley**: entrada en `law/catalog.ts` y consultar su id donde tenga efecto; la interfaz y la agenda la toman solas.
 - **Ordenanza**: entrada en `CITY_LAWS` (`law/city.ts`) y consultar `ruled` donde tenga efecto; el concejo y la pestaña Gobierno la toman solos.
+- **Arma**: entrada en `ARMS` y su trazo en `render/art/arms.ts`.
+- **Criatura**: entrada en `MYTHS` (`myth/bestiary.ts`), dos cuadros en `render/art/myths.ts` y su conducta especial, si la tiene, en `updateCreatures`. La barra y el bestiario la toman solos.
 - **Capa**: entrada en `LAYERS` y su color en `Overlay.update`.
 - **Herramienta de la barra**: entrada en `ui/tools.ts`, ícono en `DRAW` de `ui/icons.ts` y, si hace falta, orden nueva en `divine/realm.ts`. `tests/realm.test.ts` recorre todos los casilleros.

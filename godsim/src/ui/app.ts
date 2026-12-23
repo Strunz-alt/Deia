@@ -38,7 +38,7 @@ const AUTOSAVE_MS = 30_000, REFRESH_MS = 600, AUTO = 'auto';
 
 /** Une simulación, dibujo e interfaz. Es el único lugar que conoce a los tres. */
 /** Título de la ventana según lo que muestra. */
-const KIND: Record<string, [string, string]> = { persona: ['persona', 'Persona'], asentamiento: ['ciudades', 'Ciudad'], reino: ['reinos', 'Reino'], religion: ['credos', 'Credo'], animal: ['animal', 'Animal'], edificio: ['casa', 'Edificio'], tile: ['terreno', 'Terreno'] };
+const KIND: Record<string, [string, string]> = { persona: ['persona', 'Persona'], asentamiento: ['ciudades', 'Ciudad'], reino: ['reinos', 'Reino'], religion: ['credos', 'Credo'], animal: ['animal', 'Animal'], criatura: ['criaturas', 'Criatura'], edificio: ['casa', 'Edificio'], tile: ['terreno', 'Terreno'] };
 
 export class App {
   private sim!: Sim; private r!: Renderer; private input!: Input; private mini = new Minimap($<HTMLCanvasElement>('#mini'));
@@ -212,7 +212,8 @@ export class App {
       case 'heal': power('curacion'); break; case 'immortal': power('inmortalidad'); break; case 'curse': power('maldicion'); break; case 'revive': power('resurreccion'); break;
 case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no = treatyLock(sim, op, sim.king(x), sim.king(y)); if (no) this.toast(no); else { this.order({ k: 'trato', op, a: x, b: y }); this.html = ''; this.drawBody(true); } break; }
       case 'arm': this.setTool(id, +b.dataset.n!); break; case 'drop': this.drop(); break;
-      case 'spot': { const s = this.view && 'target' in this.view ? this.view.target : null; if (!s) break; const q = s.kind === 'persona' ? sim.person(s.id) ?? sim.graves.get(s.id) : s.kind === 'asentamiento' ? sim.setts.get(s.id) : s.kind === 'reino' ? sim.setts.get(sim.king(s.id)?.capital ?? 0) : s.kind === 'animal' ? sim.animals.get(s.id) : s.kind === 'edificio' ? sim.buildings.get(s.id) : s.kind === 'tile' ? { x: s.id % sim.w.w, y: (s.id / sim.w.w) | 0 } : undefined; const sel = this.r.selected; this.show(null); this.r.selected = sel; if (q) { this.follow = 0; this.center(q.x, q.y); } break; }
+      case 'beast': if (t?.kind === 'criatura') this.order({ k: 'bestia', id: t.id, op: id as 'curar' }); break;
+      case 'spot': { const s = this.view && 'target' in this.view ? this.view.target : null; if (!s) break; const q = s.kind === 'persona' ? sim.person(s.id) ?? sim.graves.get(s.id) : s.kind === 'asentamiento' ? sim.setts.get(s.id) : s.kind === 'reino' ? sim.setts.get(sim.king(s.id)?.capital ?? 0) : s.kind === 'criatura' ? sim.st.creatures.find((c) => c.id === s.id) : s.kind === 'animal' ? sim.animals.get(s.id) : s.kind === 'edificio' ? sim.buildings.get(s.id) : s.kind === 'tile' ? { x: s.id % sim.w.w, y: (s.id / sim.w.w) | 0 } : undefined; const sel = this.r.selected; this.show(null); this.r.selected = sel; if (q) { this.follow = 0; this.center(q.x, q.y); } break; }
       case 'era': this.order({ k: 'era', v: +id }); this.drawBody(true); break; case 'norm': sim.send({ k: 'norma', id, on: b.dataset.n === '1' }); sim.flush(); this.drawBody(true); break;
       case 'tab': this.unfocus(); this.editing = false; this.tab = id as TownTab; this.drawBody(true); $('#side-body').scrollTop = 0; break;
       case 'lui': { const [key, v] = id.split(':'); Object.assign(this.law, { [key]: v }); this.drawBody(true); if (key === 'tab') $('#side-body').scrollTop = 0; break; }

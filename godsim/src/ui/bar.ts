@@ -5,7 +5,7 @@ import { PANELS } from './panels';
 import { GROUPS, type Tool } from './tools';
 
 /** La barra de poderes: todo el juego se maneja desde acá. Pestañas arriba, casilleros abajo. */
-export const TABS: [string, string, string][] = [['mundo', 'Mundo', 'mundo'], ['terreno', 'Terreno', 'terreno'], ['vida', 'Vida', 'vida'], ['reinos', 'Reinos', 'reinos'], ['personas', 'Personas', 'personas'], ['don', 'Dones', 'dones'], ['desastre', 'Desastres', 'desastres'], ['vista', 'Vista', 'vista']];
+export const TABS: [string, string, string][] = [['mundo', 'Mundo', 'mundo'], ['terreno', 'Terreno', 'terreno'], ['vida', 'Vida', 'vida'], ['mitos', 'Mitos', 'mitos'], ['reinos', 'Reinos', 'reinos'], ['personas', 'Personas', 'personas'], ['don', 'Dones', 'dones'], ['desastre', 'Desastres', 'desastres'], ['vista', 'Vista', 'vista']];
 const LAYER_ICON: Record<string, string> = { ninguna: 'natural' };
 export const TOGGLES: [string, string, string, string][] = [['labels', 'Nombres', 'nombres', 'Nombres de reinos y ciudades.'], ['bonds', 'Vínculos', 'vinculos', 'Líneas entre capitales: rojo guerra, verde alianza, dorado vasallaje.'], ['night', 'Noche', 'noche', 'Oscurece el mapa de noche.'], ['weather', 'Clima', 'clima', 'Nubes, lluvia y nieve.']];
 

@@ -10,7 +10,7 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **4. Política**: reinos, sucesión, leyes, diplomacia, vasallaje, rebeliones, 21 técnicas.
 - [x] **5. Guerra**: ejércitos, batallas, asedios, conquista, tratados.
 - [x] **6. Cultura e historia**: religiones, cismas, culturas, crónica por siglos.
-- [x] **7. Poderes**: 7 dones y 21 desastres con consecuencias en el mundo.
+- [x] **7. Poderes**: 7 dones y 20 desastres con consecuencias en el mundo.
 - [x] **8. Economía física**: cada recurso tiene una fuente en el mapa que se agota o se regenera, y alguien que lo saca y lo acarrea. Depósitos con capacidad, cadenas de producción, obras con materiales en el lugar, campamentos de extracción, caravanas cargadas, víveres de campaña.
 - [x] **9. Ciudades que deciden**: necesidades ordenadas, proyectos según lo que se puede pagar, etapas que suben y bajan, nueve crisis, abandono, ruinas y reocupación.
 - [x] **10. Sociedad**: 19 oficios con experiencia, cupos que el jugador puede fijar, guardias por turnos, milicia, levas, escuadras con jefe y órdenes a los ejércitos.
@@ -19,8 +19,12 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **13. Ciudades autónomas**: cada una con concejo votado, alcaldía, tesorería, alguacilazgo, arcas, 11 ordenanzas que votan y pagan, y fuero propio en 31 leyes civiles. El grado de autonomía sale del régimen y las leyes del reino; la conquista las interviene.
 - [x] **14. Edición directa**: aptitudes, personalidad, rasgos, oficio, cargos y bienes de una persona; recursos, arcas y autoridades de una ciudad; recursos, saberes, régimen, leyes, mandatarios y funcionarios de un reino; yacimientos y fertilidad de una casilla.
 - [x] **15. Cadena de mando y golpes de Estado**: escalafón militar en cada reino, lealtad de cada mando, conjuras que se descubren o estallan, y golpes que ganan o pierden según a quién siga la tropa.
-- [x] **16. Barra de poderes y ventana central**: todo se maneja desde una barra de ocho pestañas con íconos propios; crónica, reinos, ciudades, diplomacia y fichas se abren en el centro, con escudos y retratos.
+- [x] **16. Barra de poderes y ventana central**: todo se maneja desde una barra de nueve pestañas con íconos propios; crónica, reinos, ciudades, diplomacia y fichas se abren en el centro, con escudos y retratos.
 - [x] **17. Diplomacia y gente en manos del jugador**: guerra, paz, alianza, vasallaje, tributo, comercio, amistad, rencor, unión de reinos, ceder, independizar o sublevar ciudades, mano e imán para mover gente y animales, mudanzas, bodas, prédica, cinco edades del clima, siete reglas que se apagan, siete desastres nuevos y cordura.
+- [x] **18. Armas y combate**: 12 armas con alcance, daño y penetración propios, 4 armaduras, escudos, botín, 5 formaciones que elige cada general, duelos de capitanes y 3 máquinas de asedio.
+- [x] **19. Escuelas y dificultad de las leyes**: leyes y ordenanzas simples, medias y complejas; escuela de derecho con juristas que da lugar para más normas y habilita las complejas; academia con 7 corrientes de filosofía que cambian la vida de la ciudad; 14 leyes y 8 ordenanzas nuevas.
+- [x] **20. Magia**: don arcano innato, 6 escuelas de magia, hechiceros en la paz y en los ejércitos, torre arcana, leyes que la prohíben o la licencian, y nigromantes que huyen y levantan muertos.
+- [x] **21. Criaturas míticas y aventureros**: 13 criaturas malignas y bondadosas con guarida, ataques y visitas; partidas que cazan, persiguen nigromantes y exploran ruinas; pestaña Mitos y ventana Bestiario.
 - [x] Arte y animación nuevos: figuras con contorno y sombrero de oficio, techos con el color del reino, árboles con volumen, acantilados y olas; caminata a saltos, embestidas, destellos de golpe, caídas, talas, rebotes de obra, banderas, fuego, nubes y tornado.
 
 ## Límites del orden jurídico
@@ -43,12 +47,18 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 
 - No hay deshacer: una orden dada queda dada.
 - La mano sólo mueve a la persona de lugar; si no se muda de ciudad, vuelve caminando a su casa.
-- Faltan herramientas conocidas del género: criaturas fantásticas, zombis, barcos sueltos y pinceles de distintas formas.
+- Faltan herramientas conocidas del género: zombis, barcos sueltos y pinceles de distintas formas.
+
+## Límites de la magia y las criaturas
+
+- Los objetos mágicos no existen como cosas: la magia vive en las personas.
+- Un reino no puede domar criaturas ni llevarlas a la guerra, salvo el gólem que un encantador deja de guardia.
+- Las partidas se reúnen en su ciudad y vuelven a ella; no cambian de reino.
+- El jugador puede imponer una ley compleja aunque el reino no tenga escuela de derecho; los concejos y gobernantes no.
 
 ## Falta de la visión original
 
 - [ ] Sonido y música.
-- [ ] Formaciones de batalla elegidas por cada general y más unidades especiales.
 - [ ] Exploración naval con flotas propias (hoy sólo se cruza el mar para colonizar o comerciar).
 - [ ] Rutas comerciales dibujadas en el mapa.
 - [ ] Obras de arte, libros y monumentos con autor.

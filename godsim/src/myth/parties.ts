@@ -22,6 +22,8 @@ export const members = (sim: Sim, a: Party): Person[] => a.men.map((id) => sim.p
 /** Gente libre, valiente o curiosa que dejaría todo por una aventura. */
 const bold = (sim: Sim, s: Settlement, k: Kingdom): Person[] => sim.mem(s.id).filter((p) => !p.dead && sim.adult(p) && !p.party && !p.army && !p.exp && !p.master && !p.preg && !p.fix && !p.office && p.jail <= sim.tick && p.held <= sim.tick && p.forced <= sim.tick && p.id !== k.ruler && p.id !== s.mayor && p.hp > 50 && p.rank < 2 && sim.age(p) < SPECIES[p.sp].life * 0.55 && p.pers[P.COU] + p.pers[P.CUR] * 0.6 + p.skills[S.COMBAT] * 0.5 + p.gift * 0.3 > 98);
 /** Arma una partida en un pueblo. Falla si no hay al menos tres voluntarios. */
+/** Por qué un pueblo no puede reunir una partida ahora, o ''. */
+export function partyLock(sim: Sim, s: Settlement | undefined): string { const k = s && sim.king(s.kingdom); return !s || s.dead || !k ? 'Esa ciudad ya no existe.' : bold(sim, s, k).length < 3 ? `En ${s.name} no hay tres personas libres y valientes para salir de aventuras.` : ''; }
 export function formParty(sim: Sim, s: Settlement): Party | null {
   const k = sim.king(s.kingdom); if (!k) return null; const { rng } = sim, l = bold(sim, s, k).sort((a, b) => b.skills[S.COMBAT] + b.pers[P.COU] + (b.magic ? 60 : 0) - a.skills[S.COMBAT] - a.pers[P.COU] - (a.magic ? 60 : 0) || a.id - b.id); if (l.length < 3) return null;
   const men = l.slice(0, 3 + rng.int(4)), lead = men.reduce((a, b) => (b.skills[S.LEAD] + b.pers[P.COU] * 0.4 + b.fame > a.skills[S.LEAD] + a.pers[P.COU] * 0.4 + a.fame ? b : a));

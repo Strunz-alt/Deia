@@ -1,3 +1,6 @@
+import { partyLock } from '../myth/parties';
+import { MYTHS } from '../myth/bestiary';
+import { mythSprite } from '../render/art/myths';
 import { moveLock, townLock, treatyLock, wedLock, type TownDeed, type Treaty } from '../divine/realm';
 import { POWERS, pickPerson } from '../divine/powers';
 import { fullName } from '../entities/life';
@@ -40,6 +43,7 @@ const deed = (op: TownDeed, name: string, desc: string, ask: string): Tool => ({
 const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) + (t.endsWith('.') ? '' : '.') : '');
 const who = (id: string, name: string, desc: string, ask: string, run: (s: Sim, id: number) => Command | string): Tool => ({ id, name, desc, radius: 0, drag: false, color: '#ffe26b', icon: ic(id), steps: [{ aim: 'persona', ask }], run: (s, [a]) => run(s, a) });
 
+const myths = (good: boolean): Tool[] => MYTHS.flatMap((d, sp) => (d.good !== good ? [] : [{ id: 'm-' + d.id, name: d.pack[1] > 2 ? d.plural : d.name, desc: `${d.does} ${d.desc}`, radius: 0, drag: false, color: good ? '#8ff0c8' : '#ff7a5c', icon: () => mythSprite(d.id, 0).toDataURL(), cast: (s, x, y) => (s.st.off.includes('criaturas') ? 'Las criaturas fantásticas están apagadas en Reglas.' : !d.fly && BIOMES[s.w.biome[s.idx(x, y)]].cost >= 99 ? 'Necesita tierra firme.' : { k: 'criatura', x, y, sp }) } satisfies Tool]));
 export const GROUPS: ToolGroup[] = [
   { id: 'terreno', name: 'Terreno', sets: [
     [land('subir', 'Elevar', 'Levanta el suelo: del mar a la playa, de la llanura a la montaña.', 4, '#fff6d8'), land('bajar', 'Hundir', 'Rebaja el suelo hasta volverlo mar.', 4, '#7fd0f0'), land('bosque', 'Forestar', 'Hace crecer árboles donde el bioma los admite.', 3, '#8fdc6a'), land('talar', 'Talar', 'Quita los árboles.', 3, '#e0b070'),
@@ -49,6 +53,10 @@ export const GROUPS: ToolGroup[] = [
   { id: 'vida', name: 'Vida', sets: [
     SPECIES.map((d, sp): Tool => ({ id: 's' + sp, name: d.plural, desc: d.desc, radius: 0, drag: false, color: '#ffe26b', icon: () => personSprite(sp, 'agricultor', 0, 3, 0, false, ['#3b6fd8', '#17a398', '#ee7b30', '#d8433b'][sp], false).toDataURL(), cast: (s, x, y) => (BIOMES[s.w.biome[s.idx(x, y)]].cost >= 99 ? 'Necesitan tierra firme.' : { k: 'gente', x, y, sp, n: 14 }) })),
     ANIMALS.map((d, sp): Tool => ({ id: 'a' + sp, name: d.plural, desc: `Suelta una manada. Viven en ${d.biomes.map((b) => BIOMES[b].name.toLowerCase()).join(', ')}.`, radius: 2, drag: false, color: '#ffe26b', icon: () => animalSprite(sp, 0).toDataURL(), cast: (s, x, y) => (BIOMES[s.w.biome[s.idx(x, y)]].cost >= 99 ? 'Los animales necesitan tierra firme.' : { k: 'animal', x, y, sp, n: d.herd }) }))] },
+  { id: 'mitos', name: 'Mitos', sets: [
+    myths(false), myths(true),
+    [who('arcano', 'Don arcano', 'Despierta la magia en una persona. La escuela que siga depende de su carácter: un ambicioso cruel puede caer en la sombra.', 'Tocá a quien va a recibir el don.', (_s, id) => ({ k: 'arcano', id })),
+      { id: 'partida', name: 'Llamar aventureros', desc: 'Una ciudad reúne una partida. Cazan monstruos, persiguen nigromantes y exploran ruinas.', radius: 0, drag: false, color: '#ffe26b', icon: ic('aventura'), steps: [{ aim: 'ciudad', ask: 'Tocá la ciudad de donde van a salir.' }], run: (s, [a]) => partyLock(s, s.sett(a)) || { k: 'partida', s: a } }]] },
   { id: 'reinos', name: 'Reinos', sets: [
     [pact('guerra', 'Declarar guerra', 'Un reino le declara la guerra a otro. Los aliados pueden sumarse.', 'Tocá el reino que ataca.', 'Ahora tocá a su enemigo.', '#ff7a5c'), pact('paz', 'Imponer la paz', 'Termina la guerra entre dos reinos en el acto.', 'Tocá uno de los reinos en guerra.', 'Ahora tocá al otro.', '#8ff0c8'), pact('alianza', 'Alianza', 'Dos reinos quedan aliados y se defienden en la guerra.', 'Tocá el primer reino.', 'Ahora tocá a su aliado.', '#8ff0c8'), pact('romper', 'Romper pactos', 'Deshace la alianza y el pacto comercial entre dos reinos.', 'Tocá el primer reino.', 'Ahora tocá al otro.', '#ff7a5c')],
     [pact('vasallo', 'Vasallaje', 'Un reino jura obediencia a otro: le paga tributo y lo sigue a la guerra.', 'Tocá el reino que será el señor.', 'Ahora tocá al vasallo.'), pact('liberar', 'Liberar vasallo', 'Un vasallo recupera su independencia.', 'Tocá al vasallo.', ''), pact('tributo', 'Tributo', 'Un reino le paga a otro durante diez años.', 'Tocá el reino que cobra.', 'Ahora tocá al que paga.'), pact('comercio', 'Pacto comercial', 'Abre el comercio entre dos reinos.', 'Tocá el primer reino.', 'Ahora tocá al otro.')],
@@ -66,7 +74,7 @@ export const GROUPS: ToolGroup[] = [
     cast: (s, x, y, r, hit) => { if (p.radius) return { k: 'poder', p: p.id, x, y, r }; const id = hit.kind === 'persona' ? hit.id : pickPerson(s, x, y)?.id; return id ? { k: 'poder', p: p.id, x, y, r: 0, id } : 'Señalá a una persona.'; },
   }))] })),
 ];
-const TAG: Record<string, string> = { 't-guerra': 'Guerra', 't-paz': 'Paz', 't-romper': 'Romper', 't-liberar': 'Liberar', 't-comercio': 'Comercio', 't-unir': 'Unir', 'v-ceder': 'Ceder', 'v-independencia': 'Secesión', 'v-capital': 'Capital', [`b${B.DEEP}`]: 'Océano', [`b${B.SEA}`]: 'Mar', golpe: 'Golpe', mudar: 'Mudar', general: 'General', atomica: 'Atómica' };
+const TAG: Record<string, string> = { 'm-guardian': 'Guardián', arcano: 'Don', partida: 'Partida',  't-guerra': 'Guerra', 't-paz': 'Paz', 't-romper': 'Romper', 't-liberar': 'Liberar', 't-comercio': 'Comercio', 't-unir': 'Unir', 'v-ceder': 'Ceder', 'v-independencia': 'Secesión', 'v-capital': 'Capital', [`b${B.DEEP}`]: 'Océano', [`b${B.SEA}`]: 'Mar', golpe: 'Golpe', mudar: 'Mudar', general: 'General', atomica: 'Atómica' };
 for (const t of GROUPS.flatMap((g) => g.sets.flat())) t.tag = TAG[t.id];
 const ALL = new Map(GROUPS.flatMap((g) => g.sets.flat()).map((t) => [t.id, t]));
 export const toolById = (id: string) => ALL.get(id) ?? null;
