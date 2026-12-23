@@ -8,7 +8,9 @@ import { buildingsOf, hasBuilding, working } from './buildings';
 import { JOB_SKILL, RECIPES, canMake, elder, herdCap, mineable, mountCap, shortage } from './jobs';
 import { campLoad, findOre } from './sources';
 import { full } from './storage';
-import { has, hasIn, rate } from '../law/legal';
+import { GOLD, has, hasIn, rate, under } from '../law/legal';
+import { living, wageBounds } from '../law/labour';
+import { holds } from '../law/principles';
 import { onBorder } from '../law/empire';
 import { PUBLIC, hasTaxes } from '../law/taxes';
 import { fullTime } from '../law/city';
@@ -76,13 +78,13 @@ export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, 
   j.soldado = A > 18 ? Math.max(0, Math.round(A * ((war ? 0.14 : 0.035) + (aggr - 50) / 1500 + (val.includes('guerrera') ? 0.03 : 0) + (s.escort ? 0.02 : 0) + (edge ? 0.015 : 0)) * fed)) : 0;
   if (draft && A > 14) j.soldado = Math.max(j.soldado, Math.round(A * draft * Math.max(0.5, fed)));
   // Recaudar, registrar y transportar necesita gente dedicada a eso.
-  j.funcionario = A > 18 && hasTaxes(k) ? Math.max(1, Math.round(A * (0.008 + (cap ? 0.004 : 0) + (has(k, 'auditoria') ? 0.004 : 0) + (k.legal.load > k.legal.cap ? 0.004 : 0)))) : 0;
+  j.funcionario = A > 18 && hasTaxes(under(sim, s)) ? Math.max(1, Math.round(A * (0.008 + (cap ? 0.004 : 0) + (has(k, 'auditoria') ? 0.004 : 0) + (k.legal.load > k.legal.cap ? 0.004 : 0)))) : 0;
   return j;
 }
 
 /** Cubre las vacantes con los más aptos. Cambiar de oficio cuesta: la experiencia no se traslada. */
 export function assignJobs(sim: Sim, s: Settlement, adults: Person[]): void {
-  const k = sim.king(s.kingdom)!, pool: Person[] = [], now = new Map<Job, Person[]>(), full = fullTime(sim, s), set = new Map<Job, number>();
+  const k = sim.king(s.kingdom)!, pool: Person[] = [], now = new Map<Job, Person[]>(), full = fullTime(sim, s), rest = hasIn(sim, s, 'jubilacion'), set = new Map<Job, number>();
   for (const p of adults) {
     if (p.id === k.ruler || (p.id === s.mayor && full)) { setJob(sim, p, 'gobernante'); continue; } if (p.job === 'gobernante') setJob(sim, p, 'ninguno');
     if (p.army || p.exp || p.jail > sim.tick || p.held > sim.tick) continue; if (p.office === 'juez') { setJob(sim, p, 'juez'); continue; } if (p.job === 'juez') setJob(sim, p, 'ninguno');
@@ -90,6 +92,7 @@ export function assignJobs(sim: Sim, s: Settlement, adults: Person[]): void {
     // Al oficio que fijó el jugador no lo toca el reparto.
     if (p.fix) { setJob(sim, p, p.fix); set.set(p.fix, (set.get(p.fix) ?? 0) + 1); continue; }
     if (p.party) { setJob(sim, p, 'aventurero'); continue; } if (p.magic && mayHold(k, p, 'hechicero') && magicOn(sim) && (!has(k, 'magia_prohib') || p.magic === 'sombra')) { setJob(sim, p, 'hechicero'); continue; } if (p.job === 'hechicero') setJob(sim, p, 'ninguno');
+    if (rest && elder(sim, p) && !p.office && p.job !== 'soldado') { setJob(sim, p, 'ninguno'); continue; }
     if (elder(sim, p) && !(p.job === 'soldado' && p.rank >= 3)) { if (['minero', 'leñador', 'soldado', 'guardia', 'albañil'].includes(p.job)) { setJob(sim, p, 'ninguno'); continue; } if (p.job === 'ninguno') continue; }
     pool.push(p); let l = now.get(p.job); if (!l) now.set(p.job, (l = [])); l.push(p);
   }
@@ -122,14 +125,25 @@ export function setJob(sim: Sim, p: Person, job: Job): void {
 
 /** Paga anual en oro, antes de contar la experiencia. */
 export const WAGE: Partial<Record<Job, number>> = { soldado: 0.5, guardia: 0.45, gobernante: 1, 'médico': 0.7, herrero: 0.6, carpintero: 0.45, artesano: 0.45, 'albañil': 0.45, cocinero: 0.35, investigador: 0.45, sacerdote: 0.4, minero: 0.35, leñador: 0.3, juez: 0.8, funcionario: 0.55, jurista: 0.6, 'filósofo': 0.45, hechicero: 0.5 };
-/** Reparto trimestral de salarios desde el oro del pueblo. Al campo se le paga en especie: come de lo que cosecha. */
+/**
+ * Reparto trimestral de salarios: una parte en grano, que sale de la despensa, y otra del oro del pueblo.
+ * De acá sale el salario real: cuánto de lo que cuesta vivir alcanza a pagar un jornal. La ley puede
+ * ponerle piso o techo, y lo que falta o sobra se mueve de verdad entre la despensa y la gente.
+ */
 export function payWages(sim: Sim, s: Settlement, adults: Person[]): void {
-  const k = sim.king(s.kingdom), state = hasTaxes(k); let bill = 0; const due: [Person, number][] = [];
+  const k = sim.king(s.kingdom); if (!k) return; const law = under(sim, s)!, state = hasTaxes(law), F = R.FOOD, rich = foodYears(s), kind = !has(law, 'prop_comunal') && rich > 0.45, [lo, hi] = wageBounds(sim, s, k), need = living(s, k) / 4, up = s.work.raise; let bill = 0; const due: [Person, number, number][] = [];
   for (const p of adults) {
     const w = WAGE[p.job]; if (!w || (state && PUBLIC[p.job]) || p.jail > sim.tick || p.forced > sim.tick) continue;
     // En especie, si sobra: la despensa del pueblo paga a quienes no cosechan. Lo del esclavo lo cobra su dueño.
-    if (!hasIn(sim, s, 'prop_comunal') && foodYears(s) > 0.45) { const n = Math.min((w * 5) / 4, s.stock[R.FOOD] * 0.002), q = p.master > 0 ? sim.person(p.master) : p; if (q) { s.stock[R.FOOD] -= n; q.grain += n; q.inc += n; } } if (p.master) continue; const n = (w / 4) * (1 + Math.min(1, (p.xp[p.job] ?? 0) / 1500)); bill += n; due.push([p, n]);
-  } if (!bill) return;
-  const f = Math.min(1, (s.stock[R.GOLD] * 0.4) / bill); s.stock[R.GOLD] -= bill * f; s.cons[R.GOLD] += bill * f;
-  for (const [p, n] of due) { p.gold += n * f; p.inc += n * f * 20; p.pay = n * f * 4; if (f < 0.3 && p.job === 'soldado') { p.loyal = Math.max(0, p.loyal - 1.5); p.happy = Math.max(0, p.happy - 2); } }
+    const g = kind ? Math.min((w * 5 * up) / 4, s.stock[F] * 0.002) : 0; if (p.master) { const q = sim.person(p.master); if (q && g) { s.stock[F] -= g; q.grain += g; q.inc += g; } continue; }
+    const n = (w / 4) * (1 + Math.min(1, (p.xp[p.job] ?? 0) / 1500)) * up; bill += n; due.push([p, n, g]);
+  }
+  const f = bill ? Math.min(1, (s.stock[R.GOLD] * (has(law, 'pago_termino') ? 0.7 : 0.4)) / bill) : 0, owed = has(law, 'contrato_trab') || holds(k, 'pro_operario'); let real = 0;
+  for (const [p, n, g0] of due) {
+    // El oro vale menos cuando suben los precios. Primero se paga lo pactado; después se corrige según el piso y el techo.
+    let g = g0, o = n * f; const val = () => g + (o * GOLD) / k.legal.infl; if (val() > hi) { const c = hi / val(); g *= c; o *= c; } if (val() < lo && rich > 0.2) g += Math.min(lo - val(), s.stock[F] * 0.003);
+    s.stock[F] -= g; s.stock[R.GOLD] -= o; s.cons[R.GOLD] += o; p.grain += g; p.gold += o; p.inc += g + o * GOLD; p.pay = o * 4; real += val() / need;
+    if (owed && val() < need * 0.8) p.tab -= Math.min(0.5, need * 0.8 - val(), n * (1 - f) * GOLD); if (f < 0.3 && p.job === 'soldado') { p.loyal = Math.max(0, p.loyal - 1.5); p.happy = Math.max(0, p.happy - 2); }
+  }
+  if (due.length) s.work.wage += (Math.min(4, real / due.length) - s.work.wage) * 0.5; else s.work.wage += (1 - s.work.wage) * 0.2;
 }

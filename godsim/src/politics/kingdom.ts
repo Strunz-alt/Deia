@@ -1,3 +1,4 @@
+import { unload } from '../economy/storage';
 import { TPY, roman } from '../core/calendar';
 import { fullName, g, kill } from '../entities/life';
 import { SPECIES } from '../entities/species';
@@ -133,6 +134,11 @@ export function setGov(sim: Sim, k: Kingdom, gov: Government, why: string): void
   const e = sim.log('reino', `${old} se transforma en ${k.name}: ${why}.`, 4, { k: [k.id], set: k.capital, who: r ? [r.id] : [] }); fact(sim, k, 'gobierno', e.s);
 }
 
+/** Patente de corso: en guerra, particulares con licencia asaltan una caravana enemiga y dejan parte en el tesoro. */
+function privateer(sim: Sim, k: Kingdom): void {
+  if (!atWarAny(sim, k.id) || !sim.rng.chance(0.35)) return; const v = sim.st.people.find((p) => !p.dead && p.task?.k === 'comerciar' && p.carryN > 2 && !!p.set && sim.atWar(k.id, sim.sett(p.set)?.kingdom ?? 0)), s = v && sim.sett(v.set), cap = sim.sett(k.capital); if (!v || !s || !cap) return;
+  let n = 0; for (const [r, m] of unload(v)) { n += m; cap.fisc[r] += m * 0.5; } if (n > 0) sim.log('economia', `Con patente de ${k.name}, unos corsarios roban una caravana de ${s.name}.`, 1, { set: s.id, k: [k.id, s.kingdom], x: v.x, y: v.y });
+}
 export function kingdomMonth(sim: Sim, k: Kingdom): void {
   const setts = sim.livingSetts(k.id);
   if (!setts.length) { if (!sim.st.expeditions.some((e) => e.kingdom === k.id)) kingdomFall(sim, k); return; }
@@ -149,6 +155,7 @@ export function kingdomMonth(sim: Sim, k: Kingdom): void {
   // Auxilio: el tesoro da oro al más hambriento para que las caravanas de grano vayan hacia allá (trade.ts).
   const needy = setts.find((s) => s.hungry > 30); if (needy && k.treasury > 10) { k.treasury -= 3; needy.stock[R.GOLD] += 3; }
 
+  if (has(k, 'corso')) privateer(sim, k);
   // Saber: trabajo de investigadores (se suma en jobs.ts) + experiencia cotidiana.
   const gain = k.pop * 0.013 * (has(k, 'mecenazgo') ? 1.6 : 1) + (hasTech(k, 'imprenta') ? k.pop * 0.02 : 0); k.know += gain; k.knowTotal += gain;
   research(sim, k);

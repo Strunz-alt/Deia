@@ -7,7 +7,7 @@ import { NRES, type State } from '../sim/state';
 import { enrich } from '../world/deposits';
 import { LAW } from '../law/catalog';
 import { GOV_LAWS } from '../law/legal';
-import { blankCity, blankCivic, blankCivil, blankLegal } from '../law/types';
+import { blankCity, blankCivic, blankCivil, blankLegal, blankWork } from '../law/types';
 
 /** Las cinco leyes que existían antes del sistema jurídico. */
 const OLD_LAWS: Record<string, string> = { 'Ley del talión': 'talion', 'Tolerancia de cultos': 'tolerancia', 'Leva general': 'leva_extra', 'Tierras comunales': 'prop_comunal', 'Mecenazgo del saber': 'mecenazgo' };
@@ -61,5 +61,12 @@ export function migrate(st: State): State {
   }
   // 8: personaje en juego.
   if (st.version === 7) { st.player ??= null; st.version = 8; }
+  if (st.version === 8) {
+    // La versión 9 trae corrientes jurídicas, códigos, principios, costumbres, competencias y condiciones de trabajo.
+    for (const p of [...st.people, ...st.graves]) { p.tire ??= 20; p.tab ??= 0; }
+    for (const s of st.settlements) { s.juris ??= ''; s.work ??= blankWork(); s.usage ??= []; s.city.rooted ??= []; }
+    for (const k of st.kingdoms) { const o = blankLegal() as unknown as Record<string, unknown>, l = k.legal as unknown as Record<string, unknown>; for (const f of ['codes', 'prin', 'jur', 'prec', 'comp', 'compFix', 'compT', 'plan', 'infl']) l[f] ??= o[f]; }
+    st.version = 9;
+  }
   return st;
 }

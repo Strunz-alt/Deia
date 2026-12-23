@@ -27,7 +27,7 @@ test('cada ciudad forma sus instituciones y las usa', () => {
 test('el fuero de una ciudad manda sobre la ley del reino, sólo ahí', () => {
   const sim = legalCase('republica'), k = big(sim), [a, b] = sim.livingSetts(k.id), go = doer(sim), was = has(k, 'quiebra');
   go({ k: 'fuero', s: a.id, id: 'quiebra', on: !was }); expect(hasIn(sim, a, 'quiebra')).toBe(!was); expect(hasIn(sim, b, 'quiebra')).toBe(was); expect(has(k, 'quiebra')).toBe(was);
-  go({ k: 'fuero', s: a.id, id: 'quiebra', on: null }); expect(hasIn(sim, a, 'quiebra')).toBe(was); go({ k: 'fuero', s: a.id, id: 't_cosechas', on: true }); expect(a.city.fuero.t_cosechas).toBeUndefined();
+  go({ k: 'fuero', s: a.id, id: 'quiebra', on: null }); expect(hasIn(sim, a, 'quiebra')).toBe(was); go({ k: 'fuero', s: a.id, id: 't_arancel', on: true }); expect(a.city.fuero.t_arancel).toBeUndefined();
 });
 
 test('las ordenanzas se imponen, se pagan y se derogan', () => {

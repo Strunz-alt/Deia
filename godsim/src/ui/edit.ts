@@ -1,3 +1,5 @@
+import { CURRENTS } from '../law/thought';
+import { lawSchool } from '../law/tiers';
 import { MAGIC, SCHOOL } from '../magic/spells';
 import { THOUGHTS } from '../law/schools';
 import { ARMS } from '../entities/gear';
@@ -59,7 +61,7 @@ function person(sim: Sim, p: Person): string {
 function town(sim: Sim, s: Settlement): string {
   const pool = sim.mem(s.id).filter((p) => !p.dead), c = s.city;
   return `<header><small>Modo edición · ciudad</small><h2>${esc(s.name)}</h2><p>Los nombramientos valen en el acto. Los vecinos pueden cambiarlos en la próxima elección.</p></header>
-  ${sec('Ciudad', text('name', 'Nombre', s.name) + bars(sim, s, TOWN_FIELDS) + choice('thought', 'Escuela filosófica', s.thought, [['', 'Ninguna'], ...THOUGHTS.map((t) => [t.id, t.name] as [string, string])]) + mute(`Autonomía ${gradeOf(c.auto)}. ${c.charter >= 0 ? 'La fijaste vos: el reino no la mueve.' : 'Hoy sale del régimen y las leyes del reino.'}`) + (c.charter >= 0 ? '<div class="acts"><button data-act="ed" data-id="auto" data-n="-1">Que la decida el reino</button></div>' : ''))}
+  ${sec('Ciudad', text('name', 'Nombre', s.name) + bars(sim, s, TOWN_FIELDS) + choice('thought', 'Escuela filosófica', s.thought, [['', 'Ninguna'], ...THOUGHTS.map((t) => [t.id, t.name] as [string, string])]) + (lawSchool(sim, s) ? choice('juris', 'Escuela de derecho', s.juris, [['', 'Ninguna'], ...CURRENTS.map((t) => [t.id, t.name] as [string, string])]) : '') + mute(`Autonomía ${gradeOf(c.auto)}. ${c.charter >= 0 ? 'La fijaste vos: el reino no la mueve.' : 'Hoy sale del régimen y las leyes del reino.'}`) + (c.charter >= 0 ? '<div class="acts"><button data-act="ed" data-id="auto" data-n="-1">Que la decida el reino</button></div>' : ''))}
   ${sec('Autoridades', CITY_POSTS.map((q) => post(sim, q, s.id, pool)).join(''))}
   ${sec('Leyes propias', '<div class="acts"><button data-act="tab" data-id="gobierno">Ordenanzas y fuero de la ciudad</button></div>')}
   ${sec('Arcas y templo', nums(sim, s, TOWN_FUNDS))}

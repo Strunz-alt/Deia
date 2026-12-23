@@ -5,7 +5,7 @@ import { infect } from '../entities/life';
 import { hasTech } from '../politics/tech';
 import { meetKingdoms } from '../politics/diplomacy';
 import { TPY, monthOf } from '../core/calendar';
-import { has, rate } from '../law/legal';
+import { has, rate, rateIn } from '../law/legal';
 import { deliverRemit, duty, tolls } from '../law/taxes';
 import { marketFee } from '../law/city';
 import type { Sim } from '../sim/sim';
@@ -25,7 +25,7 @@ export function startTrade(sim: Sim, p: Person, s: Settlement): boolean {
   let b: Deal | null = null; for (const o of deals(sim, p, s, () => sim.rng.next() * 3)) if (o.sc > (b?.sc ?? 2.5)) b = o; return !!b && beginTrade(sim, p, s, b.to, b.r);
 }
 export interface Deal { to: number; r: number; /** Conveniencia según precios, impuestos y distancia. */ sc: number; d: number }
-const loadCap = (sim: Sim, p: Person, s: Settlement, k: Kingdom): number => (hasTech(k, 'moneda') ? 20 : 12) * (1 + p.skills[S.TRADE] / 150) * (has(k, 'moneda_oficial') ? 1.2 : 1) * (fairNow(sim, k) ? 1.35 : 1) * (ruled(s, 'arbitraje') ? 1.2 : 1);
+const loadCap = (sim: Sim, p: Person, s: Settlement, k: Kingdom): number => (hasTech(k, 'moneda') ? 20 : 12) * (1 + p.skills[S.TRADE] / 150) * (has(k, 'moneda_oficial') ? 1.2 : 1) * (has(k, 'sociedades') ? 1.25 : 1) * (fairNow(sim, k) ? 1.35 : 1) * (ruled(s, 'arbitraje') ? 1.2 : 1);
 const fairNow = (sim: Sim, k: Kingdom): boolean => has(k, 'ferias') && (monthOf(sim.tick) === 4 || monthOf(sim.tick) === 9);
 export function beginTrade(sim: Sim, p: Person, s: Settlement, to: number, r: number): boolean {
   const k = sim.king(s.kingdom); if (!k) return false; const [x, y] = depot(sim, s, p, r); if (!goTo(sim, p, x, y)) return false;
@@ -34,18 +34,18 @@ export function beginTrade(sim: Sim, p: Person, s: Settlement, to: number, r: nu
 /** Negocios posibles hoy desde un pueblo: adónde y con qué. */
 export function deals(sim: Sim, p: Person, s: Settlement, noise: () => number): Deal[] {
   const k = sim.king(s.kingdom), list: Deal[] = []; if (!k) return list;
-  const fair = fairNow(sim, k), safe = has(k, 'prot_mercad'), out = rate(k, 't_export'), cap = loadCap(sim, p, s, k);
+  const fair = fairNow(sim, k), safe = has(k, 'prot_mercad'), out = rate(k, 't_export'), cap = loadCap(sim, p, s, k), shut = has(k, 'ec_autarq'), far = has(k, 'letras') ? 0.105 : 0.16, push = has(k, 'ec_mercant') ? 8 : 0;
   for (const t of sim.st.settlements) {
     if (t === s || t.dead) continue;
-    const d = Math.hypot(t.x - s.x, t.y - s.y); if (d > (fair ? 100 : 75)) continue;
+    const d = Math.hypot(t.x - s.x, t.y - s.y); if (d > (fair ? 100 : 75) * (has(k, 'ec_libre') ? 1.25 : 1)) continue;
     if (sim.tick - t.alarm < 30) continue; // Nadie entra en un pueblo sitiado.
-    const kin = t.kingdom === s.kingdom; if (!kin) { if (sim.atWar(t.kingdom, s.kingdom)) continue; const rel = k.rel[t.kingdom]; if (rel && !rel.trade && rel.op < (safe ? -35 : -10)) continue; }
+    const kin = t.kingdom === s.kingdom; if (!kin) { if ((shut && s.hungry < 12) || (has(sim.king(t.kingdom), 'ec_autarq') && t.hungry < 12)) continue; if (sim.atWar(t.kingdom, s.kingdom)) continue; const rel = k.rel[t.kingdom]; if (rel && !rel.trade && rel.op < (safe ? -35 : -10)) continue; }
     // Lo que se llevan los fiscos de ambos lados se descuenta de la ganancia esperada.
-    const k2 = sim.king(t.kingdom), tax = (kin ? rate(k, 't_mercado') : rate(k2, 't_arancel') + out) + (rate(k2, 't_puerto') && sim.ofType(t, 'puerto').length ? rate(k2, 't_puerto') : 0);
+    const k2 = sim.king(t.kingdom), tax = (kin ? rateIn(sim, t, 't_mercado') : rate(k2, 't_arancel') * (has(k2, 'ec_libre') ? 0.5 : 1) + out) + (rateIn(sim, t, 't_puerto') && sim.ofType(t, 'puerto').length ? rateIn(sim, t, 't_puerto') : 0);
     let want = 0; for (let q = 0; q < NRES; q++) if (q !== R.WATER && q !== R.GOLD && t.stock[q] > reserve(t, q) + 3) want = Math.max(want, s.price[q] - t.price[q]);
     for (let r = 0; r < NRES; r++) {
       const aid = kin && t.hungry > 18 && (r === R.FOOD || r === R.BREAD); if (r === R.GOLD || r === R.WATER || s.stock[r] - reserve(s, r, aid) < cap * 0.5 || t.stock[r] >= t.cap[r] * 0.95) continue;
-      const sc = (t.price[r] * (1 - tax) - s.price[r] + want * 0.5 * (1 - tax)) * cap - d * 0.16 + (aid ? 60 : 0) + noise(); list.push({ to: t.id, r, sc, d });
+      const sc = (t.price[r] * (1 - tax) - s.price[r] + want * 0.5 * (1 - tax)) * cap - d * far + (aid ? 60 : 0) + (kin ? 0 : push) + noise(); list.push({ to: t.id, r, sc, d });
     }
   }
   return list;

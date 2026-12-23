@@ -16,7 +16,7 @@ import { B, isDeepWater, isFresh } from '../world/biomes';
 import { nearestBuilding } from '../economy/buildings';
 import { inMap, nearestFresh } from '../world/world';
 import { goTo, stepToward, walk } from './move';
-import { has } from '../law/legal';
+import { has, hasIn } from '../law/legal';
 import { bandStep, playerDay } from '../player/control';
 import { manual } from '../player/me';
 
@@ -27,7 +27,7 @@ export function refresh(p: Person, s: Settlement): boolean {
   if (p.thirst > 25 && s.stock[R.WATER] >= 1) { take(s, R.WATER, 1); p.thirst = 0; }
   // Primero lo propio; después, la despensa común.
   while (p.hunger > 30 && p.grain >= 1) { p.grain--; p.hunger = Math.max(0, p.hunger - 60); }
-  while (p.hunger > 30) { const r = s.stock[R.BREAD] >= 1 ? R.BREAD : R.FOOD; if (s.stock[r] < 1) break; take(s, r, 1); p.hunger = Math.max(0, p.hunger - 60); }
+  while (p.hunger > 30) { const r = s.stock[R.BREAD] >= 1 ? R.BREAD : R.FOOD; if (s.stock[r] < 1) break; take(s, r, 1); p.hunger = Math.max(0, p.hunger - 60); if (s.work.fiado && !p.master && p.job !== 'ninguno') p.tab += 0.4; } // Parte de lo que se come de la despensa queda fiado.
   return p.hunger < 60;
 }
 
@@ -105,7 +105,7 @@ function decide(sim: Sim, p: Person, s: Settlement | undefined, kid: boolean): v
   } else {
     const r = rng.next(), festive = isFestival(sim, s);
     if (r < 0.03 + p.pers[P.SOC] / 900) { socialize(sim, p); if (p.task) return; }
-    if (p.religion && r > 1 - (0.01 + p.pers[P.PIE] / 1400) * (festive ? 6 : 1) * (has(sim.king(s.kingdom), 'deberes_rel') ? 2 : 1)) {
+    if (p.religion && r > 1 - (0.01 + p.pers[P.PIE] / 1400) * (festive ? 6 : 1) * (hasIn(sim, s, 'deberes_rel') ? 2 : 1)) {
       const t = nearestBuilding(sim, s, 'templo', p.x, p.y), x = t?.x ?? s.x, y = t?.y ?? s.y;
       if (goTo(sim, p, x, y)) { p.task = mkTask('rezar', x, y, 5); return; }
     }

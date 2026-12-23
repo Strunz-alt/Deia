@@ -24,6 +24,8 @@ export const CASES: LegalCase[] = [
   { id: 'judicial', name: 'Crisis judicial', pop: 600, desc: 'Mucho delito, un guardia, un juez que se vende y funcionarios que roban.' },
   { id: 'militar', name: 'Ruido de sables', pop: 700, desc: 'Tres guarniciones, un general ambicioso que no quiere al rey y una comandante que sí.' },
   { id: 'tributaria', name: 'Crisis tributaria', pop: 500, desc: 'Tasas altas, malas cosechas, evasión y arcas vacías.' },
+  { id: 'laboral', name: 'Talleres al límite', pop: 700, desc: 'Jornadas larguísimas, jornales con tope, obreros endeudados y una huelga en puerta.' },
+  { id: 'liga', name: 'Liga de ciudades', pop: 600, desc: 'Una confederación: cada ciudad dicta sus normas y su escuela de derecho piensa distinto.' },
 ];
 const SCRIPT = ['escritura', 'moneda', 'arquitectura'];
 const order = (sim: Sim, k: Kingdom, gov: Government, laws: (string | [string, number])[], out: string[] = []): void => {
@@ -72,6 +74,14 @@ export function legalCase(id: string, seed = 4242): Sim {
     }
     case 'tributaria':
       open(go(500)); order(sim!, k!, 'monarquia', [['t_cosechas', 0.28], ['t_capita', 0.8], 't_hogar', 't_tierras', 'prop_privada', ['serv_militar', 0.12]], ['tributo_especie']); s!.stock[R.FOOD] *= 0.12; for (let i = 0; i < sim!.w.fert.length; i++) sim!.w.fert[i] *= 0.35; for (const p of sim!.mem(s!.id)) p.loyal = Math.min(p.loyal, 34); k!.legit = 44; break;
+    case 'laboral': {
+      open(go(700)); order(sim!, k!, 'oligarquia', ['prop_privada', 'contratos_lib', 'ec_laissez', 'enganche', ['sal_maximo', 0.5], 'huelga_prohib', 'publicidad'], ['prop_comunal', 'descanso']); pantry(sim!, s!, 0.1, 6); build(sim!, s!, [['mercado', 1], ['gremio', 1], ['ayuntamiento', 1], ['esc_derecho', 1], ['juzgado', 1]]);
+      Object.assign(s!.work, { hours: 13, tired: 55, wage: 0.55, owe: 0.3, spend: 0.75, anger: 58, safe: 24, fiado: true }); for (const p of sim!.mem(s!.id)) if (sim!.adult(p)) { p.tire = 40 + (p.id % 30); if (!p.master && p.civ < 2 && p.id % 3 === 0) { p.tab = 2 + (p.id % 3); p.grain = Math.min(p.grain, 0.5); } } break;
+    }
+    case 'liga': {
+      open(go(330, 2.6)); const l = [s!, near(44, 6, 140, k!.id), near(-44, 6, 130, k!.id)]; order(sim!, k!, 'confederacion', ['prop_privada', 'publicidad', 'del_personas', 'prision'], []);
+      l.forEach((t, i) => { build(sim!, t, [['concejo', 1], ['esc_derecho', 1], ['mercado', 1]]); t.juris = ['positivismo', 'critica', 'teologico'][i]; t.quota.jurista = i ? 2 : 4; }); break;
+    }
     default: open(go(100)); order(sim!, k!, 'monarquia', ['prop_comunal', ['t_cosechas', 0.1]], ['jueces_desig']); break;
   }
   // Estas crisis no empiezan hoy: los bandos ya vienen juntando bronca.

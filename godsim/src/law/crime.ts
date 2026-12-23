@@ -7,7 +7,7 @@ import { hasTech } from '../politics/tech';
 import { atWarAny } from '../politics/kingdom';
 import type { Sim } from '../sim/sim';
 import { P, R, S, type Kingdom, type Person, type Settlement } from '../sim/state';
-import { cash, has, isSlave, transfer } from './legal';
+import { cash, has, hasIn, isSlave, transfer, type Lawful } from './legal';
 import { ruled, type Case } from './types';
 
 export type CrimeCat = 'personas' | 'bienes' | 'estado' | 'sacros' | 'civil';
@@ -21,7 +21,7 @@ export const CRIMES: Record<string, CrimeDef> = {
 };
 const LAW_OF: Record<CrimeCat, string> = { personas: 'del_personas', bienes: 'del_bienes', estado: 'del_estado', sacros: 'del_sacros', civil: '' };
 /** ¿Lo que hizo es delito acá? La costumbre castiga por sí sola el homicidio, el hurto y la conspiración. */
-export const typified = (k: Kingdom, id: string): boolean => { const d = CRIMES[id]; return d.cat === 'civil' || id === 'homicidio' || id === 'hurto' || id === 'rebelion' || has(k, id === 'cultos' ? 'cultos_prohib' : id === 'ritos' ? 'deberes_rel' : LAW_OF[d.cat]); };
+export const typified = (k: Lawful | undefined, id: string): boolean => { const d = CRIMES[id]; return d.cat === 'civil' || id === 'homicidio' || id === 'hurto' || id === 'rebelion' || has(k, id === 'cultos' ? 'cultos_prohib' : id === 'ritos' ? 'deberes_rel' : LAW_OF[d.cat]); };
 
 type Init = { crime: string; author: number; victim?: number; suspect?: number; accuser?: number; ev?: number; x: number; y: number; ref?: number; loss?: number; note?: string };
 export function openCase(sim: Sim, s: Settlement, k: Kingdom, o: Init): Case {
@@ -61,7 +61,7 @@ const DEEDS: Record<string, (sim: Sim, p: Person, s: Settlement, k: Kingdom, q: 
 };
 
 /** Guardias por cada cien adultos, 0-1: cuatro bastan para disuadir. Suman el alguacil y la ronda de vecinos. */
-export const watch = (sim: Sim, s: Settlement): number => { let g = 0; for (const p of sim.mem(s.id)) if (p.job === 'guardia' && !p.dead && !p.army) g++; const c = s.city.chief ? sim.person(s.city.chief) : undefined; return Math.min(1, (g / Math.max(1, s.adults)) * 25 + (c ? c.skills[S.COMBAT] / 1200 : 0) + (ruled(s, 'ronda') ? 0.22 : 0) + (has(sim.king(s.kingdom), 'toque_queda') ? 0.12 : 0) + (s.thought === 'legista' ? 0.08 : 0)); };
+export const watch = (sim: Sim, s: Settlement): number => { let g = 0; for (const p of sim.mem(s.id)) if (p.job === 'guardia' && !p.dead && !p.army) g++; const c = s.city.chief ? sim.person(s.city.chief) : undefined; return Math.min(1, (g / Math.max(1, s.adults)) * 25 + (c ? c.skills[S.COMBAT] / 1200 : 0) + (ruled(s, 'ronda') ? 0.22 : 0) + (hasIn(sim, s, 'toque_queda') ? 0.12 : 0) + (s.thought === 'legista' ? 0.08 : 0)); };
 export const deterrence = (sim: Sim, s: Settlement, k: Kingdom): number => { const v = sim.watched.get(s.id) ?? watch(sim, s); sim.watched.set(s.id, v); return Math.min(0.88, v * 0.45 + (1 - k.legal.impunity) * 0.3 + (has(k, 'publicidad') ? 0.1 : 0)); };
 
 /** Revisión mensual de cada adulto: la necesidad, la ambición y la ira empujan; la vigilancia y el castigo frenan. */
@@ -72,7 +72,7 @@ export function temptation(sim: Sim, p: Person, s: Settlement, k: Kingdom): void
   const own = s.parcels.length > 0, pious = p.pers[P.PIE] / 100, w: [string, number][] = [
     ['hurto', 3 + need * 9 + greed * 2], ['robo', anger * 2 + need * 2], ['lesiones', anger * 3 + sad * 2], ['vandalismo', sad * 3 + anger], ['familiar', p.spouse ? anger * 1.3 + sad : 0], ['secuestro', greed * anger * 0.7], ['rapto', !p.spouse ? anger * 0.4 : 0], ['incendio', anger * sad * 2 + 0.1],
     ['saqueo', s.hungry > 12 ? need * 4 : 0], ['abigeato', need * 2 + greed * 0.4], ['usurpacion', own ? greed * 1.4 : 0], ['falsedad', own ? greed * 0.5 : 0], ['traicion', p.loyal < 25 ? 0.6 : 0], ['desercion', p.job === 'soldado' ? (60 - p.loyal) / 12 + p.unpaid * 1.5 : 0], ['espionaje', p.civ === 0 ? 0.8 : 0], ['viajeros', anger + need * 1.5], ['moneda', p.job === 'herrero' || p.job === 'artesano' ? greed * 1.5 : 0],
-    ['blasfemia', s.religion ? (1 - pious) * (p.religion !== s.religion ? 1.2 : 0.3) : 0], ['sacrilegio', (1 - pious) * 0.3], ['profanacion', (1 - pious) * 0.3], ['cultos', has(k, 'cultos_prohib') && p.religion && p.religion !== s.religion ? 4 : 0], ['ritos', has(k, 'deberes_rel') ? (1 - pious) * 2 : 0],
+    ['blasfemia', s.religion ? (1 - pious) * (p.religion !== s.religion ? 1.2 : 0.3) : 0], ['sacrilegio', (1 - pious) * 0.3], ['profanacion', (1 - pious) * 0.3], ['cultos', has(k, 'cultos_prohib') && p.religion && p.religion !== s.religion ? 4 : 0], ['ritos', hasIn(sim, s, 'deberes_rel') ? (1 - pious) * 2 : 0],
   ];
   let sum = 0; for (const e of w) if (e[1] > 0) sum += e[1]; let r = rng.next() * sum, id = 'hurto'; for (const e of w) if (e[1] > 0) { r -= e[1]; if (r <= 0) { id = e[0]; break; } }
   const m = sim.mem(s.id); let q = rng.pick(m); for (let t = 0; t < 5; t++) { const o = rng.pick(m); if (o !== p && !o.dead && sim.adult(o) && !o.army && !o.exp && (q === p || q.dead || !sim.adult(q) || cash(o) > cash(q))) q = o; } if (q === p || q.dead || !sim.adult(q) || q.army || q.exp) return;

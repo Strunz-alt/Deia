@@ -18,10 +18,10 @@ export function heirsOf(sim: Sim, p: Person, s?: Settlement): [Person, number][]
 export function settleEstate(sim: Sim, p: Person): Person[] {
   const s = sim.sett(p.set), k = s && sim.king(s.kingdom), heirs = isSlave(p) ? [] : heirsOf(sim, p, s), gold = p.gold, grain = p.grain; p.gold = 0; p.grain = 0;
   for (const [q, f] of heirs) { q.gold += gold * f; q.grain += grain * f; if (s && k && gold * 20 + grain > 3) levy(sim, s, k, q, (gold * 20 + grain) * f); }
-  if (!heirs.length && s) { const m = p.master > 0 ? sim.person(p.master) : undefined; if (m) { m.gold += gold; m.grain += grain; } else if (k && has(k, 'confisc_estatal')) { s.fisc[R.GOLD] += gold; s.fisc[R.FOOD] += grain; } else { s.stock[R.GOLD] += gold; s.stock[R.FOOD] += grain; } }
+  if (!heirs.length && s) { const m = p.master > 0 ? sim.person(p.master) : undefined; if (m) { m.gold += gold; m.grain += grain; } else if (hasIn(sim, s, 'confisc_estatal')) { s.fisc[R.GOLD] += gold; s.fisc[R.FOOD] += grain; } else { s.stock[R.GOLD] += gold; s.stock[R.FOOD] += grain; } }
   const pick = (n: number): Person | undefined => heirs.length ? heirs[n % heirs.length][0] : undefined;
   if (s) {
-    if (sim.landed.get(p.id)) { let n = 0; for (const q of s.parcels) if (q.o === p.id) { const h = pick(n++); q.o = h ? h.id : k && has(k, 'confisc_estatal') ? -1 : 0; q.by = h ? `herencia de ${fullName(p)}` : 'sin heredero'; q.t = sim.tick; } }
+    if (sim.landed.get(p.id)) { let n = 0; for (const q of s.parcels) if (q.o === p.id) { const h = pick(n++); q.o = h ? h.id : hasIn(sim, s, 'confisc_estatal') ? -1 : 0; q.by = h ? `herencia de ${fullName(p)}` : 'sin heredero'; q.t = sim.tick; } }
     for (const b of sim.ofType(s, 'casa')) if (b.own === p.id) b.own = pick(0)?.id ?? 0;
     let n = 0; for (const q of sim.mem(s.id)) { if (q.master === p.id) { const h = pick(n++); q.master = h ? h.id : -1; } if (q.tutor === p.id) q.tutor = 0; }
   }

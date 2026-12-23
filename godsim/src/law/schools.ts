@@ -3,7 +3,7 @@ import { fullName } from '../entities/life';
 import type { Sim } from '../sim/sim';
 import { P, S, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { note, dropOrdinance } from './city';
-import { has } from './legal';
+import { has, hasIn } from './legal';
 import { cityRoom, cityUsed, tierOf } from './tiers';
 
 export interface Thought { id: string; name: string; desc: string; fit: (p: Person) => number }
@@ -42,7 +42,7 @@ export function schoolMonth(sim: Sim, s: Settlement, k: Kingdom, adults: Person[
     if (s.thought === 'humanista') { k.legal.trust = up(k.legal.trust, 0.4 * m); if (rng.chance(0.04 * m)) { const q = adults.find((p) => p.master > 0); if (q) { const o = sim.person(q.master); q.master = 0; q.civ = 3; q.loyal = up(q.loyal, 25); sim.bio(q, 'Recuperó la libertad gracias a la prédica de la academia.'); if (o) sim.bio(o, `Liberó a ${fullName(q)}, convencido por la academia de ${s.name}.`); } } }
   }
   // Una norma que nadie sabe aplicar cae en desuso; las que puso el jugador quedan.
-  if (rng.chance(0.12)) { const u = cityUsed(s), r = cityRoom(sim, s); for (const t of [3, 2]) if (u[t] > r[t]) { const o = s.city.ord.filter((q) => tierOf(q.id) === t && q.how !== 'divina').at(-1); if (o) { dropOrdinance(sim, s, o.id, 'Por falta de juristas cae en desuso', 0, 0); break; } const f = Object.entries(s.city.fuero).filter(([id, q]) => q.on && tierOf(id) === t && q.how !== 'divina').at(-1); if (f) { delete s.city.fuero[f[0]]; note(sim, s, 'Por falta de juristas deja de aplicarse una parte del fuero.'); break; } } }
+  if (rng.chance(0.12)) { const u = cityUsed(s), r = cityRoom(sim, s); for (const t of [3, 2]) if (u[t] > r[t]) { const o = s.city.ord.filter((q) => tierOf(q.id) === t && q.how !== 'divina').at(-1); if (o) { dropOrdinance(sim, s, o.id, 'Por falta de juristas cae en desuso', 0, 0); break; } const f = Object.entries(s.city.fuero).filter(([id, q]) => q.on && tierOf(id) === t && q.how !== 'divina').at(-1); if (f) { s.city.fuero = Object.fromEntries(Object.entries(s.city.fuero).filter(([id]) => id !== f[0])); note(sim, s, 'Por falta de juristas deja de aplicarse una parte del fuero.'); break; } } }
 }
 /** Lo que hacen, mes a mes, las leyes que no tienen otro lugar propio. */
 export function customs(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void {
@@ -50,8 +50,8 @@ export function customs(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): 
   if (hasBuilding(sim, s, 'teatro')) for (const p of adults) { p.happy = up(p.happy, 1.2); p.loyal = up(p.loyal, 0.2); }
   if (hasBuilding(sim, s, 'juzgado')) k.legal.trust = up(k.legal.trust, 0.35 * Math.min(1, s.pop / Math.max(1, k.pop)));
   if (hasBuilding(sim, s, 'esc_militar')) for (const p of adults) if (p.job === 'soldado' && !p.army && (p.rank || rng.chance(0.15))) { if (p.skills[S.LEAD] < 75 && rng.chance(0.5)) p.skills[S.LEAD]++; if (p.skills[S.COMBAT] < 75 && rng.chance(0.5)) p.skills[S.COMBAT]++; p.loyal = up(p.loyal, 0.4); }
-  if (has(k, 'toque_queda')) for (const p of adults) p.happy = up(p.happy, -0.5);
-  if (has(k, 'descanso')) for (const p of adults) p.happy = up(p.happy, 1);
+  if (hasIn(sim, s, 'toque_queda')) for (const p of adults) p.happy = up(p.happy, -0.5);
+  if (hasIn(sim, s, 'descanso')) for (const p of adults) p.happy = up(p.happy, 1);
   if (has(k, 'patentes')) { let n = 0; for (const p of adults) if ((p.job === 'herrero' || p.job === 'carpintero' || p.job === 'artesano' || p.job === 'albañil') && p.skills[S.CRAFT] >= 55) n++; k.know += n * 0.12; k.knowTotal += n * 0.12; }
   if (has(k, 'instruccion')) for (const p of adults) if (!p.master && p.skills[S.COMBAT] < 16 && rng.chance(0.12)) p.skills[S.COMBAT]++;
 }

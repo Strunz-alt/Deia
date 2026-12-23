@@ -1,3 +1,4 @@
+import { labourBox } from './juris';
 import { TPY, seasonOf, yearOf } from '../core/calendar';
 import { buildingName, maxHp, supplied, working } from '../economy/buildings';
 import { onDuty, levelOf, shortage } from '../economy/jobs';
@@ -33,7 +34,7 @@ export function town(sim: Sim, id: number, tab: TownTab): string {
   const s = sim.setts.get(id)!, k = sim.king(s.kingdom), ev = () => sec('Anales', `<ol class="bio">${sim.st.events.filter((e) => e.set === id).slice(-14).reverse().map((e) => `<li><time>${yearOf(e.t)}</time>${esc(e.s)}</li>`).join('')}</ol>`);
   if (s.dead) return `${hero(townPic(sim, s, 'face xl'), `Ruinas, fundada en el año ${yearOf(s.founded)}`, esc(s.name), `Deshabitada desde el año ${yearOf(s.dead)}. Llegó a tener ${s.peak} habitantes.`)}<dl>${row('Fundó', who(sim, s.founder))}${row('Perteneció a', kingLink(k))}</dl>${ev()}`;
   const days = foodDays(s), head = `${hero(townPic(sim, s, 'face xl'), `${k?.capital === id ? 'Capital, ' : ''}${STAGES[s.stage].toLowerCase()} fundada en el año ${yearOf(s.founded)}`, esc(s.name), `${kingLink(k)}${s.crises.length ? ` <span class="warn">${s.crises.map((c) => CRISES[c.k].name).join(', ')}.</span>` : ''}`)}${tiles(tile('poblacion', 'Habitantes', s.pop), tile('pan', 'Días de comida', days, days < 20), tile('casa', 'Lugar en viviendas', s.housing, s.housing < s.pop * 0.8), tile('escudo', 'Lealtad', Math.round(s.loyalty), s.loyalty < 30), tile('oro', 'Oro', Math.round(s.stock[R.GOLD])), tile('general', 'Soldados', sim.mem(id).filter((p) => !p.dead && p.job === 'soldado').length))}<div class="sub six eight" role="group" aria-label="Secciones del pueblo">${TABS.map(([t, n]) => `<button data-act="tab" data-id="${t}" aria-pressed="${t === tab}">${ico(TAB_ICON[t])}${n}</button>`).join('')}</div>`;
-  return head + { resumen: () => overview(sim, s) + ev(), trabajo: () => labour(sim, s), economia: () => economy(sim, s) + publicGoods(sim, s), obras: () => works(sim, s), gente: () => people(sim, s), gobierno: () => cityTab(sim, s), instituciones: () => institutionsTab(sim, s), ejercito: () => cityArmy(sim, s) }[tab]();
+  return head + { resumen: () => overview(sim, s) + ev(), trabajo: () => labourBox(sim, s) + labour(sim, s), economia: () => economy(sim, s) + publicGoods(sim, s), obras: () => works(sim, s), gente: () => people(sim, s), gobierno: () => cityTab(sim, s), instituciones: () => institutionsTab(sim, s), ejercito: () => cityArmy(sim, s) }[tab]();
 }
 
 /** Lectura corta de cómo anda la economía. */

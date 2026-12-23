@@ -30,6 +30,7 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **24. Vistas por ciudad**: pestaña Instituciones (sede, atribuciones e integrantes de cada cuerpo municipal, del reino, de justicia y de cultura) y pestaña Ejército (cadena de mando de la plaza por grado, lealtades, columnas en campaña y hechos de armas).
 - [x] **25. Naturaleza más abierta**: alrededor de la mitad de árboles y de animales que antes, sin que falten madera ni caza. Un pueblo asediado por criaturas ya no se queda encerrado hasta morir de sed.
 - [x] **26. Jugar con un personaje**: se toma a cualquier adulto y se vive su vida. Caminar, hablar, pelear, trabajar en su oficio, apuntar y lanzar conjuros, rezar, predicar y fundar credos, mandar huestes, votar leyes, juicios y mociones, gobernar, reunir partidas. Panel propio, teclado, piloto automático y sucesión al morir. Más de 90 acciones.
+- [x] **27. Pensamiento jurídico, códigos, trabajo y economía a gran escala**: 223 leyes en doce ramas; 15 corrientes jurídicas que cada escuela de derecho enseña y que inclinan proyectos y votos; 20 principios, costumbres que nacen de la práctica y precedentes que pesan en los juicios; nueve códigos que se redactan, ordenan y se gastan; reparto de siete ramas entre reino y ciudades según el régimen; condiciones de trabajo medidas (jornada, cansancio, accidentes, salario real, fiado, consumo, huelgas) y doce políticas económicas con su antes y después. Partidas viejas se convierten solas (versión 9).
 - [x] Arte y animación nuevos: figuras con contorno y sombrero de oficio, techos con el color del reino, árboles con volumen, acantilados y olas; caminata a saltos, embestidas, destellos de golpe, caídas, talas, rebotes de obra, banderas, fuego, nubes y tornado.
 
 ## Límites del orden jurídico
@@ -40,6 +41,15 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - Las deudas son entre personas del mismo pueblo; no hay sociedades ni bancos.
 - La gente vota según bando, vínculos y conveniencia; no hay campañas ni partidos organizados.
 - Los reinos chicos cosechan poco y suelen dejar sueldos impagos. Es una crisis fiscal frecuente que falta suavizar.
+
+## Límites del pensamiento jurídico y del trabajo
+
+- El reino sigue una sola política económica por vez.
+- Las ramas constitucional, administrativa, de guerra y de culto, y las leyes de fronteras y moneda, son siempre del reino.
+- La jornada es la misma para todo un pueblo; el cansancio, las deudas y los accidentes son de cada persona.
+- La huelga es de los oficios de taller, mina, monte y obra: quienes siembran o sirven al Estado no paran.
+- Las ciudades se dictan leyes sueltas, no códigos propios.
+- Un juicio pesa los fallos anteriores por tipo de delito, no por las circunstancias del caso.
 
 ## Límites de las ciudades y la edición
 

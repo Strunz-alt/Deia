@@ -1,6 +1,10 @@
 import { partyMonth } from '../myth/parties';
 import { magicMonth } from '../magic/spells';
-import { has } from '../law/legal';
+import { has, hasIn } from '../law/legal';
+import { holds } from '../law/principles';
+import { jurisMonth } from '../law/thought';
+import { usageMonth } from '../law/usage';
+import { BIOMES } from '../world/biomes';
 import { customs, schoolMonth } from '../law/schools';
 import { plague } from '../history/prose';
 import { MONTH_TEMP, TPY, monthOf } from '../core/calendar';
@@ -9,7 +13,7 @@ import { droughtAt, rainAt } from '../world/environment';
 import { hasTech } from '../politics/tech';
 import { settlementPolitics } from '../politics/kingdom';
 import type { Sim } from '../sim/sim';
-import { NRES, R, type Person, type Settlement } from '../sim/state';
+import { NRES, R, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { nearestFresh } from '../world/world';
 import { hasBuilding, HOUSE_CAP, buildingsOf, burnBuilding, destroyBuilding, maxHp, working } from './buildings';
 import { claimLand, leaveRuin, releaseLand, tryExpand } from './expansion';
@@ -42,7 +46,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
   if (month % 2 === 0 || !s.near.trees.length) survey(sim, s);
   fieldsMonth(sim, s); homes(sim, s, m); cityMonth(sim, s, adults, cityComfort(sim, s));
   setGoals(sim, s); updatePrices(sim, s); planWorks(sim, s); setGoals(sim, s); assess(sim, s);
-  const own = sim.king(s.kingdom); if (own) { schoolMonth(sim, s, own, adults); customs(sim, s, own, adults); magicMonth(sim, s, own, adults); partyMonth(sim, s, own); }
+  const own = sim.king(s.kingdom); if (own) { schoolMonth(sim, s, own, adults); customs(sim, s, own, adults); jurisMonth(sim, s, adults); usageMonth(sim, s, own); green(sim, s, own); magicMonth(sim, s, own, adults); partyMonth(sim, s, own); }
   assignJobs(sim, s, adults); civicMonth(sim, s, adults); if (month % 3 === 1) payWages(sim, s, adults);
   epidemics(sim, s, m); updateCrises(sim, s, thirsty); updateStage(sim, s);
   if (month === 0) { if (s.left >= 10) sim.log('migracion', `${s.left} habitantes abandonan ${s.name}${s.hungry > 25 ? ' empujados por el hambre' : ''}.`, 2, { set: s.id }); s.left = 0; }
@@ -87,18 +91,24 @@ function collapse(sim: Sim, s: Settlement): void {
 }
 
 function fieldsMonth(sim: Sim, s: Settlement): void {
-  const w = sim.w, dT = MONTH_TEMP[monthOf(sim.tick)] + sim.st.climate, irr = hasTech(sim.king(s.kingdom), 'irrigacion');
+  const w = sim.w, dT = MONTH_TEMP[monthOf(sim.tick)] + sim.st.climate, irr = hasTech(sim.king(s.kingdom), 'irrigacion'), turns = hasIn(sim, s, 'aguas'), rest = hasIn(sim, s, 'barbecho');
   s.fields = s.fields.filter((i) => w.crop[i] > 0 && w.owner[i] === s.id);
   for (const i of s.fields) {
+    if (rest && w.fert[i] < 90 && sim.rng.chance(0.1)) w.fert[i]++;
     if (w.crop[i] < 2 || w.crop[i] >= 200) { if (w.crop[i] >= 200 && w.temp[i] + dT < -3 && sim.rng.chance(0.3)) { w.crop[i] = 1; sim.touch(i); } continue; }
     const T = w.temp[i] + dT, before = w.crop[i] >> 6;
     if (T < -5) { if (sim.rng.chance(0.4)) w.crop[i] = 1; }
     else {
-      const dry = droughtAt(sim, i), g = 40 * (0.55 + w.fert[i] / 130) * (T < 4 ? 0.35 : T > 34 ? 0.5 : 1) * (dry ? (irr ? 0.6 : 0.2) : 1) * (rainAt(sim, i % w.w, (i / w.w) | 0) ? 1.3 : 1);
+      const dry = droughtAt(sim, i), g = 40 * (0.55 + w.fert[i] / 130) * (T < 4 ? 0.35 : T > 34 ? 0.5 : 1) * (dry ? (irr ? (turns ? 0.75 : 0.6) : turns ? 0.5 : 0.2) : 1) * (rainAt(sim, i % w.w, (i / w.w) | 0) ? 1.3 : 1);
       w.crop[i] = Math.min(210, w.crop[i] + Math.round(g));
     }
     if (w.crop[i] >> 6 !== before) sim.touch(i);
   }
+}
+
+/** Donde la ley manda reponer lo talado, crecen árboles nuevos en los baldíos del pueblo. */
+function green(sim: Sim, s: Settlement, k: Kingdom): void {
+  const law = hasIn(sim, s, 'reforestar'), n = law ? 14 : holds(k, 'precaucion') ? 4 : 0, w = sim.w, r = s.radius; for (let t = 0; t < n; t++) { const x = s.x + sim.rng.range(-r, r), y = s.y + sim.rng.range(-r, r); if (x < 0 || y < 0 || x >= w.w || y >= w.h) continue; const i = sim.idx(x, y); if (w.owner[i] !== s.id || w.trees[i] > 90 || BIOMES[w.biome[i]].trees < 60 || w.crop[i] || w.bld[i] || w.road[i] || w.oreN[i]) continue; w.trees[i] = Math.min(100, w.trees[i] + 45); sim.touch(i); }
 }
 
 /** Reparte viviendas por núcleo familiar. */

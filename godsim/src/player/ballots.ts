@@ -3,7 +3,7 @@ import { INST_NAMES, LAW } from '../law/catalog';
 import { CRIMES } from '../law/crime';
 import { membersOf } from '../law/institutions';
 import { sentence } from '../law/justice';
-import { cash, has, named, shown } from '../law/legal';
+import { cash, has, hasIn, named, shown } from '../law/legal';
 import { NAMES, OPS, RESULT } from '../law/reform';
 import type { Bill, BillOp, Case, InstKind } from '../law/types';
 import { fullName } from '../entities/life';
@@ -58,7 +58,7 @@ export function councilVotes(sim: Sim, s: Settlement, k: Kingdom, adults: Person
 // ------------------------------------------------------------------ juicios
 /** Terminada la audiencia, la sentencia la dicta quien juega. */
 export function openTrial(sim: Sim, c: Case, k: Kingdom): boolean {
-  const av = avatar(sim); if (!av || (c.stage !== 'juicio' && c.stage !== 'apelacion')) return false; if (has(k, 'jurado') && !av.ballots.some((q) => q.ref === c.id)) say(sim, 'El jurado te deja la última palabra.');
+  const av = avatar(sim); if (!av || (c.stage !== 'juicio' && c.stage !== 'apelacion')) return false; const s0 = sim.sett(c.set); if (s0 && hasIn(sim, s0, 'jurado') && !av.ballots.some((q) => q.ref === c.id)) say(sim, 'El jurado te deja la última palabra.');
   if (!av.ballots.some((q) => q.kind === 'juicio' && q.ref === c.id)) { av.ballots.push(blank(sim, { kind: 'juicio', ref: c.id, law: c.crime, by: c.accuser || c.victim, due: sim.tick + TERM })); say(sim, `Escuchaste a las partes. Falta tu sentencia contra ${named(sim, c.suspect)}.`); } return true;
 }
 const rulingFor = (sim: Sim, q: Ballot): Case | undefined => sim.st.cases.find((c) => c.id === q.ref && (c.stage === 'juicio' || c.stage === 'apelacion'));

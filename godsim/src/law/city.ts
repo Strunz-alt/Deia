@@ -12,18 +12,20 @@ import type { Sim } from '../sim/sim';
 import { P, R, S, type Government, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { LAW } from './catalog';
 import { openCase } from './crime';
-import { factionOf } from './factions';
+import { factionOf, localCtx } from './factions';
 import { ballot } from './institutions';
-import { GOLD, charge, eligible, has, hasIn } from './legal';
+import { GOLD, charge, eligible, has, hasIn, rateIn, shown, under } from './legal';
+import { DELEGABLE, local, localLaws, mayRule, seatOf } from './seats';
+import { leans } from './thought';
 import { PUBLIC, hasTaxes, payrollOf, wageOf, worth } from './taxes';
-import type { City, FactionKind, Ordinance } from './types';
+import type { City, FactionKind, Fuero, Ordinance } from './types';
 
 /**
  * Gobierno propio de cada ciudad. Todas eligen un concejo, tienen alcalde, tesorero, alguacil y arcas,
  * y dictan ordenanzas. Cuánto pueden decidir por su cuenta depende de su autonomía frente al reino.
  */
 const clamp = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v));
-/** Desde acá la ciudad se da su propio derecho civil. */ export const SELF_LAW = 45;
+/** Desde acá la ciudad puede apartarse del reino en las ramas compartidas. */ export const SELF_LAW = 45;
 /** Desde acá los vecinos votan al alcalde; por debajo lo elige el concejo. */ export const SELF_RULE = 55;
 /** Por debajo de esto al alcalde lo nombra la corona. */ export const TUTELAGE = 30;
 /** Con este tamaño gobernar ya es un oficio y no una tarea de vecino. */
@@ -68,8 +70,6 @@ export const CITY_LAWS: CityLaw[] = [
   { id: 'puertas_cer', name: 'Puertas cerradas', desc: 'La ciudad rechaza a casi todos los recién llegados de otros pueblos.', slot: 'puertas', cost: 0.001, like: { campesinos: 1, comunes: 1, comerciantes: -2 }, need: (n) => (n.crowd - 1.25) * 26 + (n.food < 0.2 ? 14 : 0) - 8 },
 ];
 export const CITY_LAW: Record<string, CityLaw> = Object.fromEntries(CITY_LAWS.map((l) => [l.id, l]));
-/** Leyes civiles que una ciudad puede adoptar o excluir por su cuenta: todas se consultan pueblo por pueblo. */
-export const FUEROS = ['prop_privada', 'prop_comunal', 'prop_estatal', 'usufructo', 'servidumbre', 'limites', 'prot_cultivos', 'her_familiar', 'primogenito', 'division', 'her_conyugal', 'mat_mono', 'mat_poli', 'mat_libre', 'mat_concert', 'aut_paterna', 'aut_compart', 'divorcio', 'adopcion', 'tutela', 'contratos_lib', 'contr_escritos', 'contr_testigos', 'resp_contr', 'deudas_reg', 'int_permit', 'int_prohib', 'precios_lib', 'precios_reg', 'quiebra', 'manumision'];
 
 export const note = (sim: Sim, s: Settlement, text: string): void => { const h = s.city.hist; h.push({ t: sim.tick, s: prose(text) }); if (h.length > 80) h.shift(); };
 const count = (yes: number, no: number) => (yes || no ? `, ${yes} a ${no}` : '');
@@ -81,16 +81,23 @@ export function setOrdinance(sim: Sim, s: Settlement, id: string, o: { p?: numbe
 }
 export function dropOrdinance(sim: Sim, s: Settlement, id: string, how = 'El concejo deroga', yes = 0, no = 0): void { const c = s.city; if (!c.ord.some((q) => q.id === id)) return; c.ord = c.ord.filter((q) => q.id !== id); note(sim, s, `${how} «${CITY_LAW[id].name}»${count(yes, no)}.`); }
 
-/** Adopta (`true`), excluye (`false`) o deja de apartarse (`null`) de una ley civil del reino. */
-export function setFuero(sim: Sim, s: Settlement, id: string, on: boolean | null, how: 'concejo' | 'divina', yes = 0, no = 0): void {
-  const f = s.city.fuero, d = LAW[id], rivals = (q: string) => q !== id && LAW[q].branch === 'civil' && ((!!d.slot && LAW[q].slot === d.slot) || !!d.vs?.includes(q) || !!LAW[q].vs?.includes(id));
-  if (on === null) { delete f[id]; for (const q of Object.keys(f)) if (rivals(q) && !f[q].on) delete f[q]; note(sim, s, `Vuelve a regir la ley del reino sobre «${d.name}».`); return; }
+/** Adopta (`true`), excluye (`false`) o deja de apartarse (`null`) de una norma que la ciudad puede dictar. */
+export function setFuero(sim: Sim, s: Settlement, id: string, on: boolean | null, how: 'concejo' | 'divina', yes = 0, no = 0, p?: number): void {
+  const f: Record<string, Fuero> = { ...s.city.fuero }, d = LAW[id], old = s.city.fuero[id], rivals = (q: string) => q !== id && local(q) && ((!!d.slot && LAW[q].slot === d.slot) || !!d.vs?.includes(q) || !!LAW[q].vs?.includes(id));
+  if (on === null) { delete f[id]; for (const q of Object.keys(f)) if (rivals(q) && !f[q].on) delete f[q]; s.city.fuero = f; note(sim, s, `Vuelve a regir la ley del reino sobre «${d.name}».`); return; }
   if (on) for (const q of Object.keys(LAW)) if (rivals(q)) { if (hasIn(sim, s, q)) f[q] = { on: false, t: sim.tick, how, yes, no }; else delete f[q]; }
-  f[id] = { on, t: sim.tick, how, yes, no };
-  note(sim, s, `${how === 'divina' ? 'Por una voluntad que nadie discute, la ciudad' : 'El concejo'} ${on ? 'adopta como fuero' : 'excluye de su fuero'} «${d.name}»${count(yes, no)}.`);
+  f[id] = { on, t: sim.tick, how, yes, no }; if (d.p) f[id].p = clamp(p ?? (rateIn(sim, s, id) || d.p[1]), d.p[2], d.p[3]); s.city.fuero = f;
+  note(sim, s, old?.on && on ? `${how === 'divina' ? 'Por una voluntad que nadie discute cambia' : 'El concejo cambia'} «${d.name}»: ${shown(d, f[id].p ?? 0)}${count(yes, no)}.` : `${how === 'divina' ? 'Por una voluntad que nadie discute, la ciudad' : 'El concejo'} ${on ? 'adopta como fuero' : 'excluye de su fuero'} «${d.name}»${count(yes, no)}.`);
 }
-/** Quita del fuero lo que ya coincide con el reino. */
-function tidy(sim: Sim, s: Settlement): void { const f = s.city.fuero; for (const id of Object.keys(f)) { const q = f[id]; delete f[id]; if (hasIn(sim, s, id) !== q.on) f[id] = q; } }
+/** ¿Puede la ciudad sumar hoy esta norma? Falta saber, le choca algo que sólo decide el reino, o no tiene juristas. */
+export function mayAdopt(sim: Sim, s: Settlement, k: Kingdom, id: string): boolean {
+  const d = LAW[id]; return mayRule(k, id, s.city.auto) && (!d.tech || hasTech(k, d.tech)) && (d.with ?? []).every((q) => hasIn(sim, s, q)) && !k.legal.laws.some((l) => !l.off && !local(l.id) && ((d.slot && LAW[l.id].slot === d.slot) || d.vs?.includes(l.id) || LAW[l.id].vs?.includes(id)));
+}
+/** Quita del fuero lo que ya coincide con el reino y lo que quedó fuera de su competencia. */
+function tidy(sim: Sim, s: Settlement, k: Kingdom): void {
+  const f = s.city.fuero, out = Object.keys(f).filter((id) => { const l = k.legal.laws.find((q) => q.id === id && !q.off), st = s.statute && LAW[id].branch === 'civil' ? s.statute.includes(id) : !!l; return st === f[id].on && (!f[id].on || f[id].p === undefined || f[id].p === (l?.p ?? f[id].p)); });
+  if (out.length) s.city.fuero = Object.fromEntries(Object.entries(f).filter(([id]) => !out.includes(id)));
+}
 
 // ------------------------------------------------------------------ cargos
 export const seats = (pop: number): number => (pop < 40 ? 3 : pop < 120 ? 5 : pop < 400 ? 7 : pop < 1200 ? 9 : 13);
@@ -138,13 +145,13 @@ export function marketFee(sim: Sim, s: Settlement, r: number, n: number): number
 function treasury(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void {
   const c = s.city, a = c.auto / 100, clerk = sim.person(c.clerk), skill = clerk ? 0.85 + Math.min(0.3, clerkFit(clerk) / 500) : 0.8; c.chest *= 0.992;
   // Coparticipación: parte de lo que el reino juntó acá y no necesita para sus sueldos.
-  const free = s.fisc[R.FOOD] - payrollOf(sim, s) * 3; if (hasTaxes(k) && free > 0) { const n = free * a * 0.07; s.fisc[R.FOOD] -= n; c.chest += n; add(c.inc, 'coparticipacion', n); }
+  const free = s.fisc[R.FOOD] - payrollOf(sim, s) * 3; if (hasTaxes(under(sim, s)) && free > 0) { const n = free * (seatOf(k, 'tributaria') === 'ciudad' ? 0.18 : a * 0.07); s.fisc[R.FOOD] -= n; c.chest += n; add(c.inc, 'coparticipacion', n); }
   // En años buenos la despensa común aporta a las arcas.
   if (foodYears(s) > 0.6 && cityFunds(c) < s.pop * 0.5) { const n = Math.min(s.stock[R.FOOD] * 0.01, s.pop * 0.012); s.stock[R.FOOD] -= n; s.cons[R.FOOD] += n; c.chest += n; add(c.inc, 'despensa', n); }
   const fee = c.ord.find((o) => o.id === 'tasa_vecinal'); if (fee) { let g = 0, o = 0; for (const p of adults) { if (p.master || p.exp || p.army || p.jail > sim.tick) continue; const q = charge(p, (fee.p / 12) * skill, 0.4); g += q.grain; o += q.gold; } c.chest += g; c.coin += o; if (g + o > 0) add(c.inc, 'tasa_vecinal', g + o * GOLD); }
   // El tesorero sin escrúpulos mete la mano; el alguacil puede descubrirlo.
   if (clerk && clerk.pers[P.LOY] < 40 && c.chest > 6 && sim.rng.chance(0.07)) { const n = Math.min(5, c.chest * 0.08); c.chest -= n; clerk.grain += n; clerk.loot += n; add(c.out, 'robado', n); openCase(sim, s, k, { crime: 'malversacion', author: clerk.id, x: s.x, y: s.y, loss: n, ev: c.chief && c.chief !== clerk.id ? 24 : 6, note: 'de las arcas municipales' }); }
-  const m = sim.person(s.mayor); if (m && fullTime(sim, s) && hasTaxes(k) && PUBLIC[m.job]) { const w = wageOf(m); if (cityFunds(c) >= w) { give(c, m, w, 'alcaldia'); m.pay = (w * 12) / GOLD; m.unpaid = Math.max(0, m.unpaid - 1); c.paid = sim.tick; } }
+  const m = sim.person(s.mayor); if (m && fullTime(sim, s) && hasTaxes(under(sim, s)) && PUBLIC[m.job]) { const w = wageOf(m); if (cityFunds(c) >= w) { give(c, m, w, 'alcaldia'); m.pay = (w * 12) / GOLD; m.unpaid = Math.max(0, m.unpaid - 1); c.paid = sim.tick; } }
   for (const id of new Set([c.clerk, c.chief])) { const p = sim.person(id); if (p) give(c, p, 0.05, 'oficiales'); }
   for (const o of c.ord) o.ok = run(sim, s, k, o, adults);
   // Lo que sobra de verdad vuelve a la despensa de todos.
@@ -191,16 +198,19 @@ function session(sim: Sim, s: Settlement, k: Kingdom, adults: Person[], comfort:
     if (!o) { if (v > bs && cityFits(sim, s, d.id) && (!d.cost || cityFunds(c) > d.cost * s.pop * 4) && !(d.slot && c.ord.some((q) => CITY_LAW[q.id].slot === d.slot))) { bs = v; b = d; op = 'alta'; } }
     else if (sim.tick - o.t > TPY) { if (-v - 6 > bs) { bs = -v - 6; b = d; op = 'baja'; } if (d.p && v > 14 && v > bs && o.p < d.p[3] * 0.6) { bs = v; b = d; op = 'tasa'; np = o.p + d.p[4]; } else if (d.p && c.support < 35 && o.p > d.p[2] && 22 > bs) { bs = 22; b = d; op = 'tasa'; np = o.p - d.p[4]; } }
   }
-  if (b) {
-    debate(sim, s, k, adults, comfort, { set: s.id, by: by.id, id: b.id, op, np }); return;
+  // Con autonomía, o si el reino delegó la rama, también se discute el derecho propio: penal, tributario, laboral...
+  const open = DELEGABLE.filter((q) => { const t = seatOf(k, q); return t === 'ciudad' || (t === 'compartida' && c.auto >= SELF_LAW); }), city = open.some((q) => seatOf(k, q) === 'ciudad');
+  if (b && !(city && rng.chance(0.5))) { debate(sim, s, k, adults, comfort, { set: s.id, by: by.id, id: b.id, op, np }); return; }
+  if (!open.length || s.pop < 40 || (!b && !rng.chance(city ? 0.6 : 0.35))) return;
+  const own = Object.values(c.fuero).filter((f) => f.on).length, all = localLaws().filter((q) => open.includes(LAW[q].branch)), ctx = localCtx(sim, s, k, adults), room = own < 6 + open.length * 2 + lawSchool(sim, s) * 4, fac = factionOf(sim, k, by);
+  let id = '', on = true, best = 24, rate: number | null = null; const see = (q: string, v: number, o: boolean, p: number | null = null) => { if (v > best) { best = v; id = q; on = o; rate = p; } };
+  for (let t = 0; t < 14; t++) {
+    const q = rng.pick(all), d = LAW[q], f = c.fuero[q], now = hasIn(sim, s, q); if (q === 'prop_estatal' || f?.how === 'divina' || (f && sim.tick - f.t < TPY * 2)) continue;
+    const v = Math.max(-30, Math.min(34, d.need(ctx))) + (d.like[fac] ?? 0) * 9 + leans(s.juris, q) * 1.3; let swap = 0; if (d.slot) for (const x of all) if (x !== q && LAW[x].slot === d.slot && hasIn(sim, s, x)) swap += 14 + Math.max(0, LAW[x].need(ctx));
+    if (!now) { if (room && mayAdopt(sim, s, k, q) && cityFits(sim, s, q)) see(q, v - swap - d.cost * 3 - (d.slot === 'prop' ? 16 : 0) - (d.branch === 'tributaria' ? 9 * all.filter((x) => LAW[x].branch === 'tributaria' && hasIn(sim, s, x)).length : 0), true); }
+    else { if (!d.slot) see(q, -v, false); if (d.p && (f || room)) { const cur = rateIn(sim, s, q), tax = d.branch === 'tributaria', want = tax ? (ctx.deficit > 0.3 ? 1 : ctx.reserve > 0.8 || ctx.hungry > 15 ? -1 : 0) : q === 'jornada' ? (ctx.tired > 42 ? -1 : ctx.hungry > 15 ? 1 : 0) : 0, n = Math.round(clamp(cur + want * Math.max(d.p[4], cur * 0.25), d.p[2], d.p[3]) / d.p[4]) * d.p[4]; if (want && Math.abs(n - cur) > 1e-6) see(q, 25 + rng.next() * 8, true, n); } }
   }
-  // Con autonomía suficiente también se discute el derecho civil propio.
-  if (c.auto < SELF_LAW || s.pop < 50 || !rng.chance(0.3)) return; const own = Object.values(c.fuero).filter((f) => f.on).length;
-  let id = '', on = true, best = 26; for (let t = 0; t < 6; t++) {
-    const q = rng.pick(FUEROS), d = LAW[q], now = hasIn(sim, s, q), like = (d.like[factionOf(sim, k, by)] ?? 0) * 17 - (d.slot === 'prop' ? 20 : 0); if (c.fuero[q] || q === 'prop_estatal' || (d.tech && !hasTech(k, d.tech))) continue;
-    if (!now && own < 5 + lawSchool(sim, s) * 3 && cityFits(sim, s, q) && like > best) { best = like; id = q; on = true; } else if (now && !d.slot && -like > best) { best = -like; id = q; on = false; }
-  }
-  if (id) debate(sim, s, k, adults, comfort, { set: s.id, by: by.id, id, op: on ? 'adoptar' : 'excluir', np: 0 });
+  if (id) debate(sim, s, k, adults, comfort, { set: s.id, by: by.id, id, op: on ? 'adoptar' : 'excluir', np: rate ?? (on ? LAW[id].p?.[1] ?? 0 : 0) });
 }
 /** Presenta una moción: si quien juega tiene banca, espera su voto; si no, se vota en el acto. */
 function debate(sim: Sim, s: Settlement, k: Kingdom, adults: Person[], comfort: number, m: Motion): void { if (!holdMotion(sim, s, m)) resolveMotion(sim, s, k, adults, comfort, m, null); }
@@ -213,19 +223,19 @@ export function resolveMotion(sim: Sim, s: Settlement, k: Kingdom, adults: Perso
     if (yes <= no) { note(sim, s, `El concejo rechaza ${op === 'baja' ? 'derogar' : op === 'tasa' ? 'cambiar' : 'aprobar'} «${d.name}», ${no} a ${yes}. Lo propuso ${fullName(by)}.`); return [yes, no]; }
     if (op === 'baja') dropOrdinance(sim, s, id, 'El concejo deroga', yes, no); else setOrdinance(sim, s, id, { by: by.id, yes, no, p: op === 'tasa' ? np : undefined }); return [yes, no];
   }
-  const on = op === 'adoptar', [yes, no] = vote(sim, s, k, by, (p) => (LAW[id].like[factionOf(sim, k, p)] ?? 0) * 15 * (on ? 1 : -1) - 4, mine);
-  if (yes > no) { setFuero(sim, s, id, on, 'concejo', yes, no); if (s.pop > 80) sim.log('ley', `${s.name} se aparta de la ley del reino y ${on ? 'adopta' : 'excluye'} «${LAW[id].name}».`, 1, { set: s.id, k: [k.id] }); }
+  if (!mayRule(k, id, c.auto)) return [0, 0]; const on = op === 'adoptar', ctx = localCtx(sim, s, k, adults), good = Math.max(-20, Math.min(25, LAW[id].need(ctx))) * 0.5 + leans(s.juris, id) * 0.8, [yes, no] = vote(sim, s, k, by, (p) => ((LAW[id].like[factionOf(sim, k, p)] ?? 0) * 13 + good) * (on ? 1 : -1) - 4, mine);
+  if (yes > no) { const known = hasIn(sim, s, id); setFuero(sim, s, id, on, 'concejo', yes, no, on && LAW[id].p ? np || undefined : undefined); if (s.pop > 80 && known !== on) sim.log('ley', seatOf(k, LAW[id].branch) === 'ciudad' ? `${s.name} ${on ? 'dicta' : 'deja sin efecto'} «${LAW[id].name}».` : `${s.name} se aparta de la ley del reino y ${on ? 'adopta' : 'excluye'} «${LAW[id].name}».`, 1, { set: s.id, k: [k.id] }); }
   return [yes, no];
 }
 
 /** Vida municipal de un mes: cargos, cuentas, ordenanzas y humor de los vecinos. */
 export function cityMonth(sim: Sim, s: Settlement, adults: Person[], comfort: number): void {
   const k = sim.king(s.kingdom), c = s.city; if (!k || k.dead) return; const month = monthOf(sim.tick), { rng } = sim; c.auto = autonomyOf(sim, s);
-  if (month === 0) { c.inc0 = c.inc; c.out0 = c.out; c.inc = {}; c.out = {}; tidy(sim, s); }
+  if (month === 0) { c.inc0 = c.inc; c.out0 = c.out; c.inc = {}; c.out = {}; tidy(sim, s, k); }
   if (s.mayor && !mayServe(sim, s, sim.person(s.mayor))) s.mayor = 0; c.council = c.council.filter((id) => mayServe(sim, s, sim.person(id))); if (!mayServe(sim, s, sim.person(c.clerk))) c.clerk = 0; if (!mayServe(sim, s, sim.person(c.chief))) c.chief = 0;
   // Sin autonomía bastante, la corona borra los fueros que votó la ciudad; una corona dura también los ataca aunque la tenga.
-  const mine = Object.keys(c.fuero).filter((id) => c.fuero[id].how === 'concejo' && c.fuero[id].on), r = sim.person(k.ruler);
-  if (mine.length && c.auto < SELF_LAW) { for (const id of Object.keys(c.fuero)) if (c.fuero[id].how === 'concejo') delete c.fuero[id]; s.loyalty = clamp(s.loyalty - 5); note(sim, s, `${k.name} anula los fueros de la ciudad.`); sim.log('ley', `${k.name} anula los fueros de ${s.name}.`, 2, { set: s.id, k: [k.id] }); }
+  const mine = Object.keys(c.fuero).filter((id) => c.fuero[id].how === 'concejo' && c.fuero[id].on && seatOf(k, LAW[id].branch) !== 'ciudad'), r = sim.person(k.ruler);
+  if (mine.length && c.auto < SELF_LAW) { c.fuero = Object.fromEntries(Object.entries(c.fuero).filter(([id, f]) => f.how !== 'concejo' || mayRule(k, id, c.auto))); s.loyalty = clamp(s.loyalty - 5); note(sim, s, `${k.name} anula los fueros de la ciudad.`); sim.log('ley', `${k.name} anula los fueros de ${s.name}.`, 2, { set: s.id, k: [k.id] }); }
   else if (mine.length && month === 3 && s.id !== k.capital && r && r.pers[P.AGR] + r.pers[P.AMB] > 130 && rng.chance(0.15)) { const id = rng.pick(mine); setFuero(sim, s, id, null, 'concejo'); s.loyalty = clamp(s.loyalty - 8); sim.log('ley', `${fullName(r)} obliga a ${s.name} a renunciar a su fuero sobre «${LAW[id].name}».`, 2, { set: s.id, k: [k.id], who: [r.id] }); }
   if (c.held > sim.tick) { if (!s.mayor) chooseMayor(sim, s, k, adults); treasury(sim, s, k, adults); return; }
   if (!c.council.length || sim.tick >= c.term) election(sim, s, k, adults);

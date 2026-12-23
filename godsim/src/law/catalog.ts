@@ -4,6 +4,9 @@ import type { Branch, FactionKind, InstKind } from './types';
 export interface Ctx {
   pop: number; towns: number; war: boolean; exh: number; crime: number; impunity: number; hungry: number; food: number; gini: number; deficit: number; reserve: number; corr: number; evasion: number; trust: number; legit: number; stab: number;
   strangers: number; slaves: number; conquered: number; plural: number; trade: number; debts: number; pious: number; amb: number; agr: number; soldiers: number; judges: number; officials: number; burden: number; suits: number; merchants: number; farmers: number; priests: number; nobles: number; orphans: number;
+  /** Trabajo: cansancio medio, accidentes cada cien adultos por año, salario real, parte de la gente endeudada con la despensa, bronca, parte de asalariados y de ancianos. */ tired: number; hurt: number; wage: number; owing: number; anger: number; workers: number; elders: number;
+  /** Suelo (0-1), bosque cercano (0-1), juristas (fuerza de las escuelas), oro frente a lo que hace falta, nivel de precios. */ soil: number; wood: number; school: number; gold: number; infl: number;
+  /** Leyes sueltas de cada rama, fuera de todo código, y coherencia del código si lo hay. */ loose: Partial<Record<Branch, number>>; /** Inclinación de las escuelas de derecho a codificar, -1 a 1. */ codify: number;
 }
 export type Likes = Partial<Record<FactionKind, number>>;
 export interface LawDef {
@@ -17,6 +20,8 @@ const all: LawDef[] = [];
 type Opt = Partial<Omit<LawDef, 'id' | 'name' | 'branch' | 'group' | 'desc'>>;
 let B: Branch = 'constitucional', G = '', D: Opt = {};
 const L = (id: string, name: string, desc: string, like: Likes, need: LawDef['need'], o: Opt = {}) => all.push({ id, name, branch: B, group: G, desc, cost: 1, who: 'Todo el reino', inst: [], ...D, ...o, like, need });
+/** Conveniencia de codificar: cuantas más leyes sueltas tenga la rama y más formadas estén las escuelas, mejor. */
+const code = (b: Branch) => (c: Ctx): number => (c.loose[b] ?? 0) * 3.4 * (1 + c.codify) + c.school * 1.5 + (c.stab > 40 ? 3 : -4) - 11;
 const ar = 'aristocratas', ca = 'campesinos', co = 'comerciantes', at = 'artesanos', mi = 'militares', sa = 'sacerdotes', es = 'esclavos', cm = 'comunes', go = 'gobernantes';
 
 
@@ -36,7 +41,7 @@ L('veto_mag', 'Derecho de veto de magistrados', 'Un magistrado o tribuno puede f
 L('tribunado', 'Tribunado popular', 'La gente común elige tribunos. Con derecho de veto, frenan lo que perjudica a campesinos, artesanos y comunes.', { [cm]: 3, [ca]: 2, [at]: 2, [ar]: -3, [go]: -1 }, (c) => (c.stab < 40 ? 24 : 0) + (c.gini > 0.55 ? 10 : 0), { inst: ['tribunado'] });
 L('censura', 'Censura pública', 'Una vez por año pierde su cargo, sea senador, magistrado, juez o recaudador, quien robó o fue condenado.', { [cm]: 1, [ar]: -1 }, (c) => c.corr * 0.9 - 8, { inst: ['senado', 'magistrados'] });
 L('poderes_emerg', 'Poderes extraordinarios de emergencia', 'Con guerra, hambre o revuelta se gobierna por decreto durante medio año, sin votaciones.', { [mi]: 2, [go]: 2, [cm]: -1, [ar]: -1 }, (c) => (c.war ? 18 : 0) + (c.stab < 35 ? 16 : 0) - 6, { inst: ['corona'] });
-L('codificacion', 'Código de leyes', 'Los juristas ordenan todas las normas en un solo libro: administrarlas cuesta un 20 % menos.', { [cm]: 1, [co]: 1, [go]: 1 }, (c) => (c.stab > 40 ? 9 : 0), { tech: 'escritura' });
+L('codificacion', 'Recopilación de leyes', 'Las normas sueltas se copian en un solo libro, sin ordenarlas ni corregirlas: administrar las que no están en un código cuesta un 20 % menos.', { [cm]: 1, [co]: 1, [go]: 1 }, (c) => (c.stab > 40 ? 9 : 0), { tech: 'escritura' });
 L('limite_const', 'Limitación constitucional del gobernante', 'Ninguna ley sale por decreto: siempre vota otra institución. Las conjuras pierden motivo.', { [ar]: 2, [co]: 2, [cm]: 2, [go]: -3 }, (c) => (c.legit < 40 ? 22 : -10));
 G = 'Acceso a la ciudadanía';
 L('ciud_nac', 'Ciudadanía por nacimiento', 'Quien nace en el reino es ciudadano, aunque sus padres sean forasteros.', { [cm]: 1, [co]: 1, [ar]: -1 }, (c) => c.strangers * 40 - 4);
@@ -63,7 +68,7 @@ L('confiscacion', 'Confiscación por condena', 'Los bienes y tierras del condena
 L('composicion', 'Composición pecuniaria', 'La familia ofendida acepta un pago y el pleito termina sin otra pena.', { [ar]: 1, [ca]: 1, [co]: 1 }, (c) => (c.pop < 200 ? 14 : 2));
 L('talion', 'Ley del talión', 'La pena repite el daño: quien mata muere y quien hiere recibe la misma herida.', { [cm]: 1, [ca]: 1, [ar]: -1, [sa]: -1 }, (c) => (c.pop < 300 ? 8 : 0) + (c.agr - 55) * 0.4);
 L('indulto', 'Indulto', 'Quien gobierna puede perdonar a un condenado famoso o cercano. Suma apoyo o parece favoritismo, según el caso.', { [go]: 2, [cm]: -1 }, (c) => (c.legit > 55 ? 4 : -2), { inst: ['corona'] });
-G = 'Procedimiento'; D = { inst: ['tribunales'], who: 'Partes y jueces' };
+B = 'procesal'; G = 'Procedimiento'; D = { inst: ['tribunales'], who: 'Partes y jueces' };
 L('juicio_publico', 'Juicio público', 'Los juicios son a la vista de todos: suben la confianza y cuesta más comprar al juez.', { [cm]: 2, [at]: 1, [ar]: -1 }, (c) => (50 - c.trust) * 0.5, { slot: 'publicidad_juicio' });
 L('juicio_privado', 'Juicio privado', 'El juez resuelve a puertas cerradas y en la mitad del tiempo, con más riesgo de arreglos.', { [ar]: 2, [go]: 1, [cm]: -2 }, (c) => (c.suits > 8 ? 10 : -6), { slot: 'publicidad_juicio' });
 L('jueces_elect', 'Jueces elegidos por ciudadanos', 'Cada pueblo elige por votación a sus jueces entre la gente más respetada.', { [cm]: 2, [ca]: 1, [ar]: -1, [go]: -1 }, (c) => c.pop / 40 + c.suits * 2 - 4 + (c.trust < 40 ? 8 : 0), { slot: 'jueces', cost: 2 });
@@ -106,7 +111,7 @@ L('her_conyugal', 'Herencia conyugal', 'La viuda o el viudo recibe la mitad ante
 L('adopcion', 'Adopción legal', 'Parejas sin hijos adoptan huérfanos, que pasan a ser sus herederos.', { [cm]: 1, [ar]: 1 }, (c) => c.orphans * 160);
 L('tutela', 'Tutela de menores', 'Un tutor administra los bienes del huérfano hasta su mayoría de edad. Sin ella, los pierde.', { [cm]: 1, [ca]: 1 }, (c) => c.orphans * 140 + 1);
 L('viudas', 'Protección de viudas', 'Las viudas no pagan impuestos personales y reciben ración pública.', { [cm]: 2, [sa]: 1 }, (c) => (c.war ? 8 : 2));
-G = 'Contratos y mercado'; D = { who: 'Quienes contratan y comercian', inst: ['tribunales'] };
+G = 'Contratos'; D = { who: 'Quienes contratan', inst: ['tribunales'] };
 L('contratos_lib', 'Libertad contractual', 'Cualquiera puede prestar y pedir prestado. Sin esta ley ni otra de contratos no hay crédito.', { [co]: 3, [at]: 1 }, (c) => c.merchants * 150 + 3, { cost: 1 });
 L('contr_escritos', 'Contratos escritos', 'El contrato queda por escrito: en un juicio por deuda la prueba es casi segura.', { [co]: 2, [ca]: -1 }, (c) => c.debts * 60 + 2, { tech: 'escritura', cost: 2 });
 L('contr_testigos', 'Contratos ante testigos', 'Dos vecinos presencian el trato y sirven de prueba.', { [ca]: 1, [co]: 1 }, (c) => c.debts * 50 + 1);
@@ -115,13 +120,6 @@ L('deudas_reg', 'Regulación de deudas', 'Nadie puede deber más que lo que vale
 L('int_permit', 'Intereses permitidos', 'El acreedor fija el interés: hay más crédito y más deudores quebrados.', { [co]: 3, [ar]: 1, [ca]: -2, [cm]: -2 }, (c) => c.merchants * 100 - 4, { slot: 'interes' });
 L('int_prohib', 'Intereses prohibidos', 'Se presta sin ganancia: sólo hay crédito entre amigos y parientes.', { [ca]: 2, [cm]: 2, [sa]: 1, [co]: -3 }, (c) => c.debts * 80 + (c.pious - 60) * 0.3 - 6, { slot: 'interes' });
 L('int_limite', 'Límites a los intereses', 'El interés anual no puede pasar de un tope.', { [ca]: 1, [cm]: 1, [co]: -1 }, (c) => c.debts * 80 + 1, { slot: 'interes', p: ['Interés máximo', 0.1, 0.02, 0.4, 0.02, '%'] });
-L('prot_mercad', 'Protección de comerciantes', 'Los ataques a caravanas bajan a menos de la mitad y se comercia aun con reinos distantes.', { [co]: 3 }, (c) => c.trade * 0.02 + c.merchants * 80, { cost: 2, inst: ['tribunales'] });
-L('ferias', 'Mercados y ferias', 'Dos meses por año hay feria: los comerciantes viajan más lejos y llevan más carga.', { [co]: 2, [at]: 2, [ca]: 1 }, (c) => c.merchants * 100 + 4, { tech: 'comercio' });
-L('pesos', 'Pesos y medidas', 'Medidas iguales para todos: en cada trato se pierde la mitad.', { [co]: 2, [ca]: 1, [at]: 1 }, (c) => c.merchants * 120 + 2, { tech: 'comercio' });
-L('moneda_oficial', 'Moneda oficial', 'El Estado acuña: los sueldos se pagan mejor en metal y las caravanas cargan un quinto más.', { [co]: 2, [go]: 1 }, (c) => c.merchants * 100 + 4, { tech: 'moneda', cost: 2 });
-L('precios_lib', 'Libertad de precios', 'Los precios siguen a la escasez sin freno y más rápido: la necesidad atrae caravanas, y el Estado y los dueños cobran más.', { [co]: 3, [ca]: 1, [cm]: -1 }, (c) => c.merchants * 60 - (c.hungry > 15 ? 15 : 0), { slot: 'precios' });
-L('precios_reg', 'Precios regulados', 'Nada puede valer mucho más que su precio base. Llegan menos caravanas y los productores esconden parte de lo suyo.', { [cm]: 3, [at]: -1, [co]: -3, [ca]: -1 }, (c) => (c.hungry > 15 ? 20 : -6) + (c.gini > 0.6 ? 6 : 0), { slot: 'precios', cost: 2 });
-L('quiebra', 'Quiebra', 'Quien no puede pagar entrega lo que tiene y queda libre del resto.', { [at]: 1, [cm]: 2, [co]: -1 }, (c) => c.debts * 70 - 1);
 G = 'Condición de las personas'; D = { who: 'Habitantes del reino', inst: [] };
 L('ciud_universal', 'Ciudadanía universal', 'Todos los habitantes libres son ciudadanos.', { [cm]: 2, [co]: 1, [ar]: -2 }, (c) => c.strangers * 40 + (c.stab < 40 ? 8 : -2), { slot: 'ciudadania' });
 L('ciud_restr', 'Ciudadanía restringida', 'Sólo es ciudadano quien tiene madre y padre ciudadanos. Los demás no votan, no poseen tierra ni ocupan cargos.', { [ar]: 2, [cm]: -1, [co]: -1 }, (c) => c.conquered * 14 - 5, { slot: 'ciudadania' });
@@ -142,9 +140,6 @@ L('recompensas', 'Recompensa por monstruos', 'El tesoro paga a los aventureros p
 L('criat_proteg', 'Criaturas protegidas', 'Nadie caza unicornios, hadas ni guardianes del bosque. Se acercan más seguido y bendicen el lugar.', { [sa]: 1, [cm]: 1, [mi]: -1 }, (c) => (c.stab > 50 ? 4 : 0));
 L('mecenazgo', 'Mecenazgo del saber', 'La experiencia cotidiana suma un 60 % más al conocimiento del reino.', { [sa]: 1, [at]: 1, [ar]: 1 }, (c) => (c.reserve > 0.5 ? 10 : 2));
 L('catedra_libre', 'Libertad de cátedra', 'Las academias enseñan lo que quieran: su influencia y su aporte al conocimiento suben a la mitad más.', { [cm]: 1, [at]: 1, [sa]: -1 }, (c) => (c.reserve > 0.4 ? 7 : 0) + (c.trust - 50) * 0.1, { tech: 'filosofia' });
-L('patentes', 'Privilegio de invención', 'Los maestros de taller publican sus métodos a cambio de protección: cada uno suma conocimiento al reino todos los meses.', { [at]: 3, [co]: 1 }, (c) => (c.stab > 50 ? 8 : 0), { tech: 'escritura' });
-L('gremios', 'Ordenanza de gremios', 'Herreros, carpinteros y artesanos se agrupan y rinden un 8 % más.', { [at]: 3, [co]: -1 }, (c) => (c.stab > 45 ? 5 : 0));
-L('descanso', 'Día de descanso', 'Un día de cada diez no se trabaja: el ánimo sube y los oficios rinden un 6 % menos.', { [cm]: 2, [ca]: 1, [es]: 1, [sa]: 1, [co]: -1 }, (c) => (c.food > 0.6 ? 5 : -14));
 L('sanidad', 'Ley de sanidad', 'Cuarentenas y pozos vigilados: las epidemias nacen y se contagian un tercio menos.', { [cm]: 1, [at]: 1 }, (c) => (c.pop > 250 ? 7 : -3), { tech: 'medicina' });
 L('instruccion', 'Instrucción militar', 'Cada adulto aprende a pelear hasta un mínimo. La gente llega mejor preparada a la leva.', { [mi]: 2, [ca]: -1 }, (c) => (c.war ? 14 : -4) + (c.agr - 55) * 0.2);
 
@@ -208,13 +203,105 @@ G = 'Poder exterior';
 L('tributo_somet', 'Tributo de pueblos sometidos', 'Los pueblos conquistados pagan la mitad más de impuesto que el resto.', { [mi]: 1, [ar]: 1 }, (c) => c.conquered * 12 + c.deficit * 14 - 4);
 L('caminos_mil', 'Caminos militares', 'Soldados sin guerra construyen caminos entre los pueblos; la capital gobierna más lejos.', { [mi]: 1, [co]: 2 }, (c) => c.towns * 2 + (c.war ? -8 : 2), { tech: 'construccion' });
 L('recl_imperial', 'Reclutamiento imperial', 'Los ejércitos llaman gente de todos los pueblos, no sólo de los cercanos.', { [mi]: 2, [ca]: -1 }, (c) => (c.war ? 16 : -4) + c.towns);
-L('alianza', 'Derecho de alianza', 'Los pactos se logran con el doble de facilidad y sostienen también en la guerra.', { [co]: 1, [mi]: 1 }, (c) => (c.war ? 8 : 5) - (c.agr - 60) * 0.3, { towns: 1 });
 L('fronteras', 'Protección de fronteras', 'Los pueblos junto a otro reino mantienen más guardias y soldados.', { [mi]: 2, [ca]: 1 }, (c) => (c.war ? 12 : 3), { towns: 1 });
+
+// ================================================================ VI. Laboral
+B = 'laboral'; G = 'Jornada y salud'; D = { who: 'Quienes trabajan', inst: ['administracion', 'tribunales'] };
+L('jornada', 'Límite de la jornada', 'Nadie trabaja más horas por día que el tope. Se produce menos por jornada, pero baja el cansancio, y la gente descansada rinde más y se accidenta menos. Sin esta ley se trabajan unas doce horas.', { [at]: 3, [cm]: 3, [ca]: 2, [es]: 1, [co]: -3, [ar]: -2 }, (c) => (c.tired - 34) * 0.9 + (c.anger - 45) * 0.2 - (c.hungry > 15 ? 14 : 0), { p: ['Tope', 10, 6, 14, 1, 'horas'], cost: 2 });
+L('descanso', 'Día de descanso', 'Un día de cada diez no se trabaja: el ánimo sube, se produce un 4 % menos y el cansancio baja mucho. Donde la gente está agotada, se termina rindiendo más.', { [cm]: 2, [ca]: 1, [es]: 1, [sa]: 1, [co]: -1 }, (c) => (c.food > 0.6 ? 5 : -14) + (c.tired - 38) * 0.6);
+L('seguridad', 'Seguridad en el trabajo', 'Andamios firmes, minas apuntaladas y herramienta en buen estado: los accidentes caen a menos de la mitad donde la ley se cumple. El pueblo gasta algo de madera en eso.', { [at]: 3, [cm]: 2, [co]: -1 }, (c) => c.hurt * 7 - 5, { cost: 2 });
+L('accidentes', 'Reparación de accidentes', 'Quien se lastima trabajando recibe grano hasta recuperarse, primero de las arcas públicas y si no de la despensa.', { [at]: 3, [cm]: 2, [co]: -1, [go]: -1 }, (c) => c.hurt * 5 + (c.trust - 50) * 0.1 - 5);
+L('edad_min', 'Edad mínima de trabajo', 'Los chicos no trabajan y aprenden letras. Sin esta ley, cuando el salario no alcanza, las familias pobres los mandan al campo y al taller.', { [cm]: 1, [at]: 2, [sa]: 1, [ca]: -1, [co]: -1 }, (c) => (c.wage - 0.8) * 14 + (c.trust - 45) * 0.15);
+L('jubilacion', 'Retiro de los ancianos', 'Los viejos dejan el oficio y reciben una ración por mes de las arcas públicas.', { [cm]: 2, [at]: 2, [ca]: 1, [go]: -1 }, (c) => c.elders * 60 + c.reserve * 8 - c.deficit * 30 - 6, { cost: 2 });
+G = 'Salario';
+L('sal_minimo', 'Salario mínimo', 'Ningún jornal puede comprar menos que este piso, medido en lo que cuesta vivir. Lo paga la despensa del pueblo: hay menos deudas y más consumo, y se vacía antes.', { [at]: 3, [cm]: 3, [ca]: 1, [co]: -3, [ar]: -1 }, (c) => (0.9 - c.wage) * 30 + c.owing * 40 - (c.hungry > 18 ? 16 : 0) - 4, { slot: 'jornal', p: ['Piso', 0.9, 0.5, 1.8, 0.1, 'veces lo necesario'], cost: 2 });
+L('sal_maximo', 'Tope de jornales', 'Nadie puede cobrar más que lo fijado. La despensa ahorra y quienes trabajan se empobrecen.', { [co]: 3, [ar]: 3, [at]: -3, [cm]: -3 }, (c) => (c.wage - 1.6) * 14 + (c.gold < 0.4 ? 6 : 0) - 8, { slot: 'jornal', p: ['Tope', 1, 0.4, 2, 0.1, 'veces lo necesario'] });
+L('pago_termino', 'Pago en término', 'El jornal se paga entero cada trimestre: el pueblo pone hasta siete décimos de su oro en vez de cuatro.', { [at]: 2, [cm]: 2, [co]: -1 }, (c) => (0.95 - c.wage) * 18 + c.gold * 5 - 5);
+L('inembargable', 'Jornal inembargable', 'Ningún acreedor puede llevarse las últimas tres medidas de grano de una familia.', { [cm]: 2, [ca]: 2, [at]: 1, [co]: -2 }, (c) => (c.debts + c.owing) * 34 - 4);
+G = 'Contrato y conflicto';
+L('contrato_trab', 'Contrato de trabajo', 'Lo que se trabajó y no se pagó queda anotado como deuda de la despensa, que la salda en grano.', { [at]: 2, [cm]: 2, [co]: -1 }, (c) => (1 - c.wage) * 16 + c.workers * 20 - 4, { tech: 'escritura', cost: 2 });
+L('enganche', 'Peonaje por deudas', 'Quien debe a la despensa trabaja más horas hasta pagar y no puede irse a otro pueblo. Se produce algo más; crecen el cansancio y la bronca.', { [ar]: 3, [co]: 2, [ca]: -3, [cm]: -3, [at]: -2 }, (c) => c.owing * 14 + (c.agr - 62) * 0.5 - 8, { slot: 'peonaje' });
+L('lib_trabajo', 'Libertad de trabajo', 'Nadie puede quedar atado por lo que debe: lo fiado que pasa de tres medidas se perdona y cualquiera puede irse.', { [ca]: 2, [cm]: 2, [at]: 1, [ar]: -2 }, (c) => c.owing * 32 + (c.stab < 40 ? 6 : 0) - 4, { slot: 'peonaje' });
+L('sindicatos', 'Libertad sindical', 'Los oficios negocian juntos: cuando hay bronca consiguen aumentos sin parar, y la jornada baja una hora.', { [at]: 3, [cm]: 2, [co]: -3, [go]: -1, [ar]: -1 }, (c) => (c.anger - 42) * 0.5 + c.workers * 10 - 4, { pop: 80 });
+L('huelga', 'Derecho de huelga', 'Parar es legal: las huelgas duran menos y terminan en un aumento, sin castigo ni daño al gobierno.', { [at]: 3, [cm]: 2, [co]: -3, [go]: -2 }, (c) => (c.anger - 52) * 0.5 + (c.stab < 45 ? 5 : -3), { slot: 'huelga' });
+L('huelga_prohib', 'Prohibición de la huelga', 'Parar es delito: hay menos huelgas, y las que estallan se cortan por la fuerza y dejan rencor.', { [co]: 3, [go]: 2, [ar]: 2, [at]: -3, [cm]: -2 }, (c) => (c.anger - 60) * 0.3 + (c.agr - 58) * 0.5 - 5, { slot: 'huelga' });
+L('conciliacion', 'Conciliación obligatoria', 'Antes de parar, un tercero escucha a las dos partes: una huelga dura la tercera parte.', { [at]: 1, [co]: 2, [cm]: 1 }, (c) => (c.anger - 50) * 0.4 + 2, { tech: 'escritura' });
+L('gremios', 'Ordenanza de gremios', 'Herreros, carpinteros y artesanos se agrupan y rinden un 8 % más.', { [at]: 3, [co]: -1 }, (c) => (c.stab > 45 ? 5 : 0));
+G = 'Codificación'; D = { inst: ['tribunales'], who: 'Jueces y juristas', tech: 'escritura', cost: 2 };
+L('cod_laboral', 'Código del Trabajo', 'Una comisión de juristas ordena todas las leyes del trabajo en un solo cuerpo.', { [at]: 2, [cm]: 2, [co]: -1 }, code('laboral'));
+
+// ================================================================ VII. Mercantil
+B = 'mercantil'; G = 'Comercio y moneda'; D = { who: 'Quienes compran y venden', inst: ['tribunales'] };
+L('prot_mercad', 'Protección de comerciantes', 'Los ataques a caravanas bajan a menos de la mitad y se comercia aun con reinos distantes.', { [co]: 3 }, (c) => c.trade * 0.02 + c.merchants * 80, { cost: 2, inst: ['tribunales'] });
+L('ferias', 'Mercados y ferias', 'Dos meses por año hay feria: los comerciantes viajan más lejos y llevan más carga.', { [co]: 2, [at]: 2, [ca]: 1 }, (c) => c.merchants * 100 + 4, { tech: 'comercio' });
+L('pesos', 'Pesos y medidas', 'Medidas iguales para todos: en cada trato se pierde la mitad.', { [co]: 2, [ca]: 1, [at]: 1 }, (c) => c.merchants * 120 + 2, { tech: 'comercio' });
+L('moneda_oficial', 'Moneda oficial', 'El Estado acuña: los sueldos se pagan mejor en metal y las caravanas cargan un quinto más.', { [co]: 2, [go]: 1 }, (c) => c.merchants * 100 + 4, { tech: 'moneda', cost: 2 });
+L('precios_lib', 'Libertad de precios', 'Los precios siguen a la escasez sin freno y más rápido: la necesidad atrae caravanas, y el Estado y los dueños cobran más.', { [co]: 3, [ca]: 1, [cm]: -1 }, (c) => c.merchants * 60 - (c.hungry > 15 ? 15 : 0), { slot: 'precios' });
+L('precios_reg', 'Precios regulados', 'Nada puede valer mucho más que su precio base. Llegan menos caravanas y los productores esconden parte de lo suyo.', { [cm]: 3, [at]: -1, [co]: -3, [ca]: -1 }, (c) => (c.hungry > 15 ? 20 : -6) + (c.gini > 0.6 ? 6 : 0), { slot: 'precios', cost: 2 });
+L('quiebra', 'Quiebra', 'Quien no puede pagar entrega lo que tiene y queda libre del resto.', { [at]: 1, [cm]: 2, [co]: -1 }, (c) => c.debts * 70 - 1);
+L('patentes', 'Privilegio de invención', 'Los maestros de taller publican sus métodos a cambio de protección: cada uno suma conocimiento al reino todos los meses.', { [at]: 3, [co]: 1 }, (c) => (c.stab > 50 ? 8 : 0), { tech: 'escritura' });
+L('sociedades', 'Sociedades de comercio', 'Varios socios arman una caravana y reparten el riesgo: cada viaje lleva un cuarto más de carga.', { [co]: 3, [ar]: 1 }, (c) => c.merchants * 120 + 2, { tech: 'comercio', cost: 2 });
+L('letras', 'Letras de cambio', 'Se paga con un papel y no con oro en el bolsillo: las distancias pesan un tercio menos en los negocios.', { [co]: 3 }, (c) => c.merchants * 110 + (c.gold < 0.5 ? 5 : 0), { tech: 'moneda', cost: 2 });
+L('banca', 'Casas de banca', 'Quienes tienen de sobra prestan al doble de gente y más barato.', { [co]: 3, [at]: 1, [ca]: -1 }, (c) => c.merchants * 100 + c.debts * 12, { tech: 'moneda', cost: 2 });
+L('libre_comp', 'Defensa de la competencia', 'Se persigue a quien acapara: ningún precio pasa de tres veces su base.', { [cm]: 2, [at]: 1, [co]: -2 }, (c) => (c.gini - 0.5) * 24 + (c.hungry > 10 ? 6 : 0) - 2, { vs: ['monopolio', 'precios_lib'], cost: 2 });
+L('jubileo', 'Jubileo de deudas', 'Cada siete años se borran las deudas entre vecinos y lo fiado por la despensa. Quienes prestan se cuidan más.', { [ca]: 3, [cm]: 3, [sa]: 2, [co]: -3, [ar]: -2 }, (c) => (c.debts + c.owing) * 34 + (c.pious - 60) * 0.2 - 8);
+G = 'Codificación'; D = { inst: ['tribunales'], who: 'Jueces y juristas', tech: 'escritura', cost: 2 };
+L('cod_mercantil', 'Código de Comercio', 'Una comisión de juristas ordena todas las leyes del comercio en un solo cuerpo.', { [co]: 3 }, code('mercantil'));
+
+// ================================================================ VIII. Agrario y ambiental
+B = 'agraria'; G = 'Tierra y ambiente'; D = { who: 'Quienes viven de la tierra', inst: ['administracion'] };
+L('barbecho', 'Barbecho obligatorio', 'Una parte de la tierra descansa: se cosecha algo menos ahora y el suelo recupera fertilidad.', { [ca]: 1, [ar]: -1 }, (c) => (0.42 - c.soil) * 70 + (c.food > 0.7 ? 5 : -8));
+L('reforestar', 'Reposición del bosque', 'Por cada árbol talado se planta otro: el monte cercano se recupera año tras año.', { [ca]: 1, [sa]: 1, [at]: -1 }, (c) => (0.4 - c.wood) * 40);
+L('veda', 'Veda de caza', 'De primavera a verano no se caza ni se captura: los animales alcanzan a criar.', { [ar]: 1, [sa]: 1, [cm]: -1 }, (c) => (c.food > 0.8 ? 5 : -12) + (0.4 - c.wood) * 12);
+L('aguas', 'Reparto del agua', 'Acequias comunes con turno para cada familia: la sequía daña mucho menos los cultivos.', { [ca]: 3, [ar]: -1 }, (c) => c.farmers * 20 + (c.food < 0.5 ? 8 : 0) - 4, { cost: 2, tech: 'agricultura' });
+L('pastos_com', 'Pastos comunes', 'Cualquiera suelta su ganado en los pastos del pueblo: entra un tercio más de animales.', { [ca]: 2, [cm]: 1, [ar]: -2 }, (c) => c.farmers * 14 - 2);
+L('arrend_tope', 'Tope a los arriendos', 'El dueño cobra la mitad de renta y quien siembra tierra ajena se queda con más.', { [ca]: 3, [cm]: 1, [ar]: -3 }, (c) => (c.gini - 0.45) * 44 + c.owing * 14 - 3, { cost: 2 });
+L('reforma_agr', 'Reforma agraria', 'Cada año se expropia una parcela a quien tiene más de cuatro y se la da a una familia sin tierra.', { [ca]: 3, [cm]: 2, [ar]: -3, [co]: -1 }, (c) => (c.gini - 0.55) * 60 + (c.stab < 40 ? 10 : -4), { cost: 3, with: ['prop_privada'] });
+G = 'Codificación'; D = { inst: ['tribunales'], who: 'Jueces y juristas', tech: 'escritura', cost: 2 };
+L('cod_agraria', 'Código Rural', 'Una comisión de juristas ordena todas las leyes de la tierra y del ambiente en un solo cuerpo.', { [ca]: 2, [ar]: 1 }, code('agraria'));
+
+// ================================================================ IX. Administrativo
+B = 'administrativa'; G = 'Administración pública'; D = { who: 'Funcionarios', inst: ['administracion'] };
+L('carrera_adm', 'Carrera administrativa', 'A los cargos se entra por capacidad y no por favor: cada funcionario rinde un cuarto más y baja la corrupción.', { [cm]: 1, [at]: 1, [co]: 1, [ar]: -2 }, (c) => c.corr * 0.4 + c.officials * 0.4 - 3, { tech: 'escritura', cost: 2 });
+L('archivo', 'Archivo público', 'Todo acto queda asentado: la administración puede con más leyes y los contratos se prueban mejor.', { [co]: 2, [ar]: 1 }, (c) => (c.pop > 150 ? 7 : -4) + c.suits, { tech: 'escritura' });
+L('contrat_pub', 'Licitación pública', 'Las obras del Estado se adjudican a la vista de todos: cuestan un quinto menos y se roba menos.', { [at]: 2, [co]: 1, [ar]: -1 }, (c) => c.corr * 0.5 - 2, { cost: 2 });
+L('expropiacion', 'Expropiación por utilidad pública', 'El Estado puede quedarse con minas y bosques privados pagando su precio.', { [go]: 2, [ar]: -3, [co]: -1 }, (c) => c.reserve * 8 - 8 + (c.amb - 55) * 0.2);
+L('resp_estado', 'Responsabilidad del Estado', 'El Estado repara a quien condenó siendo inocente y responde por sus abusos: sube la confianza en la justicia.', { [cm]: 2, [at]: 1, [co]: 1, [go]: -2 }, (c) => (50 - c.trust) * 0.4 + c.corr * 0.2 - 3, { cost: 2 });
+G = 'Codificación'; D = { inst: ['tribunales'], who: 'Jueces y juristas', tech: 'escritura', cost: 2 };
+L('cod_administrativa', 'Código Administrativo', 'Una comisión de juristas ordena todas las leyes de la administración en un solo cuerpo.', { [go]: 1, [co]: 1 }, code('administrativa'));
+B = 'constitucional'; L('cod_constitucional', 'Constitución escrita', 'Una convención reúne en un texto solemne las reglas del mando y los derechos. Cambiarlas exige mucho más acuerdo.', { [cm]: 2, [co]: 2, [ar]: 1, [go]: -2 }, code('constitucional'));
+B = 'penal'; L('cod_penal', 'Código Penal', 'Una comisión de juristas ordena todos los delitos y las penas en un solo cuerpo.', { [cm]: 2, [co]: 1, [at]: 1 }, code('penal'));
+B = 'procesal'; L('cod_procesal', 'Código de Procedimientos', 'Una comisión de juristas ordena las reglas de los juicios en un solo cuerpo.', { [cm]: 1, [co]: 2 }, code('procesal'));
+B = 'civil'; L('cod_civil', 'Código Civil', 'Una comisión de juristas ordena las leyes de la familia, la propiedad y los contratos en un solo cuerpo.', { [co]: 2, [ar]: 1, [at]: 1 }, code('civil'));
+B = 'tributaria'; L('cod_tributaria', 'Código Fiscal', 'Una comisión de juristas ordena todos los tributos en un solo cuerpo.', { [co]: 2, [go]: 1 }, code('tributaria'));
+
+// ================================================================ X. Internacional
+B = 'internacional'; G = 'Trato entre reinos'; D = { who: 'Los demás reinos', inst: ['corona'] };
+L('alianza', 'Derecho de alianza', 'Los pactos se logran con el doble de facilidad y sostienen también en la guerra.', { [co]: 1, [mi]: 1 }, (c) => (c.war ? 8 : 5) - (c.agr - 60) * 0.3, { towns: 1 });
 L('botin', 'Ley de reparto de botín', 'La mitad del oro tomado se reparte entre los soldados. Sin ella, todo va al tesoro.', { [mi]: 3, [go]: -1 }, (c) => (c.war ? 10 : -2) + (c.agr - 55) * 0.3, { towns: 1 });
 L('derecho_guerra', 'Derecho de guerra', 'Las huestes propias no saquean ni queman depósitos, y los demás reinos lo aprecian.', { [cm]: 1, [sa]: 2, [mi]: -2 }, (c) => (c.trust - 55) * 0.3 - (c.agr - 50) * 0.3);
+L('embajadas', 'Embajadas permanentes', 'Una persona del reino vive en cada corte vecina: las relaciones mejoran año tras año.', { [co]: 2, [go]: 1, [mi]: -1 }, (c) => 6 - (c.agr - 50) * 0.3, { tech: 'escritura' });
+L('tratados', 'Fuerza de los tratados', 'Lo pactado se cumple: los acuerdos comerciales se firman antes y resisten el doble de malos tratos.', { [co]: 3, [ar]: 1 }, (c) => c.merchants * 60 + 4);
+L('prisioneros', 'Trato a los prisioneros', 'Al hacer la paz se devuelve a los cautivos con vida: quedan la mitad de rencores.', { [cm]: 1, [sa]: 2, [mi]: -1 }, (c) => (c.war ? 8 : 0) - (c.agr - 55) * 0.4);
+L('corso', 'Patente de corso', 'En la guerra, particulares con licencia roban a los comerciantes enemigos y dejan parte al tesoro. Los demás reinos lo ven mal.', { [mi]: 2, [co]: -1, [go]: 1 }, (c) => (c.war ? 9 : -10) + c.deficit * 16);
+
+// ================================================================ XI. Política económica
+B = 'economica'; G = 'Rumbo de la economía'; D = { who: 'Todo el reino', inst: ['corona', 'administracion'], slot: 'econ', pop: 60, cost: 2 };
+L('ec_mercant', 'Mercantilismo', 'Vender mucho y comprar poco: las caravanas prefieren vender afuera, el tesoro se queda con una parte y los vecinos desconfían.', { [co]: 1, [go]: 3, [at]: 2, [cm]: -1 }, (c) => Math.min(6, c.trade * 0.01) + (1 - Math.min(1, c.gold)) * 14 + (c.amb - 55) * 0.2 - 7);
+L('ec_libre', 'Librecambio', 'Fronteras abiertas: se comercia más lejos, con aranceles a la mitad y mejores relaciones. Los talleres propios sufren la competencia.', { [co]: 3, [ca]: 1, [at]: -2 }, (c) => c.merchants * 160 + Math.min(9, c.trade * 0.01) - 6, { tech: 'comercio' });
+L('ec_autarq', 'Autarquía', 'Vivir de lo propio: no se comercia con otros reinos salvo por hambre y se apunta a tener más reservas de todo.', { [at]: 2, [ca]: 1, [mi]: 1, [co]: -3 }, (c) => (c.war ? 14 : 0) + (c.exh > 40 ? 6 : 0) + (c.agr - 60) * 0.2 - 6);
+L('ec_plan', 'Economía planificada', 'El Estado fija precios y metas y paga jornales parejos: hay más reservas y menos desigualdad, y se rinde un poco menos.', { [cm]: 2, [go]: 2, [co]: -3, [ar]: -2, [at]: -1 }, (c) => (c.gini - 0.5) * 40 + (c.hungry > 12 ? 10 : 0) + c.officials * 0.2 - 8, { cost: 4 });
+L('ec_laissez', 'Dejar hacer', 'El Estado no se mete: precios sueltos, más crédito y jornadas más largas. Se produce más, y la ley del trabajo se cumple a medias.', { [co]: 3, [ar]: 2, [at]: -1, [cm]: -2 }, (c) => c.merchants * 120 + (c.corr > 20 ? 6 : 0) - 6, { cost: 0.5 });
+L('ec_obras', 'Plan de obras públicas', 'El tesoro paga jornales a quien no llega a fin de mes para levantar caminos, puentes y edificios.', { [at]: 3, [cm]: 3, [ar]: -1 }, (c) => c.reserve * 14 + (0.9 - c.wage) * 16 - c.deficit * 40 - 6, { cost: 3 });
+L('ec_agro', 'Fomento agrario', 'Semillas, bueyes y premios al que siembra: se trabaja más tierra y el campo rinde un 8 % más.', { [ca]: 3, [ar]: 1, [at]: -1 }, (c) => (0.7 - c.food) * 30 + c.hungry * 0.6 - 2);
+L('ec_taller', 'Industrialización', 'Todo para los talleres: los oficios rinden un 12 % más y producen de más para vender, con jornadas más largas y más accidentes.', { [at]: 2, [co]: 3, [ca]: -2, [cm]: -1 }, (c) => c.workers * 20 + c.merchants * 80 + (c.food > 0.7 ? 6 : -10) - 8, { tech: 'metalurgia', cost: 3 });
+L('ec_austero', 'Austeridad', 'Gastar lo mínimo: los sueldos públicos bajan una cuarta parte y el tesoro se recupera. Soldados y funcionarios lo resienten.', { [co]: 1, [ar]: 1, [mi]: -3, [go]: -1 }, (c) => c.deficit * 50 - c.reserve * 10 - 8, { cost: 1 });
+L('ec_bienestar', 'Reparto social', 'El Estado da cada mes una ración a los más pobres y salda parte de lo que deben: sube el consumo y se vacía el tesoro.', { [cm]: 3, [ca]: 2, [es]: 1, [ar]: -2, [co]: -1 }, (c) => c.reserve * 14 + c.owing * 30 + (c.stab < 45 ? 8 : 0) - c.deficit * 40 - 8, { cost: 3 });
+L('ec_moneda', 'Envilecer la moneda', 'Se acuña con menos oro: el tesoro cobra en el acto, los precios suben mes a mes y los jornales compran menos.', { [go]: 3, [co]: -2, [cm]: -2, [at]: -2 }, (c) => c.deficit * 44 + (c.war ? 8 : 0) - (c.infl - 1) * 60 - 12, { tech: 'moneda' });
+L('ec_guerra', 'Economía de guerra', 'Fraguas y graneros al servicio de las armas: el triple de reservas militares y una hora más de trabajo por día.', { [mi]: 3, [go]: 1, [cm]: -2, [co]: -1 }, (c) => (c.war ? 20 : -20));
 
 export const CATALOG: readonly LawDef[] = all;
 export const LAW: Record<string, LawDef> = Object.fromEntries(all.map((l) => [l.id, l]));
-export const BRANCHES: Record<Branch, string> = { constitucional: 'Constitución', penal: 'Penal', civil: 'Civil', tributaria: 'Tributos', imperial: 'Territorio' };
+export const BRANCHES: Record<Branch, string> = { constitucional: 'Constitución', administrativa: 'Administrativo', penal: 'Penal', procesal: 'Procesal', civil: 'Civil', laboral: 'Laboral', mercantil: 'Mercantil', agraria: 'Agrario y ambiental', tributaria: 'Tributos', economica: 'Política económica', internacional: 'Internacional', imperial: 'Territorio' };
 export const FACTION_NAMES: Record<FactionKind, string> = { aristocratas: 'Aristocracia', campesinos: 'Campesinado', comerciantes: 'Comerciantes', artesanos: 'Artesanos', militares: 'Militares', sacerdotes: 'Sacerdocio', esclavos: 'Personas esclavas', comunes: 'Gente común', gobernantes: 'Familia gobernante' };
 export const INST_NAMES: Record<InstKind, string> = { corona: 'Jefatura de gobierno', senado: 'Senado', asamblea: 'Asamblea popular', magistrados: 'Magistraturas', tribunado: 'Tribunado', ancianos: 'Consejo de ancianos', sacerdotes: 'Consejo sacerdotal', administracion: 'Administración central', gobernadores: 'Gobernadores provinciales', funcionarios: 'Funcionarios y recaudadores', tribunales: 'Tribunales' };

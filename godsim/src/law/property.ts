@@ -1,10 +1,11 @@
+import { monthOf } from '../core/calendar';
 import { fullName, relate } from '../entities/life';
 import { buildingsOf } from '../economy/buildings';
 import { foodYears } from '../economy/labor';
 import type { Sim } from '../sim/sim';
 import { P, R, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { openCase } from './crime';
-import { GOLD, cash, citizen, enforcement, has, hasIn, isSlave, rate, transfer } from './legal';
+import { GOLD, cash, citizen, enforcement, has, hasIn, isSlave, rateIn, transfer } from './legal';
 import type { Parcel } from './types';
 
 /**
@@ -40,7 +41,16 @@ export function parcelMonth(sim: Sim, s: Settlement, k: Kingdom, adults: Person[
   const next = (kind: Parcel['k']): Person | undefined => { let b: Person | undefined, bs = -1e9; for (const p of who) { const v = -(held.get(p.id) ?? 0) * 40 - (p.spouse ? (held.get(p.spouse) ?? 0) * 40 : 0) + (reg === 'noble' ? p.fame + cash(p) * 0.2 : kind === 'campo' ? (p.job === 'agricultor' ? 25 : 0) : p.job === 'minero' || p.job === 'leñador' ? 25 : cash(p) * 0.3) + (p.id % 7); if (v > bs) { bs = v; b = p; } } return b; };
   for (const [b, kind] of use) { if (n <= 0) break; let q = have.get(b); if (q && q.o !== 0) continue; if (!q) { q = { b, k: kind, o: 0, t: sim.tick, by: '' }; s.parcels.push(q); } if (reg === 'estatal' || (kind === 'mina' && has(k, 'monopolio'))) { title(q, -1, 'patrimonio del Estado'); continue; } const p = next(kind); if (!p) continue; title(q, p.id, reg === 'noble' ? 'merced a la nobleza' : 'adjudicación'); if (held.get(p.id) === 1 && p.bio.length < 40) sim.bio(p, `Recibió su primera parcela en ${s.name}.`); }
   if (reg === 'privada') { landMarket(sim, s, k, adults); for (const b of buildingsOf(sim, s, 'casa')) if (!b.own || !sim.person(b.own)) { const h = adults.find((p) => p.home === b.id && !isSlave(p)); if (h) b.own = h.id; } }
-  borders(sim, s, k);
+  borders(sim, s, k); if (monthOf(sim.tick) === 5) redistribute(sim, s, k, adults);
+}
+/** Una vez por año: la reforma agraria parte los latifundios y el Estado compra minas y bosques si la ley se lo permite. */
+function redistribute(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void {
+  if (hasIn(sim, s, 'reforma_agr')) {
+    const n = new Map<number, number>(); for (const q of s.parcels) if (q.o > 0) n.set(q.o, (n.get(q.o) ?? 0) + 1); let top = 0, max = 4; for (const [o, m] of n) if (m > max || (m === max && top && o < top)) { max = m; top = o; }
+    const q = top ? s.parcels.find((e) => e.o === top && e.k === 'campo') : undefined, p = adults.filter((e) => !isSlave(e) && !e.army && !e.exp && !n.has(e.id) && (!e.spouse || !n.has(e.spouse))).sort((a, b) => (b.job === 'agricultor' ? 1 : 0) - (a.job === 'agricultor' ? 1 : 0) || cash(a) - cash(b) || a.id - b.id)[0];
+    if (q && p) { const o = sim.person(top); if (o) { o.loyal = Math.max(0, o.loyal - 10); relate(o, p.id, -8); } q.o = p.id; q.t = sim.tick; q.by = 'reforma agraria'; p.loyal = Math.min(100, p.loyal + 10); if (p.bio.length < 45) sim.bio(p, `Recibió tierra por la reforma agraria en ${s.name}.`); }
+  }
+  if (has(k, 'expropiacion') && s.fisc[R.FOOD] > 30 + s.pop * 0.4) { const q = s.parcels.find((e) => e.o > 0 && e.k !== 'campo'), o = q && sim.person(q.o); if (q && o) { s.fisc[R.FOOD] -= 12; o.grain += 12; q.o = -1; q.t = sim.tick; q.by = `expropiada a ${fullName(o)} por utilidad pública`; k.legal.fy.spent.expropiaciones = (k.legal.fy.spent.expropiaciones ?? 0) + 12; } }
 }
 /** Quien debe y no tiene con qué vende su tierra al vecino con más recursos. Así se concentra la riqueza. */
 function landMarket(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void {
@@ -48,7 +58,7 @@ function landMarket(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void
   for (const q of s.parcels) { if (!n || q.o <= 0) continue; const a = sim.person(q.o); if (!a || cash(a) > 1 || (a.due < 2 && s.hungry < 20)) continue; const b = rich.find((r) => r !== a && cash(r) > 16); if (!b) return; const paid = transfer(b, a, 12); levy(sim, s, k, a, paid); q.o = b.id; q.t = sim.tick; q.by = `compra a ${fullName(a)}`; sim.bio(a, `Vendió su tierra a ${fullName(b)} para pagar lo que debía.`); n--; }
 }
 /** Impuesto sobre transacciones: lo paga quien recibe. */
-export function levy(_sim: Sim, s: Settlement, k: Kingdom, p: Person, n: number): void { const t = n * rate(k, 't_transac'); if (t > 0) { const got = transferToState(s, p, t); k.legal.fy.due += t; k.legal.fy.paid.t_transac = (k.legal.fy.paid.t_transac ?? 0) + got; } }
+export function levy(sim: Sim, s: Settlement, k: Kingdom, p: Person, n: number): void { const t = n * rateIn(sim, s, 't_transac'); if (t > 0) { const got = transferToState(s, p, t); k.legal.fy.due += t; k.legal.fy.paid.t_transac = (k.legal.fy.paid.t_transac ?? 0) + got; } }
 export function transferToState(s: Settlement, p: Person, n: number, floor = 0): number { const g = Math.min(n, Math.max(0, p.grain - floor)); p.grain -= g; s.fisc[R.FOOD] += g; const o = Math.min((n - g) / GOLD, p.gold); p.gold -= o; s.fisc[R.GOLD] += o; return g + o * GOLD; }
 
 /** Vecinos de parcelas linderas que se llevan mal terminan en pleito. */
@@ -72,10 +82,10 @@ const store = (p: Person, n: number) => { const room = Math.max(0, 60 - p.grain)
  * despensas y el resto a la común. Devuelve lo que queda para el pueblo.
  */
 export function shareOut(sim: Sim, p: Person, s: Settlement, n: number): number {
-  const lots = p.lots; if (!lots.length) return n; p.lots = []; const sum = lots.reduce((a, l) => a + l[1], 0), use = hasIn(sim, s, 'usufructo'), hide = hasIn(sim, s, 'precios_reg') ? 0.1 : 0; let left = n;
+  const lots = p.lots; if (!lots.length) return n; p.lots = []; const sum = lots.reduce((a, l) => a + l[1], 0), use = hasIn(sim, s, 'usufructo'), hide = hasIn(sim, s, 'precios_reg') ? 0.1 : 0, cheap = hasIn(sim, s, 'arrend_tope'); let left = n;
   for (const [o, m0] of lots) {
     const m = (m0 / Math.max(sum, n)) * n; let mine = 0, his = 0;
-    if (o === p.id) mine = 0.35 + hide; else if (o > 0) { mine = 0.15; his = 0.2 + hide; } else if (use) mine = 0.18;
+    if (o === p.id) mine = 0.35 + hide; else if (o > 0) { mine = 0.15; his = (0.2 + hide) * (cheap ? 0.5 : 1); if (cheap) mine += 0.08; } else if (use) mine = 0.18;
     if (his) { const q = sim.person(o); if (q) left -= m * his - store(q, m * his); }
     if (mine) { const boss = p.master > 0 ? sim.person(p.master) : undefined, me = boss ?? p; if (p.master < 0) s.fisc[R.FOOD] += m * mine; else { const over = store(me, m * mine); left -= m * mine - over; continue; } left -= m * mine; }
   }
@@ -87,6 +97,6 @@ export function shareOut(sim: Sim, p: Person, s: Settlement, n: number): number 
 /** Renta de minas y bosques ajenos: el pueblo la paga en grano al dueño; el Estado toma su tercio en especie. */
 export function rent(sim: Sim, p: Person, s: Settlement, i: number, r: number, n: number): void {
   const q = parcelAt(sim, s, i); if (!q || !q.o || q.o === p.id) return; if (q.o === -1) { owe(p, r, n / 3); return; }
-  const o = sim.person(q.o), v = Math.min(n * 0.12, s.stock[R.FOOD] * 0.02); if (o && foodYears(s) > 0.5) { s.stock[R.FOOD] -= v; o.grain += v; }
+  const o = sim.person(q.o), v = Math.min(n * (hasIn(sim, s, 'arrend_tope') ? 0.06 : 0.12), s.stock[R.FOOD] * 0.02); if (o && foodYears(s) > 0.5) { s.stock[R.FOOD] -= v; o.grain += v; }
 }
 export function owe(p: Person, r: number, n: number): void { if (n <= 0) return; const e = p.owe.find((q) => q[0] === r); if (e) e[1] += n; else p.owe.push([r, n]); }

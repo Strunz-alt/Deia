@@ -4,8 +4,11 @@ import type { Sim } from '../sim/sim';
 import type { Kingdom } from '../sim/state';
 import { CATALOG, LAW, type Ctx } from './catalog';
 import { weightOf } from './factions';
+import { local, seatOf } from './seats';
+import { CURRENT, leaning, leans } from './thought';
+import { spread } from './usage';
 import { deliberate, pathOf } from './institutions';
-import { allowed, amend, enact, fact, has, repeal, suspend } from './legal';
+import { allowed, amend, codeOf, enact, fact, has, repeal, suspend } from './legal';
 import { PERSONAL } from './taxes';
 import type { Bill, BillOp, FactionKind } from './types';
 
@@ -43,9 +46,11 @@ function apply(sim: Sim, k: Kingdom, b: Bill): void {
   if (b.op === 'sancion') enact(sim, k, b.law, o); else if (b.op === 'derogacion') repeal(sim, k, b.law, `por voto de ${auth}`.replace('voto de decreto', 'decreto')); else if (b.op === 'reforma') amend(sim, k, b.law, o); else suspend(sim, k, b.law, b.op === 'suspension', o);
 }
 
-const GROUND: Record<string, string> = { Familia: 'evitar disputas por matrimonios y herencias', 'Sucesión y mandato': 'dar reglas claras al mando', 'Instituciones y límites': 'repartir el peso del gobierno', 'Acceso a la ciudadanía': 'integrar a quienes llegaron de afuera', 'Condición de las personas': 'ordenar los rangos y los derechos', Penas: 'que las faltas tengan castigo', Procedimiento: 'que los juicios sean confiables', 'Delitos tipificados': 'poder perseguir más delitos', Propiedad: 'ordenar el uso de la tierra', 'Impuestos directos': 'sostener al Estado', 'Comercio y producción': 'sostener al Estado', 'Tesorería y control': 'ordenar las cuentas públicas', 'Prestaciones y obligaciones': 'cubrir obras y defensa', 'Poder exterior': 'tratar con los vecinos', Territorios: 'el gobierno de tierras lejanas', Saber: 'premiar el saber' };
+const GROUND: Record<string, string> = { Familia: 'evitar disputas por matrimonios y herencias', 'Sucesión y mandato': 'dar reglas claras al mando', 'Instituciones y límites': 'repartir el peso del gobierno', 'Acceso a la ciudadanía': 'integrar a quienes llegaron de afuera', 'Condición de las personas': 'ordenar los rangos y los derechos', Penas: 'que las faltas tengan castigo', Procedimiento: 'que los juicios sean confiables', 'Delitos tipificados': 'poder perseguir más delitos', Propiedad: 'ordenar el uso de la tierra', 'Impuestos directos': 'sostener al Estado', 'Comercio y producción': 'sostener al Estado', 'Tesorería y control': 'ordenar las cuentas públicas', 'Prestaciones y obligaciones': 'cubrir obras y defensa', 'Poder exterior': 'tratar con los vecinos', Territorios: 'el gobierno de tierras lejanas', Saber: 'premiar el saber', Codificación: 'reunir en un solo cuerpo leyes que hoy andan sueltas', 'Jornada y salud': 'la gente trabaja agotada', Salario: 'el jornal no alcanza', 'Contrato y conflicto': 'los conflictos en los talleres', 'Comercio y moneda': 'el comercio lo exige', 'Tierra y ambiente': 'cuidar la tierra', 'Administración pública': 'ordenar la administración', 'Trato entre reinos': 'tratar con los vecinos', 'Rumbo de la economía': 'dar un rumbo a la economía' };
+/** La corriente que más empuja una medida, si es ella la que decide. */
+const school = (k: Kingdom, id: string): string => { let b = '', bs = 0.8; for (const q in k.legal.jur) { const v = k.legal.jur[q] * leans(q, id); if (v > bs) { bs = v; b = q; } } return b ? `lo enseñan sus escuelas de derecho (${CURRENT[b].name.toLowerCase()})` : ''; };
 const REASON = (d: (typeof LAW)[string], c: Ctx, fac: FactionKind, need: number): string => {
-  if (need > 10) { if (c.hungry > 15) return 'el hambre'; if (d.branch === 'tributaria' && c.deficit > 0.15) return 'el tesoro no alcanza para los sueldos'; if (d.branch === 'tributaria' && c.war) return 'los gastos de la guerra'; if (d.branch === 'penal' && c.crime > 6) return 'los delitos crecen'; if (d.branch === 'penal' && c.corr > 20) return 'la corrupción'; if (d.branch === 'imperial') return 'el gobierno de tierras lejanas'; if (d.group === 'Contratos y mercado') return d.id.startsWith('deudas') || d.id === 'quiebra' || d.id.startsWith('int_') ? 'crecen las deudas y los pleitos' : 'el comercio lo exige'; if (c.stab < 40) return 'calmar el descontento'; if (GROUND[d.group]) return GROUND[d.group]; if (d.group === 'Propiedad' && c.suits > 2) return 'los pleitos por la tierra'; return 'el gobierno lo necesita'; }
+  if (need > 10) { if (c.hungry > 15) return 'el hambre'; if (d.branch === 'tributaria' && c.deficit > 0.15) return 'el tesoro no alcanza para los sueldos'; if (d.branch === 'tributaria' && c.war) return 'los gastos de la guerra'; if (d.branch === 'penal' && c.crime > 6) return 'los delitos crecen'; if (d.branch === 'penal' && c.corr > 20) return 'la corrupción'; if (d.branch === 'imperial') return 'el gobierno de tierras lejanas'; if (d.group === 'Contratos' || d.branch === 'mercantil') return d.id.startsWith('deudas') || d.id === 'quiebra' || d.id.startsWith('int_') ? 'crecen las deudas y los pleitos' : 'el comercio lo exige'; if (c.stab < 40) return 'calmar el descontento'; if (GROUND[d.group]) return GROUND[d.group]; if (d.group === 'Propiedad' && c.suits > 2) return 'los pleitos por la tierra'; return 'el gobierno lo necesita'; }
   return `lo pide ${({ aristocratas: 'la aristocracia', campesinos: 'el campesinado', comerciantes: 'el gremio de comerciantes', artesanos: 'el gremio de artesanos', militares: 'la tropa', sacerdotes: 'el sacerdocio', esclavos: 'la gente esclavizada', comunes: 'la gente común', gobernantes: 'la familia gobernante' } as const)[fac]}`;
 };
 /** Apoyo político de una medida: suma de lo que cada bando gana o pierde, según su influencia. */
@@ -57,19 +62,19 @@ export const politics = (k: Kingdom, id: string): number => k.legal.fac.reduce((
 export function agenda(sim: Sim, k: Kingdom, c: Ctx): void {
   const lg = k.legal, { rng } = sim, ruler = sim.person(k.ruler); if (!ruler || lg.bills.length > 1 || sim.tick - lg.lastBill < (c.stab < 35 || c.hungry > 25 || c.deficit > 0.5 ? 50 : 150)) return;
   // Cuantas más leyes hay, más motivo hace falta para otra. A quien gobierna solo le pesa menos la opinión ajena.
-  const bar = 13 + lg.laws.length * 0.42, sole = lg.emergency > sim.tick || !(has(k, 'senado') || has(k, 'asamblea') || has(k, 'limite_const')), ear = sole ? 0.45 : 0.75;
+  const filed = lg.codes.reduce((a, q) => a + (q.done >= 1 ? q.arts.length : 0), 0), bar = 13 + (lg.laws.length - filed * 0.6) * 0.3, sole = lg.emergency > sim.tick || !(has(k, 'senado') || has(k, 'asamblea') || has(k, 'limite_const')), ear = sole ? 0.45 : 0.75;
   const over = Math.max(0, lg.load / Math.max(1, lg.cap) - 0.8), recent = new Map<string, number>(); for (const b of lg.done) recent.set(b.law, b.end); for (const l of lg.past) recent.set(l.id, Math.max(recent.get(l.id) ?? 0, l.end));
   const fresh = (id: string, years = 8) => { const t = recent.get(id); return t !== undefined && sim.tick - t < TPY * years; }; let best: { law: string; op: BillOp; p?: number; ex?: FactionKind[]; s: number } | null = null; const add = (law: string, op: BillOp, s: number, p?: number, ex?: FactionKind[]) => { s += rng.next() * 5; if (s > (best?.s ?? (op === 'sancion' ? bar : 17))) best = { law, op, s, p, ex }; };
   // Con sueldos impagos nadie baja ni deroga un impuesto que rinde.
   const broke = lg.last.unpaid + lg.fy.unpaid > (Object.values(lg.last.spent).reduce((a, b) => a + b, 0) + 1) * 0.35;
   const income = Math.max(1, Object.values(lg.last.paid).reduce((a, b) => a + b, 0));
   for (const d of CATALOG) {
-    const cur = lg.laws.find((l) => l.id === d.id), good = d.need(c), pol = politics(k, d.id);
+    const cur = lg.laws.find((l) => l.id === d.id), good = d.need(c), pol = politics(k, d.id), idea = leaning(k, d.id) * 1.6; if (seatOf(k, d.branch) === 'ciudad' && local(d.id)) continue; // Esa rama la dictan las ciudades.
     if (!cur) {
       if (fresh(d.id) || !allowed(sim, k, d)) continue; if (d.group === 'Sucesión y mandato' && sim.tick - k.founded < TPY * 5) continue;
       // Reemplazar una ley que hoy funciona cuesta lo que esa ley aporta.
       let swap = 0; for (const l of lg.laws) if ((d.slot && LAW[l.id].slot === d.slot) || d.vs?.includes(l.id)) { if (sim.tick - l.t < TPY * 10) swap += 30; swap += Math.max(0, LAW[l.id].need(c) + politics(k, l.id) * 0.6) + 8; }
-      add(d.id, 'sancion', good + pol * 0.6 - swap - over * d.cost * 30 - d.cost * 1.5); continue;
+      add(d.id, 'sancion', good + idea + spread(sim, k, d.id) * 12 + pol * 0.6 - swap - over * d.cost * 30 - d.cost * 1.5); continue;
     }
     if (cur.off) { if (d.branch === 'tributaria' && c.hungry < 5 && c.food > 0.4) add(d.id, 'restitucion', 24 + c.deficit * 10); continue; }
     if (sim.tick - cur.t < TPY * 3) continue;
@@ -85,11 +90,11 @@ export function agenda(sim: Sim, k: Kingdom, c: Ctx): void {
     }
     if ((d.id === 't_cosechas' || d.id === 't_capita' || d.id === 't_hogar') && c.hungry > 18) add(d.id, 'suspension', c.hungry * 0.9 + (ruler.pers[3] - 50) * 0.3);
     // Nadie sensato deroga el impuesto que paga los sueldos, ni antes de probar con una excepción.
-    if (!eased && !fresh(d.id, 5) && !(broke && d.branch === 'tributaria' && d.p && (lg.last.paid[d.id] ?? 0) > income * 0.1)) add(d.id, 'derogacion', -good * 0.9 - pol * ear + over * d.cost * 22 - 6 - ((lg.last.paid[d.id] ?? 0) / income) * 55 * Math.max(0.6, 1 - c.reserve * 0.2));
+    if (!eased && !fresh(d.id, 5) && !(broke && d.branch === 'tributaria' && d.p && (lg.last.paid[d.id] ?? 0) > income * 0.1)) add(d.id, 'derogacion', -good * 0.9 - idea - pol * ear - (codeOf(k, d.branch)?.arts.includes(d.id) ? codeOf(k, d.branch)!.coh * 0.12 : 0) + over * d.cost * 22 - 6 - ((lg.last.paid[d.id] ?? 0) / income) * 55 * Math.max(0.6, 1 - c.reserve * 0.2));
   }
   if (!best) return; const b = best as { law: string; op: BillOp; p?: number; ex?: FactionKind[]; s: number }, d = LAW[b.law], sign = b.op === 'derogacion' || b.op === 'suspension' || (b.op === 'reforma' && b.p! < (lg.laws.find((l) => l.id === b.law)?.p ?? 0)) ? -1 : 1;
   let fac: FactionKind = 'gobernantes', fs = d.need(c) * sign * 0.02 + 0.12; for (const f of lg.fac) { const v = (d.like[f.k] ?? 0) * sign * f.infl; if (f.leader && f.k !== 'esclavos' && v > fs) { fs = v; fac = f.k; } }
-  const by = fac === 'gobernantes' ? k.ruler : lg.fac.find((f) => f.k === fac)?.leader || k.ruler, why = sign > 0 ? REASON(d, c, fac, d.need(c)) : c.hungry > 15 ? 'aliviar a un pueblo con hambre' : over > 0.3 ? 'nadie alcanza a hacerla cumplir' : fac === 'gobernantes' ? 'ya no sirve a su propósito' : REASON(d, c, fac, 0);
+  const by = fac === 'gobernantes' ? k.ruler : lg.fac.find((f) => f.k === fac)?.leader || k.ruler, why = sign > 0 && leaning(k, d.id) * 1.6 > Math.max(d.need(c), 4) && school(k, d.id) ? school(k, d.id) : sign > 0 ? REASON(d, c, fac, d.need(c)) : c.hungry > 15 ? 'aliviar a un pueblo con hambre' : over > 0.3 ? 'nadie alcanza a hacerla cumplir' : fac === 'gobernantes' ? 'ya no sirve a su propósito' : REASON(d, c, fac, 0);
   propose(sim, k, { law: b.law, op: b.op, p: b.p, ex: b.ex, by, fac, why: b.ex ? 'repartir de otro modo la carga' : why });
 }
 /** Lo que cada bando pediría y lo que más rechaza, para la negociación y las conjuras. */

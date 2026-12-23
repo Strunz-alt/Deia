@@ -1,4 +1,5 @@
 import { ruled } from '../law/types';
+import { has } from '../law/legal';
 import { farmable, buildable } from '../world/biomes';
 import { ORE, coastal, inMap } from '../world/world';
 import type { Sim } from '../sim/sim';
@@ -82,7 +83,9 @@ export function nearestBuilding(sim: Sim, s: Settlement, type: BuildingType, x: 
 }
 
 /** Costo real en este pueblo: sin piedra conocida, lo rústico se hace todo de madera. */
-export function costOf(sim: Sim, s: Settlement, type: BuildingType): Cost {
+/** Con licitación pública las obras cuestan un quinto menos. */
+export function costOf(sim: Sim, s: Settlement, type: BuildingType): Cost { const c = rawCost(sim, s, type); return has(sim.king(s.kingdom), 'contrat_pub') ? c.map(([r, n]) => [r, Math.max(1, Math.round(n * 0.8))] as [number, number]) : c; }
+function rawCost(sim: Sim, s: Settlement, type: BuildingType): Cost {
   const d = BUILDINGS[type]; if (!d.rustic || s.stock[R.STONE] >= 12 || s.ores.some((i) => sim.w.ore[i] === ORE.STONE)) return d.cost;
   const st = d.cost.find((c) => c[0] === R.STONE)?.[1] ?? 0; return d.cost.filter((c) => c[0] !== R.STONE).map((c) => (c[0] === R.WOOD ? [c[0], c[1] + st] : c) as [number, number]);
 }

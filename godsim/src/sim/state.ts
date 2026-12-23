@@ -1,5 +1,5 @@
 import type { WorldData } from '../world/world';
-import type { Case, City, Debt, Legal, Parcel } from '../law/types';
+import type { Case, City, Debt, Legal, Parcel, Usage, Work } from '../law/types';
 import type { GenOptions } from '../world/worldgen';
 import type { Avatar } from '../player/types';
 
@@ -51,6 +51,8 @@ export interface Person {
   /** Grano equivalente que robó al Estado y condenas que tuvo. */ loot: number; record: number; /** Cargo público. */ office: string; /** Oficio que fijó el jugador; '' si lo reparte el pueblo. */ fix: Job | '';
   // ---- Escalafón militar (politics/command.ts) ----
   /** 0 tropa, 1 sargento, 2 capitán, 3 comandante de plaza, 4 general. */ rank: number; /** Superior inmediato. */ boss: number; /** 1: el jugador fijó su grado; -1: no vuelve a ascender. */ rankFix: number;
+  // ---- Trabajo (law/labour.ts) ----
+  /** Cansancio, 0-100. */ tire: number; /** Grano que debe a la despensa por lo que comió fiado; negativo si la despensa le debe jornales. */ tab: number;
 }
 
 export interface Animal {
@@ -76,7 +78,7 @@ export interface Creature { id: number; sp: number; x: number; y: number; hx: nu
 export interface Party { id: number; name: string; leader: number; men: number[]; from: number; goal: 'cazar' | 'ruina' | 'brujo' | 'volver' | 'descanso'; aim: number; x: number; y: number; since: number; food: number; gold: number; fame: number; slain: number; dug: number }
 
 export interface Settlement {
-  /** Escuela filosófica que sigue la academia (law/schools.ts), vacío si no hay. */ thought: string;
+  /** Escuela filosófica que sigue la academia (law/schools.ts), vacío si no hay. */ thought: string; /** Corriente jurídica de su escuela de derecho (law/thought.ts). */ juris: string; /** Condiciones de trabajo. */ work: Work; /** Usos que la gente repite (law/usage.ts). */ usage: Usage[];
   id: number; name: string; x: number; y: number; kingdom: number; sp: number; culture: number; religion: number;
   founded: number; founder: number; stock: number[]; price: number[]; bld: number[]; fields: number[]; radius: number;
   walls: number; wallsMax: number; loyalty: number; pop: number; adults: number; housing: number; peak: number;

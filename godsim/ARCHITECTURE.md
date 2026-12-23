@@ -76,6 +76,12 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 | `crime`, `justice` | delito, denuncia, investigación, juicio, apelación y pena |
 | `property`, `family`, `credit`, `change` | parcelas, casas, herencia, matrimonio, deudas y condición de las personas |
 | `city` | autonomía, concejo, alcaldía, oficiales, arcas, ordenanzas y fuero de cada ciudad |
+| `thought`, `principles` | corrientes jurídicas de cada escuela, su peso en el reino y los principios que enseñan |
+| `codes` | redacción, coherencia y certeza de los códigos |
+| `usage` | costumbres de cada ciudad: cómo nacen, arraigan y se pierden |
+| `seats` | quién dicta cada rama: el reino, las ciudades o ambos |
+| `labour` | jornada, cansancio, accidentes, fiado, salario real, consumo y huelgas |
+| `policy` | rumbo económico, inflación y comparación antes y después |
 | `taxes`, `empire` | liquidación, cobro, sueldos, gasto, remesas, conquista y provincias |
 
 - Unidad de cuenta: la medida de grano; una de oro vale veinte.
@@ -83,14 +89,19 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - La administración tiene capacidad y cada ley pesa. Si no alcanza, `enforcement` baja y todo se cumple peor.
 - Un proyecto recorre las instituciones de `pathOf`. Cada integrante vota; sólo al final se llama a `enact` o `repeal`.
 - Los reinos legislan solos con `agenda`: comparan conveniencia, apoyo y costo, con una espera mínima entre proyectos.
-- El jugador usa las órdenes `ley` (como proyecto o por imposición) y `regimen`.
-- `sim/cases.ts` arma las siete situaciones que usan las pruebas y el diálogo de Mundo nuevo.
+- **Qué rige en un pueblo**: `under(sim, pueblo)` arma la vista en este orden: fuero de la ciudad, estatuto de la provincia, ley del reino y, donde todo eso calla, las costumbres arraigadas (`city.rooted`). `hasIn` y `rateIn` la consultan. La vista se guarda por identidad de `city.fuero` y `city.rooted`: se reemplazan enteros, nunca se modifican por dentro.
+- **Competencias**: `REGIME` da a cada gobierno su reparto entre `reino`, `compartida` y `ciudad`; `local(id)` dice qué leyes puede dictar una ciudad y `mayRule` si hoy le corresponde. Al pasar una rama al reino se borran sus fueros.
+- **Doctrina**: cada escuela de derecho sigue una corriente (`Settlement.juris`); `jurisRealm` las promedia en `legal.jur`. `leaning` empuja la agenda y `leans` el voto de quienes viven ahí.
+- **Códigos**: sancionar `cod_*` abre una comisión; al terminar, `certainty` acorta los juicios y achica su azar, y `load` cuenta menos esas leyes. Cada cambio le resta coherencia.
+- **Trabajo**: `workMonth` mueve `Settlement.work`, `Person.tire` y `Person.tab`. `toil` entra en `pace`, `work.spend` en las metas de ropa, pan y herramientas, `work.raise` en los salarios y `onStrike` frena los oficios.
+- El jugador usa las órdenes `ley` (como proyecto o por imposición), `regimen`, `competencia`, `codigo`, `principio` y `costumbre`.
+- `sim/cases.ts` arma las diez situaciones que usan las pruebas y el diálogo de Mundo nuevo.
 
 ## Gobierno de cada ciudad
 
 - `Settlement.city` guarda concejo, oficiales, arcas, ordenanzas, fuero, cuentas y actas. `cityMonth` lo mueve una vez por mes.
-- `autonomyParts` suma lo que el régimen, las leyes y la situación dan o quitan. Por debajo de 30 la corona nombra al alcalde, y también hasta 45 si rige `gob_prov`; desde 45 la ciudad vota su derecho civil; desde 55 los vecinos eligen al alcalde.
-- `hasIn(sim, pueblo, id)` mira primero el fuero de la ciudad, después el estatuto de la provincia y al final el reino. Todo sistema que actúa en un pueblo debe usar `hasIn` y no `has`.
+- `autonomyParts` suma lo que el régimen, las leyes y la situación dan o quitan. Por debajo de 30 la corona nombra al alcalde, y también hasta 45 si rige `gob_prov`; desde 45 la ciudad puede apartarse en las ramas compartidas (las de `ciudad` son suyas siempre); desde 55 los vecinos eligen al alcalde.
+- `hasIn(sim, pueblo, id)` mira primero el fuero de la ciudad, después el estatuto de la provincia, el reino y al final la costumbre. Todo sistema que actúa en un pueblo debe usar `hasIn` y no `has`.
 - `ui/institutions.ts` arma las pestañas Instituciones y Ejército de una ciudad. No guarda nada: lee `city`, `legal.inst` y la guarnición. En la capital muestra los cuerpos del reino enteros; en las demás, a quiénes salieron de ahí.
 - `findSite` (`economy/buildings.ts`) ubica cada obra en una traza de un solar cada dos pasos, con avenidas donde no van viviendas; si no queda lugar, edifica entre medio.
 - `ruled(pueblo, id)` dice si una ordenanza rige y además se pudo pagar ese mes.
@@ -194,7 +205,8 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 - **Especie**: entrada en `entities/species.ts`, sílabas en `entities/names.ts`, cuerpo y colores en `render/art/people.ts`, tejado y muro en `render/art/houses.ts`.
 - **Técnica**: entrada en `politics/tech.ts` y consultar su id donde tenga efecto.
 - **Poder**: entrada en `POWERS` y su caso en `castPower`; la interfaz lo muestra sola.
-- **Ley**: entrada en `law/catalog.ts` y consultar su id donde tenga efecto; la interfaz y la agenda la toman solas.
+- **Ley**: entrada en `law/catalog.ts` y consultar su id donde tenga efecto; la interfaz y la agenda la toman solas. Si una ciudad puede dictarla, consultarla con `hasIn` o `rateIn`; si no, sumarla a `REALM` en `law/seats.ts`.
+- **Corriente o principio**: entrada en `CURRENTS` (`law/thought.ts`) o `PRINCIPLES` (`law/principles.ts`); el principio necesita su `holds` donde actúe.
 - **Ordenanza**: entrada en `CITY_LAWS` (`law/city.ts`) y consultar `ruled` donde tenga efecto; el concejo y la pestaña Gobierno la toman solos.
 - **Arma**: entrada en `ARMS` y su trazo en `render/art/arms.ts`.
 - **Criatura**: entrada en `MYTHS` (`myth/bestiary.ts`), dos cuadros en `render/art/myths.ts` y su conducta especial, si la tiene, en `updateCreatures`. La barra y el bestiario la toman solos.

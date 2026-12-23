@@ -19,16 +19,17 @@ import type { Sim } from '../sim/sim';
 import { R, RES, type Government, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { bar, esc, row, sec, sw } from './html';
 import { ico } from './icons';
+import { codesTab, doctrineTab, economyTab } from './juris';
 import { settLink, who } from './inspector';
 
-export type KingTab = 'resumen' | 'gobierno' | 'leyes' | 'justicia' | 'ejercito' | 'tributos' | 'historia';
+export type KingTab = 'resumen' | 'gobierno' | 'leyes' | 'doctrina' | 'codigos' | 'economia' | 'justicia' | 'ejercito' | 'tributos' | 'historia';
 /** Lo que se está mirando del reino. Es de la interfaz: no se guarda con la partida. */
 export interface LawUi { tab: KingTab; branch: Branch | 'todas'; tier: 'todas' | '1' | '2' | '3'; list: 'vigentes' | 'propuestas' | 'derogadas' | 'posibles'; order: 'fecha' | 'autoridad' | 'favorece'; mode: 'impulsar' | 'imponer'; cases: 'abiertos' | 'condenas' | 'impunes' | 'civiles'; hist: 'todo' | 'ley' | 'gobierno' | 'juicio' | 'crisis' | 'revuelta' }
 export const newLawUi = (): LawUi => ({ tab: 'resumen', branch: 'todas', tier: 'todas', list: 'vigentes', order: 'fecha', mode: 'impulsar', cases: 'abiertos', hist: 'todo' });
-const TABS: [KingTab, string][] = [['resumen', 'Resumen'], ['gobierno', 'Gobierno'], ['leyes', 'Leyes'], ['justicia', 'Justicia'], ['ejercito', 'Ejército'], ['tributos', 'Tributos'], ['historia', 'Historia']];
+const TABS: [KingTab, string][] = [['resumen', 'Resumen'], ['gobierno', 'Gobierno'], ['leyes', 'Leyes'], ['codigos', 'Códigos'], ['doctrina', 'Doctrina'], ['justicia', 'Justicia'], ['ejercito', 'Ejército'], ['tributos', 'Tributos'], ['economia', 'Economía'], ['historia', 'Historia']];
 const pick = <T extends string>(ui: LawUi, key: keyof LawUi, l: [T, string][], label: string) => `<div class="sub" role="group" aria-label="${label}">${l.map(([v, n]) => `<button data-act="lui" data-id="${key}:${v}" aria-pressed="${ui[key] === v}">${n}</button>`).join('')}</div>`;
-const TAB_ICON: Record<KingTab, string> = { resumen: 'reinos', gobierno: 'normas', leyes: 'carta', justicia: 'conflictos', ejercito: 'general', tributos: 'oro', historia: 'cronica' };
-export const kingTabs = (ui: LawUi) => `<div class="sub six" role="group" aria-label="Secciones del reino">${TABS.map(([v, n]) => `<button data-act="lui" data-id="tab:${v}" aria-pressed="${ui.tab === v}">${ico(TAB_ICON[v])}${n}</button>`).join('')}</div>`;
+const TAB_ICON: Record<KingTab, string> = { resumen: 'reinos', gobierno: 'normas', leyes: 'carta', codigos: 'libro', doctrina: 'cultura', economia: 'comercio', justicia: 'conflictos', ejercito: 'general', tributos: 'oro', historia: 'cronica' };
+export const kingTabs = (ui: LawUi) => `<div class="sub six five" role="group" aria-label="Secciones del reino">${TABS.map(([v, n]) => `<button data-act="lui" data-id="tab:${v}" aria-pressed="${ui.tab === v}">${ico(TAB_ICON[v])}${n}</button>`).join('')}</div>`;
 const num = (v: number) => (v > 0 && v < 0.5 ? 'menos de 1' : Math.round(v).toLocaleString('es-AR'));
 const fold = (key: string, title: string, note: string, body: string) => `<details class="fold" data-key="${key}"><summary>${title}<span>${note}</span></summary>${body}</details>`;
 const more = (n: number, max: number) => (n > max ? `<p class="mute">Y ${n - max} más.</p>` : '');
@@ -36,6 +37,7 @@ const mute = (s: string) => `<p class="mute">${s}</p>`;
 const table = (head: string[], rows: string[][]) => (rows.length ? `<table class="jobs"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '');
 
 export function kingdomTab(sim: Sim, k: Kingdom, ui: LawUi): string {
+  if (ui.tab === 'doctrina') return doctrineTab(sim, k); if (ui.tab === 'codigos') return codesTab(sim, k); if (ui.tab === 'economia') return economyTab(sim, k, ui);
   if (ui.tab === 'gobierno') return government(sim, k); if (ui.tab === 'leyes') return laws(sim, k, ui); if (ui.tab === 'justicia') return justice(sim, k, ui); if (ui.tab === 'tributos') return taxes(sim, k); if (ui.tab === 'ejercito') return chain(sim, k); return history(k, ui);
 }
 
@@ -133,8 +135,8 @@ const history = (k: Kingdom, ui: LawUi): string => { const l = k.legal.hist.filt
 /** Forastero, ciudadano, noble, liberto y esclavo. */
 const CITIZEN_NOTE = ['No vota ni ocupa cargos.', 'Puede votar y ocupar cargos.', 'Puede votar y ocupar cargos, con los privilegios que la ley le dé.', 'Libre, sin voto.', 'No dispone de su trabajo.'];
 export function legalStatus(sim: Sim, p: Person): string {
-  if (p.dead) return ''; const debts = sim.st.debts.filter((d) => d.from === p.id), lent = sim.st.debts.filter((d) => d.to === p.id), land = landOf(sim, p), houses = housesOf(sim, p), cases = sim.st.cases.filter((c) => c.suspect === p.id && c.stage === 'cerrado' && c.pen.length && CRIMES[c.crime].cat !== 'civil');
-  return sec('Ante la ley', `<dl>${row('Condición', `${civName(p)}. ${CITIZEN_NOTE[p.master ? 4 : p.civ]}`)}${p.master > 0 ? row('Pertenece a', who(sim, p.master)) : p.master < 0 ? row('Pertenece a', 'el Estado') : ''}${p.office || cityPosts(sim, p).length ? row('Cargo', esc([p.office, ...cityPosts(sim, p)].filter(Boolean).join(', '))) : ''}${serviceRows(sim, p)}${p.jail > sim.tick ? row('Preso hasta', `año ${yearOf(p.jail)}`) : ''}${p.forced > sim.tick ? row('Trabaja forzado', `hasta el año ${yearOf(p.forced)}`) : ''}${row('Patrimonio', `${num(p.grain)} de grano en casa${land ? `, ${land} ${land === 1 ? 'parcela' : 'parcelas'}` : ''}${houses ? `, ${houses} ${houses === 1 ? 'casa' : 'casas'}` : ''}`)}${p.due > 0.1 ? row('Debe al Estado', `${num(p.due)} de grano`) : ''}${debts.map((d) => row('Debe', `${num(d.sum)} a ${who(sim, d.to)}, por ${esc(d.why)}`)).join('')}${lent.slice(0, 6).map((d) => row('Le deben', `${num(d.sum)}, ${who(sim, d.from)}`)).join('')}${cases.map((c) => row('Condena', `${CRIMES[c.crime].name.toLowerCase()}, año ${yearOf(c.t)}: ${esc(c.pen.join(', '))}`)).join('')}</dl>`);
+  if (p.dead) return ''; const debts = sim.st.debts.filter((d) => d.to === p.id), lent = sim.st.debts.filter((d) => d.from === p.id), land = landOf(sim, p), houses = housesOf(sim, p), cases = sim.st.cases.filter((c) => c.suspect === p.id && c.stage === 'cerrado' && c.pen.length && CRIMES[c.crime].cat !== 'civil');
+  return sec('Ante la ley', `<dl>${row('Condición', `${civName(p)}. ${CITIZEN_NOTE[p.master ? 4 : p.civ]}`)}${p.master > 0 ? row('Pertenece a', who(sim, p.master)) : p.master < 0 ? row('Pertenece a', 'el Estado') : ''}${p.office || cityPosts(sim, p).length ? row('Cargo', esc([p.office, ...cityPosts(sim, p)].filter(Boolean).join(', '))) : ''}${serviceRows(sim, p)}${p.jail > sim.tick ? row('Preso hasta', `año ${yearOf(p.jail)}`) : ''}${p.forced > sim.tick ? row('Trabaja forzado', `hasta el año ${yearOf(p.forced)}`) : ''}${row('Patrimonio', `${num(p.grain)} de grano en casa${land ? `, ${land} ${land === 1 ? 'parcela' : 'parcelas'}` : ''}${houses ? `, ${houses} ${houses === 1 ? 'casa' : 'casas'}` : ''}`)}${p.due > 0.1 ? row('Debe al Estado', `${num(p.due)} de grano`) : ''}${p.tab > 0.3 ? row('Fiado', `debe ${num(p.tab)} de grano a la despensa`) : p.tab < -0.3 ? row('Le deben', `${num(-p.tab)} de grano en jornales`) : ''}${debts.map((d) => row('Debe', `${num(d.sum)} a ${who(sim, d.from)}, por ${esc(d.why)}`)).join('')}${lent.slice(0, 6).map((d) => row('Le deben', `${num(d.sum)}, ${who(sim, d.to)}`)).join('')}${cases.map((c) => row('Condena', `${CRIMES[c.crime].name.toLowerCase()}, año ${yearOf(c.t)}: ${esc(c.pen.join(', '))}`)).join('')}</dl>`);
 }
 const REG = { comunal: 'de la comunidad', privada: 'de cada familia', estatal: 'del Estado', noble: 'de la nobleza' };
 export function publicGoods(sim: Sim, s: Settlement): string {

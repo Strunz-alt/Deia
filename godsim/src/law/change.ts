@@ -1,5 +1,9 @@
 import type { Sim } from '../sim/sim';
 import type { Kingdom, Person } from '../sim/state';
+import { LAW } from './catalog';
+import { codeBranch, dropCode, openCode } from './codes';
+import { openPlan } from './policy';
+import { remember } from './usage';
 import { cash, fact, has } from './legal';
 import { landOf } from './property';
 
@@ -21,7 +25,8 @@ export function ennoble(sim: Sim, k: Kingdom, share = 0.05): void {
   for (const p of all) if (p.civ !== 2 && chosen.has(house(p))) { p.civ = 2; if (sim.adult(p)) sim.bio(p, `Su familia fue reconocida como noble en ${k.name}.`); }
 }
 
-export function onEnact(sim: Sim, k: Kingdom, id: string, quiet: boolean): void {
+export function onEnact(sim: Sim, k: Kingdom, id: string, quiet: boolean, now = false): void {
+  if (codeBranch(id)) openCode(sim, k, codeBranch(id)!, now); if (LAW[id].slot === 'econ') openPlan(sim, k, id);
   switch (id) {
     case 'esclav_prohib': freeAll(sim, k, 1, 'La ley abolió la esclavitud: quedó libre.'); break;
     case 'ciud_universal': for (const p of folk(sim, k)) if (!p.master && p.civ !== 2) p.civ = 1; break;
@@ -34,6 +39,7 @@ export function onEnact(sim: Sim, k: Kingdom, id: string, quiet: boolean): void 
   if (id.startsWith('prop_') && !quiet) fact(sim, k, 'gobierno', `Cambia el régimen de la tierra en ${k.name}. Los títulos se rehacen parcela por parcela.`);
 }
 export function onRepeal(sim: Sim, k: Kingdom, id: string): void {
+  if (codeBranch(id)) dropCode(k, codeBranch(id)!); if (k.legal.plan?.id === id) k.legal.plan = null; remember(sim, k, id);
   if (id.startsWith('esclav_') && !has(k, 'esclav_hered') && !has(k, 'esclav_deudas')) freeAll(sim, k, 3, 'La ley que sostenía su esclavitud fue derogada: quedó libre.');
   if (id === 'estamental') for (const p of folk(sim, k)) if (p.civ === 2) p.civ = 1;
   if (id === 'provincia') for (const s of sim.livingSetts(k.id)) if (s.status === 'provincia') { s.status = 'propia'; s.statute = null; }

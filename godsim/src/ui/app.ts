@@ -3,7 +3,7 @@ import { genesis } from '../sim/genesis';
 import type { Sim } from '../sim/sim';
 import { newLawUi } from './law';
 import { legalCase } from '../sim/cases';
-import type { BillOp, FactionKind } from '../law/types';
+import type { BillOp, Branch, FactionKind, Seat } from '../law/types';
 import { LAYERS, type Layer } from '../render/overlay';
 import { Renderer, type Pick } from '../render/renderer';
 import { TS } from '../render/terrain';
@@ -226,7 +226,11 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       case 'ed': this.edit(id, b.dataset.i, +b.dataset.n!); break;
       case 'post': case 'unpost': this.post(id as Post, +b.dataset.at!, +b.dataset.n!, a === 'post'); break;
       case 'ord': if (t?.kind === 'asentamiento') { sim.send({ k: 'ordenanza', s: t.id, id, on: b.dataset.n === '1', p: b.dataset.p === undefined ? undefined : +b.dataset.p }); sim.flush(); this.drawBody(true); } break;
-      case 'fuero': if (t?.kind === 'asentamiento') { sim.send({ k: 'fuero', s: t.id, id, on: b.dataset.n === '' ? null : b.dataset.n === '1' }); sim.flush(); this.drawBody(true); } break;
+      case 'seat': if (t?.kind === 'reino') { this.order({ k: 'competencia', r: t.id, b: id as Branch, seat: b.dataset.n as Seat }); this.drawBody(true); } break;
+      case 'code': if (t?.kind === 'reino') { this.order({ k: 'codigo', r: t.id, b: id as Branch }); this.drawBody(true); } break;
+      case 'prin': if (t?.kind === 'reino') { this.order({ k: 'principio', r: t.id, id, on: b.dataset.n === '1' }); this.drawBody(true); } break;
+      case 'usage': if (t?.kind === 'asentamiento') { this.order({ k: 'costumbre', s: t.id, id, v: +b.dataset.n! }); this.drawBody(true); } break;
+      case 'fuero': if (t?.kind === 'asentamiento') { sim.send({ k: 'fuero', s: t.id, id, on: b.dataset.n === '' ? null : b.dataset.n === '1', p: b.dataset.p === undefined ? undefined : +b.dataset.p }); sim.flush(); this.drawBody(true); } break;
       case 'law': if (t?.kind === 'reino') {
         const k = sim.king(t.id)!, now = this.law.mode === 'imponer', n = k.legal.bills.length; sim.send({ k: 'ley', r: t.id, op: b.dataset.op as BillOp, law: id, p: b.dataset.n === undefined ? undefined : +b.dataset.n, ex: b.dataset.ex === undefined ? undefined : (b.dataset.ex.split(',').filter(Boolean) as FactionKind[]), now }); sim.flush(); this.drawBody(true);
         this.toast(now ? 'Hecho: rige desde hoy.' : k.legal.bills.length > n ? 'El proyecto entró en trámite.' : 'No se pudo presentar el proyecto.'); } break;

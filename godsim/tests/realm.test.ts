@@ -67,7 +67,7 @@ test('los poderes nuevos y el pincel nuevo dejan un mundo sano', () => {
   for (const p of ['fuerza', 'acido', 'lava', 'bomba', 'vacio', 'atomica'] as const) { send(sim, { k: 'poder', p, x: s.x + 4, y: s.y, r: 5 }); sim.step(); sound(sim); } send(sim, { k: 'terreno', x: L[0]?.x ?? s.x, y: s.y, r: 4, op: 'calor' }, { k: 'terreno', x: s.x, y: s.y, r: 4, op: 'frio' }); run(sim, 90); sound(sim);
 });
 
-test('una partida de la versión 5 se abre con todas las reglas encendidas', () => { const st = fromText(saved).st as unknown as { version: number; off?: string[] }; st.version = 5; delete st.off; const n = migrate(st as never); expect(n.off).toEqual([]); expect(n.version).toBe(8); });
+test('una partida de la versión 5 se abre con todas las reglas encendidas', () => { const st = fromText(saved).st as unknown as { version: number; off?: string[] }; st.version = 5; delete st.off; const n = migrate(st as never); expect(n.off).toEqual([]); expect(n.version).toBe(9); });
 
 test('guardar y abrir no cambia lo que sigue', () => {
   const [x, [a, b]] = open(); send(x, pact('vasallo', a, b), { k: 'norma', id: 'vejez', on: false }); const y = fromText(toText(x)); run(x, 60); run(y, 60); expect(toText(y)).toBe(toText(x));

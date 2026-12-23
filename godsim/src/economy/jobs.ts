@@ -18,7 +18,8 @@ import { ORE_RES, bankOf, campFor, campToEmpty, cheb, discover, findBush, findOr
 import { CART, carryCap, depot, drop, dropAll, free, full, laden, load, put, take, unload } from './storage';
 import { startTrade } from './trade';
 import { probe, courtroom, sentence, toProbe, toTry, trialDays } from '../law/justice';
-import { has, hasIn } from '../law/legal';
+import { has, hasIn, under } from '../law/legal';
+import { onStrike, toil } from '../law/labour';
 import { reap, rent, shareOut } from '../law/property';
 import { accrue, collect, collector, handIn, hasTaxes, owesLoad, startRemit, taxPoint, toCollect } from '../law/taxes';
 
@@ -35,10 +36,15 @@ export const levelOf = (p: Person, j: Job = p.job): string => LEVELS.find(([n]) 
 export const elder = (sim: Sim, p: Person) => sim.age(p) > SPECIES[p.sp].life * 0.82;
 export const learn = (sim: Sim, p: Person, k: number, days = 0) => { if (p.skills[k] < 100 && sim.rng.chance(0.35 * (1 - p.skills[k] / 110))) p.skills[k]++; if (days) p.xp[p.job] = Math.round((p.xp[p.job] ?? 0) + days); };
 /** Ritmo de trabajo: habilidad × experiencia en el oficio × herramienta × edad. Quien cambia de oficio arranca más lento. */
+const CRAFTS = new Set<string>(['herrero', 'carpintero', 'artesano']);
 export function pace(sim: Sim, p: Person, k: number, spend = true): number {
   let f = (1 + p.skills[k] / 130) * (0.85 + 0.35 * Math.min(1, (p.xp[p.job] ?? 0) / 1200));
   if (p.tool > 0) { if (spend) p.tool--; f *= hasTech(sim.kingOf(p), 'acero') ? 1.55 : 1.35; }
-  const law = sim.kingOf(p); if (has(law, 'gremios') && (p.job === 'herrero' || p.job === 'carpintero' || p.job === 'artesano')) f *= 1.08; if (has(law, 'descanso')) f *= 0.94;
+  // La ley, la política económica y las condiciones de trabajo mueven el rendimiento de cada jornada.
+  const s = sim.sett(p.set); if (s) {
+    const law = under(sim, s), craft = CRAFTS.has(p.job); if (craft && has(law, 'gremios')) f *= 1.08; if (has(law, 'descanso')) f *= 0.96; if (has(law, 'ec_plan')) f *= 0.97;
+    if (craft && has(law, 'ec_taller')) f *= 1.12; if (craft && has(law, 'ec_libre')) f *= 0.96; if (k === S.FIELD && has(law, 'ec_agro')) f *= 1.08; f *= toil(p, s);
+  }
   if (elder(sim, p)) f *= 0.65; return f;
 }
 /** Días de labor. A la intemperie, la helada y la falta de abrigo pesan. */
@@ -115,13 +121,14 @@ export function waterSource(sim: Sim, s: Settlement, x: number, y: number): numb
 /** Repone lo que gastó: herramienta, ropa. Quien tiene oro lo paga y ese oro vuelve al pueblo. */
 export function equip(sim: Sim, p: Person, s: Settlement): void {
   if (p.tool <= 0 && s.stock[R.TOOLS] >= 1 && !['sacerdote', 'soldado', 'gobernante', 'juez', 'funcionario', 'jurista', 'filósofo', 'hechicero', 'aventurero'].includes(p.job)) { take(s, R.TOOLS, 1); p.tool = 40; pay(p, s, 0.05); }
-  if (p.cloth <= 0 && s.stock[R.CLOTH] >= 1) { take(s, R.CLOTH, 1); p.cloth = 40; pay(p, s, 0.05); }
+  if (p.cloth <= 0 && s.stock[R.CLOTH] >= 1 && (p.tab < 2.5 || p.master > 0)) { take(s, R.CLOTH, 1); p.cloth = 40; pay(p, s, 0.05); }
   if ((p.job === 'soldado' || p.job === 'guardia') && (!p.weapon || !p.armor || (p.weapon === 1 && sim.tick % 40 === p.id % 40))) arm(sim, p, s, p.job === 'soldado' ? 'todo' : 'arma');
 }
 const pay = (p: Person, s: Settlement, n: number) => { const m = Math.min(n, p.gold); p.gold -= m; s.stock[R.GOLD] += m; };
 
 export function startWork(sim: Sim, p: Person, s: Settlement): void {
   const { rng, w } = sim;
+  if (onStrike(sim, s, p)) return; // Los oficios pararon.
   if (p.energy > 0) p.energy -= 2;
   equip(sim, p, s);
   if (laden(p) && haul(sim, p, s)) return;
@@ -250,7 +257,7 @@ function yieldWork(sim: Sim, p: Person, t: Task, s: Settlement): 'mas' | 'suelo'
     }
     case W.MINE: {
       const r = ORE_RES[w.ore[i]] ?? -1; if (r < 0 || !w.oreN[i]) return 'fin'; const n = Math.min(w.oreN[i], r === R.GOLD ? 2 : Math.max(3, Math.floor(carryCap(p, r)))), before = w.oreN[i] >> 5; w.oreN[i] -= n; if (!w.oreN[i]) w.ore[i] = ORE.PIT; if (w.oreN[i] >> 5 !== before || !w.oreN[i]) sim.touch(i);
-      learn(sim, p, S.CRAFT, 12); if (rng.chance(0.0012)) { hurt(sim, p, 90, 'derrumbe en la mina'); if (p.dead) return 'fin'; } drop(sim, p.x, p.y, r, n); accrue(sim, p, s, r, n, 'mineral'); rent(sim, p, s, i, r, n); return 'suelo';
+      learn(sim, p, S.CRAFT, 12); drop(sim, p.x, p.y, r, n); accrue(sim, p, s, r, n, 'mineral'); rent(sim, p, s, i, r, n); return 'suelo';
     }
     case W.WATER: load(p, R.WATER, carryCap(p, R.WATER)); return 'fin';
     case W.PICK: return sim.dropAt(p.x, p.y) ? 'suelo' : 'fin';
@@ -374,7 +381,7 @@ export function stepBuild(sim: Sim, p: Person, t: Task, s?: Settlement): void {
 }
 
 // ------------------------------------------------------------------ ganado
-export const herdCap = (sim: Sim, s: Settlement): number => (hasBuilding(sim, s, 'corral') ? 6 + s.pop * 0.3 : 0);
+export const herdCap = (sim: Sim, s: Settlement): number => (hasBuilding(sim, s, 'corral') ? (6 + s.pop * 0.3) * (hasIn(sim, s, 'pastos_com') ? 1.33 : 1) : 0);
 export const mountCap = (sim: Sim, s: Settlement): number => buildingsOf(sim, s, 'establo').filter((b) => b.lvl).length * 14;
 export function startHerd(sim: Sim, p: Person, s: Settlement): boolean {
   const herd = sim.herd(s.id).filter((a) => a.hp > 0 && ANIMALS[a.sp].tame === 'ganado'); if (!herd.length) return false; let best: Animal | undefined, bd = 1e9;
@@ -396,7 +403,7 @@ function carcass(sim: Sim, p: Person, sp: number): void { const m = ANIMALS[sp].
 
 // ------------------------------------------------------------------ caza
 export function hunt(sim: Sim, p: Person, s: Settlement): void {
-  const taboo = sim.religion(p.religion)?.taboo === 'cazar'; let best = 0, bs = 0;
+  const m = monthOf(sim.tick); if (m >= 2 && m < 7 && hasIn(sim, s, 'veda')) return gather(sim, p, s); const taboo = sim.religion(p.religion)?.taboo === 'cazar'; let best = 0, bs = 0;
   const own = sim.herd(s.id), horses = own.filter((a) => ANIMALS[a.sp].tame === 'montura').length, tameG = hasTech(sim.king(s.kingdom), 'domesticacion') && own.length - horses < herdCap(sim, s), tameM = horses < mountCap(sim, s);
   const wantTame = (sp: number) => (ANIMALS[sp].tame === 'montura' ? tameM : ANIMALS[sp].tame !== '' && tameG);
   if (!taboo || tameG || tameM) sim.agrid.near(s.x, s.y, s.radius + 9, (a, d) => {

@@ -1,3 +1,5 @@
+import { CURRENT } from '../law/thought';
+import { lawSchool } from '../law/tiers';
 import { SCHOOL, awaken } from '../magic/spells';
 import { THOUGHT } from '../law/schools';
 import { ARMS } from '../entities/gear';
@@ -7,7 +9,8 @@ import { fullName } from '../entities/life';
 import { SPECIES } from '../entities/species';
 import { hasCourts } from '../law/justice';
 import { inst, refreshInstitutions } from '../law/institutions';
-import { cityFunds, dropOrdinance, mayServe, note, setFuero, setOrdinance, CITY_LAW, FUEROS } from '../law/city';
+import { local } from '../law/seats';
+import { cityFunds, dropOrdinance, mayServe, note, setFuero, setOrdinance, CITY_LAW } from '../law/city';
 import { LAW } from '../law/catalog';
 import { GOLD, eligible, fact } from '../law/legal';
 import { GOVS, charisma, crown, succession } from '../politics/kingdom';
@@ -34,7 +37,7 @@ export type EditCommand =
   | { k: 'mando'; r: number; op: MilOp; id?: number }
   | { k: 'ordenanza'; s: number; id: string; on: boolean; p?: number }
   /** `on` null: la ciudad vuelve a la ley del reino. */
-  | { k: 'fuero'; s: number; id: string; on: boolean | null };
+  | { k: 'fuero'; s: number; id: string; on: boolean | null; p?: number };
 
 export interface Field { name: string; min: number; max: number; step?: number; get: (sim: Sim, o: never) => number }
 const F = <T,>(name: string, min: number, max: number, get: (o: T) => number, step = 1): Field => ({ name, min, max, step, get: ((_: Sim, o: T) => get(o)) as Field['get'] });
@@ -99,6 +102,7 @@ function editTown(sim: Sim, s: Settlement, f: string, i: number | string | undef
   if (f in TOWN_FUNDS) { if (q === null) return; if (f === 'tithe') s.tithe = q; else s.city[f as 'chest' | 'coin'] = q; return; }
   if (f === 'name') { const t = clean(v); if (!t || t === s.name) return; const old = s.name; s.name = t; const k = sim.king(s.kingdom); if (k && k.base === old) rename(k, t); note(sim, s, `${old} pasa a llamarse ${t}.`); sim.log('cultura', `${old} pasa a llamarse ${t}.`, 2, { set: s.id }); return; }
   if (f === 'auto') { if (v === '' || Number(v) < 0) { if (s.city.charter >= 0) note(sim, s, 'La autonomía vuelve a depender del reino.'); s.city.charter = -1; return; } const n = num(v, pct); if (n === null) return; s.city.charter = s.city.auto = Math.round(n); return; }
+  if (f === 'juris') { const t = String(v); if (t && (!CURRENT[t] || !lawSchool(sim, s))) return; s.juris = t; note(sim, s, t ? `La escuela de derecho enseña desde hoy: ${CURRENT[t].name.toLowerCase()}.` : 'La escuela de derecho se queda sin corriente.'); return; }
   if (f === 'thought') { const t = String(v); if (t && !THOUGHT[t]) return; s.thought = t; note(sim, s, t ? `La academia abraza la escuela ${THOUGHT[t].name.toLowerCase()}.` : 'La academia se queda sin corriente.'); return; }
   const n = num(v, pct); if (n === null) return; if (f === 'loyalty') s.loyalty = n; else if (f === 'support') s.city.support = n;
 }
@@ -177,6 +181,6 @@ function dismiss(sim: Sim, post: Post, at: number, p: Person): void {
 }
 
 export function ordinance(sim: Sim, c: Extract<EditCommand, { k: 'ordenanza' }>): void { const s = sim.sett(c.s); if (!s || !CITY_LAW[c.id]) return; if (c.on) setOrdinance(sim, s, c.id, { p: c.p, how: 'divina' }); else dropOrdinance(sim, s, c.id, 'Por una voluntad que nadie discute, cae'); }
-export function fuero(sim: Sim, c: Extract<EditCommand, { k: 'fuero' }>): void { const s = sim.sett(c.s); if (s && FUEROS.includes(c.id) && LAW[c.id]) setFuero(sim, s, c.id, c.on, 'divina'); }
+export function fuero(sim: Sim, c: Extract<EditCommand, { k: 'fuero' }>): void { const s = sim.sett(c.s); if (s && LAW[c.id] && local(c.id)) setFuero(sim, s, c.id, c.on, 'divina', 0, 0, c.p); }
 export function command(sim: Sim, c: Extract<EditCommand, { k: 'mando' }>): void { const k = sim.king(c.r); if (k && !k.dead) military(sim, k, c.op, c.id); }
 export { GOLD, cityFunds };

@@ -8,7 +8,7 @@ import { foodYears } from './labor';
 import { shortage, herdCap, mineable, unknownNeeds } from './jobs';
 import { campLoad, knows, oreDistance, outpost, riskAt } from './sources';
 import { full } from './storage';
-import { has, hasIn } from '../law/legal';
+import { has, has as rule, hasIn, under } from '../law/legal';
 import { hasTaxes } from '../law/taxes';
 
 export const BASE_PRICE = [1, 1, 1.2, 2.2, 1.8, 7, 6, 7, 2.6, 2.4, 3.4, 1.1, 1.8, 4.2, 9, 2.4, 2, 5, 0.2, 1.1];
@@ -24,10 +24,13 @@ export function setGoals(sim: Sim, s: Settlement): void {
   g[R.IRON] = m ? 8 + A * 0.1 : 0; g[R.COAL] = m ? 6 + A * 0.1 : 0; g[R.COPPER] = m ? 5 + A * 0.05 : 0; g[R.TIN] = m ? 2 + A * 0.02 : 0; g[R.INGOTS] = m ? 6 + A * 0.08 : 0; g[R.TOOLS] = 2 + A * 0.22;
   g[R.WEAPONS] = 1 + arms * 0.4 + A * (war ? 0.3 : 0.05); g[R.ARMOR] = m ? 1 + arms * (war ? 0.5 : 0.25) : 0; g[R.LEATHER] = 3 + P * 0.05; g[R.WOOL] = 3 + P * 0.05; g[R.CLOTH] = 2 + A * 0.18; g[R.GOLD] = 2 + P * 0.12; g[R.BREAD] = has('molino') ? P * 0.5 : 0;
   for (const n of s.next.slice(0, 2)) for (const [r, q] of n.lack) g[r] += q * 1.15;
+  // Quien no puede comprar no encarga: el consumo de ropa, pan y herramientas sigue al poder de compra.
+  for (const r of [R.CLOTH, R.BREAD, R.TOOLS]) g[r] *= s.work.spend;
+  if (rule(k, 'ec_taller')) for (const r of [R.TOOLS, R.CLOTH, R.PLANKS, R.INGOTS]) g[r] *= 1.5; if (rule(k, 'ec_guerra')) { g[R.WEAPONS] *= 3; g[R.ARMOR] *= 3; } if (rule(k, 'ec_autarq')) for (let r = 0; r < NRES; r++) g[r] *= 1.25; if (rule(k, 'ec_plan')) g[R.FOOD] *= 1.25;
   for (let r = 0; r < NRES; r++) if (r !== R.FOOD) g[r] = Math.min(g[r], s.cap[r] * 0.95);
 }
 /** El precio sigue a la escasez. La ley puede ponerle techo o dejarlo suelto. */
-export function updatePrices(sim: Sim, s: Settlement): void { const top = hasIn(sim, s, 'precios_reg') ? 1.5 : hasIn(sim, s, 'precios_lib') ? 6 : 4, quick = hasIn(sim, s, 'precios_lib') ? 0.6 : 0.4; for (let r = 0; r < NRES; r++) { const goal = BASE_PRICE[r] * Math.max(0.3, Math.min(top, (s.goal[r] + 2) / (s.stock[r] + 2))); s.price[r] += (goal - s.price[r]) * quick; } }
+export function updatePrices(sim: Sim, s: Settlement): void { const law = under(sim, s), infl = sim.king(s.kingdom)?.legal.infl ?? 1, fixed = rule(law, 'precios_reg') || rule(law, 'ec_plan'), loose = !fixed && (rule(law, 'precios_lib') || rule(law, 'ec_laissez')), top = fixed ? 1.5 : rule(law, 'libre_comp') ? 3 : loose ? 6 : 4, quick = loose ? 0.6 : 0.4; for (let r = 0; r < NRES; r++) { const goal = BASE_PRICE[r] * Math.max(0.3, Math.min(top, (s.goal[r] + 2) / (s.stock[r] + 2))) * (r === R.GOLD ? 1 : infl); s.price[r] += (goal - s.price[r]) * quick; } }
 
 /** Mide las necesidades del pueblo, de 0 a 100, y las ordena por urgencia. */
 export function assess(sim: Sim, s: Settlement): void {
@@ -48,7 +51,7 @@ interface Project { t: string; score: number; cost: Cost; run: () => boolean }
 export function planWorks(sim: Sim, s: Settlement): void {
   const k = sim.king(s.kingdom)!, all = buildingsOf(sim, s), open = all.filter(working).length, fy = foodYears(s), w = sim.w;
   if (hasTech(k, 'agricultura') && sim.tick - s.alarm > 20) {
-    const goal = Math.round(s.pop * (fy < 0.4 ? 0.8 : fy < 1 ? 0.65 : 0.5) * (s.pop > 300 ? 1.35 : 1)), step = 5 + Math.floor(s.pop / 60);
+    const goal = Math.round(s.pop * (fy < 0.4 ? 0.8 : fy < 1 ? 0.65 : 0.5) * (s.pop > 300 ? 1.35 : 1) * (rule(k, 'ec_agro') ? 1.15 : 1) * (hasIn(sim, s, 'barbecho') ? 0.9 : 1)), step = 5 + Math.floor(s.pop / 60);
     for (const i of findFields(sim, s, Math.min(step, Math.ceil(goal - s.fields.length)))) { w.crop[i] = 1; w.trees[i] = 0; w.grass[i] = 0; w.berry[i] = 0; s.fields.push(i); sim.touch(i); }
   }
   s.next = []; if (sim.tick - s.alarm < 20) return;
@@ -81,14 +84,14 @@ export function planWorks(sim: Sim, s: Settlement): void {
   const magic = !sim.st.off.includes('magia') && !has(k, 'magia_prohib'); add('concejo', P > 48 && s.city.council.length > 1 && !count('concejo') ? 29 : 0); add('senado', s.id === k.capital && P > 120 && !count('senado') && k.legal.inst.some((q) => SEATED.includes(q.k)) ? 25 : 0);
   add('esc_magia', magic && P > 85 && !count('esc_magia') && sim.mem(s.id).some((p) => !p.dead && p.gift > 0) ? 18 : 0); add('esc_militar', P > 90 && count('cuartel') && !count('esc_militar') && sim.mem(s.id).filter((p) => !p.dead && p.job === 'soldado').length > 5 ? 17 + (front ? 6 : 0) : 0);
   add('gremio', P > 75 && !count('gremio') && count('herreria') + count('taller') + count('aserradero') > 1 ? 21 : 0); add('banos', P > 95 && !count('banos') ? 20 + (s.plague ? 12 : 0) : 0); add('teatro', P > 130 && !count('teatro') ? 17 : 0); add('aduana', P > 65 && count('mercado') && !count('aduana') ? 20 : 0);
-  add('carcel', P > 70 && has(k, 'prision') && count('carcel') < 1 + Math.floor(P / 1200) ? 33 + Math.min(12, k.legal.crime) : 0); add('tesoreria', P > 80 && hasTaxes(k) && count('tesoreria') < 1 + Math.floor(P / 900) ? 32 + Math.min(14, s.fisc[R.FOOD] / 12) : 0);
+  add('carcel', P > 70 && hasIn(sim, s, 'prision') && count('carcel') < 1 + Math.floor(P / 1200) ? 33 + Math.min(12, k.legal.crime) : 0); add('tesoreria', P > 80 && hasTaxes(under(sim, s)) && count('tesoreria') < 1 + Math.floor(P / 900) ? 32 + Math.min(14, s.fisc[R.FOOD] / 12) : 0);
   add('muralla', P > 40 && !count('muralla') ? 16 + (front ? 26 : 0) + (s.id === k.capital ? 8 : 0) : 0); add('palacio', s.id === k.capital && P > 70 && !count('palacio') ? 21 : 0);
   const wall = all.find((b) => b.type === 'muralla' && !working(b) && b.lvl < 2); if (wall && hasTech(k, 'arquitectura')) { const cost: Cost = [[R.STONE, 55], [R.MATS, 20], [R.INGOTS, 6]]; list.push({ t: 'Puertas fortificadas', score: 14 + (front ? 22 : 0), cost, run: () => (upgrade(sim, wall, cost, 180), true) }); }
 
   list.sort((a, b) => b.score - a.score || (a.t < b.t ? -1 : 1));
   // Sólo se reserva material para una obra que puede completarse: esperar tablas sin aserradero trabaría todo.
   const done = (t: BuildingType) => all.some((b) => b.type === t && b.lvl), makes = (r: number) => (r === R.PLANKS ? done('aserradero') : r === R.MATS ? done('horno') : r === R.INGOTS || r === R.TOOLS || r === R.WEAPONS ? done('horno') || done('herreria') : r === R.CLAY || r === R.IRON || r === R.GOLD ? knows(sim, s, r) : true);
-  const held = new Set<number>(), slots = 1 + Math.floor(P / 45); let busy = open;
+  const held = new Set<number>(), slots = 1 + Math.floor(P / 45) + (has(k, 'ec_obras') ? 1 : 0); let busy = open;
   for (const p of list) {
     const lack = lacking(sim, s, p.cost);
     if (!lack.length) { if (busy < slots && !p.cost.some(([r]) => held.has(r)) && p.run()) busy++; else if (s.next.length < 3 && busy >= slots) s.next.push({ t: p.t, lack: [] }); }

@@ -48,7 +48,7 @@ test('todo el orden jurídico se guarda, se carga y sigue igual', () => {
 
 test('cada pestaña del reino se dibuja sin datos rotos', () => {
   const sim = legalCase('judicial'); run(sim, TPY); const k = big(sim), ui = newLawUi();
-  for (const tab of ['gobierno', 'leyes', 'justicia', 'tributos', 'historia'] as const) for (const list of ['vigentes', 'propuestas', 'derogadas', 'posibles'] as const) for (const cases of ['abiertos', 'condenas', 'impunes', 'civiles'] as const) { const h = kingdomTab(sim, k, { ...ui, tab, list, cases }); expect(h.length).toBeGreaterThan(100); expect(h).not.toMatch(/undefined|NaN|\[object/); }
+  for (const tab of ['gobierno', 'leyes', 'codigos', 'doctrina', 'economia', 'justicia', 'tributos', 'historia'] as const) for (const list of ['vigentes', 'propuestas', 'derogadas', 'posibles'] as const) for (const cases of ['abiertos', 'condenas', 'impunes', 'civiles'] as const) { const h = kingdomTab(sim, k, { ...ui, tab, list, cases }); expect(h.length).toBeGreaterThan(100); expect(h).not.toMatch(/undefined|NaN|\[object/); }
   expect(sim.livingSetts().every((s) => s.fisc[R.FOOD] >= 0)).toBe(true);
 });
 

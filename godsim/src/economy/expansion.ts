@@ -16,7 +16,7 @@ import { buildingsOf } from './buildings';
 import { cityComfort } from '../entities/life';
 import { setGoals } from './planning';
 import { survey } from './sources';
-import { has } from '../law/legal';
+import { has, hasIn } from '../law/legal';
 import { ruled } from '../law/types';
 import { blankEconomy, drop, dropAll, load, put, refreshStores, take, unload } from './storage';
 
@@ -161,7 +161,7 @@ function disband(sim: Sim, men: Person[]): void { for (const p of men) { dropAll
 
 /** Una familia deja su asentamiento por otro mejor de su reino o de un reino en paz. */
 export function startMigration(sim: Sim, p: Person, s: Settlement): void {
-  if (manual(sim, p.id)) return; // Quien juega decide cuándo se muda.
+  if (manual(sim, p.id) || (p.tab > 2 && hasIn(sim, s, 'enganche'))) return; // Quien juega decide cuándo se muda.
   let best: Settlement | null = null, bs = s.hungry > 50 ? -20 : 12;
   for (const t of sim.st.settlements) {
     if (t.dead || t === s || t.hungry > 30 || sim.atWar(t.kingdom, s.kingdom) || t.kingdom === p.exiled) continue;

@@ -42,11 +42,11 @@ export function diplomacyYear(sim: Sim, k: Kingdom): void {
       territorio: -near * 30, religion: diffRel ? -(8 + ruler.pers[P.PIE] / 5) * tolerant : 0, venganza: -Math.min(45, r.grudge),
       recursos: near > 0.2 ? -Math.max(0, 22 - capitalFood(sim, k) * 25) : 0, ambicion: -(ruler.pers[P.AMB] - 45) * 0.3 * near - (ruler.pers[P.AGR] - 50) * 0.35,
     };
-    const goal = 14 + f.territorio + f.religion + f.venganza + f.recursos + f.ambicion + (sameRel ? 16 : 0) + (k.culture === o.culture ? 14 : 0) + (k.sp === o.sp ? 6 : -6) + (r.trade ? 14 : 0) + (r.ally ? 18 : 0) + (k.overlord === o.id || o.overlord === k.id ? 10 : 0);
+    const goal = 14 + f.territorio + f.religion + f.venganza + f.recursos + f.ambicion + (sameRel ? 16 : 0) + (k.culture === o.culture ? 14 : 0) + (k.sp === o.sp ? 6 : -6) + (r.trade ? 14 : 0) + (has(k, 'embajadas') ? 7 : 0) + (has(o, 'embajadas') ? 4 : 0) + (has(k, 'ec_libre') ? 5 : 0) - (has(o, 'ec_mercant') ? 6 : 0) - (has(o, 'corso') ? 6 : 0) + (r.ally ? 18 : 0) + (k.overlord === o.id || o.overlord === k.id ? 10 : 0);
     r.op += (goal - r.op) * 0.18 + rng.bell() * 5; r.grudge *= 0.97;
     const back = relOf(o, k.id);
-    if (!r.trade && hasTech(k, 'comercio') && hasTech(o, 'comercio') && r.op > 5 && back.op > 5 && rng.chance(0.25)) { r.trade = back.trade = true; sim.log('tratado', `${k.name} y ${o.name} firman un pacto comercial.`, 2, { k: [k.id, o.id], set: k.capital }); }
-    if (r.trade && (r.op < -25 || back.op < -25)) { r.trade = back.trade = false; sim.log('tratado', `Se rompe el pacto comercial entre ${k.name} y ${o.name}.`, 2, { k: [k.id, o.id], set: k.capital }); }
+    if (!r.trade && hasTech(k, 'comercio') && hasTech(o, 'comercio') && r.op > 5 && back.op > 5 && rng.chance(has(k, 'tratados') ? 0.5 : 0.25)) { r.trade = back.trade = true; sim.log('tratado', `${k.name} y ${o.name} firman un pacto comercial.`, 2, { k: [k.id, o.id], set: k.capital }); }
+    const firm = has(k, 'tratados') || has(o, 'tratados') ? -50 : -25; if (r.trade && (r.op < firm || back.op < firm)) { r.trade = back.trade = false; sim.log('tratado', `Se rompe el pacto comercial entre ${k.name} y ${o.name}.`, 2, { k: [k.id, o.id], set: k.capital }); }
     if (!r.ally && r.op > (has(k, 'alianza') ? 26 : 34) && back.op > (has(k, 'alianza') ? 20 : 28) && rng.chance(has(k, 'alianza') ? 0.32 : 0.16) && k.overlord !== o.id && o.overlord !== k.id) { r.ally = back.ally = true; sim.log('tratado', `${k.name} y ${o.name} sellan una alianza.`, 3, { k: [k.id, o.id], set: k.capital }); }
     if (r.ally && r.op < 5) { r.ally = back.ally = false; sim.log('tratado', `La alianza entre ${k.name} y ${o.name} se disuelve.`, 2, { k: [k.id, o.id], set: k.capital }); }
 
@@ -82,7 +82,7 @@ export function makePeace(sim: Sim, w: War): void {
   const A = sim.king(w.a[0])!, D = sim.king(w.d[0])!, win = w.score > 0 ? A : D, lose = win === A ? D : A, margin = Math.abs(w.score);
   for (const a of w.a) for (const d of w.d) {
     const ka = sim.king(a)!, kd = sim.king(d)!, ra = relOf(ka, d), rd = relOf(kd, a); ra.war = rd.war = 0; ra.truce = rd.truce = sim.tick + TPY * 14;
-    ra.grudge += 10 + (win === D ? 14 : 0); rd.grudge += 10 + (win === A ? 14 : 0); ra.trade = rd.trade = ra.ally = rd.ally = false;
+    ra.grudge += (10 + (win === D ? 14 : 0)) * (has(kd, 'prisioneros') ? 0.5 : 1); rd.grudge += (10 + (win === A ? 14 : 0)) * (has(ka, 'prisioneros') ? 0.5 : 1); ra.trade = rd.trade = ra.ally = rd.ally = false;
   }
   const years = Math.max(1, Math.round((w.end - w.start) / TPY)), dur = `${years} ${years === 1 ? 'año' : 'años'}`;
   if (lose.dead || win.dead) w.result = `${lose.dead ? lose.name : win.name} deja de existir.`;
