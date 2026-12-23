@@ -1,0 +1,175 @@
+import { startWork, stepWork, stepBuild, stepHunt } from '../economy/jobs';
+import { stepTrade } from '../economy/trade';
+import { nomad, settleHere } from '../economy/expansion';
+import { hurt, meet } from '../entities/life';
+import { SPECIES } from '../entities/species';
+import { hasTech } from '../politics/tech';
+import { fightStep, soldierStep } from '../politics/war';
+import type { Sim } from '../sim/sim';
+import { P, type Person, type Settlement, type Task, type TaskKind } from '../sim/state';
+import { B, isDeepWater, isFresh } from '../world/biomes';
+import { hasBuilding } from '../economy/buildings';
+import { inMap, nearestFresh } from '../world/world';
+import { goTo, walk } from './move';
+
+export const mkTask = (k: TaskKind, x: number, y: number, t = 0, id = 0, a = 0): Task => ({ k, x, y, ph: 0, t, id, a, b: 0 });
+
+/** Come y bebe en el asentamiento, si hay con qué. */
+export function refresh(p: Person, s: Settlement): boolean {
+  if (s.water >= 0) p.thirst = 0;
+  while (p.hunger > 30 && s.stock[0] >= 1) { s.stock[0] -= 1; s.cons[0] += 1; p.hunger = Math.max(0, p.hunger - 60); }
+  return p.hunger < 60;
+}
+
+/**
+ * Un día en la vida de una persona. Orden de prioridad:
+ * necesidades corporales -> ejército/expedición -> tarea en curso -> decidir una nueva.
+ */
+export function updatePerson(sim: Sim, p: Person): void {
+  const { w, rng } = sim, d = SPECIES[p.sp], age = sim.age(p), kid = age < d.adult, i = sim.idx(p.x, p.y);
+  p.hunger += kid ? 0.75 : 1.25; p.thirst += 1.4; if (p.cd > 0) p.cd--;
+  if (p.hunger > 100) hurt(sim, p, 1.1, 'hambre'); else if (p.hp < d.hp && !p.sick) p.hp += hasTech(sim.kingOf(p), 'medicina') ? 0.4 : 0.2;
+  if (p.dead) return;
+  if (p.thirst > 130) { hurt(sim, p, 1.2, 'sed'); if (p.dead) return; }
+  const b = w.biome[i];
+  if (b === B.LAVA) { hurt(sim, p, 60, 'lava'); if (p.dead) return; }
+  else if (isDeepWater(b) && !p.path && !p.army && !p.exp) { hurt(sim, p, 12, 'ahogamiento'); if (p.dead) return; escapeWater(sim, p); }
+  else if (w.flood[i] && rng.chance(0.03)) { hurt(sim, p, 25, 'ahogamiento'); if (p.dead) return; }
+
+  if (p.exp) return; // La expedición mueve a sus miembros.
+  if (p.army) { soldierStep(sim, p); return; }
+  const s = sim.sett(p.set);
+  if (!s && p.set) { p.set = 0; p.home = 0; p.job = 'ninguno'; p.task = null; }
+
+  if (s && age < d.adult * 0.35 && p.task?.k !== 'migrar') { toddler(sim, p, s); return; }
+  if (p.task) act(sim, p, p.task, s); else decide(sim, p, s, kid);
+}
+
+function escapeWater(sim: Sim, p: Person): void {
+  for (let r = 1; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    const x = p.x + dx, y = p.y + dy; if (inMap(sim.w, x, y) && !isDeepWater(sim.w.biome[sim.idx(x, y)]) && sim.regions()[sim.idx(x, y)]) { p.x = x; p.y = y; return; }
+  }
+}
+
+/** Los más pequeños no trabajan: los alimenta la despensa común y se quedan en casa. */
+function toddler(sim: Sim, p: Person, s: Settlement): void {
+  if (p.hunger > 50 || p.thirst > 60) refresh(p, s);
+  const b = p.home ? sim.buildings.get(p.home) : undefined, hx = b?.x ?? s.x, hy = b?.y ?? s.y;
+  if (Math.abs(p.x - hx) > 2 || Math.abs(p.y - hy) > 2) { if (!p.path) { if (!goTo(sim, p, hx, hy)) { p.x = hx; p.y = hy; } } walk(sim, p); }
+  else p.path = null;
+}
+
+function homeSpot(sim: Sim, p: Person, s: Settlement): [number, number] { const b = p.home ? sim.buildings.get(p.home) : undefined; return b ? [b.x, b.y] : [s.x, s.y]; }
+
+function decide(sim: Sim, p: Person, s: Settlement | undefined, kid: boolean): void {
+  const { rng, w } = sim;
+  if (p.hunger > 62 || p.thirst > 70) { if (satisfy(sim, p, s)) return; }
+  if (!s) { nomad(sim, p); return; }
+  if (sim.tick - s.alarm < 14) {
+    // Bajo ataque: pelean los soldados y los valientes; el resto se refugia.
+    if (!kid && p.hp > 40 && (p.job === 'soldado' || p.pers[P.COU] > 48)) { p.task = mkTask('defender', s.x, s.y); return; }
+    if (goTo(sim, p, s.x, s.y)) { p.task = mkTask('huir', s.x, s.y, 8); return; }
+  }
+  if (p.energy < 22) { const [x, y] = homeSpot(sim, p, s); if (goTo(sim, p, x, y)) { p.task = mkTask('descansar', x, y); return; } }
+  if (kid) {
+    // Los niños mayores juegan entre sí y así nacen las amistades de toda la vida.
+    if (rng.chance(0.12)) { socialize(sim, p); if (p.task) return; }
+    const x = s.x + rng.range(-4, 4), y = s.y + rng.range(-4, 4);
+    if (inMap(w, x, y) && goTo(sim, p, x, y)) { p.task = mkTask('pasear', x, y, 6 + rng.int(12)); return; }
+  } else {
+    const r = rng.next(), festive = isFestival(sim, s);
+    if (r < 0.03 + p.pers[P.SOC] / 900) { socialize(sim, p); if (p.task) return; }
+    if (p.religion && r > 1 - (0.01 + p.pers[P.PIE] / 1400) * (festive ? 6 : 1)) {
+      const t = hasBuilding(sim, s, 'templo'), x = t?.x ?? s.x, y = t?.y ?? s.y;
+      if (goTo(sim, p, x, y)) { p.task = mkTask('rezar', x, y, 5); return; }
+    }
+    startWork(sim, p, s); if (p.task) return;
+  }
+  p.task = mkTask('pasear', p.x, p.y, 5 + rng.int(6));
+}
+export const isFestival = (sim: Sim, s: Settlement) => { const r = s.religion ? sim.religion(s.religion) : undefined; return !!r && Math.floor((sim.tick % 120) / 10) === r.festival; };
+
+/** Resuelve hambre y sed: despensa, agua cercana o forrajeo personal. */
+function satisfy(sim: Sim, p: Person, s?: Settlement): boolean {
+  const { w, rng } = sim;
+  if (s && s.stock[0] >= 1 && (p.hunger > 62 || s.water >= 0)) { if (goTo(sim, p, s.x, s.y)) { p.task = mkTask('comer', s.x, s.y); return true; } }
+  if (p.thirst > 70 && (p.thirst > p.hunger || p.hunger < 62)) {
+    const near = s && s.water >= 0 ? sim.idx(s.x, s.y) : nearestFresh(w, p.x, p.y, 16);
+    if (near >= 0) { let x = near % w.w, y = (near / w.w) | 0;
+      if (!sim.regions()[near]) { // Orilla del lago.
+        let bd = 99, bx = -1, by = -1; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inMap(w, x + dx, y + dy) && sim.regions()[sim.idx(x + dx, y + dy)]) { const dd = Math.hypot(x + dx - p.x, y + dy - p.y); if (dd < bd) { bd = dd; bx = x + dx; by = y + dy; } }
+        x = bx; y = by;
+      }
+      if (x >= 0 && goTo(sim, p, x, y)) { p.task = mkTask('beber', x, y, 2); return true; }
+    } else if (w.grass[sim.idx(p.x, p.y)] > 40 && rng.chance(0.3)) { p.thirst = 40; }
+  }
+  if (p.hunger > 62) {
+    let bs = 25, bx = -1, by = -1;
+    for (let k = 0; k < 12; k++) {
+      const x = p.x + rng.range(-7, 7), y = p.y + rng.range(-7, 7); if (!inMap(w, x, y)) continue;
+      const i = sim.idx(x, y), sc = w.grass[i] + w.trees[i] / 4 - Math.hypot(x - p.x, y - p.y) * 5; if (!w.crop[i] && sc > bs) { bs = sc; bx = x; by = y; }
+    }
+    if (bx >= 0 && goTo(sim, p, bx, by)) { p.task = mkTask('forrajear', bx, by, 4); return true; }
+  }
+  return false;
+}
+
+function socialize(sim: Sim, p: Person): void {
+  const m = sim.mem(p.set); if (m.length < 2) return;
+  for (let k = 0; k < 4; k++) {
+    // Se tiende a volver con quien ya se conoce, sea para bien o para mal.
+    const q = k < 2 && p.rel.length && sim.rng.chance(0.6) ? sim.person(sim.rng.pick(p.rel).id) : sim.rng.pick(m);
+    if (!q || q === p || q.dead || q.army || q.exp || q.set !== p.set || sim.age(q) < 3 || Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) > 12) continue;
+    if (goTo(sim, p, q.x, q.y)) { p.task = mkTask('socializar', q.x, q.y, 4, q.id); return; }
+  }
+}
+
+function act(sim: Sim, p: Person, t: Task, s?: Settlement): void {
+  const { w, rng } = sim, done = () => { p.task = null; p.path = null; };
+  if (s && sim.tick - s.alarm < 3 && t.k !== 'defender' && t.k !== 'huir' && t.k !== 'comerciar' && t.k !== 'migrar') { dropToGround(p); return done(); }
+  switch (t.k) {
+    case 'comer': { const r = walk(sim, p); if (r) { if (r > 0 && s) refresh(p, s); done(); } return; }
+    case 'beber': { const r = walk(sim, p); if (r < 0) return done(); if (r && --t.t <= 0) { p.thirst = 0; done(); } return; }
+    case 'forrajear': {
+      const r = walk(sim, p); if (r < 0) return done();
+      if (r && --t.t <= 0) { const i = sim.idx(p.x, p.y); if (w.grass[i] + w.trees[i] / 4 > 15) { w.grass[i] = Math.max(0, w.grass[i] - 28); p.hunger = Math.max(0, p.hunger - 42); p.thirst = Math.max(0, p.thirst - 30); if (w.rad[i] > 40) p.hp -= 5; } done(); }
+      return;
+    }
+    case 'descansar': { const r = walk(sim, p); if (r < 0) return done(); if (r) { p.energy += p.home ? 9 : 6; if (p.energy >= 95) { p.energy = 100; done(); } } return; }
+    case 'socializar': {
+      const r = walk(sim, p); if (r < 0) return done();
+      if (r && --t.t <= 0) { const q = sim.person(t.id); if (q && !q.dead) meet(sim, p, q); done(); }
+      return;
+    }
+    case 'rezar': { const r = walk(sim, p); if (r < 0) return done(); if (r && --t.t <= 0) { p.happy = Math.min(100, p.happy + 3); p.pers[P.PIE] = Math.min(100, p.pers[P.PIE] + (rng.chance(0.1) ? 1 : 0)); done(); } return; }
+    case 'huir': { const r = walk(sim, p, 1.2); if (r < 0) return done(); if (r) { if (s) refresh(p, s); if (--t.t <= 0) done(); } return; }
+    case 'defender': {
+      if (!s || sim.tick - s.alarm > 14 || p.hp < 18) return done();
+      if (!p.weapon && s.stock[7] >= 1 && Math.abs(p.x - s.x) + Math.abs(p.y - s.y) < 6) { s.stock[7]--; p.weapon = hasTech(sim.king(s.kingdom), 'acero') ? 2 : 1; }
+      if (p.hunger > 60) refresh(p, s);
+      if (!fightStep(sim, p, s.kingdom, 11, s) && (Math.abs(p.x - s.x) > 4 || Math.abs(p.y - s.y) > 4)) { if (!p.path) goTo(sim, p, s.x, s.y); walk(sim, p); }
+      return;
+    }
+    case 'migrar': {
+      const r = walk(sim, p); if (r < 0 || (r === 0 && p.hunger > 105)) return done();
+      if (p.hunger > 60 && w.grass[sim.idx(p.x, p.y)] > 30) { w.grass[sim.idx(p.x, p.y)] -= 20; p.hunger -= 35; } if (p.thirst > 80 && (w.grass[sim.idx(p.x, p.y)] > 30 || isFresh(w.biome[sim.idx(p.x, p.y)]))) p.thirst = 20;
+      const dst = sim.sett(t.id); if (!dst) return done();
+      if (!r) return;
+      if (!p.path && (Math.abs(p.x - dst.x) > 2 || Math.abs(p.y - dst.y) > 2)) { if (!goTo(sim, p, dst.x, dst.y)) done(); return; }
+      if (p.set !== dst.id) { p.set = dst.id; if (!p.culture) p.culture = dst.culture; sim.bio(p, `Se estableció en ${dst.name}.`); }
+      refresh(p, dst); return done();
+    }
+    case 'explorar': {
+      if (p.hunger > 70 || p.thirst > 90) return done();
+      const r = walk(sim, p); if (r) { done(); if (r > 0 && t.ph === 1) settleHere(sim, p); }
+      return;
+    }
+    case 'pasear': { const r = walk(sim, p, 0.7); if (r) { p.energy = Math.min(100, p.energy + 1); if (--t.t <= 0 || r < 0 || p.hunger > 75) done(); } return; }
+    case 'comerciar': return stepTrade(sim, p, t, s);
+    case 'construir': return stepBuild(sim, p, t, s);
+    case 'cazar': return stepHunt(sim, p, t, s);
+    case 'trabajar': return stepWork(sim, p, t, s);
+    default: return done();
+  }
+}
+function dropToGround(p: Person): void { if (p.task?.k === 'comerciar') return; p.carry = -1; p.carryN = 0; }

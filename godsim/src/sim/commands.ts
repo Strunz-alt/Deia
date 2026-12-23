@@ -1,0 +1,74 @@
+import { castPower, type PowerId } from '../divine/powers';
+import { spawnAnimal } from '../ai/animals';
+import { createPerson, infect, startEpidemic } from '../entities/life';
+import { familyName } from '../entities/names';
+import { SPECIES } from '../entities/species';
+import { startWar } from '../politics/war';
+import { makePeace } from '../politics/diplomacy';
+import { B, BIOMES, SEA_LEVEL, isWater, walkable } from '../world/biomes';
+import { classify, inMap, settleTile } from '../world/world';
+import type { Sim } from './sim';
+
+/**
+ * Toda intervención del jugador es una orden serializable. La interfaz no toca el estado:
+ * encola órdenes y la simulación las aplica al comienzo del siguiente día.
+ */
+export type Command =
+  | { k: 'terreno'; x: number; y: number; r: number; op: 'subir' | 'bajar' | 'bioma' | 'bosque' | 'fertil' | 'talar'; b?: number }
+  | { k: 'gente'; x: number; y: number; sp: number; n: number }
+  | { k: 'animal'; x: number; y: number; sp: number; n: number }
+  | { k: 'poder'; p: PowerId; x: number; y: number; r: number; id?: number }
+  | { k: 'guerra'; a: number; b: number } | { k: 'paz'; a: number; b: number };
+
+export function disc(sim: Sim, x: number, y: number, r: number, fn: (i: number, d: number, x: number, y: number) => void): void {
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d = Math.sqrt(dx * dx + dy * dy); if (d <= r + 0.4 && inMap(sim.w, x + dx, y + dy)) fn(sim.idx(x + dx, y + dy), d, x + dx, y + dy); }
+}
+
+/** Tras alterar el suelo: quita campos, caminos y edificios que ya no tienen dónde estar. */
+export function reconcile(sim: Sim, i: number): void {
+  const w = sim.w;
+  if (isWater(w.biome[i]) || !walkable(w.biome[i])) {
+    w.crop[i] = 0; w.trees[i] = 0; w.grass[i] = 0; w.fire[i] = 0; w.ore[i] = 0; if (w.biome[i] !== B.RIVER) w.road[i] = 0;
+    const b = w.bld[i] ? sim.buildings.get(w.bld[i]) : undefined;
+    if (b) { sim.buildings.delete(b.id); sim.st.buildings = sim.st.buildings.filter((q) => q !== b); w.bld[i] = 0; const s = sim.setts.get(b.set); if (s) { s.bld = s.bld.filter((q) => q !== b.id); if (b.type === 'muralla') s.walls = s.wallsMax = 0; } }
+  }
+  sim.touch(i);
+}
+
+export function runCommand(sim: Sim, c: Command): void {
+  const { w, rng } = sim;
+  switch (c.k) {
+    case 'terreno':
+      disc(sim, c.x, c.y, c.r, (i, d) => {
+        if (c.op === 'subir' || c.op === 'bajar') {
+          const step = Math.round(9 * (1 - d / (c.r + 1.5)) + 2); w.elev[i] = Math.max(20, Math.min(252, w.elev[i] + (c.op === 'subir' ? step : -step)));
+          const fresh = w.biome[i] === B.LAKE || w.biome[i] === B.RIVER; if (fresh && c.op === 'bajar') { if (w.elev[i] >= SEA_LEVEL - 14) return; }
+          const nb = classify(w, i); if (nb !== w.biome[i] && !(fresh && w.elev[i] < SEA_LEVEL + 12)) sim.setBiome(i, nb);
+        } else if (c.op === 'bioma' && c.b !== undefined) {
+          const b = c.b; w.elev[i] = b === B.DEEP ? 60 : b === B.SEA ? 92 : b === B.PEAK || b === B.VOLCANO ? 235 : b === B.MOUNTAIN ? 205 : b === B.HILLS ? 178 : isWater(b) ? SEA_LEVEL + 3 : Math.max(SEA_LEVEL + 6, Math.min(160, w.elev[i]));
+          const T: Record<number, [number, number]> = { [B.DESERT]: [28, 25], [B.SAVANNA]: [25, 110], [B.JUNGLE]: [26, 190], [B.TUNDRA]: [-4, 80], [B.TAIGA]: [0, 160], [B.SNOW]: [-14, 100], [B.SWAMP]: [18, 235], [B.PLAINS]: [14, 105], [B.FOREST]: [13, 165] };
+          if (T[b]) [w.temp[i], w.moist[i]] = T[b];
+          sim.setBiome(i, b); settleTile(w, i); if (BIOMES[b].grass) w.grass[i] = BIOMES[b].grass * 0.7; w.trees[i] = BIOMES[b].trees >= 100 && rng.chance(0.75) ? BIOMES[b].trees * rng.float(0.6, 1) : 0;
+        } else if (c.op === 'bosque') { if (BIOMES[w.biome[i]].trees > 30 && !w.crop[i] && !w.bld[i] && !w.road[i]) w.trees[i] = Math.max(w.trees[i], BIOMES[w.biome[i]].trees * rng.float(0.6, 1)); }
+        else if (c.op === 'talar') w.trees[i] = 0;
+        else if (c.op === 'fertil') { w.fert[i] = Math.min(100, w.fert[i] + 12); w.grass[i] = Math.max(w.grass[i], BIOMES[w.biome[i]].grass * 0.8); w.rad[i] = w.rad[i] > 60 ? w.rad[i] - 60 : 0; w.corr[i] = w.corr[i] > 60 ? w.corr[i] - 60 : 0; }
+        reconcile(sim, i);
+      });
+      sim.invalidateRegions(); break;
+    case 'gente': {
+      // Un grupo fundador creíble: parejas de distintas familias y algunos niños.
+      const d = SPECIES[c.sp], spots: [number, number][] = []; disc(sim, c.x, c.y, 3, (i, _d, x, y) => { if (walkable(w.biome[i])) spots.push([x, y]); }); if (!spots.length) return;
+      const fams = Array.from({ length: 6 }, () => familyName(rng, c.sp));
+      for (let n = 0; n < c.n; n++) {
+        const [x, y] = rng.pick(spots), sex = (n % 2) as 0 | 1;
+        const p = createPerson(sim, { sp: c.sp, x, y, sex, fam: rng.pick(fams), ageYears: d.adult + rng.next() * (d.fertEnd - d.adult) * 0.4 }); sim.bio(p, 'Llegó al mundo por voluntad divina, sin padres ni pasado.');
+      }
+      sim.log('milagro', `Un grupo de ${d.plural.toLowerCase()} aparece en la tierra, sin memoria de dónde viene.`, 4, { x: c.x, y: c.y }); sim.fx.push({ k: 'milagro', x: c.x, y: c.y, r: 4 }); break;
+    }
+    case 'animal': for (let n = 0; n < c.n; n++) { const x = c.x + rng.range(-2, 2), y = c.y + rng.range(-2, 2); if (inMap(w, x, y) && walkable(w.biome[sim.idx(x, y)])) spawnAnimal(sim, c.sp, x, y); } break;
+    case 'poder': castPower(sim, c.p, c.x, c.y, c.r, c.id); break;
+    case 'guerra': { const a = sim.king(c.a), b = sim.king(c.b); if (a && b) startWar(sim, a, b, 'divina'); break; }
+    case 'paz': for (const q of sim.st.wars) if (!q.end && ((q.a.includes(c.a) && q.d.includes(c.b)) || (q.a.includes(c.b) && q.d.includes(c.a)))) makePeace(sim, q); break;
+  }
+}
+export { infect, startEpidemic };

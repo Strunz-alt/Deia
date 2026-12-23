@@ -1,0 +1,141 @@
+import { TPY } from '../core/calendar';
+import { ANIMALS, SPECIES } from '../entities/species';
+import { hurt } from '../entities/life';
+import type { Sim } from '../sim/sim';
+import type { Animal } from '../sim/state';
+import { tempNow } from '../world/environment';
+import { walkable } from '../world/biomes';
+
+/** Cada animal piensa cada PACE días (escalonado por id): reparte la carga sin depender de la cámara. */
+const PACE = 3;
+
+export function spawnAnimal(sim: Sim, sp: number, x: number, y: number, owner = 0, adult = true): Animal {
+  const d = ANIMALS[sp], rng = sim.rng;
+  const a: Animal = { id: sim.id(), sp, x, y, hp: d.hp, hunger: rng.int(30), born: sim.tick - (adult ? Math.round((d.adult + rng.next() * d.life * 0.45) * TPY) : 0), sex: rng.chance(0.5) ? 1 : 0, owner, cd: sim.tick + rng.int(TPY) };
+  sim.st.animals.push(a); sim.animals.set(a.id, a);
+  return a;
+}
+
+/** Capacidad global de fauna: proporcional al mapa. */
+export const wildCap = (sim: Sim) => Math.min(2600, Math.round(sim.w.w * sim.w.h / 26));
+
+/** Puebla el mundo recién generado con manadas en sus biomas. */
+export function seedWildlife(sim: Sim): void {
+  const { w, rng } = sim, goal = wildCap(sim) * 0.42;
+  for (let tries = 0; tries < 6000 && sim.st.animals.length < goal; tries++) {
+    const x = rng.int(w.w), y = rng.int(w.h), i = sim.idx(x, y);
+    const fit = ANIMALS.map((d, k) => k).filter((k) => ANIMALS[k].biomes.includes(w.biome[i]) && w.temp[i] > ANIMALS[k].tmin + 6 && w.temp[i] < ANIMALS[k].tmax - 6);
+    if (!fit.length) continue;
+    const sp = rng.pick(fit), d = ANIMALS[sp];
+    if (d.diet !== 'h' && rng.chance(d.diet === 'c' ? 0.45 : 0.4)) continue;
+    for (let k = 0; k < d.herd; k++) {
+      const a = x + rng.range(-3, 3), b = y + rng.range(-3, 3);
+      if (a >= 0 && b >= 0 && a < w.w && b < w.h && walkable(w.biome[sim.idx(a, b)])) spawnAnimal(sim, sp, a, b);
+    }
+  }
+}
+
+export function censusWildlife(sim: Sim): void {
+  const st = sim.st, c = ANIMALS.map(() => 0);
+  for (const a of st.animals) if (a.hp > 0) c[a.sp]++;
+  for (let k = 0; k < c.length; k++) {
+    if (!c[k] && st.wildlife[k] > 0) { st.extinct[k] = sim.tick; sim.log('extincion', `Se extinguen los ${ANIMALS[k].plural.toLowerCase()}: nadie vuelve a ver uno en el mundo.`, 4); }
+    if (c[k]) st.extinct[k] = 0;
+  }
+  st.wildlife = c;
+}
+
+function go(sim: Sim, a: Animal, dx: number, dy: number): boolean {
+  const w = sim.w, x = a.x + Math.sign(dx), y = a.y + Math.sign(dy);
+  for (const [nx, ny] of [[x, y], [x, a.y], [a.x, y]]) {
+    if ((nx === a.x && ny === a.y) || nx < 0 || ny < 0 || nx >= w.w || ny >= w.h) continue;
+    const i = sim.idx(nx, ny);
+    if (walkable(w.biome[i]) && !w.fire[i] && !w.flood[i]) { a.x = nx; a.y = ny; return true; }
+  }
+  return false;
+}
+
+export function updateAnimals(sim: Sim): void {
+  const { st, rng, w } = sim, cap = wildCap(sim);
+  for (let n = 0, len = st.animals.length; n < len; n++) {
+    const a = st.animals[n]; if (a.hp <= 0 || (sim.tick + a.id) % PACE) continue;
+    const d = ANIMALS[a.sp], i = sim.idx(a.x, a.y), age = (sim.tick - a.born) / TPY;
+    a.hunger += d.diet === 'c' ? 0.62 : 1.9;
+    if (a.hunger > 100) a.hp -= 3; else if (a.hp < d.hp) a.hp += 0.5;
+    if (w.rad[i] > 60) a.hp -= 1;
+    const T = tempNow(sim, i); if (T < d.tmin - 8 || T > d.tmax + 8) a.hp -= 0.6;
+    if (age > d.life * 0.75 && rng.chance(0.012)) a.hp = 0;
+    if (a.hp <= 0) continue;
+    if (!walkable(w.biome[i])) { a.hp -= 6; }
+    if (a.owner) { domestic(sim, a, age); continue; }
+
+    const steps = d.speed * PACE * 0.5 > 1 && rng.chance(d.speed * PACE * 0.5 - 1) ? 2 : 1;
+    // 1. Huir de depredadores (y de cazadores humanos cercanos).
+    if (d.size < 5 && d.diet !== 'c') {
+      let fx = 0, fy = 0;
+      sim.agrid.near(a.x, a.y, 4, (o) => { if (o.hp > 0 && ANIMALS[o.sp].diet !== 'h' && ANIMALS[o.sp].size > d.size && o.sp !== a.sp && o.hunger > 45) { fx = a.x - o.x; fy = a.y - o.y; return true; } });
+      if (fx || fy) { for (let k = 0; k < steps; k++) go(sim, a, fx || rng.range(-1, 1), fy || rng.range(-1, 1)); continue; }
+    }
+    // 2. Alimentarse.
+    if (a.hunger > 38 && d.diet !== 'c' && w.grass[i] >= 24) { w.grass[i] -= 18; a.hunger -= 34; continue; }
+    if (a.hunger > 42 && d.diet !== 'h') {
+      let prey: Animal | null = null, bd = 99;
+      sim.agrid.near(a.x, a.y, 11, (o, dist) => { const od = ANIMALS[o.sp]; if (o.hp > 0 && o.sp !== a.sp && od.diet !== 'c' && od.size <= d.size + 1 && dist < bd) { bd = dist; prey = o; } });
+      const pr = prey as Animal | null;
+      if (pr) {
+        if (bd <= 1) { pr.hp -= d.dmg * rng.float(0.8, 2); if (pr.hp <= 0) { a.hunger = Math.max(0, a.hunger - 25 - ANIMALS[pr.sp].meat * 7); } }
+        else for (let k = 0; k < steps + (rng.chance(0.4) ? 1 : 0); k++) go(sim, a, pr.x - a.x, pr.y - a.y);
+        continue;
+      }
+      // Hambriento y sin presas: puede atacar gente.
+      if (a.hunger > 82 && d.dmg > 12) {
+        let done = false;
+        sim.pgrid.near(a.x, a.y, 6, (p, dist) => {
+          if (p.dead || p.army) return;
+          done = true;
+          if (dist <= 1) {
+            hurt(sim, p, d.dmg * rng.float(0.5, 1), `el ataque de un ${d.name.toLowerCase()}`);
+            a.hp -= SPECIES[p.sp].str * (0.4 + p.weapon * 0.4 + p.skills[2] / 80) * rng.float(0.6, 1.6);
+            if (p.dead) a.hunger = 10;
+          } else go(sim, a, p.x - a.x, p.y - a.y);
+          return true;
+        });
+        if (done) continue;
+      }
+    }
+    // 3. Reproducirse, con freno por densidad local y global.
+    if (!a.sex && age > d.adult && a.hunger < 55 && sim.tick > a.cd && st.animals.length < cap) {
+      let mate = false, dens = 0;
+      sim.agrid.near(a.x, a.y, d.diet === 'h' ? 8 : 18, (o) => { if (o.sp === a.sp && o.hp > 0) { dens++; if (o.sex) mate = true; } });
+      a.cd = sim.tick + 18;
+      if (mate && dens < d.herd * 2.4 && (d.diet !== 'c' || a.hunger < 40) && rng.chance(d.breed * 0.36 * (1 - st.animals.length / cap * 0.6))) { spawnAnimal(sim, a.sp, a.x, a.y, 0, false); a.cd = sim.tick + TPY * 0.4; a.hunger += 10; }
+    }
+    // 4. Desplazarse: mejor pasto, bioma y temperatura (esto produce las migraciones estacionales).
+    let bx = 0, by = 0, bs = -1e9;
+    const pinch = T < d.tmin + 4 ? 1 : T > d.tmax - 4 ? -1 : 0;
+    for (let k = 0; k < 5; k++) {
+      const x = a.x + rng.range(-6, 6), y = a.y + rng.range(-6, 6); if (x < 0 || y < 0 || x >= w.w || y >= w.h) continue;
+      const j = sim.idx(x, y); if (!walkable(w.biome[j])) continue;
+      const sc = (d.diet === 'c' ? 0 : w.grass[j] * (a.hunger > 30 ? 0.5 : 0.1)) + (d.biomes.includes(w.biome[j]) ? 45 : 0) + pinch * w.temp[j] * 14 - (w.owner[j] ? 35 : 0) - w.rad[j] + rng.int(30);
+      if (sc > bs) { bs = sc; bx = x - a.x; by = y - a.y; }
+    }
+    if (bs > -1e9) for (let k = 0; k < steps; k++) go(sim, a, bx, by);
+  }
+}
+
+/** Ganado: pasta cerca del poblado; si el dueño desaparece vuelve a ser salvaje. */
+function domestic(sim: Sim, a: Animal, age: number): void {
+  const s = sim.sett(a.owner), { w, rng } = sim, d = ANIMALS[a.sp];
+  if (!s) { a.owner = 0; return; }
+  const i = sim.idx(a.x, a.y);
+  if (a.hunger > 35 && w.grass[i] >= 24 && d.diet !== 'c') { w.grass[i] -= 14; a.hunger -= 36; return; }
+  if (d.diet === 'c' && a.hunger > 50 && s.stock[0] > 20) { s.stock[0] -= 0.3; a.hunger = 0; }
+  const dist = Math.max(Math.abs(a.x - s.x), Math.abs(a.y - s.y));
+  if (dist > s.radius) go(sim, a, s.x - a.x, s.y - a.y);
+  else if (rng.chance(0.7)) go(sim, a, rng.range(-1, 1), rng.range(-1, 1));
+  if (!a.sex && age > d.adult && a.hunger < 70 && sim.tick > a.cd) {
+    a.cd = sim.tick + TPY;
+    let herd = 0; for (const o of sim.st.animals) if (o.owner === s.id) herd++;
+    if (herd < 6 + s.pop * 0.35 && herd > 1 && rng.chance(d.breed)) spawnAnimal(sim, a.sp, a.x, a.y, s.id, false);
+  }
+}

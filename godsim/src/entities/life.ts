@@ -1,0 +1,219 @@
+import { TPY } from '../core/calendar';
+import { onRulerDeath } from '../politics/kingdom';
+import { hasTech } from '../politics/tech';
+import type { Sim } from '../sim/sim';
+import { P, S, type Kingdom, type Person, type Settlement } from '../sim/state';
+import { startMigration } from '../economy/expansion';
+import { familyName, personName, plagueName } from './names';
+import { SPECIES } from './species';
+
+export const g = (p: Person, m: string, f: string) => (p.sex ? m : f);
+export const fullName = (p: Person) => `${p.name} ${p.fam}`;
+const clamp = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v));
+
+/** Rasgos innatos: [nombre, probabilidad]. Los divinos (inmortal, bendito, maldito) los otorga el jugador. */
+const INNATE: [string, number][] = [['genio', 0.014], ['fortachón', 0.03], ['enfermizo', 0.04], ['longevo', 0.025], ['estéril', 0.03], ['carismático', 0.03], ['ágil', 0.03]];
+
+export interface NewPerson { sp: number; x: number; y: number; ageYears?: number; sex?: 0 | 1; mother?: Person; father?: Person; set?: number; culture?: number; religion?: number; fam?: string }
+
+export function createPerson(sim: Sim, o: NewPerson): Person {
+  const { rng } = sim, d = SPECIES[o.sp], sex = o.sex ?? (rng.chance(0.5) ? 1 : 0), ma = o.mother, pa = o.father;
+  const pers = d.pers.map((bias, k) => Math.round(clamp(ma && pa ? (ma.pers[k] + pa.pers[k]) / 2 * 0.55 + (50 + bias) * 0.45 + rng.bell() * 34 : 50 + bias + rng.bell() * 45)));
+  const traits: string[] = [];
+  for (const [t, pr] of INNATE) if (rng.chance((ma?.traits.includes(t) || pa?.traits.includes(t)) ? pr * 6 : pr)) traits.push(t);
+  const adultPts = o.ageYears && o.ageYears >= d.adult ? 14 : 0;
+  const skills = d.skill.map((v, k) => clamp(v + adultPts + rng.int(8) + (k === S.LORE && traits.includes('genio') ? 35 : 0) + (k === S.LEAD && traits.includes('carismático') ? 25 : 0) + (k === S.COMBAT && traits.includes('fortachón') ? 15 : 0)));
+  const p: Person = {
+    id: sim.id(), name: personName(rng, o.sp, sex), fam: o.fam ?? pa?.fam ?? ma?.fam ?? familyName(rng, o.sp), sp: o.sp, sex, born: sim.tick - Math.round((o.ageYears ?? 0) * TPY),
+    x: o.x, y: o.y, mother: ma?.id ?? 0, father: pa?.id ?? 0, spouse: 0, children: [],
+    set: o.set ?? 0, culture: o.culture ?? 0, religion: o.religion ?? 0, job: 'ninguno', hp: d.hp, hunger: rng.int(30), thirst: rng.int(30), energy: 80, happy: 60,
+    pers, traits, skills, rel: [], loyal: 60 + Math.round((pers[P.LOY] - 50) / 3), carry: -1, carryN: 0, weapon: 0, tool: 0, gold: 0,
+    task: null, path: null, pi: 0, mp: 0, army: 0, unit: 0, cd: 0, sick: 0, sickT: 0, immune: [], home: ma?.home ?? 0, preg: 0, pregBy: 0, exp: 0,
+    bio: [], title: '', fame: 0, kills: 0, dead: 0, cause: '',
+  };
+  sim.st.people.push(p); sim.people.set(p.id, p);
+  return p;
+}
+
+export function hurt(sim: Sim, p: Person, dmg: number, cause: string, by = 0): void {
+  if (p.dead) return;
+  if (p.traits.includes('bendito')) dmg *= 0.5;
+  p.hp -= dmg;
+  if (p.hp > 0) return;
+  if (p.traits.includes('inmortal')) { p.hp = 1; return; }
+  kill(sim, p, cause, by);
+}
+
+export function kill(sim: Sim, p: Person, cause: string, by = 0): void {
+  if (p.dead) return;
+  const st = sim.st, killer = by ? sim.person(by) : undefined, s = sim.sett(p.set);
+  p.dead = sim.tick; p.cause = cause; p.hp = 0; p.task = null; p.path = null;
+  st.counters.deaths++; st.counters.byCause[causeKey(cause)] = (st.counters.byCause[causeKey(cause)] ?? 0) + 1;
+  const age = Math.floor(sim.age(p));
+  sim.bio(p, killer ? `Murió a los ${age} años a manos de ${fullName(killer)} (${cause}).` : `Murió a los ${age} años. Causa: ${cause}.`);
+  if (killer) { killer.kills++; killer.fame += p.fame > 30 ? 12 : 1; if (p.fame > 20 || killer.kills === 1 || killer.kills % 5 === 0) sim.bio(killer, `Dio muerte a ${fullName(p)}${killer.kills > 1 ? ` (${killer.kills}.ª víctima)` : ''}.`); }
+  const sp = p.spouse ? sim.person(p.spouse) : undefined;
+  if (sp) { sp.spouse = 0; sp.happy = clamp(sp.happy - 25); sim.bio(sp, `${g(sp, 'Enviudó', 'Enviudó')} de ${fullName(p)}.`); }
+  // La herencia pasa al cónyuge o a los hijos; la familia recuerda a los asesinos.
+  const heirs = [sp, ...p.children.map((c) => sim.person(c))].filter((q): q is Person => !!q);
+  if (heirs.length) heirs[0].gold += p.gold; else if (s) s.stock[5] += p.gold;
+  if (killer) for (const h of heirs) relate(h, killer.id, -70);
+  p.gold = 0; p.rel = p.rel.slice(0, 6);
+  if (p.fame >= 20 || p.title) sim.log('muerte', `Muere ${p.title ? p.title + ' ' : ''}${fullName(p)} a los ${age} años (${cause}).`, p.fame >= 60 ? 3 : 2, { x: p.x, y: p.y, who: [p.id], set: p.set });
+  onRulerDeath(sim, p, killer);
+}
+const causeKey = (c: string) => (c.startsWith('el ataque') ? 'fieras' : c.startsWith('enfermedad') ? 'enfermedad' : c);
+
+export function relate(a: Person, id: number, dv: number): number {
+  let r = a.rel.find((q) => q.id === id);
+  if (!r) {
+    if (a.rel.length >= 10) { let w = 0; for (let k = 1; k < a.rel.length; k++) if (Math.abs(a.rel[k].v) < Math.abs(a.rel[w].v)) w = k; a.rel.splice(w, 1); }
+    r = { id, v: 0 }; a.rel.push(r);
+  }
+  return (r.v = clamp(r.v + dv, -100, 100));
+}
+export const relLabel = (v: number) => (v >= 70 ? 'Amistad íntima' : v >= 30 ? 'Amistad' : v > -30 ? 'Conocidos' : v > -70 ? 'Rivalidad' : 'Enemistad');
+
+/** Afinidad entre dos personalidades, -1..1. */
+function affinity(a: Person, b: Person): number {
+  let d = 0; for (let k = 0; k < 5; k++) d += Math.abs(a.pers[k] - b.pers[k]);
+  return 0.55 - d / 190 + (a.religion && a.religion === b.religion ? 0.12 : a.religion && b.religion ? -0.12 : 0) + (a.culture === b.culture ? 0.08 : -0.1) + (a.sp === b.sp ? 0 : -0.15) - (a.pers[P.AGR] + b.pers[P.AGR] - 100) / 260;
+}
+export function meet(sim: Sim, a: Person, b: Person): void {
+  const dv = Math.round((affinity(a, b) + sim.rng.bell() * 0.45) * 26);
+  const was = a.rel.find((r) => r.id === b.id)?.v ?? 0, v = relate(a, b.id, dv); relate(b, a.id, Math.round(dv * 0.9));
+  if (was < 70 && v >= 70) { sim.bio(a, `Trabó una amistad íntima con ${fullName(b)}.`); sim.bio(b, `Trabó una amistad íntima con ${fullName(a)}.`); }
+  if (was > -70 && v <= -70) { sim.bio(a, `Se enemistó a muerte con ${fullName(b)}.`); sim.bio(b, `Se enemistó a muerte con ${fullName(a)}.`); }
+  a.happy = clamp(a.happy + dv / 5); b.happy = clamp(b.happy + dv / 6);
+  // El trato cotidiano también transmite creencias.
+  if (a.religion !== b.religion && sim.rng.chance(0.05) && v > 20) { if (a.pers[P.PIE] > b.pers[P.PIE]) { if (a.religion) convert(sim, b, a.religion); } else if (b.religion) convert(sim, a, b.religion); }
+}
+export function convert(sim: Sim, p: Person, rel: number): void {
+  if (p.religion === rel) return;
+  const had = p.religion; p.religion = rel; const r = sim.religion(rel);
+  if (r) sim.bio(p, had ? `Abandonó su fe y abrazó ${r.name}.` : `Abrazó la fe de ${r.name}.`);
+}
+
+const kin = (a: Person, b: Person) => a.id === b.mother || a.id === b.father || b.id === a.mother || b.id === a.father || (!!a.mother && a.mother === b.mother) || (!!a.father && a.father === b.father);
+/** Una de cada veinte personas busca pareja de su mismo sexo. */
+const sameSex = (p: Person) => p.id % 20 === 7;
+
+function courtship(sim: Sim, p: Person, age: number): void {
+  const { rng } = sim, m = sim.mem(p.set), d = SPECIES[p.sp]; if (m.length < 2) return;
+  for (let k = 0; k < 5; k++) {
+    // El último intento mira a los pueblos vecinos del mismo reino: quien se casa afuera, se muda.
+    let q = rng.pick(m);
+    if (k === 4) { const s = sim.sett(p.set)!, near = sim.st.settlements.filter((o) => !o.dead && o !== s && o.kingdom === s.kingdom && Math.hypot(o.x - s.x, o.y - s.y) < 40); if (!near.length) return; const o = sim.mem(rng.pick(near).id); if (!o.length) return; q = rng.pick(o); if (q.army || q.exp || sim.king(s.kingdom)?.ruler === q.id) return; }
+    if (q === p || q.dead || q.spouse || q.sp !== p.sp || sameSex(q) !== sameSex(p) || (q.sex === p.sex) !== sameSex(p) || kin(p, q)) continue;
+    const qa = sim.age(q); if (qa < d.adult || Math.abs(qa - age) > d.life * 0.2) continue;
+    const v = p.rel.find((r) => r.id === q.id)?.v ?? 0;
+    if (!rng.chance(0.22 + affinity(p, q) * 0.5 + v / 150)) continue;
+    if (q.set !== p.set) { const s = sim.sett(p.set)!; sim.bio(q, `Dejó ${sim.sett(q.set)?.name ?? 'su pueblo'} para casarse en ${s.name}.`); q.set = p.set; q.home = 0; q.path = null; q.job = 'ninguno'; q.task = { k: 'migrar', x: s.x, y: s.y, ph: 0, t: 0, id: s.id, a: 0, b: 0 }; }
+    marry(sim, p, q); return;
+  }
+}
+export function marry(sim: Sim, p: Person, q: Person): void {
+  p.spouse = q.id; q.spouse = p.id; relate(p, q.id, 55); relate(q, p.id, 55);
+  const home = p.home || q.home; if (home) { p.home = home; q.home = home; }
+  p.happy = clamp(p.happy + 20); q.happy = clamp(q.happy + 20);
+  sim.bio(p, `Se unió en matrimonio con ${fullName(q)}.`); sim.bio(q, `Se unió en matrimonio con ${fullName(p)}.`);
+}
+
+/** Probabilidad mensual de concebir; calibrada para 5-7 hijos por mujer fértil en condiciones plenas; las especies longevas compensan sus generaciones lentas. */
+function conception(sim: Sim, p: Person, age: number, s: Settlement): void {
+  const d = SPECIES[p.sp], pa = sim.person(p.spouse);
+  if (!pa || pa.sex === p.sex || pa.set !== p.set || age > d.fertEnd || p.traits.includes('estéril') || pa.traits.includes('estéril')) return;
+  const window = (d.fertEnd - d.adult) * 12;
+  const foodYears = s.stock[0] / Math.max(1, s.pop * 2.6);
+  let pr = (10.5 * Math.sqrt(d.fertility) * Math.sqrt(window / 348) / window) * (age < d.adult + (d.fertEnd - d.adult) * 0.45 ? 1.5 : 0.6);
+  pr *= foodYears > 0.35 ? 1.15 : foodYears > 0.12 ? 0.8 : 0.3;
+  pr *= p.home ? 1 : 0.5;
+  pr *= p.children.length > 6 ? 0.35 : 1;
+  // Tope técnico blando de población total; las especies minoritarias casi no lo sufren.
+  const room = Math.max(0, 1 - Math.pow(sim.st.people.length / sim.st.popCap, 3)); pr *= sim.spCount[p.sp] < sim.st.popCap * 0.12 ? Math.max(room, 0.7) : room;
+  if (sim.religion(p.religion)?.virtue === 'fecundidad') pr *= 1.2;
+  if (sim.rng.chance(pr)) { p.preg = sim.tick + 90; p.pregBy = pa.id; }
+}
+
+function birth(sim: Sim, p: Person): void {
+  const pa = sim.anyone(p.pregBy), twins = sim.rng.chance(0.012) ? 2 : 1;
+  p.preg = 0; const s = sim.sett(p.set); if (!s || !pa) return;
+  for (let k = 0; k < twins; k++) {
+    const c = createPerson(sim, { sp: p.sp, x: p.x, y: p.y, mother: p, father: pa, set: p.set, culture: sim.rng.chance(0.7) ? s.culture : p.culture, religion: p.religion || pa.religion });
+    p.children.push(c.id); pa.children.push(c.id); sim.st.counters.births++;
+    sim.bio(c, `Nació en ${s.name}, ${g(c, 'hijo', 'hija')} de ${fullName(p)} y ${fullName(pa)}${twins > 1 ? ', en un parto de mellizos' : ''}.`);
+    if (p.children.length === 1) sim.bio(p, `Tuvo a su primer descendiente, ${c.name}.`);
+    if (!pa.dead && pa.children.length === 1) sim.bio(pa, `Tuvo a su primer descendiente, ${c.name}.`);
+    const k2 = sim.king(s.kingdom); if (k2 && (k2.ruler === p.id || k2.ruler === pa.id)) sim.log('muerte', `Nace ${fullName(c)}, ${g(c, 'hijo', 'hija')} de quien gobierna ${k2.name}.`, 1, { who: [c.id, p.id, pa.id], set: s.id });
+  }
+  if (sim.rng.chance(hasTech(sim.kingOf(p), 'medicina') ? 0.003 : 0.012)) kill(sim, p, 'parto');
+}
+
+// ------------------------------------------------------------------ enfermedad
+export function startEpidemic(sim: Sim, s: Settlement, lethal = 0.1 + sim.rng.next() * 0.3): void {
+  const d = { id: sim.id(), name: plagueName(sim.rng), lethal, contagion: 0.25 + sim.rng.next() * 0.35, start: sim.tick, end: 0, deaths: 0, cases: 0 };
+  sim.st.diseases.push(d); s.plague = d.id;
+  const m = sim.mem(s.id); for (let k = 0; k < Math.min(3, m.length); k++) infect(sim, sim.rng.pick(m), d.id);
+  sim.log('epidemia', `Estalla la ${d.name} en ${s.name}.`, 3, { set: s.id });
+}
+export function infect(sim: Sim, p: Person, id: number): void {
+  if (p.dead || p.sick || p.immune.includes(id) || p.traits.includes('bendito')) return;
+  const d = sim.st.diseases.find((q) => q.id === id); if (!d) return;
+  p.sick = id; p.sickT = 2 + sim.rng.int(4); d.cases++;
+}
+function sickness(sim: Sim, p: Person): void {
+  const { rng } = sim, d = sim.st.diseases.find((q) => q.id === p.sick); if (!d) { p.sick = 0; return; }
+  const med = hasTech(sim.kingOf(p), 'medicina') ? 0.45 : 1;
+  for (let k = 0; k < 3; k++) { const m = sim.mem(p.set); if (m.length > 1) { const q = rng.pick(m); if (rng.chance(d.contagion * (med < 1 ? 0.7 : 1))) infect(sim, q, d.id); } }
+  const age = sim.age(p), frail = age < 5 || age > SPECIES[p.sp].life * 0.7 ? 1.8 : 1;
+  if (rng.chance(d.lethal * 0.3 * med * frail * (p.traits.includes('enfermizo') ? 1.6 : 1))) { d.deaths++; kill(sim, p, `enfermedad: ${d.name}`); return; }
+  p.hp = Math.max(5, p.hp - 12); p.energy = Math.max(0, p.energy - 30);
+  if (--p.sickT <= 0) { p.sick = 0; p.immune.push(d.id); if (p.immune.length > 8) p.immune.shift(); sim.bio(p, `Sobrevivió a la ${d.name}.`); }
+}
+
+/** Habitantes que una ciudad aloja sin hacinamiento, según su saneamiento y construcción. */
+export const cityComfort = (k: Kingdom) => 90 + (hasTech(k, 'construccion') ? 40 : 0) + (hasTech(k, 'ingenieria') ? 60 : 0) + (hasTech(k, 'arquitectura') ? 70 : 0) + (hasTech(k, 'medicina') ? 40 : 0);
+
+/** Revisión mensual de cada persona: edad, familia, salud, ánimo y rencores. */
+export function monthlyPerson(sim: Sim, p: Person): void {
+  const { rng, w } = sim, d = SPECIES[p.sp], age = sim.age(p), s = sim.sett(p.set), k = s && sim.king(s.kingdom);
+  // Vejez: el riesgo crece de forma exponencial cerca de la esperanza de vida.
+  const life = d.life * (p.traits.includes('longevo') ? 1.25 : 1) * (p.traits.includes('bendito') ? 1.15 : p.traits.includes('maldito') ? 0.7 : 1) * (hasTech(k, 'medicina') ? 1.08 : 1);
+  if (!p.traits.includes('inmortal')) {
+    if (age > life * 0.72 && rng.chance(0.0025 * Math.exp((age / life - 0.72) * 13))) return kill(sim, p, 'vejez');
+    if (age < 2 && rng.chance(hasTech(k, 'medicina') ? 0.002 : 0.0055)) return kill(sim, p, 'muerte infantil');
+    if (p.traits.includes('enfermizo') && rng.chance(0.0008)) return kill(sim, p, 'dolencia crónica');
+    if (p.sick) { sickness(sim, p); if (p.dead) return; }
+  }
+  const i = sim.idx(p.x, p.y);
+  if (w.rad[i] > 30) { hurt(sim, p, w.rad[i] / 6, 'radiación'); if (p.dead) return; if (rng.chance(0.05) && !p.traits.includes('estéril')) { p.traits.push('estéril'); sim.bio(p, 'La radiación le arrebató la posibilidad de tener descendencia.'); } }
+  if (w.corr[i] > 90) { p.pers[P.AGR] = clamp(p.pers[P.AGR] + 1); p.happy = clamp(p.happy - 3); }
+  if (p.preg && sim.tick >= p.preg) { birth(sim, p); if (p.dead) return; }
+  if (!s || !k) return;
+
+  // Ánimo: tiende a un objetivo que depende de la vida concreta de la persona.
+  let goal = 52 + (p.home ? 9 : -9) + (p.spouse ? 7 : 0) - s.hungry * 0.35 - (p.sick ? 18 : 0) - k.tax * 45 + (p.religion && p.religion === s.religion ? 5 : 0) - Math.max(0, s.pop - cityComfort(k)) * 0.16 + p.rel.reduce((a, r) => a + (r.v > 40 ? 3 : r.v < -40 ? -3 : 0), 0);
+  if (p.culture !== k.culture) goal -= 6;
+  if (p.traits.includes('maldito')) goal -= 20;
+  p.happy = clamp(p.happy + (goal - p.happy) * 0.15);
+  p.loyal = clamp(p.loyal + ((k.legit * 0.4 + p.happy * 0.35 + p.pers[P.LOY] * 0.25) - p.loyal) * 0.06);
+
+  if (age < d.adult) return;
+  if (!p.spouse && age < d.life * 0.6 && !p.army && !p.exp) courtship(sim, p, age);
+  else if (p.spouse && !p.sex && !p.preg && !p.army && !p.exp) conception(sim, p, age, s);
+
+  // Asesinatos: exige enemistad mortal, agresividad y cercanía.
+  if (p.pers[P.AGR] > 66 && !p.army) for (const r of p.rel) if (r.v <= -70 && rng.chance(0.012)) {
+    const q = sim.person(r.id); if (!q || q.dead || q.set !== p.set || q.army) continue;
+    if (rng.chance(0.55 + (p.skills[S.COMBAT] - q.skills[S.COMBAT]) / 160)) {
+      kill(sim, q, 'asesinato', p.id); s.loyalty = clamp(s.loyalty - 2);
+      if (!q.dead) break;
+      sim.log('asesinato', `${fullName(p)} asesina a ${q.title ? q.title + ' ' : ''}${fullName(q)} en ${s.name}.`, q.fame >= 40 ? 4 : 2, { who: [p.id, q.id], set: s.id });
+      // La justicia depende de que existan leyes.
+      if (rng.chance(k.laws.includes('Ley del talión') ? 0.6 : 0.2)) { kill(sim, p, 'ejecución'); return; }
+    } else { hurt(sim, p, 35, 'riña', q.id); if (p.dead) return; }
+    break;
+  }
+  // Hambre o desdicha prolongada: la familia busca otro hogar.
+  if ((p.happy < 30 || s.hungry > 60) && !p.army && !p.exp && rng.chance(0.09)) startMigration(sim, p, s);
+}

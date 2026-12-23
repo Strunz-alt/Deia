@@ -1,0 +1,104 @@
+import type { WorldData } from '../world/world';
+import type { GenOptions } from '../world/worldgen';
+
+/** Recursos almacenables. El orden es el índice usado en stock, precios y carga. */
+export const RES = ['Alimento', 'Madera', 'Piedra', 'Hierro', 'Carbón', 'Oro', 'Herramientas', 'Armas', 'Materiales'] as const;
+export const R = { FOOD: 0, WOOD: 1, STONE: 2, IRON: 3, COAL: 4, GOLD: 5, TOOLS: 6, WEAPONS: 7, MATS: 8 } as const;
+export const NRES = RES.length;
+
+export type Job = 'ninguno' | 'agricultor' | 'leñador' | 'minero' | 'albañil' | 'herrero' | 'cazador' | 'comerciante' | 'soldado' | 'sacerdote' | 'investigador';
+export const JOBS: Job[] = ['ninguno', 'agricultor', 'leñador', 'minero', 'albañil', 'herrero', 'cazador', 'comerciante', 'soldado', 'sacerdote', 'investigador'];
+
+/** Ejes de personalidad, 0-100. */
+export const PERS = ['Ambición', 'Agresividad', 'Sociabilidad', 'Piedad', 'Curiosidad', 'Lealtad', 'Coraje'] as const;
+export const P = { AMB: 0, AGR: 1, SOC: 2, PIE: 3, CUR: 4, LOY: 5, COU: 6 } as const;
+export const SKILLS = ['Campo', 'Oficio', 'Combate', 'Erudición', 'Comercio', 'Mando'] as const;
+export const S = { FIELD: 0, CRAFT: 1, COMBAT: 2, LORE: 3, TRADE: 4, LEAD: 5 } as const;
+
+export type TaskKind = 'comer' | 'beber' | 'descansar' | 'trabajar' | 'socializar' | 'pasear' | 'forrajear' | 'rezar' | 'huir' | 'comerciar' | 'explorar' | 'colonizar' | 'migrar' | 'defender' | 'cazar' | 'construir';
+export interface Task { k: TaskKind; x: number; y: number; /** fase */ ph: number; /** temporizador */ t: number; /** id asociado */ id: number; a: number; b: number }
+
+export interface Rel { id: number; v: number }
+export interface BioEntry { t: number; s: string }
+
+export interface Person {
+  id: number; name: string; fam: string; sp: number; /** 0 mujer, 1 varón */ sex: 0 | 1; born: number;
+  x: number; y: number;
+  mother: number; father: number; spouse: number; children: number[];
+  set: number; culture: number; religion: number;
+  job: Job; hp: number; hunger: number; thirst: number; energy: number; happy: number;
+  pers: number[]; traits: string[]; skills: number[];
+  rel: Rel[]; loyal: number;
+  carry: number; carryN: number; weapon: number; tool: number; gold: number;
+  task: Task | null; path: number[] | null; pi: number; mp: number;
+  army: number; /** 0 infantería 1 arquero 2 caballería 3 élite */ unit: number; cd: number;
+  sick: number; sickT: number; immune: number[];
+  home: number; preg: number; pregBy: number; exp: number;
+  bio: BioEntry[]; title: string; fame: number; kills: number;
+  dead: number; cause: string;
+}
+
+export interface Animal {
+  id: number; sp: number; x: number; y: number; hp: number; hunger: number; born: number; sex: 0 | 1;
+  /** Asentamiento dueño, si es doméstico. */
+  owner: number; cd: number;
+}
+
+export type BuildingType = 'casa' | 'almacen' | 'pozo' | 'herreria' | 'templo' | 'mercado' | 'biblioteca' | 'cuartel' | 'puerto' | 'muralla' | 'corral' | 'palacio';
+export interface Building { id: number; type: BuildingType; x: number; y: number; set: number; /** 0..need */ prog: number; need: number; hp: number; lvl: number; born: number }
+
+export interface Settlement {
+  id: number; name: string; x: number; y: number; kingdom: number; sp: number; culture: number; religion: number;
+  founded: number; founder: number; stock: number[]; price: number[]; bld: number[]; fields: number[]; radius: number;
+  walls: number; wallsMax: number; loyalty: number; pop: number; adults: number; housing: number; peak: number;
+  jobs: Record<string, number>; water: number; dead: number; conquered: number; hungry: number;
+  /** Último tick con enemigos cerca. */ alarm: number;
+  capProg: number; capBy: number; lastExp: number; origin: number; prod: number[]; cons: number[]; plague: number; left: number;
+}
+
+export type Government = 'tribu' | 'monarquia' | 'republica' | 'oligarquia' | 'imperio' | 'ciudad-estado' | 'confederacion';
+export interface Relation { op: number; war: number; truce: number; ally: boolean; trade: boolean; grudge: number; met: number }
+export interface Kingdom {
+  id: number; name: string; color: number; sp: number; founded: number; dead: number;
+  ruler: number; base: string; rulers: { id: number; from: number; to: number }[]; dynasty: string;
+  capital: number; gov: Government; legit: number; treasury: number; tax: number;
+  laws: string[]; culture: number; religion: number;
+  techs: Record<string, number>; research: string; know: number; knowTotal: number;
+  rel: Record<number, Relation>; overlord: number; tributeTo: number; tributeUntil: number;
+  exhaustion: number; pop: number; peak: number; army: number; stats: number[][];
+}
+
+export interface Culture { id: number; name: string; sp: number; parent: number; born: number; values: string[]; customs: string[]; myth: string; lang: number }
+export interface Religion { id: number; name: string; parent: number; born: number; dead: number; founder: number; gods: { name: string; domain: string }[]; virtue: string; taboo: string; rite: string; festival: number; myth: string; color: number; followers: number; peak: number }
+
+export type ArmyState = 'reunion' | 'marcha' | 'asedio' | 'retirada';
+export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean }
+export interface Battle { id: number; war: number; x: number; y: number; name: string; start: number; last: number; lossA: number; lossD: number; winner: number; closed: boolean }
+export interface War { id: number; name: string; a: number[]; d: number[]; start: number; end: number; cause: string; causeKey: string; score: number; lossA: number; lossD: number; battles: number[]; result: string }
+
+export interface Expedition { id: number; from: number; kingdom: number; x: number; y: number; leader: number; men: number[]; food: number; start: number }
+export interface Disease { id: number; name: string; lethal: number; contagion: number; start: number; end: number; deaths: number; cases: number }
+export interface Storm { id: number; kind: 'lluvia' | 'tormenta' | 'tornado' | 'nieve'; x: number; y: number; vx: number; vy: number; r: number; until: number }
+export interface Drought { x: number; y: number; r: number; until: number }
+
+export type EventType = 'fundacion' | 'reino' | 'coronacion' | 'guerra' | 'batalla' | 'tratado' | 'asesinato' | 'rebelion' | 'tecnologia' | 'epidemia' | 'catastrofe' | 'migracion' | 'caida' | 'extincion' | 'religion' | 'cultura' | 'muerte' | 'economia' | 'milagro';
+export interface HistEvent { id: number; t: number; type: EventType; s: string; imp: number; x: number; y: number; who: number[]; k: number[]; set: number }
+
+export interface Route { a: number; b: number; n: number; last: number }
+
+/** Estado completo y serializable de la partida. Nada fuera de acá influye en la simulación. */
+export interface State {
+  version: number; opts: GenOptions; name: string; tick: number; rng: number; nextId: number; popCap: number;
+  w: WorldData;
+  people: Person[]; graves: Person[]; animals: Animal[]; buildings: Building[];
+  settlements: Settlement[]; kingdoms: Kingdom[]; cultures: Culture[]; religions: Religion[];
+  armies: Army[]; battles: Battle[]; wars: War[]; expeditions: Expedition[]; diseases: Disease[];
+  storms: Storm[]; droughts: Drought[]; fires: number[]; lava: { i: number; t: number }[];
+  events: HistEvent[]; routes: Route[];
+  /** Anomalía climática global (°C) y su objetivo de largo plazo. */
+  climate: number; climateGoal: number;
+  wildlife: number[]; extinct: number[];
+  /** Muestra anual: [año, población, animales, asentamientos, reinos vivos, guerras activas]. */
+  stats: number[][];
+  counters: { births: number; deaths: number; byCause: Record<string, number> };
+}

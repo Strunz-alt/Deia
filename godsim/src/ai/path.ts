@@ -1,0 +1,73 @@
+import { B, BIOMES, isDeepWater } from '../world/biomes';
+import type { WorldData } from '../world/world';
+
+/** Costo de entrar a un tile. `boat` habilita aguas profundas; `climb` abarata colinas y montañas. */
+export function stepCost(w: WorldData, i: number, boat: boolean, climb: number): number {
+  const b = w.biome[i];
+  if (isDeepWater(b)) return boat ? 0.8 : 99;
+  if (w.flood[i]) return boat ? 1.5 : 5;
+  let c = BIOMES[b].cost;
+  if (c >= 99) return 99;
+  if (w.fire[i]) c += 12;
+  if (w.road[i]) return b === B.RIVER ? 0.9 : 0.6 + (c > 2 ? 0.4 : 0);
+  if (b === B.MOUNTAIN || b === B.HILLS) c = 1 + (c - 1) * climb;
+  return c;
+}
+
+// Memoria de trabajo reutilizada entre búsquedas. No es estado: no afecta el resultado.
+let g = new Float32Array(0), from = new Int32Array(0), stamp = new Uint32Array(0), closed = new Uint32Array(0), run = 0;
+const hk: number[] = [], hv: number[] = [];
+function push(k: number, v: number) {
+  let i = hk.length; hk.push(k); hv.push(v);
+  while (i > 0) { const p = (i - 1) >> 1; if (hk[p] <= k) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; }
+  hk[i] = k; hv[i] = v;
+}
+function pop(): number {
+  const top = hv[0], k = hk.pop()!, v = hv.pop()!, n = hk.length;
+  if (n) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && hk[c + 1] < hk[c]) c++; if (hk[c] >= k) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; } hk[i] = k; hv[i] = v; }
+  return top;
+}
+
+/** Línea recta si el terreno es fácil: resuelve la mayoría de los viajes cortos sin A*. */
+function straight(w: WorldData, x0: number, y0: number, x1: number, y1: number, climb: number): number[] | null {
+  const out: number[] = []; let x = x0, y = y0;
+  while (x !== x1 || y !== y1) {
+    x += Math.sign(x1 - x); y += Math.sign(y1 - y);
+    const i = y * w.w + x;
+    if (stepCost(w, i, false, climb) > 1.6) return null;
+    out.push(i);
+  }
+  return out;
+}
+
+/**
+ * A* de 8 vecinos con heurística octil. Devuelve los tiles a pisar (sin el origen)
+ * o null si no hay ruta dentro del presupuesto de nodos.
+ */
+export function findPath(w: WorldData, x0: number, y0: number, x1: number, y1: number, boat = false, climb = 1, budget = 6000): number[] | null {
+  if (x0 === x1 && y0 === y1) return [];
+  if (!boat && Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) < 40) { const s = straight(w, x0, y0, x1, y1, climb); if (s) return s; }
+  const n = w.w * w.h, W = w.w, H = w.h;
+  if (g.length !== n) { g = new Float32Array(n); from = new Int32Array(n); stamp = new Uint32Array(n); closed = new Uint32Array(n); run = 0; }
+  run++; hk.length = 0; hv.length = 0;
+  const s = y0 * W + x0, goal = y1 * W + x1;
+  if (stepCost(w, goal, boat, climb) >= 99) return null;
+  const h = (i: number) => { const dx = Math.abs((i % W) - x1), dy = Math.abs(((i / W) | 0) - y1); return (Math.max(dx, dy) + 0.41 * Math.min(dx, dy)) * 0.95; };
+  g[s] = 0; stamp[s] = run; push(h(s), s);
+  let count = 0;
+  while (hk.length) {
+    const i = pop(); if (closed[i] === run) continue; closed[i] = run;
+    if (i === goal) { const out: number[] = []; let c = i; while (c !== s) { out.push(c); c = from[c]; } return out.reverse(); }
+    if (++count > budget) return null;
+    const x = i % W, y = (i / W) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const j = ny * W + nx; if (closed[j] === run) continue;
+      const c = stepCost(w, j, boat, climb); if (c >= 99) continue;
+      const ng = g[i] + c * (dx && dy ? 1.41 : 1);
+      if (stamp[j] !== run || ng < g[j]) { stamp[j] = run; g[j] = ng; from[j] = i; push(ng + h(j), j); }
+    }
+  }
+  return null;
+}

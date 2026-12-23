@@ -1,0 +1,248 @@
+import { TPY, roman } from '../core/calendar';
+import { fullName, g, kill } from '../entities/life';
+import { SPECIES } from '../entities/species';
+import { hasBuilding } from '../economy/buildings';
+import type { Sim } from '../sim/sim';
+import { P, R, S, type Government, type Kingdom, type Person, type Settlement } from '../sim/state';
+import { diplomacyYear, power, relOf } from './diplomacy';
+import { TECH_BY_ID, available, hasTech, type TechBranch } from './tech';
+import { endWarsOf, startWar } from './war';
+
+export const GOVS: Record<Government, { name: (b: string) => string; m: string; f: string; legit: number; tax: number; reach: number; label: string }> = {
+  tribu: { name: (b) => `Tribu de ${b}`, m: 'Cacique', f: 'Cacica', legit: 6, tax: 0.03, reach: 0.6, label: 'Tribu' },
+  'ciudad-estado': { name: (b) => `Ciudad-Estado de ${b}`, m: 'Regente', f: 'Regente', legit: 8, tax: 0.08, reach: 0.7, label: 'Ciudad-Estado' },
+  monarquia: { name: (b) => `Reino de ${b}`, m: 'Rey', f: 'Reina', legit: 4, tax: 0.1, reach: 1, label: 'Monarquía' },
+  republica: { name: (b) => `República de ${b}`, m: 'Cónsul', f: 'Cónsul', legit: 10, tax: 0.09, reach: 0.95, label: 'República' },
+  oligarquia: { name: (b) => `Señoría de ${b}`, m: 'Síndico', f: 'Síndica', legit: -4, tax: 0.13, reach: 0.95, label: 'Oligarquía' },
+  imperio: { name: (b) => `Imperio de ${b}`, m: 'Emperador', f: 'Emperatriz', legit: 0, tax: 0.15, reach: 1.5, label: 'Imperio' },
+  confederacion: { name: (b) => `Confederación de ${b}`, m: 'Portavoz', f: 'Portavoz', legit: 8, tax: 0.05, reach: 1.45, label: 'Confederación' },
+};
+export const LAWS: Record<string, string> = {
+  'Ley del talión': 'Los asesinos rara vez escapan a la ejecución.',
+  'Tolerancia de cultos': 'Las minorías religiosas no alimentan rebeliones.',
+  'Leva general': 'Los ejércitos reclutan casi el doble de civiles.',
+  'Tierras comunales': 'Más legitimidad a cambio de menos impuestos.',
+  'Mecenazgo del saber': 'El conocimiento crece un 15 % más rápido.',
+};
+const clamp = (v: number) => Math.max(0, Math.min(100, v));
+const dynastic = (k: Kingdom) => k.gov === 'monarquia' || k.gov === 'imperio' || k.gov === 'tribu';
+export const atWarAny = (sim: Sim, id: number) => sim.st.wars.some((w) => !w.end && (w.a.includes(id) || w.d.includes(id)));
+export const heritage = (k: Kingdom) => k.name;
+
+export function createKingdom(sim: Sim, founder: Person, s: Settlement, gov: Government, from?: Kingdom): Kingdom {
+  const used = new Set(sim.livingKings().map((q) => q.color)); let color = 0; while (used.has(color)) color++;
+  const k: Kingdom = {
+    id: (sim.st.kingdoms.at(-1)?.id ?? 0) + 1, name: GOVS[gov].name(s.name), color, sp: founder.sp, founded: sim.tick, dead: 0, ruler: 0, base: s.name, rulers: [], dynasty: founder.fam, capital: s.id, gov,
+    legit: 62, treasury: 0, tax: GOVS[gov].tax, laws: from ? [...from.laws] : [], culture: s.culture, religion: s.religion, techs: from ? { ...from.techs } : {}, research: '', know: 0, knowTotal: from ? from.knowTotal : 0,
+    rel: {}, overlord: 0, tributeTo: 0, tributeUntil: 0, exhaustion: 0, pop: s.pop, peak: s.pop, army: 0, stats: [],
+  };
+  sim.st.kingdoms.push(k); sim.kings.set(k.id, k); s.kingdom = k.id;
+  sim.log('reino', `Nace ${k.name}` + (from ? `, tras separarse de ${from.name}.` : '.'), from ? 3 : 4, { k: from ? [k.id, from.id] : [k.id], set: s.id, who: [founder.id] });
+  crown(sim, k, founder, from ? 'encabeza la secesión' : 'es reconocido como guía');
+  return k;
+}
+
+function crown(sim: Sim, k: Kingdom, p: Person, how: string): void {
+  const old = sim.anyone(k.ruler); if (old && !old.dead) old.title = '';
+  const last = k.rulers.at(-1); if (last && !last.to) last.to = sim.tick;
+  k.ruler = p.id; k.rulers.push({ id: p.id, from: sim.tick, to: 0 });
+  p.title = g(p, GOVS[k.gov].m, GOVS[k.gov].f); p.fame += 45; p.job = 'ninguno'; p.exp = 0;
+  if (dynastic(k)) k.dynasty = p.fam;
+  const how2 = p.sex ? how : how.replace('reconocido', 'reconocida').replace('elegido', 'elegida').replace('impuesto', 'impuesta').replace('designado', 'designada');
+  sim.log('coronacion', `${fullName(p)} ${how2} y gobierna ${k.name} como ${p.title}.`, k.rulers.length === 1 ? 2 : 3, { who: [p.id], k: [k.id], set: k.capital });
+  sim.bio(p, `Llegó al gobierno de ${k.name} como ${p.title}.`);
+}
+
+/** Todos los adultos vivos de un reino. */
+function subjects(sim: Sim, k: Kingdom): Person[] {
+  const out: Person[] = [];
+  for (const s of sim.livingSetts(k.id)) for (const p of sim.mem(s.id)) if (!p.dead && !p.exp && sim.adult(p)) out.push(p);
+  return out;
+}
+const best = <T,>(arr: T[], f: (x: T) => number): T | undefined => { let b: T | undefined, bs = -1e9; for (const x of arr) { const s = f(x); if (s > bs) { bs = s; b = x; } } return b; };
+export const charisma = (p: Person) => p.skills[S.LEAD] * 1.1 + p.pers[P.AMB] * 0.4 + p.pers[P.SOC] * 0.3 + p.skills[S.LORE] * 0.2 + p.fame * 0.4;
+
+export function onRulerDeath(sim: Sim, p: Person, killer?: Person): void {
+  for (const k of sim.st.kingdoms) if (!k.dead && k.ruler === p.id) {
+    const r = k.rulers.at(-1); if (r) r.to = sim.tick;
+    k.ruler = 0; k.legit = clamp(k.legit - (killer ? 14 : 5));
+    const kk = killer && sim.kingOf(killer); if (kk && kk !== k) relOf(k, kk.id).grudge += 30;
+    succession(sim, k, p);
+  }
+}
+
+/** Traspaso del poder según el régimen. Puede derivar en guerra civil. */
+export function succession(sim: Sim, k: Kingdom, prev?: Person): void {
+  const all = subjects(sim, k); if (!all.length) return;
+  if (!prev) prev = sim.anyone(k.rulers.at(-1)?.id ?? 0);
+  if (dynastic(k) && prev) {
+    const inK = (q?: Person): q is Person => !!q && !q.dead && sim.kingOf(q) === k;
+    const kids = prev.children.map((c) => sim.person(c)).filter(inK).sort((a, b) => a.born - b.born || a.id - b.id);
+    const parents = [sim.anyone(prev.mother), sim.anyone(prev.father)];
+    const sibs = [...new Set(parents.flatMap((q) => q?.children ?? []))].filter((c) => c !== prev!.id).map((c) => sim.person(c)).filter(inK).filter((q) => sim.adult(q));
+    const heir = kids.find((q) => sim.adult(q)) ?? sibs[0] ?? kids[0];
+    if (heir) {
+      const rival = [...kids, ...sibs].find((q) => q !== heir && sim.adult(q) && q.pers[P.AMB] > 62 && q.pers[P.LOY] < 62);
+      const minor = !sim.adult(heir); if (minor) k.legit = clamp(k.legit - 12);
+      crown(sim, k, heir, `hereda el mando de ${fullName(prev)}${minor ? ', aún menor de edad,' : ''}`);
+      const setts = sim.livingSetts(k.id);
+      if (rival && setts.length >= 3 && k.legit < 62 && sim.rng.chance(0.45)) civilWar(sim, k, rival, setts);
+      return;
+    }
+    const n = best(all, charisma)!; k.legit = clamp(k.legit - 10); sim.log('coronacion', `La casa ${prev.fam} se extingue sin herederos.`, 2, { k: [k.id], set: k.capital }); crown(sim, k, n, 'es elegido por los jefes'); return;
+  }
+  const n = k.gov === 'oligarquia' ? best(all, (p) => p.gold * 3 + p.skills[S.TRADE] * 0.5 + p.pers[P.AMB] * 0.2) : best(all, charisma);
+  if (n) crown(sim, k, n, k.gov === 'oligarquia' ? 'es designado por las familias ricas' : 'es elegido en asamblea');
+}
+
+function civilWar(sim: Sim, k: Kingdom, rival: Person, setts: Settlement[]): void {
+  const seat = sim.sett(rival.set) && rival.set !== k.capital ? sim.sett(rival.set)! : setts.filter((s) => s.id !== k.capital).sort((a, b) => a.loyalty - b.loyalty || a.id - b.id)[0];
+  if (!seat) return;
+  rival.set = seat.id; rival.home = 0;
+  sim.log('rebelion', `Guerra civil en ${k.name}: ${fullName(rival)} reclama el gobierno desde ${seat.name}.`, 5, { who: [rival.id, k.ruler], k: [k.id], set: seat.id });
+  const nk = createKingdom(sim, rival, seat, k.gov === 'tribu' ? 'monarquia' : k.gov, k);
+  for (const s of setts) if (s !== seat && s.id !== k.capital && Math.hypot(s.x - seat.x, s.y - seat.y) < Math.hypot(s.x - sim.setts.get(k.capital)!.x, s.y - sim.setts.get(k.capital)!.y) && sim.rng.chance(0.75)) { s.kingdom = nk.id; s.loyalty = 60; }
+  startWar(sim, nk, k, 'sucesion');
+}
+
+/** Un reino sin asentamientos deja de existir. */
+export function kingdomFall(sim: Sim, k: Kingdom, by?: Kingdom): void {
+  if (k.dead) return;
+  k.dead = sim.tick; const r = sim.person(k.ruler); if (r) { r.title = ''; sim.bio(r, `Vio desaparecer ${k.name}.`); } const last = k.rulers.at(-1); if (last && !last.to) last.to = sim.tick;
+  const yrs = Math.max(1, Math.round((sim.tick - k.founded) / TPY));
+  sim.log('caida', `Cae ${k.name} tras ${yrs} años de existencia${by ? `, ${by.gov === 'tribu' || by.gov === 'republica' ? 'absorbida' : 'absorbida'} por ${by.name}` : ''}. En su apogeo reunió ${k.peak} almas.`, 5, { k: by ? [k.id, by.id] : [k.id], set: k.capital });
+  for (const o of sim.st.kingdoms) { if (o.overlord === k.id) o.overlord = 0; if (o.tributeTo === k.id) o.tributeTo = 0; }
+  for (const a of sim.st.armies) if (a.kingdom === k.id) { for (const id of a.men) { const p = sim.person(id); if (p) { p.army = 0; p.path = null; } } a.men = []; }
+  endWarsOf(sim, k);
+}
+
+function setGov(sim: Sim, k: Kingdom, gov: Government, why: string): void {
+  if (k.gov === gov) return; const old = k.name; k.gov = gov; k.name = GOVS[gov].name(k.base); k.tax = GOVS[gov].tax;
+  const r = sim.person(k.ruler); if (r) r.title = g(r, GOVS[gov].m, GOVS[gov].f);
+  sim.log('reino', `${old} se transforma en ${k.name}: ${why}.`, 4, { k: [k.id], set: k.capital, who: r ? [r.id] : [] });
+}
+
+export function kingdomMonth(sim: Sim, k: Kingdom): void {
+  const setts = sim.livingSetts(k.id), { rng } = sim;
+  if (!setts.length) { if (!sim.st.expeditions.some((e) => e.kingdom === k.id)) kingdomFall(sim, k); return; }
+  k.pop = setts.reduce((a, s) => a + s.pop, 0); k.peak = Math.max(k.peak, k.pop);
+  k.army = sim.st.armies.filter((a) => a.kingdom === k.id).reduce((a, q) => a + q.men.length, 0);
+  let cap = setts.find((s) => s.id === k.capital);
+  if (!cap) { cap = setts.reduce((a, b) => (b.pop > a.pop ? b : a)); k.capital = cap.id; k.legit = clamp(k.legit - 12); sim.log('reino', `${k.name} traslada su capital a ${cap.name}.`, 3, { k: [k.id], set: cap.id }); }
+  let ruler = sim.person(k.ruler); if (!ruler || sim.kingOf(ruler) !== k) { k.ruler = 0; succession(sim, k); ruler = sim.person(k.ruler); }
+
+  // Recaudación real: sale del oro y del grano de cada pueblo.
+  const eff = hasTech(k, 'moneda') ? 1.4 : 1, tax = k.laws.includes('Tierras comunales') ? k.tax * 0.6 : k.tax;
+  for (const s of setts) { const t = s.stock[R.GOLD] * tax * 0.2 * eff; s.stock[R.GOLD] -= t; k.treasury += t; const gr = s.stock[R.FOOD] > s.pop * 0.6 ? s.pop * tax * 0.12 : 0; s.stock[R.FOOD] -= gr; k.treasury += gr * 0.25; }
+  k.treasury = Math.max(0, k.treasury - k.army * 0.03 - 0.02 * k.treasury);
+  const lord = sim.king(k.overlord || k.tributeTo);
+  if (k.tributeTo && sim.tick > k.tributeUntil) k.tributeTo = 0;
+  if (lord && !lord.dead) { const t = k.treasury * 0.06; k.treasury -= t; lord.treasury += t; }
+  if (k.treasury > 25 && k.legit < 55) { k.treasury -= 12; k.legit = clamp(k.legit + 5); } // obras y repartos públicos
+  // Auxilio: el tesoro compra grano al pueblo más abastecido para el más hambriento.
+  const needy = setts.filter((s) => s.hungry > 30)[0], rich = setts.filter((s) => s.stock[R.FOOD] > s.pop * 1.6)[0];
+  if (needy && rich && k.treasury > 6) { const n = Math.min(40, rich.stock[R.FOOD] - rich.pop); rich.stock[R.FOOD] -= n; needy.stock[R.FOOD] += n; k.treasury -= 6; }
+
+  // Saber: trabajo de investigadores (se suma en jobs.ts) + experiencia cotidiana.
+  const gain = k.pop * 0.013 * (k.laws.includes('Mecenazgo del saber') ? 1.6 : 1) + (hasTech(k, 'imprenta') ? k.pop * 0.02 : 0); k.know += gain; k.knowTotal += gain;
+  research(sim, k);
+
+  const lead = ruler ? ruler.skills[S.LEAD] : 0, hungry = setts.reduce((a, s) => a + s.hungry * s.pop, 0) / Math.max(1, k.pop);
+  const goal = 36 + lead * 0.35 + GOVS[k.gov].legit + (hasTech(k, 'filosofia') ? 6 : 0) + (hasBuilding(sim, cap, 'palacio') ? 9 : 0) + (k.laws.includes('Tierras comunales') ? 6 : 0) + (k.religion && ruler?.religion === k.religion ? 6 : -4) - hungry * 0.5 - k.exhaustion * 0.22 + (ruler?.traits.includes('carismático') ? 8 : 0) + (ruler?.traits.includes('bendito') ? 10 : 0);
+  k.legit = clamp(k.legit + (goal - k.legit) * 0.03);
+  if (!atWarAny(sim, k.id)) k.exhaustion *= 0.97;
+  // Golpe de Estado: requiere ambición, medios y un gobierno débil.
+  if (ruler && k.legit < 40 && k.pop > 25 && rng.chance(0.012 * (1 + (40 - k.legit) / 20))) coup(sim, k, ruler);
+}
+
+function coup(sim: Sim, k: Kingdom, ruler: Person): void {
+  const plot = best(sim.mem(k.capital).filter((p) => !p.dead && p !== ruler && sim.adult(p) && p.pers[P.AMB] > 66 && !p.exp), (p) => p.pers[P.AMB] + p.skills[S.COMBAT] + p.skills[S.LEAD] - p.pers[P.LOY] * 0.6 + (p.job === 'soldado' || p.army ? 25 : 0)); if (!plot) return;
+  const ok = sim.rng.chance(0.35 + (50 - k.legit) / 90 + (plot.skills[S.COMBAT] - ruler.skills[S.COMBAT]) / 250);
+  if (!ok) { sim.log('rebelion', `Fracasa una conjura de ${fullName(plot)} contra ${ruler.title} ${fullName(ruler)}.`, 3, { who: [plot.id, ruler.id], k: [k.id], set: k.capital }); kill(sim, plot, 'ejecución'); k.legit = clamp(k.legit + 6); return; }
+  const deadly = sim.rng.chance(0.55), old = ruler.title;
+  sim.log('rebelion', `Golpe de Estado en ${k.name}: ${fullName(plot)} derroca a ${old} ${fullName(ruler)}${deadly ? ', que muere en el asalto' : ''}.`, 5, { who: [plot.id, ruler.id], k: [k.id], set: k.capital });
+  sim.bio(ruler, `Fue derrocado del gobierno de ${k.name}.`.replace('derrocado', g(ruler, 'derrocado', 'derrocada')));
+  ruler.title = ''; crown(sim, k, plot, 'toma el poder por la fuerza'); k.legit = 42;
+  if (deadly) kill(sim, ruler, 'asesinato', plot.id);
+  if (k.gov === 'republica' && plot.pers[P.AGR] > 55) setGov(sim, k, 'monarquia', 'el nuevo mando disuelve la asamblea');
+}
+
+const BRANCH_LIKES: Record<string, TechBranch> = { mercantil: 'Oficios', artesana: 'Oficios', agraria: 'Sustento', erudita: 'Saber', contemplativa: 'Saber', guerrera: 'Guerra', belicosa: 'Guerra', silvana: 'Sustento', marinera: 'Oficios', nómada: 'Guerra' };
+function research(sim: Sim, k: Kingdom): void {
+  if (!k.research || k.techs[k.research] !== undefined) {
+    const opts = available(k); if (!opts.length) { k.research = ''; return; }
+    const val = sim.culture(k.culture)?.values ?? [], hungry = sim.livingSetts(k.id).some((s) => s.hungry > 15), war = atWarAny(sim, k.id);
+    k.research = best(opts, (t) => 60 - t.cost * 0.06 + (val.some((v) => BRANCH_LIKES[v] === t.branch) ? 16 : 0) + (t.branch === 'Sustento' && hungry ? 40 : 0) + (t.branch === 'Guerra' && war ? 26 : 0) + (t.id === 'agricultura' ? 45 : 0) + sim.rng.next() * 26)!.id;
+  }
+  const t = TECH_BY_ID[k.research], cost = techCost(sim, k, k.research);
+  if (k.know < cost) return;
+  k.know -= cost; k.techs[t.id] = sim.tick; k.research = '';
+  const first = !sim.st.kingdoms.some((o) => o !== k && o.techs[t.id] !== undefined);
+  const sage = best(subjects(sim, k).filter((p) => p.job === 'investigador'), (p) => p.skills[S.LORE] + p.pers[P.CUR] * 0.3);
+  if (sage) { sage.fame += 14; sim.bio(sage, `Sus estudios dieron a ${k.name} el dominio de: ${t.name}.`); }
+  sim.log('tecnologia', `${k.name} domina ${t.name}${sage ? ` gracias a ${fullName(sage)}` : ''}${first ? '. Es el primer pueblo del mundo en lograrlo' : ''}.`, first ? 3 : 2, { k: [k.id], set: k.capital, who: sage ? [sage.id] : [] });
+}
+/** Costo efectivo: aprender de vecinos que ya lo saben es más barato. */
+export function techCost(sim: Sim, k: Kingdom, id: string): number {
+  let c = TECH_BY_ID[id].cost; const known = Object.keys(k.rel).filter((o) => k.rel[+o].met && k.rel[+o].op > -30 && sim.king(+o)?.techs[id] !== undefined).length;
+  return Math.round(c * Math.max(0.5, 1 - known * 0.17));
+}
+
+export function kingdomYear(sim: Sim, k: Kingdom): void {
+  const setts = sim.livingSetts(k.id), { rng } = sim, ruler = sim.person(k.ruler); if (!setts.length || !ruler) return;
+  const cap = sim.sett(k.capital); if (cap) { k.culture = cap.culture; if (cap.religion && k.religion !== cap.religion && rng.chance(0.2)) { const r = sim.religion(cap.religion); k.religion = cap.religion; if (r) sim.log('religion', `${k.name} adopta ${r.name} como culto oficial.`, 3, { k: [k.id], set: cap.id }); } }
+  // Evolución institucional.
+  const species = new Set(setts.map((s) => s.sp)).size, val = sim.culture(k.culture)?.values ?? [];
+  if (k.gov === 'tribu' && k.pop >= 42 && rng.chance(0.3)) {
+    if (setts.length === 1 && hasTech(k, 'comercio') && k.pop > 60) setGov(sim, k, 'ciudad-estado', 'la ciudad se da leyes propias');
+    else if (setts.length >= 3 && (val.includes('silvana') || val.includes('nómada') || val.includes('contemplativa'))) setGov(sim, k, 'confederacion', 'los pueblos acuerdan un consejo común');
+    else if (setts.length >= 2 || k.pop > 80) setGov(sim, k, 'monarquia', `${fullName(ruler)} se ciñe la corona`);
+  } else if (k.gov === 'ciudad-estado' && setts.length >= 3 && rng.chance(0.4)) setGov(sim, k, hasTech(k, 'escritura') && ruler.pers[P.AMB] < 60 ? 'republica' : 'monarquia', 'la ciudad ya gobierna un territorio');
+  else if ((k.gov === 'monarquia' || k.gov === 'republica') && ((setts.length >= 7 && k.pop > 260) || (setts.length >= 5 && species > 1)) && ruler.pers[P.AMB] > 52 && rng.chance(0.25)) setGov(sim, k, 'imperio', `${fullName(ruler)} proclama su dominio sobre muchos pueblos`);
+  else if (k.gov === 'imperio' && setts.length <= 3 && rng.chance(0.3)) setGov(sim, k, 'monarquia', 'poco queda de su antigua grandeza');
+  else if (k.gov === 'monarquia' && k.legit < 38 && hasTech(k, 'escritura') && rng.chance(0.14)) setGov(sim, k, hasTech(k, 'comercio') && rng.chance(0.45) ? 'oligarquia' : 'republica', 'una revuelta limita el poder de la corona');
+  else if (k.gov === 'oligarquia' && k.legit < 32 && rng.chance(0.15)) setGov(sim, k, 'republica', 'el pueblo expulsa a las grandes familias');
+  if (hasTech(k, 'escritura') && k.laws.length < 4 && rng.chance(0.06)) {
+    const law = rng.pick(Object.keys(LAWS).filter((l) => !k.laws.includes(l))); k.laws.push(law); sim.log('reino', `${ruler.title} ${fullName(ruler)} promulga en ${k.name}: ${law}.`, 2, { k: [k.id], who: [ruler.id], set: k.capital });
+  }
+  // Un vasallo fuerte o un señor débil acaban en ruptura.
+  const lord = sim.king(k.overlord);
+  if (lord?.dead) k.overlord = 0;
+  else if (lord && (power(sim, k) > power(sim, lord) * 0.85 || lord.legit < 25) && rng.chance(0.25)) { k.overlord = 0; sim.log('rebelion', `${k.name} rompe su vasallaje con ${lord.name}.`, 4, { k: [k.id, lord.id], set: k.capital }); if (ruler.pers[P.AMB] > 50) { startWar(sim, k, lord, 'independencia'); return; } }
+  // Los grandes reinados envejecen con sus gobernantes: aprenden a mandar.
+  if (ruler.skills[S.LEAD] < 100 && rng.chance(0.6)) ruler.skills[S.LEAD]++;
+  diplomacyYear(sim, k);
+}
+
+/** Lealtad mensual de un asentamiento a su reino; por debajo del umbral, se rebela. */
+export function settlementPolitics(sim: Sim, s: Settlement, m: Person[]): void {
+  const k = sim.king(s.kingdom); if (!k || k.dead) return;
+  const tally = (f: (p: Person) => number) => { const c = new Map<number, number>(); for (const p of m) c.set(f(p), (c.get(f(p)) ?? 0) + 1); let b = 0, n = 0; for (const [v, q] of c) if (q > n) { n = q; b = v; } return { b, n }; };
+  const rel = tally((p) => p.religion); if (rel.b !== s.religion && (rel.n > m.length * 0.5 || !s.religion)) s.religion = rel.b;
+  const cul = tally((p) => p.culture); if (cul.b && cul.n > m.length * 0.55) s.culture = cul.b;
+  s.sp = tally((p) => p.sp).b;
+  // Asimilación lenta de las minorías culturales.
+  for (let n = 0; n < 1 + m.length / 60; n++) { const p = sim.rng.pick(m); if (p.culture !== s.culture && sim.rng.chance(0.12)) p.culture = s.culture; else if (s.culture !== k.culture && s.conquered && sim.rng.chance(0.02)) p.culture = k.culture; }
+  const cap = sim.sett(k.capital); if (!cap) return;
+  const dist = Math.hypot(cap.x - s.x, cap.y - s.y) / GOVS[k.gov].reach, avg = m.reduce((a, p) => a + p.loyal, 0) / m.length;
+  const tolerant = k.laws.includes('Tolerancia de cultos') || hasTech(k, 'filosofia');
+  const recent = s.conquered ? Math.max(0, 20 - (sim.tick - s.conquered) / TPY * 0.7) : 0;
+  const goal = s.id === k.capital ? 90 : 58 + (k.legit - 50) * 0.55 + (avg - 50) * 0.6 - dist * 0.42 - s.hungry * 0.4 - (s.culture !== k.culture ? 12 : 0) - (s.religion !== k.religion && s.religion && !tolerant ? 9 : 0) - (s.sp !== k.sp ? 9 : 0) - recent - k.tax * 40;
+  s.loyalty = clamp(s.loyalty + (goal - s.loyalty) * 0.05);
+  if (s.id === k.capital || s.loyalty > 22 || s.pop < 20 || sim.tick - s.alarm < 60 || (s.conquered && sim.tick - s.conquered < TPY * 6) || !sim.rng.chance(0.015 + (22 - s.loyalty) / 400)) return;
+  rebel(sim, s, k, m);
+}
+
+export function rebel(sim: Sim, s: Settlement, k: Kingdom, m = sim.mem(s.id).filter((p) => !p.dead)): void {
+  const lead = best(m.filter((p) => sim.adult(p) && !p.army && !p.exp && p.id !== k.ruler), charisma); if (!lead) return;
+  const why = s.hungry > 25 ? 'el hambre' : s.conquered && sim.tick - s.conquered < TPY * 40 ? 'la dominación extranjera' : s.culture !== k.culture ? 'las diferencias entre sus pueblos' : s.religion !== k.religion ? 'la imposición religiosa' : k.legit < 35 ? `el desprestigio de ${sim.person(k.ruler)?.title ?? 'su gobierno'}` : 'la lejanía de la capital';
+  sim.log('rebelion', `${s.name} se alza contra ${k.name}. Pesan ${why}`.replace('Pesan', 'La causa:') + '.', 4, { set: s.id, k: [k.id], who: [lead.id] });
+  const nk = createKingdom(sim, lead, s, s.pop > 60 && hasTech(k, 'comercio') ? 'ciudad-estado' : SPECIES[s.sp] && s.pop < 40 ? 'tribu' : 'monarquia', k);
+  s.loyalty = 75; s.conquered = 0;
+  for (const o of sim.livingSetts(k.id)) if (o.id !== k.capital && o.loyalty < 34 && Math.hypot(o.x - s.x, o.y - s.y) < 34 && sim.rng.chance(0.6)) { o.kingdom = nk.id; o.loyalty = 65; o.conquered = 0; sim.log('rebelion', `${o.name} se suma a la rebelión de ${s.name}.`, 3, { set: o.id, k: [nk.id, k.id] }); }
+  k.legit = clamp(k.legit - 6);
+  const r = sim.person(k.ruler);
+  if (r && (r.pers[P.AGR] + r.pers[P.AMB] > 78 || power(sim, k) > power(sim, nk) * 2.2)) startWar(sim, nk, k, 'independencia');
+  else { relOf(k, nk.id).truce = relOf(nk, k.id).truce = sim.tick + TPY * 15; relOf(k, nk.id).met = relOf(nk, k.id).met = sim.tick; sim.log('tratado', `${k.name} reconoce la independencia de ${nk.name}.`, 3, { k: [k.id, nk.id], set: s.id }); }
+}
+export { roman };
