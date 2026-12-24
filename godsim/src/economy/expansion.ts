@@ -86,7 +86,7 @@ export function claimLand(sim: Sim, s: Settlement): void {
   }
 }
 export function releaseLand(sim: Sim, s: Settlement): void {
-  const w = sim.w, r = s.radius + 1;
+  const w = sim.w, r = Math.max(s.radius, s.reach ?? 0) + 1;
   for (let y = Math.max(0, s.y - r); y <= Math.min(w.h - 1, s.y + r); y++) for (let x = Math.max(0, s.x - r); x <= Math.min(w.w - 1, s.x + r); x++) {
     const i = sim.idx(x, y); if (w.owner[i] === s.id) { w.owner[i] = 0; w.crop[i] = 0; sim.touch(i); }
   }

@@ -1,3 +1,4 @@
+import { boon } from '../culture/works';
 import { clash, ordinancesMonth } from './ranks';
 import { councilVotes, holdMotion, swayOf } from '../player/ballots';
 import { manual } from '../player/me';
@@ -141,7 +142,7 @@ function pay(c: City, n: number, what: string): { grain: number; gold: number; s
 const give = (c: City, p: Person, n: number, what: string): number => { const q = pay(c, n, what); p.grain += q.grain; p.gold += q.gold; p.inc += q.sum; return q.sum; };
 /** Tasa municipal sobre lo que llega al mercado. La mercancía queda en la despensa, que la paga en grano si puede. */
 export function marketFee(sim: Sim, s: Settlement, r: number, n: number): number {
-  const fee = s.city.ord.find((q) => q.id === 'tasa_mercado')?.p ?? 0, duty = hasBuilding(sim, s, 'aduana') ? 0.05 : 0; if (!(fee + duty) || n <= 0) return n; const t = n * (fee + duty), c = s.city; let v = 0;
+  const fee = s.city.ord.find((q) => q.id === 'tasa_mercado')?.p ?? 0, duty = (hasBuilding(sim, s, 'aduana') ? 0.05 : 0) + boon(sim, s, 'arcas') / 100; if (!(fee + duty) || n <= 0) return n; const t = n * (fee + duty), c = s.city; let v = 0;
   if (r === R.FOOD) { c.chest += t; v = t; } else if (r === R.GOLD) { c.coin += t; v = t * GOLD; } else { s.stock[r] += t; v = Math.min(worth(s, r, t), Math.max(0, s.stock[R.FOOD] - s.pop * 0.3) * 0.3); s.stock[R.FOOD] -= v; c.chest += v; } if (v > 0) { if (fee) add(c.inc, 'tasa_mercado', v * fee / (fee + duty)); if (duty) add(c.inc, 'aduana', v * duty / (fee + duty)); } return n - t;
 }
 function treasury(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void {

@@ -18,11 +18,11 @@ import { fishCap } from '../world/deposits';
 import { PH, W } from '../economy/jobs';
 import { carried, dropPile, pile, working as laboring } from './activity';
 import { GROUND, kcol } from './palette';
-import { FINE, FLAG, SMOKE, unit, animalSprite, bannerSprite, boatSprite, galleySprite, skiffSprite, buildingSprite, cloudSprite, flameSprite, personSprite, puff, shadowSprite, slashSprite, treeSprite, wallSprite } from './sprites';
+import { FINE, FLAG, FLAG_OWN, SMOKE, unit, animalSprite, bannerSprite, boatSprite, galleySprite, skiffSprite, buildingSprite, cloudSprite, flameSprite, personSprite, puff, shadowSprite, slashSprite, treeSprite, wallSprite } from './sprites';
 import { TS, Terrain, treeV, treeX, treeY } from './terrain';
 
 export interface Pick { kind: 'persona' | 'animal' | 'criatura' | 'guarida' | 'edificio' | 'asentamiento' | 'tile'; id: number }
-export interface Brush { x: number; y: number; r: number; color: string }
+export interface Brush { x: number; y: number; r: number; color: string; /** Lo que se va a colocar, a media tinta. */ ghost?: HTMLCanvasElement }
 /** Posición suavizada y gestos: `go` 0-1 cuánto camina, `ph` fase del paso, `age` desde que se lo ve, `hit` y `atk` golpes recién recibidos y dados (s). */
 interface Pos { x: number; y: number; face: number; go: number; ph: number; seen: number; age: number; hp: number; cd: number; hit: number; atk: number }
 /** Alguien que acaba de morir: cae, queda un momento y se desvanece. */
@@ -108,7 +108,7 @@ export class Renderer {
         const col = kcol(sim.king(s.kingdom)?.color ?? 0); items.push({ y: s.y * TS + 7, f: () => { const b = bannerSprite(col, this.calm ? 0 : Math.floor(now / 150) & 3); cx.drawImage(b, s.x * TS + 1, s.y * TS + 8 - b.height * FINE, b.width * FINE, b.height * FINE); } }); if (s.wallsMax > 0) this.walls(s.x, s.y, s.walls / s.wallsMax, wallLevel(s), items);
       }
       for (const b of st.buildings) if (inV(b.x, b.y)) {
-        const s = sim.setts.get(b.set), col = kcol(sim.king(s?.kingdom ?? 0)?.color ?? 0), spr = buildingSprite(b.type, Math.min(3, b.lvl), s?.sp ?? 0, col, working(b) ? Math.min(0.99, Math.floor(b.prog / b.need * 6) / 6) : 1, b.type === 'casa' ? (b.id * 7 >> 2) & 3 : 0);
+        const s = sim.setts.get(b.set), col = kcol(sim.king(s?.kingdom ?? 0)?.color ?? 0), spr = buildingSprite(b.type, Math.min(3, b.lvl), s?.sp ?? 0, col, working(b) ? Math.min(0.99, Math.floor(b.prog / b.need * 6) / 6) : 1, b.type === 'casa' ? (b.id * 7 >> 2) & 3 : 0, b.arq);
         items.push({ y: b.y * TS + 7, f: () => this.house(b, spr, col, now) });
       }
     }
@@ -192,7 +192,7 @@ export class Renderer {
     if (!r) this.built.set(b.id, (r = { key, hp: b.hp, t: sim.tick - b.born < 2 ? 0 : 9, hit: 0, seen: 0 })); r.seen = this.frame; r.t += this.dt; if (r.hit > 0) r.hit -= this.dt; if (r.key !== key) { r.t = b.lvl > Math.floor(r.key / 10) || !working(b) ? 0 : 0.18; r.key = key; } if (b.hp < r.hp - 3) r.hit = 0.3; r.hp = b.hp;
     const sq = this.calm || r.t > 0.9 ? 1 : 1 + Math.sin(r.t * 17) * 0.2 * Math.exp(-r.t * 5.5), dx = r.hit > 0 && !this.calm ? Math.sin(r.hit * 70) * 0.9 : 0, W = spr.width * FINE * (2 - sq), H = spr.height * FINE * sq;
     if (z > 0.9) { cx.fillStyle = 'rgba(20,12,30,.24)'; cx.fillRect(x - 5.5, y - 1.6, 14, 2.2); } cx.drawImage(stamp(spr, 1, r.hit > 0.2 && !this.calm ? 2 : 0), x - W / 2 + dx, y - H, W, H); if (z <= 1) return;
-    const done = !working(b) || b.lvl > 0, fl = FLAG[b.type]; if (fl && done) { const s = bannerSprite(col, this.calm ? 0 : (Math.floor(now / 130) + b.id) & 3, false); cx.drawImage(s, x + fl[0] * FINE - 1, y - fl[1] * FINE - 3, s.width * FINE, s.height * FINE); }
+    const done = !working(b) || b.lvl > 0, fl = (b.arq && FLAG_OWN[b.type]) || FLAG[b.type]; if (fl && done) { const s = bannerSprite(col, this.calm ? 0 : (Math.floor(now / 130) + b.id) & 3, false); cx.drawImage(s, x + fl[0] * FINE - 1, y - fl[1] * FINE - 3, s.width * FINE, s.height * FINE); }
     this.details(b, now); if (this.calm || z < 1.4 || !b.lvl || working(b)) return; const top = b.type === 'casa' && (b.lvl < 2 || b.id % (this.rich ? 2 : 5)) ? undefined : SMOKE[b.type]?.[b.type === 'casa' ? Math.min(3, b.lvl) - 1 : 0]; if (top) this.smoke(x + top[0] * FINE, y - top[1] * FINE, now + b.id * 431);
     if (b.type !== 'casa' && r.t < 0.5) for (let k = 0; k < 4; k++) { cx.globalAlpha = 0.8 * (1 - r.t * 2); const d = 5 + r.t * 9; cx.drawImage(stamp(puff(2, '#e6d7b9')), x + (k < 2 ? -d - k * 2 : d + (k - 2) * 2) - 1.6, y - 3 - (k & 1) * 2, 3.4, 3.4); } cx.globalAlpha = 1;
   }
@@ -327,7 +327,7 @@ export class Renderer {
     const { cx, from: f, brush: b } = this; if (!f) return; const z = Math.max(1, 1.8 / this.cam.z), x = f.x * TS + 4, y = f.y * TS + 4; cx.strokeStyle = '#fff7da'; cx.lineWidth = 2 * z; cx.beginPath(); cx.arc(x, y, (10 + (this.calm ? 0 : Math.sin(now / 200))) * z, 0, 7); cx.stroke();
     if (b) { cx.setLineDash([5 * z, 4 * z]); cx.beginPath(); cx.moveTo(x, y); cx.lineTo(b.x * TS + 4, b.y * TS + 4); cx.stroke(); cx.setLineDash([]); }
   }
-  private drawBrush(): void { const { cx, brush: b } = this; if (!b) return; cx.strokeStyle = b.color; cx.lineWidth = Math.max(1, 1.6 / this.cam.z); cx.beginPath(); cx.arc(b.x * TS + 4, b.y * TS + 4, (b.r + 0.5) * TS, 0, 7); cx.stroke(); cx.globalAlpha = 0.14; cx.fillStyle = b.color; cx.fill(); cx.globalAlpha = 1; }
+  private drawBrush(): void { const { cx, brush: b } = this; if (!b) return; if (b.ghost) { const W = b.ghost.width * FINE, H = b.ghost.height * FINE; cx.globalAlpha = 0.72; cx.drawImage(b.ghost, b.x * TS + 4 - W / 2, b.y * TS + 9 - H, W, H); cx.globalAlpha = 1; } cx.strokeStyle = b.color; cx.lineWidth = Math.max(1, 1.6 / this.cam.z); cx.beginPath(); cx.arc(b.x * TS + 4, b.y * TS + 4, (b.r + 0.5) * TS, 0, 7); cx.stroke(); cx.globalAlpha = 0.14; cx.fillStyle = b.color; cx.fill(); cx.globalAlpha = 1; }
 
   /** Noche ambiental: un ciclo de 120 s de reloj real (los días simulados son demasiado breves para verse). */
   get dark(): number { const t = this.clock / 120; return Math.max(0, Math.min(1, (Math.cos((t - 0.8) * 6.283) - 0.35) * 1.9)); }

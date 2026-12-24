@@ -1,3 +1,6 @@
+import { RIPE } from '../culture/cosmos';
+import { cosmosOf, ripeOf } from '../culture/culture';
+import { HERITAGE, heritageOf } from './heritage';
 import { threat } from '../politics/defense';
 import { atWarAny } from '../politics/kingdom';
 import { hasTech } from '../politics/tech';
@@ -86,6 +89,8 @@ export function planWorks(sim: Sim, s: Settlement): void {
   add('esc_magia', magic && P > 85 && !count('esc_magia') && sim.mem(s.id).some((p) => !p.dead && p.gift > 0) ? 18 : 0); add('esc_militar', P > 90 && count('cuartel') && !count('esc_militar') && sim.mem(s.id).filter((p) => !p.dead && p.job === 'soldado').length > 5 ? 17 + (front ? 6 : 0) : 0);
   add('gremio', P > 75 && !count('gremio') && count('herreria') + count('taller') + count('aserradero') > 1 ? 21 : 0); add('banos', P > 95 && !count('banos') ? 20 + (s.plague ? 12 : 0) : 0); add('teatro', P > 130 && !count('teatro') ? 17 : 0); add('aduana', P > 65 && count('mercado') && !count('aduana') ? 20 : 0);
   add('carcel', P > 70 && hasIn(sim, s, 'prision') && count('carcel') < 1 + Math.floor(P / 1200) ? 33 + Math.min(12, k.legal.crime) : 0); add('tesoreria', P > 80 && hasTaxes(under(sim, s)) && count('tesoreria') < 1 + Math.floor(P / 900) ? 32 + Math.min(14, s.fisc[R.FOOD] / 12) : 0);
+  // Lo propio de la cultura: primero el edificio de todos los días; la obra mayor pide una cultura madura y una ciudad grande.
+  const cos = cosmosOf(sim, s), ripe = ripeOf(sim, s.culture); if (cos) for (const h of heritageOf(cos.id)) { const g = HERITAGE[h].great; if (!count(h) && (g ? P > 110 && ripe >= RIPE.ley : P > 45 && ripe >= 15)) add(h, (g ? 23 : 24) + ripe * 0.06 + (s.id === k.capital ? 4 : 0)); }
   const peril = threat(sim, s, k) * 34 + (front ? 12 : 0) + (s.fort ? 40 : 0) + (s.id === k.capital ? 6 : 0); add('muralla', P > 22 && !count('muralla') ? 20 + peril : 0); add('palacio', s.id === k.capital && P > 70 && !count('palacio') ? 21 : 0);
   const wall = all.find((b) => b.type === 'muralla' && !working(b) && b.lvl > 0 && b.lvl < 3); if (wall && P > 34 && hasTech(k, wall.lvl === 1 ? 'fortificacion' : 'arquitectura')) { const cost: Cost = wall.lvl === 1 ? [[R.STONE, 45], [R.MATS, 10]] : [[R.STONE, 55], [R.MATS, 20], [R.INGOTS, 6]]; list.push({ t: wall.lvl === 1 ? 'Muralla de piedra' : 'Puertas fortificadas', score: 16 + peril, cost, run: () => (upgrade(sim, wall, cost, 180), true) }); }
 

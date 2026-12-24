@@ -46,7 +46,7 @@ export function survey(sim: Sim, s: Settlement): void {
       if (isWater(w.biome[i]) && near.fish.length < keep && w.fish[i] > 24) { if (reg[i] === home || bankOf(sim, i, home) >= 0 || boats.some((b) => cheb(w.w, i, b.x, b.y) <= 9)) near.fish.push(i); }
       if (reg[i] !== home || w.bld[i] || w.flood[i]) continue;
       if (r <= sight && w.oreN[i] && !seen.has(i)) { seen.add(i); s.ores.push(i); }
-      if (w.crop[i]) continue; const own = w.owner[i]; if (own && own !== s.id && sim.setts.get(own)!.kingdom !== s.kingdom) continue;
+      if (w.crop[i]) continue; const own = w.owner[i]; if (own && own !== s.id && sim.setts.get(own)?.kingdom !== s.kingdom) continue;
       if (w.trees[i] >= RIPE_TREE && near.trees.length < keep) near.trees.push(i); if (w.berry[i] >= 40 && w.rad[i] < 40 && near.berries.length < keep) near.berries.push(i);
     }
   }

@@ -41,6 +41,8 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **35. Fantasía, etapas 1 a 7**: 14 criaturas nuevas con resistencias, hambre y cría; guaridas con historia, tesoro y jefe; gremios con rangos, cuentas, rivalidades y quiebra; encargos pagados con oro real; expediciones con plan e imprevistos; objetos con calidad, efecto, historia, venta, robo y herencia.
 - [x] Arte y animación nuevos: figuras con contorno y sombrero de oficio, techos con el color del reino, árboles con volumen, acantilados y olas; caminata a saltos, embestidas, destellos de golpe, caídas, talas, rebotes de obra, banderas, fuego, nubes y tornado.
 - [x] Combate individual: atributos, heridas por zona, práctica, movimientos, equipo; ficha de doce solapas, editor completo y panel de pelea
+- [x] Construir a mano: cualquier edificio en cualquier pueblo, terminado o como obra, con nivel y estilo; mejorar, reparar, terminar, cambiar estilo, caminos y campos. Sección Ciudades: fundar, mover fronteras, tierra de nadie, llevar cultura, surtir, vaciar, nacimientos y barcos. En Personas: rejuvenecer, envejecer, armar, adiestrar, reclutar y duplicar.
+- [x] Arquitectura de las 14 culturas y 28 edificios propios con efecto real, que cada pueblo levanta según su cultura.
 
 ## Límites del orden jurídico
 
@@ -67,11 +69,19 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - La edición es de a uno: no hay cambios en lote ni deshacer. Para volver atrás hay que guardar antes.
 - Lo editado no queda congelado (salvo la autonomía, el oficio y la sucesión): la simulación lo sigue moviendo.
 
+## Límites de la construcción a mano y la arquitectura cultural
+
+- Una construcción siempre queda a nombre de un pueblo: el dueño del suelo o el más cercano a doce casillas de su borde. No hay edificios sin dueño.
+- El corral, el horno, el mercado, la muralla, el senado, los baños, el teatro, la cárcel, la tesorería y el campamento se dibujan igual en todas las culturas; los otros 31 edificios comunes cambian de muros, techo o planta, aunque en algunos hay culturas que comparten el dibujo.
+- Un edificio conserva el estilo con que se levantó hasta que se mejora o se le cambia a mano, aunque el pueblo cambie de cultura.
+- La tierra de nadie se ve sin color de reino, pero no tiene marca propia en el mapa.
+- Los poderes están inspirados en los de PowerBox; no es una copia completa de sus opciones.
+
 ## Límites de la barra de poderes
 
 - No hay deshacer: una orden dada queda dada.
 - La mano sólo mueve a la persona de lugar; si no se muda de ciudad, vuelve caminando a su casa.
-- Faltan herramientas conocidas del género: zombis, barcos sueltos y pinceles de distintas formas.
+- Faltan herramientas conocidas del género: zombis y pinceles de distintas formas.
 
 ## Límites de la magia y las criaturas
 
@@ -125,7 +135,7 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
 ### Orden
 
 1. [x] **Combate individual, control directo, progresión y ficha completa** (fantasía 8 a 12).
-   1b. [ ] **Construir a mano y poderes de PowerBox**: sección de la barra para levantar cualquier edificio en un pueblo; **arquitectura propia de cada cultura**, que cada pueblo usa según la suya.
+   1b. [x] **Construir a mano y poderes de PowerBox**: sección de la barra para levantar cualquier edificio en un pueblo; **arquitectura propia de cada cultura**, que cada pueblo usa según la suya.
    1c. [ ] **Expansión militar**: legiones, cohortes y centurias con identidad e historia; generales con carácter; doctrinas, formaciones, órdenes que se demoran o se pierden; logística, moral, campamentos y reformas; panel militar completo.
 2. [ ] **Acontecimientos con causa y memoria, noticias y crónicas**: un solo motor de acontecimientos (causas, consecuencias, implicados, quién lo sabe); medios con alcance, credibilidad y censura; rumores y versiones; periódico, avisos configurables y crónicas de procesos largos. Cada hecho guarda qué lo produjo; las personas recuerdan, tienen metas y cambian. Es la base de lo que sigue.
 3. [ ] **Familias, linajes, clases** y movilidad social.

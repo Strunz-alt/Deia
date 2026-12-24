@@ -9,7 +9,7 @@ import { SPECIES } from '../entities/species';
 import { openCase } from '../law/crime';
 import { manual } from '../player/me';
 import type { Sim } from '../sim/sim';
-import { S, type Fight, type Person, type WoundKind } from '../sim/state';
+import { S, fightOf, type Fight, type Person, type WoundKind } from '../sim/state';
 import { seasonOf } from '../core/calendar';
 import { B, walkable } from '../world/biomes';
 import { inMap } from '../world/world';
@@ -82,7 +82,7 @@ export function windup(sim: Sim, p: Person, f: Person, aim = -1): Hit | null { c
 
 // ------------------------------------------------------------------ peleas
 export function startFight(sim: Sim, p: Person, f: Person, to: Fight['to'], why: string): void {
-  if (p === f || p.dead || f.dead) return; const t = sim.tick, one = (a: Person, b: Person, first: boolean) => { if (!a.fight || !sim.person(a.fight.foe) || (first && a.fight.foe !== b.id)) a.fight = { foe: b.id, to, t, last: t, why, ...(first ? { first: 1 as const } : {}) }; else if (to === 'muerte' && a.fight.foe === b.id) a.fight.to = to; };
+  if (p === f || p.dead || f.dead) return; const t = sim.tick, one = (a: Person, b: Person, first: boolean) => { if (!a.fight || !sim.person(a.fight.foe) || (first && a.fight.foe !== b.id)) a.fight = fightOf({ foe: b.id, to, t, last: t, why, ...(first ? { first: 1 as const } : {}) }); else if (to === 'muerte' && a.fight.foe === b.id) a.fight.to = to; };
   one(p, f, true); one(f, p, false);
 }
 /** ¿Aguanta o se va? Salud, miedo, orgullo y cuántos tiene encima. */
@@ -128,7 +128,7 @@ export function endFight(sim: Sim, w: Person, l: Person, how: 'vencido' | 'rendi
 export function swap(p: Person): boolean { const s = p.alt; if (!s) return false; p.alt = { arm: p.arm, weapon: p.weapon, wear: p.wear, ench: p.ench }; p.arm = s.arm; p.weapon = s.weapon; p.wear = s.wear; p.ench = s.ench; if (ARMS[p.arm].two) p.shield = 0; return true; }
 /** Duelo formal resuelto de corrido, con las mismas reglas. Lo usan los capitanes y la prueba por combate. */
 export function resolve(sim: Sim, a: Person, b: Person, lethal: boolean, rounds = 90): Person {
-  const keep = [a.fight, b.fight, a.cd, b.cd] as const, xy = [a.x, a.y, b.x, b.y], t0 = sim.tick; startFight(sim, a, b, lethal ? 'muerte' : 'sangre', 'duelo'); a.fight = { foe: b.id, to: 'muerte', t: t0, last: t0, why: 'duelo' }; b.fight = { foe: a.id, to: 'muerte', t: t0, last: t0, why: 'duelo' }; a.cd = b.cd = 0; let win: Person | undefined;
+  const keep = [a.fight, b.fight, a.cd, b.cd] as const, xy = [a.x, a.y, b.x, b.y], t0 = sim.tick; startFight(sim, a, b, lethal ? 'muerte' : 'sangre', 'duelo'); a.fight = fightOf({ foe: b.id, to: 'muerte', t: t0, last: t0, why: 'duelo' }); b.fight = fightOf({ foe: a.id, to: 'muerte', t: t0, last: t0, why: 'duelo' }); a.cd = b.cd = 0; let win: Person | undefined;
   // El reloj del mundo no corre: cada vuelta vale un instante, así que posturas y golpes cargados se resuelven en el acto.
   for (let n = 0; n < rounds && !win; n++) for (const [p, f] of n % 2 ? [[b, a], [a, b]] : [[a, b], [b, a]]) {
     if (p.cd > 0) { p.cd--; continue; } if (p.dead || f.dead) break; b.x = xy[2]; b.y = xy[3]; a.x = xy[0]; a.y = xy[1]; let m = choose(sim, p, f); if (m === 'esquiva') m = 'bloqueo'; if (m === 'fuerte') { p.cd = 3; hitPerson(sim, p, f, MOVES.fuerte); p.cd = pauseOf(p) + 3; } else act(sim, p, f, m); if (p.fight) p.fight.until = m === 'bloqueo' ? t0 : -1; if (p.body?.sta !== undefined) p.body.sta = Math.min(100, p.body.sta + 5);

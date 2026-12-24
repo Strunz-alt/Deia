@@ -1,18 +1,19 @@
 import { hash2 } from '../../core/rng';
-import type { BuildingType } from '../../sim/state';
+import type { BuildingType, Heritage } from '../../sim/state';
+import { RELICS } from './relics';
+import { STYLES, type Kind, type Mat, type Style } from './styles';
 import { blend, canvas, fine, memo, muted, outline, tone, trim, type Cx } from './base';
 
 /** Muros, vigas y techos propios de cada especie. El color del reino apenas tiñe el tejado: quien manda se lee en las telas y banderas. */
 const WALL = ['#f2dcae', '#e6ecc0', '#c3bccb', '#b98a58'], BEAM = ['#7d4f30', '#8a8a48', '#6b6478', '#5b3a24'], ROOF = ['#d95f3b', '#4fa35a', '#5f7fb0', '#96603a'];
 const WOOD = '#b0773f', DARK = '#33261f', STONE = '#aeaabc', PALE = '#f1ead6', LIT = '#ffd45e', GOLD = '#ffc93d', IRON = '#55565e', GLOW = '#7fd4e6', LEAF = '#58b544', HAY = '#eec254';
-const W = 60, H = 84, B = 82, C = 30;
-type Kind = 'liso' | 'tabla' | 'piedra' | 'sillar' | 'ladrillo' | 'tronco';
-type Mat = 'paja' | 'teja' | 'tablilla' | 'pizarra';
-const cache = new Map<string, string>(), sh = (c: string, t: number) => { const k = c + Math.round(t * 50); let v = cache.get(k); if (!v) cache.set(k, (v = tone(c, Math.round(t * 50) / 50))); return v; };
+const HOUSE: Style = { wall: '', kind: 'liso', beam: '', roof: '', mat: 'teja', form: 'tejado', trim: '' }, W = 60, H = 84, B = 82, C = 30;
+const cache = new Map<string, string>();
+export const sh = (c: string, t: number) => { const k = c + Math.round(t * 50); let v = cache.get(k); if (!v) cache.set(k, (v = tone(c, Math.round(t * 50) / 50))); return v; };
 
 /** Pincel de edificios. Las alturas se miden desde el suelo hacia arriba; `a` es la columna izquierda y el centro es la 30. */
-class Brush {
-  constructor(private x: Cx, private seed: number) {}
+export class Brush {
+  constructor(private x: Cx, private seed: number, readonly st: Style = HOUSE) {}
   p(c: string, a: number, h: number): void { this.x.fillStyle = c; this.x.fillRect(a, B - h, 1, 1); }
   /** Rectángulo cuya fila de arriba está a la altura `h`. */
   r(c: string, a: number, h: number, w: number, t: number): void { this.x.fillStyle = c; this.x.fillRect(a, B - h, w, t); }
@@ -35,7 +36,28 @@ class Brush {
     if (cross) for (let i = 2; i < h - 2; i++) { const d = Math.round((i / h) * 7); this.p(c, a + 2 + d, base + i); this.p(c, a + 3 + d, base + i); this.p(c, a + w - 3 - d, base + i); this.p(c, a + w - 4 - d, base + i); }
   }
   /** Faldón de tejado: abajo mide `w`, arriba se mete `inset` de cada lado. Cada material tiene su textura. */
-  roof(a: number, base: number, w: number, h: number, inset: number, c: string, m: Mat = 'teja'): void {
+  roof(a: number, base: number, w: number, h: number, inset: number, c: string, m: Mat = 'teja'): void { const f = this.st.form; if (f === 'tejado' || (w < 24 && (f === 'templo' || f === 'choza'))) this.slope(a, base, w, h, inset, c, m); else if (w < 24) this.cap(a, base, w, h, c); else this.cover(a, base, w, h, inset, c); }
+  /** El mismo techo como lo haría la cultura del pueblo. */
+  private cover(a: number, base: number, w: number, h: number, inset: number, c: string): void {
+    const { form: f, wall, trim: t, mat } = this.st, flat = (H: number) => { this.r(sh(wall, 0.08), a + 2, base + H, w - 4, H); this.r(sh(wall, 0.3), a + 2, base + H, w - 4, 1); this.r(sh(wall, -0.32), a + 2, base + 1, w - 4, 1); this.r(t, a + 3, base + 3, w - 6, 1); };
+    if (f === 'choza') { this.slope(a - 1, base, w + 2, Math.round(h * 1.3), inset + 3, c, 'paja'); return; }
+    if (f === 'templo') { this.slope(a, base, w, Math.max(7, Math.round(h * 0.7)), inset + 2, c, 'teja'); for (let i = a + 2; i < a + w - 2; i += 4) this.r(sh(c, 0.3), i, base + 1, 2, 2); return; }
+    if (f === 'alero') {
+      const H = Math.max(8, Math.round(h * 0.9)); this.slope(a + 2, base + 2, w - 4, H, Math.min(inset + 5, (w >> 1) - 6), c, mat); // Puntas levantadas y cumbrera.
+      for (const [x, d] of [[a - 1, 1], [a + w, -1]]) for (let i = 0; i < 6; i++) { const y = base + 6 - i + (i > 3 ? 1 : 0); this.r(sh(c, i < 2 ? 0.25 : -0.05), d > 0 ? x + i : x - i, y, 1, 3); } this.r(sh(c, -0.4), a + 1, base + 1, w - 2, 1); this.r(t, a + inset + 5, base + H + 4, w - inset * 2 - 10, 2); return;
+    }
+    if (f === 'talud') { for (let k = 0; k < 3; k++) { const q = k * 5, y = base + 5 + k * 5; this.r(sh(wall, 0.05 - k * 0.03), a + 2 + q, y, w - 4 - q * 2, 5); this.r(sh(wall, 0.32), a + 2 + q, y, w - 4 - q * 2, 1); this.r(k & 1 ? t : c, a + 4 + q, y - 2, w - 8 - q * 2, 2); } for (let i = a + 14; i < a + w - 14; i += 6) this.r(sh(wall, 0.2), i, base + 18, 3, 3); return; }
+    flat(6); if (f === 'almenado') for (let i = a + 3; i < a + w - 6; i += 7) { this.r(sh(wall, 0.1), i, base + 8, 5, 2); this.r(sh(wall, 0.24), i + 1, base + 10, 3, 2); }
+    if (f === 'plano') { this.r(sh(wall, 0.2), a + 1, base + 7, w - 2, 1); for (let i = a + 6; i < a + w - 6; i += 9) this.r(this.st.beam, i, base - 1, 2, 2); }
+    if (f === 'cupula') { const R = Math.max(7, Math.min(13, Math.round(w * 0.2))); this.r(sh(wall, 0.02), a + (w >> 1) - R, base + 9, R * 2, 3); this.dome(a + (w >> 1), base + 8, R - 1, c, 1); }
+  }
+  /** Remate de una torre angosta. */
+  private cap(a: number, base: number, w: number, h: number, c: string): void {
+    const { form: f, wall, trim: t } = this.st, m = a + (w >> 1); if (f === 'alero') { for (let j = 0; j < 9; j++) { const g = Math.round((w / 2 + 2) * (1 - 0.8 * Math.sqrt(j / 8))); this.r(sh(c, j ? 0.05 - j * 0.02 : -0.35), m - g, base + j + 1, g * 2, 1); } this.r(sh(c, 0.25), a - 3, base + 4, 2, 2); this.r(sh(c, 0.25), a + w + 1, base + 4, 2, 2); this.r(t, m - 1, base + 13, 2, 4); return; }
+    this.r(sh(wall, 0.15), a + 1, base + 3, w - 2, 3); this.r(t, a + 2, base + 1, w - 4, 1); if (f === 'cupula') this.dome(m, base + 3, (w >> 1) - 2, c, 1.1); else if (f === 'talud') { this.r(sh(wall, 0.05), a + 3, base + 7, w - 6, 4); this.r(c, a + 3, base + 5, w - 6, 1); this.r(sh(wall, 0.25), a + 5, base + 10, w - 10, 3); } else for (let i = a + 1; i < a + w - 3; i += 5) this.r(sh(wall, 0.12), i, base + 5, 3, 2);
+  }
+  /** Faldón a dos aguas con la textura de su material. */
+  slope(a: number, base: number, w: number, h: number, inset: number, c: string, m: Mat = 'teja'): void {
     const rh = m === 'pizarra' ? 3 : m === 'tablilla' ? 4 : 3;
     for (let j = 0; j < h; j++) {
       const s = Math.round(inset * (1 - j / Math.max(1, h - 1))), y = base + h - j, L = w - s * 2;
@@ -50,6 +72,9 @@ class Brush {
   }
   /** Hastial: triángulo de pared con alero de tejado a los lados. */
   gable(a: number, base: number, w: number, h: number, c: string, rc: string, k: Kind = 'liso'): void {
+    const f = this.st.form; if (f === 'plano' || f === 'almenado' || f === 'cupula' || f === 'talud') { // Sin hastial: un cuerpo más alto, con su propio remate.
+      const H = Math.round(h * 0.78), i = Math.round(w * 0.1); this.wall(a + i, base, w - i * 2, H, c, k); this.r(sh(c, 0.28), a + i - 1, base + H + 2, w - i * 2 + 2, 2); this.r(this.st.trim, a + i, base + H - 1, w - i * 2, 1); if (f === 'cupula' && w > 18) this.dome(a + (w >> 1), base + H + 2, Math.round(w * 0.3), rc, 0.8); if (f === 'almenado') for (let j = a + i; j < a + w - i - 2; j += 5) this.r(sh(c, 0.12), j, base + H + 4, 3, 2); return;
+    }
     const m = w / 2; for (let j = 0; j < h; j++) { const g = Math.max(1, Math.round(m * ((j + 1) / h))), L = Math.round(a + m - g), y = base + h - j, n = g * 2; for (let i = 0; i < n; i++) { const e = i < 4 || i > n - 5; let t = (this.n(i, j, 4) - 0.5) * 0.08; if (e) t += i === 0 ? 0.24 : i === 3 || i === n - 4 ? -0.36 : i > n - 5 ? -0.16 : 0.04; else { if (j < 7) t -= 0.12; if (k === 'tabla' && (L + i) % 4 === 0) t -= 0.24; } this.p(sh(e ? rc : c, t), L + i, y); } }
   }
   pediment(a: number, base: number, w: number, h: number, c: string, orn = ''): void { this.gable(a, base, w, h, sh(c, -0.12), c); this.r(c, a, base, w, 3); this.r(sh(c, 0.25), a, base, w, 1); this.r(sh(c, -0.32), a, base - 2, w, 1); if (orn) { const m = a + (w >> 1); this.r(orn, m - 2, base + Math.round(h * 0.45), 4, 4); this.r(sh(orn, 0.4), m - 2, base + Math.round(h * 0.45), 2, 1); } }
@@ -66,6 +91,10 @@ class Brush {
   crystal(a: number, base: number, h = 6): void { this.r(sh(GLOW, -0.4), a - 1, base + h - 1, 4, h - 1); this.r(GLOW, a, base + h, 2, h); this.r('#e6fbff', a, base + h - 1, 1, h - 3); this.p(GLOW, a, base + h + 1); }
   ivy(a: number, base: number, w: number, h: number): void { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (this.n(i >> 1, j >> 1, 11) < 0.62 - Math.abs(i - w / 2) / w * 0.7 - (j / h) * 0.2) this.p(sh(LEAF, (this.n(i, j, 12) - 0.6) * 0.5), a + i, base + j + 1); }
   dome(cx: number, base: number, rad: number, c: string, k = 0.9): void { for (let j = 0; j <= rad * k; j++) { const g = Math.round(Math.sqrt(1 - (j / (rad * k)) ** 2) * rad); for (let i = -g; i < g; i++) this.p(sh(c, -i / rad * 0.22 + (j / rad) * 0.14 + ((i + 40) % 5 === 0 ? -0.12 : 0)), cx + i, base + j + 1); } this.r(GOLD, cx - 1, base + Math.floor(rad * k) + 4, 2, 4); }
+  /** Disco lleno. */
+  d2(cx: number, h: number, r: number, c: string): void { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + 1) this.p(sh(c, (j - i) / r * 0.1), cx + i, h + j); }
+  /** Vano en arco que deja ver lo que hay detrás. */
+  hole(a: number, w: number, h: number, base: number): void { this.arch(a - 1, w + 2, h + 1, base, '#8a7350'); const c = (k: number, y: number, W: number, H: number) => this.x.clearRect(k, B - y, W, H); c(a, base + h - 2, w, h - 2); c(a + 1, base + h - 1, w - 2, 1); c(a + 2, base + h, w - 4, 1); }
   barrel(a: number, c = WOOD): void { this.r(c, a, 7, 6, 7); this.r(sh(c, 0.2), a + 1, 7, 1, 7); this.r(sh(c, -0.3), a + 5, 7, 1, 7); this.r(IRON, a, 6, 6, 1); this.r(IRON, a, 2, 6, 1); }
   crate(a: number, s = 7, base = 0): void { const c = '#927049'; this.r(c, a, base + s, s, s); this.r(sh(c, -0.35), a, base + s, s, 1); this.r(sh(c, -0.35), a, base + 1, s, 1); this.r(sh(c, -0.35), a, base + s, 1, s); this.r(sh(c, -0.4), a + s - 1, base + s, 1, s); for (let i = 1; i < s - 1; i++) this.p(sh(c, -0.25), a + i, base + i + 1); }
   sacks(a: number): void { for (const [i, h] of [[0, 5], [5, 5], [3, 9]]) { this.r('#b8a478', a + i, h, 5, 5); this.r(sh('#b8a478', 0.2), a + i + 1, h, 2, 1); this.r(sh('#b8a478', -0.28), a + i, h - 4, 5, 1); } }
@@ -75,13 +104,24 @@ class Brush {
 
 /** Dónde ondea la bandera de cada edificio público, en píxeles de arte fino desde el centro y hacia arriba. */
 export const FLAG: Partial<Record<BuildingType, [number, number]>> = { cuartel: [-17, 50], palacio: [0, 77], torre: [0, 60], ayuntamiento: [0, 74], campamento: [0, 33], muralla: [0, 48], tesoreria: [0, 42], puerto: [17, 42], tribunal: [0, 56], juzgado: [0, 52], concejo: [0, 58], senado: [0, 67], aduana: [-15, 50], esc_militar: [15, 54] };
+/** Alturas de la bandera en los edificios con planta propia de cada cultura. */
+export const FLAG_OWN: typeof FLAG = { palacio: [0, 60], torre: [0, 64], ayuntamiento: [0, 64], cuartel: [-17, 46] };
 /** Boca de humo: columna desde el centro y altura. */
 export const SMOKE: Partial<Record<BuildingType, [number, number][]>> = { herreria: [[14, 48]], horno: [[1, 48]], taberna: [[13, 47]], casa: [[0, 0], [12, 45], [13, 60]], banos: [[-13, 40]] };
 
 /** Tono de techo y de muro de cada variante de vivienda, para que un barrio no sea la misma casa repetida. */
 const TILE = ['', '#b0713f', '#d9663c', '#8c6a86'], LIME = ['', '#fbeecb', '#e8c98d', '#efd9c4'];
-function build(b: Brush, type: BuildingType, lvl: number, sp: number, color: string, v = 0): void {
-  const col = muted(color, 0.28), dye = (c: string, k = 0.2) => blend(c, col, k), rf = dye(v ? blend(ROOF[sp], TILE[v], sp ? 0.3 : 0.8) : ROOF[sp]), wl = v ? blend(WALL[sp], LIME[v], sp < 2 ? 0.8 : 0.3) : WALL[sp], bm = BEAM[sp], k: Kind = sp === 2 ? 'piedra' : sp === 3 ? 'tronco' : 'liso', mat: Mat = sp === 2 ? 'pizarra' : sp === 3 ? 'paja' : 'teja', half = sp < 2;
+/** Los edificios que más cambian de una cultura a otra no se tiñen: se levantan con su propia planta. */
+const NATIVE: Partial<Record<BuildingType, (b: Brush, s: Style, col: string, rf: string) => void>> = {
+  templo: (b, s, _c, rf) => { const c = blend(s.wall, PALE, 0.35), g = s.form === 'templo'; b.steps(4, 52, 3, sh(c, -0.08)); b.wall(9, 6, 42, 24, g ? sh(c, -0.16) : c, s.kind === 'tronco' ? 'tronco' : 'sillar'); b.arch(25, 10, 16, 6, '#3a2a22', s.trim); b.r('#d9a94e', 28, 15, 4, 6); if (g) { for (const a of [6, 13, 20, 37, 44, 51]) b.col(a, 6, 25, c); b.r(c, 4, 34, 52, 3); b.r(s.trim, 5, 32, 50, 1); b.pediment(3, 34, 54, 15, c, s.trim); return; } for (const a of [9, 18, 39, 48]) { b.r(s.beam, a, 30, 3, 24); b.r(sh(s.beam, 0.25), a, 30, 1, 24); } b.r(s.trim, 9, 31, 42, 2); b.roof(3, 30, 54, 19, 8, rf, s.mat); const y = s.form === 'choza' ? 42 : s.form === 'alero' ? 40 : 27; b.d2(30, y, 4, GOLD); b.d2(30, y, 2, '#fff0b0'); },
+  palacio: (b, s, col, rf) => { const w = s.wall, k = s.kind; b.base(1, 58, 5); b.wall(4, 5, 52, 20, w, k); b.r(s.trim, 4, 25, 52, 2); b.wall(13, 25, 34, 14, sh(w, 0.06), k); for (const a of [1, 47]) { b.wall(a, 5, 12, 32, sh(w, -0.05), k); b.r(s.trim, a, 27, 12, 1); b.arch(a + 4, 4, 8, 28, LIT, s.beam); b.arch(a + 4, 4, 8, 14, LIT, s.beam); b.roof(a - 2, 36, 16, 15, 6, rf, s.mat); } b.roof(9, 38, 42, 20, 7, rf, s.mat); for (const a of [17, 24, 32, 39]) b.arch(a, 4, 8, 27, LIT, s.beam); b.arch(23, 14, 19, 0, '#4a2f22', GOLD); for (const a of [16, 40]) b.cloth(a, 22, 4, 11, col); b.d2(30, 23, 2, GOLD); },
+  granero: (b, s, _c, rf) => { b.base(8, 44); b.wall(9, 4, 42, 20, sh(s.wall, -0.06), s.kind); b.roof(5, 23, 50, 20, 7, rf, s.mat); b.door(22, 16, 15, 0, sh(s.beam, -0.1)); b.r(s.trim, 9, 22, 42, 1); for (const a of [12, 44]) { b.r('#3a2c22', a, 18, 4, 4); b.r(HAY, a, 16, 4, 2); } b.r('#c9ab66', 45, 6, 9, 6); b.sacks(8); },
+  cuartel: (b, s, col, rf) => { const w = blend(s.wall, STONE, 0.3); b.base(3, 54, 5); b.wall(4, 5, 52, 18, w, s.kind); b.roof(1, 22, 58, 12, 6, rf, s.mat); b.wall(5, 5, 14, 35, sh(w, -0.05), s.kind); b.roof(3, 39, 18, 14, 7, rf, s.mat); b.r('#1f1a20', 11, 34, 2, 6); b.arch(24, 13, 15, 0, '#2a2024', s.trim); b.cloth(43, 20, 7, 11, col); b.r('#c8ccd2', 45, 17, 3, 5); for (const a of [53, 56]) { b.r(WOOD, a, 26, 1, 26); b.r('#c8ccd2', a, 29, 1, 4); } },
+  torre: (b, s, col, rf) => { const w = blend(s.wall, STONE, 0.25); b.base(16, 28, 6); b.wall(18, 6, 24, 38, w, s.kind); b.r(s.trim, 18, 40, 24, 1); b.wall(15, 44, 30, 8, sh(w, 0.05), s.kind); for (const a of [19, 28, 37]) b.r('#1f1a20', a, 50, 4, 4); b.roof(12, 51, 36, 15, 8, rf, s.mat); b.r('#1f1a20', 29, 34, 2, 8); b.arch(25, 10, 14, 0, '#4a3628', s.trim); b.cloth(21, 38, 3, 9, col); },
+};
+export function build(b: Brush, type: BuildingType, lvl: number, sp: number, color: string, v = 0): void {
+  const col = muted(color, 0.28), dye = (c: string, k = 0.2) => blend(c, col, k), q = b.st.form === 'tejado' ? null : b.st, rf = q ? dye(v ? sh(q.roof, [0, 0.1, -0.1, 0.04][v]) : q.roof, 0.12) : dye(v ? blend(ROOF[sp], TILE[v], sp ? 0.3 : 0.8) : ROOF[sp]), wl = q ? (v ? sh(q.wall, [0, 0.12, -0.08, 0.05][v]) : q.wall) : v ? blend(WALL[sp], LIME[v], sp < 2 ? 0.8 : 0.3) : WALL[sp], bm = q ? q.beam : BEAM[sp], k: Kind = q ? q.kind : sp === 2 ? 'piedra' : sp === 3 ? 'tronco' : 'liso', mat: Mat = q ? q.mat : sp === 2 ? 'pizarra' : sp === 3 ? 'paja' : 'teja', half = q ? !!q.half : sp < 2;
+  if (type in RELICS) { RELICS[type as Heritage](b, col); return; } if (q && NATIVE[type]) { NATIVE[type]!(b, q, col, rf); return; }
   switch (type) {
     case 'casa':
       if (lvl <= 1) { b.base(12, 36, 3); b.wall(13, 3, 34, 13, wl, k); if (half) b.beams(13, 3, 34, 13, bm, [11, 21]); b.roof(9, 15, 42, 19, 6, dye(sp === 2 ? '#7a7568' : '#94783f', 0.12), 'paja'); b.door(26, 7, 11); b.win(38, 7, 4, 4); b.win(17, 7, 4, 4); b.barrel(48); }
@@ -134,9 +174,9 @@ function build(b: Brush, type: BuildingType, lvl: number, sp: number, color: str
 }
 
 /** Edificio con la base abajo al centro. `stage` < 1 es una obra: la pared sube entre andamios. */
-export function buildingSprite(type: BuildingType, lvl: number, sp: number, color: string, stage: number, v = 0): HTMLCanvasElement {
-  return memo(`b${type}|${lvl}|${sp}|${color}|${stage}|${v}`, () => {
-    const [c, x] = canvas(W, H), first = stage < 1 && lvl === 0, b = new Brush(x, type.length * 7 + sp + v * 5); build(b, type, Math.max(1, lvl), sp, color, v); x.clearRect(0, B, W, H - B);
+export function buildingSprite(type: BuildingType, lvl: number, sp: number, color: string, stage: number, v = 0, arq = ''): HTMLCanvasElement {
+  return memo(`b${type}|${lvl}|${sp}|${color}|${stage}|${v}|${arq}`, () => {
+    const [c, x] = canvas(W, H), first = stage < 1 && lvl === 0, b = new Brush(x, type.length * 7 + sp + v * 5, STYLES[arq]); build(b, type, Math.max(1, lvl), sp, color, v); x.clearRect(0, B, W, H - B);
     if (stage < 1) {
       let top = 0; const d = x.getImageData(0, 0, W, H).data; while (top < H && ![...Array(W).keys()].some((i) => d[(top * W + i) * 4 + 3])) top++;
       const cut = first ? Math.round(B - (B - top) * stage) : top, s = Math.max(top - 2, cut - 8), h = B - s; if (first) { x.clearRect(0, 0, W, cut); b.r('#6e5a42', 4, 4, 52, 4); b.r('#87704f', 4, 4, 52, 1); }

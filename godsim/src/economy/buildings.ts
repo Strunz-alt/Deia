@@ -1,3 +1,5 @@
+import { cosmosOf } from '../culture/culture';
+import { HERITAGE, HERITAGES, boonText } from './heritage';
 import { launch, shipReady } from '../sea/ships';
 import { wallHp } from '../politics/defense';
 import { ruled } from '../law/types';
@@ -5,7 +7,7 @@ import { has } from '../law/legal';
 import { farmable, buildable } from '../world/biomes';
 import { ORE, coastal, inMap } from '../world/world';
 import type { Sim } from '../sim/sim';
-import { NRES, R, type Building, type BuildingType, type Settlement } from '../sim/state';
+import { NRES, R, type Heritage, type Building, type BuildingType, type Settlement } from '../sim/state';
 import { drop, free, loseStore, refreshStores } from './storage';
 
 export type Cost = [number, number][];
@@ -15,6 +17,7 @@ export interface BuildingDef {
 }
 /** Costos y tiempos: son datos de balance y se ajustan sólo acá. */
 export const BUILDINGS: Record<BuildingType, BuildingDef> = {
+  ...(Object.fromEntries(HERITAGES.map((h) => { const d = HERITAGE[h]; return [h, { name: d.name, fem: d.fem, cost: ([[R.WOOD, d.wood], [R.STONE, d.stone], [R.MATS, d.mats], [R.PLANKS, d.planks]] as Cost).filter((c) => c[1]), need: d.need, hp: d.hp, tech: d.tech, desc: `${d.about} ${boonText(h)}` }]; })) as Record<Heritage, BuildingDef>),
   casa: { name: 'Vivienda', fem: true, cost: [[R.WOOD, 20], [R.STONE, 5]], need: 40, hp: 60, rustic: true, desc: 'Aloja 5, 8 o 12 personas según su nivel. Sin vivienda libre nacen menos niños.' },
   pozo: { name: 'Pozo', cost: [[R.WOOD, 10], [R.STONE, 20]], need: 45, hp: 120, tech: 'construccion', desc: 'Agua dulce cerca de casa. En una sequía puede secarse.' },
   granja: { name: 'Granja', fem: true, cost: [[R.WOOD, 15], [R.STONE, 5]], need: 35, hp: 70, tech: 'agricultura', rustic: true, desc: 'Guarda aperos y semillas: los campos a 6 pasos rinden un 20 % más.' },
@@ -96,7 +99,7 @@ function rawCost(sim: Sim, s: Settlement, type: BuildingType): Cost {
 export const lacking = (sim: Sim, s: Settlement, cost: Cost): Cost => cost.map(([r, n]) => [r, n - free(sim, s, r)] as [number, number]).filter((c) => c[1] > 0.01);
 
 /** Busca un solar libre en espiral, dejando aire para calles. Los barrios nuevos crecen alrededor de lo ya construido. */
-function findSite(sim: Sim, s: Settlement, type: BuildingType): number {
+export function findSite(sim: Sim, s: Settlement, type: BuildingType): number {
   const w = sim.w, max = Math.min(s.radius, Math.max(13, Math.round(s.radius * 0.8))), inner = Math.sqrt(s.pop) * 0.55;
   let ox = s.x, oy = s.y;
   if (type === 'granja' && s.fields.length) { const f = sim.rng.pick(s.fields); ox = f % w.w; oy = (f / w.w) | 0; }
@@ -124,9 +127,9 @@ function findSite(sim: Sim, s: Settlement, type: BuildingType): number {
 }
 
 const zeros = () => new Array<number>(NRES).fill(0);
-function place(sim: Sim, s: Settlement, type: BuildingType, i: number, cost: Cost, res = -1): Building {
+export function place(sim: Sim, s: Settlement, type: BuildingType, i: number, cost: Cost, res = -1): Building {
   const def = BUILDINGS[type], w = sim.w;
-  const b: Building = { id: sim.id(), type, x: i % w.w, y: (i / w.w) | 0, set: s.id, prog: 0, need: def.need, hp: def.hp, lvl: 0, born: sim.tick, mat: cost.map(([r, n]) => [r, n]), res, inv: res >= 0 ? zeros() : [] };
+  const b: Building = { id: sim.id(), type, x: i % w.w, y: (i / w.w) | 0, set: s.id, prog: 0, need: def.need, hp: def.hp, lvl: 0, born: sim.tick, mat: cost.map(([r, n]) => [r, n]), res, inv: res >= 0 ? zeros() : [], arq: cosmosOf(sim, s)?.id ?? '' };
   sim.st.buildings.push(b); sim.buildings.set(b.id, b); s.bld.push(b.id); sim.rebuilt(s.id); for (const [r, n] of cost) sim.owe(s.id, r, n);
   w.bld[i] = b.id; w.trees[i] = 0; w.road[i] = 0; w.berry[i] = 0; w.crop[i] = 0; sim.touch(i);
   return b;
@@ -152,10 +155,11 @@ export function prebuilt(sim: Sim, s: Settlement, type: BuildingType, lvl = 1): 
 export function finishBuilding(sim: Sim, b: Building): void {
   if (b.type === 'astillero' && b.lvl > 0) { b.mat = []; b.hp = maxHp(b); const t = sim.sett(b.set); if (t) shipReady(sim, t); return; }
   b.lvl++; b.hp = maxHp(b); b.mat = []; sim.touch(sim.idx(b.x, b.y));
-  const s = sim.sett(b.set); if (!s) return; refreshStores(sim, s); const d = BUILDINGS[b.type];
+  const s = sim.sett(b.set); if (!s) return; if (b.lvl > 1) b.arq = cosmosOf(sim, s)?.id ?? b.arq; refreshStores(sim, s); const d = BUILDINGS[b.type];
   if (b.type === 'muralla') { s.wallsMax = wallHp(b.lvl); s.walls = s.wallsMax; s.breached = false; sim.log('economia', `${s.name} ${b.lvl > 2 ? 'refuerza sus murallas con puertas fortificadas' : b.lvl > 1 ? 'cambia la empalizada por una muralla de piedra' : 'se rodea con una empalizada'}.`, 2, { set: s.id }); }
   else if (b.type === 'puerto' && b.lvl === 1) { launch(sim, s, 'barca', true); sim.log('economia', `${s.name} termina su puerto y echa al agua su primera barca.`, 2, { set: s.id, x: b.x, y: b.y }); }
   else if (b.type === 'palacio') sim.log('economia', `Se inaugura el palacio de ${s.name}.`, 3, { set: s.id });
+  else if (b.type in HERITAGE) sim.log('cultura', `${s.name} ${HERITAGE[b.type as Heritage].great ? 'inaugura su gran obra' : 'termina'}: ${d.fem ? 'una' : 'un'} ${d.name.toLowerCase()}, como manda la tradición ${cosmosOf(sim, s)?.id === HERITAGE[b.type as Heritage].cult ? 'de su gente' : 'de otra tierra'}.`, HERITAGE[b.type as Heritage].great ? 3 : 2, { set: s.id, x: b.x, y: b.y });
   else if (b.type === 'campamento') sim.log('economia', `${s.name} abre un puesto lejano: ${buildingName(b).toLowerCase()}.`, 1, { x: b.x, y: b.y, set: s.id });
   else if (b.lvl === 1 && b.type !== 'casa' && buildingsOf(sim, s, b.type).length === 1) { const one = `${s.name} levanta su ${d.fem ? 'primera' : 'primer'} ${d.name.toLowerCase()}.`; sim.log('economia', sim.st.events.some((e) => e.set === s.id && e.s === one) ? `${s.name} vuelve a levantar ${d.fem ? 'una' : 'un'} ${d.name.toLowerCase()}.` : one, 1, { set: s.id }); }
 }

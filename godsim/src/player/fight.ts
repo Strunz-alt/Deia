@@ -11,7 +11,7 @@ import { nearestBuilding } from '../economy/buildings';
 import { RANKS, guildAt, join, rankOf } from '../orgs/guilds';
 import { chron, living } from '../orgs/orgs';
 import type { Sim } from '../sim/sim';
-import type { Item, Person, Settlement } from '../sim/state';
+import { fightOf, type Item, type Person, type Settlement } from '../sim/state';
 import { dist, no } from './me';
 import type { Action, Avatar, Opt } from './types';
 
@@ -27,7 +27,7 @@ const queue = (id: MoveId, icon: string): Action => ({
   },
 });
 /** Contra una criatura la pelea no tiene rival humano: sólo guarda posturas. */
-export const guard = (sim: Sim, p: Person): void => { if (!p.fight || p.fight.foe) p.fight = { foe: 0, to: 'muerte', t: sim.tick, last: sim.tick, why: 'una criatura', first: 1 }; };
+export const guard = (sim: Sim, p: Person): void => { if (!p.fight || p.fight.foe) p.fight = fightOf({ foe: 0, to: 'muerte', t: sim.tick, last: sim.tick, why: 'una criatura', first: 1 }); };
 const bag = (p: Person, f: (i: Item) => boolean): Opt[] => (p.items ?? []).filter(f).map((i) => ({ v: String(i.id), name: `${i.n}${i.g && i.slot === 'arma' ? ` de ${i.mat}` : ''}`, note: `Vale ${i.val.toFixed(1).replace('.', ',')} de oro, estado ${Math.round(i.dur)} %.` })), item = (p: Person, v: string) => p.items?.find((i) => i.id === +v);
 const inTown = (sim: Sim, p: Person): Settlement | undefined => { let b: Settlement | undefined; for (const s of sim.livingSetts()) if (dist(p, s.x, s.y) <= s.radius + 2) b = s; return b; };
 

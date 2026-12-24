@@ -1,3 +1,4 @@
+import { workCommand, type WorkCommand } from '../divine/works';
 import { entrench } from '../law/ranks';
 import { CAUSES, calm, ignite, type Cause } from '../politics/revolt';
 import { recode } from '../law/codes';
@@ -61,7 +62,7 @@ export type Command =
   | { k: 'competencia'; r: number; b: Branch; seat: Seat } | { k: 'codigo'; r: number; b: Branch } | { k: 'principio'; r: number; id: string; on: boolean } | { k: 'costumbre'; s: number; id: string; v: number }
   /** Guardar una ley en la constitución o sacarla; aplacar una revuelta; encenderla por un motivo. */ | { k: 'rango'; r: number; id: string; on: boolean } | { k: 'calmar'; s: number; id: string } | { k: 'agitar'; s: number; cause: string } /** Reforzar la defensa de una ciudad, o de todas las de un reino. */ | { k: 'defensa'; s: number; r: number; on: boolean } /** Fundar un gremio; publicar un encargo contra una guarida o una criatura. */ | { k: 'gremio'; s: number } | { k: 'encargo'; s: number; aim: number } /** Encargar un barco al astillero; mandar o llamar una flota. */ | { k: 'barco'; s: number; kind: ShipKind } | { k: 'flota'; s: number; op: 'bloqueo' | 'monstruo' | 'volver'; aim: number }
   | { k: 'guerra'; a: number; b: number } | { k: 'paz'; a: number; b: number }
-  | EditCommand | RealmCommand | PlayerCommand;
+  | EditCommand | RealmCommand | WorkCommand | PlayerCommand;
 
 export function disc(sim: Sim, x: number, y: number, r: number, fn: (i: number, d: number, x: number, y: number) => void): void {
   for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d = Math.sqrt(dx * dx + dy * dy); if (d <= r + 0.4 && inMap(sim.w, x + dx, y + dy)) fn(sim.idx(x + dx, y + dy), d, x + dx, y + dy); }
@@ -143,6 +144,7 @@ export function runCommand(sim: Sim, c: Command): void {
     case 'editar': edit(sim, c); break; case 'cargo': appoint(sim, c); break; case 'mando': command(sim, c); break; case 'ordenanza': ordinance(sim, c); break; case 'fuero': fuero(sim, c); break;
     case 'trato': treaty(sim, c.op, c.a, c.b); break; case 'villa': townDeed(sim, c.op, c.s, c.r); break; case 'mover': carry(sim, c.ids, c.beasts, c.x, c.y); break; case 'mudar': relocate(sim, c.id, c.s); break;
     case 'casar': wed(sim, c.a, c.b); break; case 'predicar': preach(sim, c.rel, c.s); break; case 'norma': norm(sim, c.id, c.on); break; case 'era': era(sim, c.v); break;
+    case 'alzar': case 'reformar': case 'lindes': case 'colonia': case 'transmitir': case 'surtir': case 'gentes': case 'copiar': workCommand(sim, c); break;
     case 'guerra': treaty(sim, 'guerra', c.a, c.b); break;
     case 'jugar': case 'andar': case 'tocar': case 'actuar': case 'votar': case 'piloto': playerCommand(sim, c); break;
     case 'paz': for (const q of sim.st.wars) if (!q.end && ((q.a.includes(c.a) && q.d.includes(c.b)) || (q.a.includes(c.b) && q.d.includes(c.a)))) makePeace(sim, q); break;

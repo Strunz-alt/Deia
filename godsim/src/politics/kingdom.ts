@@ -1,3 +1,4 @@
+import { boon } from '../culture/works';
 import { sk } from '../entities/practice';
 import { AT, edge } from '../entities/body';
 import { unload } from '../economy/storage';
@@ -163,7 +164,7 @@ export function kingdomMonth(sim: Sim, k: Kingdom): void {
   research(sim, k);
 
   const lead = ruler ? ruler.skills[S.LEAD] : 0, hungry = setts.reduce((a, s) => a + s.hungry * s.pop, 0) / Math.max(1, k.pop);
-  const goal = 36 + lead * 0.35 + GOVS[k.gov].legit + (hasTech(k, 'filosofia') ? 6 : 0) + (hasBuilding(sim, cap, 'palacio') ? 9 : 0) + (hasBuilding(sim, cap, 'senado') ? 5 : 0) + (backing(k) - 55) * 0.3 + (k.legal.trust - 50) * 0.2 - Math.min(10, k.legal.crime * k.legal.impunity * 3) - Math.max(0, k.legal.burden - 0.15) * 40 - (c.deficit > 0.4 ? 4 : 0) + (k.religion && ruler?.religion === k.religion ? 6 : -4) - hungry * 0.5 - k.exhaustion * 0.22 + (ruler?.traits.includes('carismático') ? 8 : 0) + (ruler?.traits.includes('bendito') ? 10 : 0);
+  const goal = 36 + lead * 0.35 + GOVS[k.gov].legit + (hasTech(k, 'filosofia') ? 6 : 0) + (hasBuilding(sim, cap, 'palacio') ? 9 : 0) + (hasBuilding(sim, cap, 'senado') ? 5 : 0) + Math.min(12, boon(sim, cap, 'legit')) + (backing(k) - 55) * 0.3 + (k.legal.trust - 50) * 0.2 - Math.min(10, k.legal.crime * k.legal.impunity * 3) - Math.max(0, k.legal.burden - 0.15) * 40 - (c.deficit > 0.4 ? 4 : 0) + (k.religion && ruler?.religion === k.religion ? 6 : -4) - hungry * 0.5 - k.exhaustion * 0.22 + (ruler?.traits.includes('carismático') ? 8 : 0) + (ruler?.traits.includes('bendito') ? 10 : 0);
   k.legit = clamp(k.legit + (goal - k.legit) * 0.03);
   if (!atWarAny(sim, k.id)) k.exhaustion *= 0.97;
 }

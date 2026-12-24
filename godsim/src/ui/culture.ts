@@ -7,7 +7,9 @@ import { LAW } from '../law/catalog';
 import type { Sim } from '../sim/sim';
 import type { Culture } from '../sim/state';
 import { bar, esc, link, row, sec } from './html';
-import { ico, pic } from './icons';
+import { buildingTypePic, ico, pic } from './icons';
+import { BUILDINGS } from '../economy/buildings';
+import { HERITAGE, heritageOf } from '../economy/heritage';
 
 const n1 = (n: number) => n.toFixed(1).replace('.', ',');
 export const armPic = (id: string, cls = 'face') => pic(() => armSprite(id), cls);
@@ -25,6 +27,7 @@ export function cultureSheet(sim: Sim, id: number): string {
   ${sec('Madurez', bar('Madurez', c.ripe) + `<p class="mute">${!d ? 'Nadie vive hoy según esta cultura: no madura.' : c.ripe >= 100 ? 'Llegó a su plenitud.' : `Gana ${n1(gain)} por año${next ? ` y en unos ${Math.ceil((next - c.ripe) / gain)} años ${next === RIPE.arma ? 'forjará su arma' : next === RIPE.ley ? 'tendrá su primera ley' : 'alcanzará su apogeo'}` : ''}. Crece con lo que valora:`}</p>` + (d ? Object.keys(q.grows).map((g) => bar(DEEDS[g as Deed], d[g as Deed] * 100)).join('') : ''))}
   ${sec('Arma propia', `<div class="card who">${armPic(q.arm)}<div><b>${ARMS[A[q.arm]].name}</b></div><small>${esc(ARMS[A[q.arm]].desc)} ${armStats(q.arm)} ${c.ripe >= RIPE.arma ? 'La llevan sus soldados.' : `La forjará con madurez ${RIPE.arma}.`}</small></div>`)}
   ${sec('Derecho propio', `<p>${esc(q.court)}</p>${law(q.laws[0])}${law(q.laws[1])}`)}
+  ${sec('Edificios propios', heritageOf(q.id).map((h) => { const n = towns.filter((s) => sim.ofType(s, h).length); return `<div class="card who">${buildingTypePic(h, 0, 'face', q.id)}<div><b>${HERITAGE[h].name}</b></div><small>${esc(BUILDINGS[h].desc)} ${n.length ? `Hay en ${n.map((s) => link('asentamiento', s.id, s.name)).join(', ')}.` : `Todavía no se levantó: hace falta madurez ${HERITAGE[h].great ? RIPE.ley : 15}.`}</small></div>`; }).join(''))}
   ${sec('Rasgos', `<dl>${row('Rinden más', Object.entries(q.gift).map(([j, v]) => `${j} (+${n1((v! * c.ripe))} %)`).join(', '))}${row('Tradición', c.values.map(esc).join(', '))}${row('Celebran', `${RITES[q.id][1]}: ${RITES[q.id][2]} Una vez por año ${RITE_FX[RITES[q.id][3]]}.`)}${row('Acostumbran', c.customs.map(esc).join(' y '))}${row('Origen', esc(c.myth))}${row('Especie', speciesOf(c))}${c.parent ? row('Viene de', cultLink(sim, c.parent)) : ''}${kids.length ? row('Dio origen a', kids.map((o) => link('cultura', o.id, o.name)).join(', ')) : ''}</dl>`)}
   ${sec('Dónde vive', towns.map((s) => `<div class="kv"><dt>${s.pop} habitantes</dt><dd>${link('asentamiento', s.id, s.name)}</dd></div>`).join('') || '<p class="mute">Ya no quedan ciudades suyas.</p>')}`;
 }
@@ -32,5 +35,5 @@ export function cultureSheet(sim: Sim, id: number): string {
 export function culturesPanel(sim: Sim): string {
   const cu = new Map<number, number>(); for (const p of sim.st.people) if (!p.dead) cu.set(p.culture, (cu.get(p.culture) ?? 0) + 1); const by = (a: Culture, b: Culture) => cu.get(b.id)! - cu.get(a.id)! || a.id - b.id, live = sim.st.cultures.filter((c) => cu.get(c.id)).sort(by);
   return sec('Culturas vivas', live.map((c) => `<div class="card who">${armPic(COSMO[c.cosmos].arm)}<div>${cultLink(sim, c.id)}</div><small>${cu.get(c.id)} ${cu.get(c.id) === 1 ? 'persona' : 'personas'}. ${stageOf(c.ripe)}, madurez ${Math.round(c.ripe)}.</small></div>`).join('') || '<p class="mute">Todavía no hay pueblos.</p>')
-    + sec('Cosmovisiones', COSMOS.map((q) => `<details class="fold" data-key="cos-${q.id}"><summary>${q.name}<span>${live.filter((c) => c.cosmos === q.id).length || 'sin pueblos'}</span></summary><p>${esc(q.view)}</p><dl>${row('Madura con', Object.keys(q.grows).map((g) => DEEDS[g as Deed].toLowerCase()).join(', '))}${row('Arma', `${ARMS[A[q.arm]].name}. ${armStats(q.arm)}`)}${row('Cómo juzga', esc(q.court))}${row('Costumbre', `${RITES[q.id][1]}. ${RITES[q.id][2]}`)}${row('Leyes', q.laws.map((l) => LAW[l].name).join(' y '))}</dl></details>`).join(''));
+    + sec('Cosmovisiones', COSMOS.map((q) => `<details class="fold" data-key="cos-${q.id}"><summary>${q.name}<span>${live.filter((c) => c.cosmos === q.id).length || 'sin pueblos'}</span></summary><p>${esc(q.view)}</p><dl>${row('Madura con', Object.keys(q.grows).map((g) => DEEDS[g as Deed].toLowerCase()).join(', '))}${row('Arma', `${ARMS[A[q.arm]].name}. ${armStats(q.arm)}`)}${row('Cómo juzga', esc(q.court))}${row('Costumbre', `${RITES[q.id][1]}. ${RITES[q.id][2]}`)}${row('Edificios', heritageOf(q.id).map((h) => HERITAGE[h].name).join(' y '))}${row('Leyes', q.laws.map((l) => LAW[l].name).join(' y '))}</dl></details>`).join(''));
 }

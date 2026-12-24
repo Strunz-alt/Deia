@@ -9,6 +9,7 @@ import { plague } from '../history/prose';
 import { TPY } from '../core/calendar';
 import { onRulerDeath } from '../politics/kingdom';
 import { hasTech } from '../politics/tech';
+import { boon } from '../culture/works';
 import type { Sim } from '../sim/sim';
 import { P, S, roomy, type Person, type Settlement } from '../sim/state';
 import { startMigration } from '../economy/expansion';
@@ -195,7 +196,7 @@ function sickness(sim: Sim, p: Person): void {
 /** Habitantes que una ciudad aloja sin hacinamiento, según su saneamiento y construcción. */
 export function cityComfort(sim: Sim, s: Settlement): number {
   const k = sim.king(s.kingdom), n = (t: 'pozo' | 'hospital' | 'taberna' | 'templo' | 'mercado' | 'ayuntamiento' | 'banos') => buildingsOf(sim, s, t).filter((b) => b.lvl).length;
-  return (ruled(s, 'limpieza') ? 1.15 : 1) * (ruled(s, 'edificacion') ? 1.1 : 1) * (80 + (hasTech(k, 'construccion') ? 30 : 0) + (hasTech(k, 'ingenieria') ? 50 : 0) + (hasTech(k, 'arquitectura') ? 60 : 0) + (hasTech(k, 'medicina') ? 40 : 0) + n('pozo') * 60 + n('hospital') * 120 + n('taberna') * 70 + n('templo') * 50 + n('mercado') * 30 + n('ayuntamiento') * 60 + n('banos') * 80);
+  return (ruled(s, 'limpieza') ? 1.15 : 1) * (ruled(s, 'edificacion') ? 1.1 : 1) * (80 + (hasTech(k, 'construccion') ? 30 : 0) + (hasTech(k, 'ingenieria') ? 50 : 0) + (hasTech(k, 'arquitectura') ? 60 : 0) + (hasTech(k, 'medicina') ? 40 : 0) + n('pozo') * 60 + n('hospital') * 120 + n('taberna') * 70 + n('templo') * 50 + n('mercado') * 30 + n('ayuntamiento') * 60 + n('banos') * 80 + boon(sim, s, 'lugar'));
 }
 
 /** Revisión mensual de cada persona: edad, familia, salud, ánimo y rencores. */

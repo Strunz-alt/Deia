@@ -65,12 +65,14 @@ export interface Animal {
   /** Próximo día en que rinde leche, huevos o lana. */ ripe: number; /** Jinete que lo monta en campaña. */ rider: number;
 }
 
-export type BuildingType = 'casa' | 'almacen' | 'pozo' | 'herreria' | 'templo' | 'mercado' | 'biblioteca' | 'cuartel' | 'puerto' | 'muralla' | 'corral' | 'palacio'
+/** Edificios que sólo levanta la cultura que los inventó (economy/heritage.ts). */
+export type Heritage = 'zigurat' | 'tablillas' | 'piramide' | 'casa_vida' | 'acropolis' | 'agora' | 'memorial' | 'comedor' | 'anfiteatro' | 'acueducto' | 'estupa' | 'pozo_esc' | 'pagoda' | 'examenes' | 'santuario' | 'casa_estudio' | 'apadana' | 'caravasar' | 'gran_salon' | 'arboleda' | 'templo_mayor' | 'calmecac' | 'templo_sol' | 'qollqa' | 'castillo' | 'torii' | 'gran_cupula' | 'gran_bazar';
+export type BuildingType = Heritage | 'casa' | 'almacen' | 'pozo' | 'herreria' | 'templo' | 'mercado' | 'biblioteca' | 'cuartel' | 'puerto' | 'muralla' | 'corral' | 'palacio'
   | 'granero' | 'deposito' | 'armeria' | 'establo' | 'granja' | 'aserradero' | 'horno' | 'taller' | 'molino' | 'taberna' | 'hospital' | 'ayuntamiento' | 'torre' | 'campamento' | 'tribunal' | 'carcel' | 'tesoreria' | 'esc_derecho' | 'academia' | 'torre_arcana'
   | 'concejo' | 'juzgado' | 'senado' | 'esc_magia' | 'esc_militar' | 'gremio' | 'astillero' | 'casa_avent' | 'banos' | 'teatro' | 'aduana';
 export interface Building { id: number; type: BuildingType; x: number; y: number; set: number; /** 0..need */ prog: number; need: number; hp: number; lvl: number; born: number;
   /** Materiales que todavía faltan llevar a la obra. */ mat: [number, number][];
-  /** Recurso que explota un campamento (-1 si no lo es) y lo que tiene acopiado en el lugar. */ res: number; inv: number[]; /** Dueño, si la vivienda es de alguien. */ own?: number }
+  /** Recurso que explota un campamento (-1 si no lo es) y lo que tiene acopiado en el lugar. */ res: number; inv: number[]; /** Arquitectura con que se levantó: la cosmovisión del pueblo en ese momento, vacío si es anterior a ella. */ arq: string; /** Dueño, si la vivienda es de alguien. */ own?: number }
 /** Montón de bienes tirado en el suelo, a la espera de que alguien lo recoja. */
 export interface Drop { x: number; y: number; r: number; n: number; t: number }
 /** Restos de un pueblo abandonado. */
@@ -114,7 +116,7 @@ export interface Settlement {
   walls: number; wallsMax: number; loyalty: number; pop: number; adults: number; housing: number; peak: number;
   jobs: Record<string, number>; water: number; dead: number; conquered: number; hungry: number;
   /** Último tick con enemigos cerca. */ alarm: number;
-  capProg: number; capBy: number; lastExp: number; origin: number; prod: number[]; cons: number[]; plague: number; left: number;
+  capProg: number; capBy: number; lastExp: number; origin: number; prod: number[]; cons: number[]; plague: number; left: number; /** Hasta dónde llega el territorio si se amplió a mano más allá de su radio. */ reach?: number;
   /** Alcalde, etapa de desarrollo y cupos de oficio fijados por el jugador. */
   mayor: number; stage: number; quota: Partial<Record<Job, number>>;
   /** Reserva deseada y capacidad por recurso; edificios que almacenan. Se recalculan cada mes. */
@@ -185,4 +187,6 @@ export function roomy(p: Person): Person {
   p.items = p.items; p.bleed = p.bleed; p.creed = p.creed; p.adv = p.adv; p.gen = p.gen; p.sk = p.sk; p.bent = p.bent; p.body = p.body; p.fight = p.fight; p.helm = p.helm; p.limb = p.limb; p.wear = p.wear; p.ench = p.ench; p.alt = p.alt; p.nick = p.nick; p.look = p.look; p.ink = p.ink; return p;
 }
 /** Al cargar: los opcionales vuelven al final, en su orden, así guardar y seguir da lo mismo que seguir sin guardar. */
-export function reshape(p: Person): Person { const { items, bleed, creed, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, ...core } = p; return { ...core, items, bleed, creed, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink }; }
+/** Una pelea siempre lleva sus campos en el mismo orden: guardar y abrir no altera nada. */
+export const fightOf = (f: Fight): Fight => ({ foe: f.foe, to: f.to, t: f.t, last: f.last, why: f.why, wind: f.wind, guard: f.guard, gt: f.gt, until: f.until, open: f.open, feint: f.feint, flee: f.flee, first: f.first });
+export function reshape(p: Person): Person { const { items, bleed, creed, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, ...core } = p; return { ...core, items, bleed, creed, adv, gen, sk, bent, body, fight: fight && fightOf(fight), helm, limb, wear, ench, alt, nick, look, ink }; }

@@ -32,7 +32,7 @@ interfaz ──Command──▶ Sim.step() ──▶ State ──(sólo lectura)
 | `culture` | cosmovisiones, armas y leyes propias de cada pueblo |
 | `combat` | duelo cuerpo a cuerpo y tabla de movimientos |
 | `player` | jugar con una persona: control, acciones por oficio y por cargo, votaciones |
-| `divine` | poderes (`powers`) y órdenes sobre reinos, ciudades y personas (`realm`) |
+| `divine` | poderes (`powers`) y órdenes sobre reinos, ciudades y personas (`realm`); construir, fronteras y cambios en grupo (`works`) |
 | `history` | redacción y crónica por siglos |
 | `persistence` | serialización, IndexedDB, archivos |
 | `render` | terreno, sprites (`render/art`), animaciones, capas, cámara |
@@ -162,6 +162,8 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 `divine/realm.ts` reúne tratados, cambios de dueño de las ciudades, mudanzas, bodas, prédica, edades del clima y reglas del mundo.
 
 - Cada orden tiene su función `…Lock`, que devuelve por qué no se puede o `''`. La barra, las fichas y la propia orden usan la misma.
+- `divine/works.ts` levanta edificios con el mismo `place` y `finishBuilding` que usa el consejo: lo puesto a mano no es distinto de lo construido. «Como obra» abre una obra con su costo y la levantan los vecinos.
+- `Settlement.reach` guarda hasta dónde se amplió a mano una ciudad, para soltar todo su suelo si muere. `NOMAN` (65535) en la capa de dueños es tierra que nadie reclama; no es el id de ningún pueblo, así que siempre se consulta con `sim.sett`.
 - `State.off` guarda las reglas apagadas. Sólo frenan lo que el mundo hace solo: una guerra declarada por el jugador empieza igual.
 
 ## Interfaz
@@ -213,6 +215,11 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 - **Gestos**: el renderizador los deduce comparando el estado con el cuadro anterior (baja la vida: destello; sube `cd`: embestida; muere: caída; cambia el nivel de un edificio: rebote). La simulación no sabe nada de animaciones.
 - **Costo**: con más de 260 seres a la vista se apagan inclinaciones, sombras sueltas y parte del humo. Con «reducir movimiento» no hay saltos, viento, olas ni rebotes.
 
+### Arquitectura de cada cultura
+
+- `Building.arq` guarda la cosmovisión con que se levantó. `render/art/styles.ts` da a cada una su muro, techo, zócalo y colores; `render/art/houses.ts` los usa en todos los edificios comunes y `NATIVE` da planta propia a templo, palacio, granero, cuartel y torre.
+- `economy/heritage.ts` define los 28 edificios culturales y qué aporta cada uno; `culture/works.ts` aplica esos aportes. `planWorks` los propone sólo a los pueblos de esa cultura: el de todos los días con madurez 15 y la obra mayor con madurez 55. Su dibujo está en `render/art/relics.ts`.
+
 ## Decisiones
 
 | Decisión | Motivo |
@@ -234,6 +241,7 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 
 - **Recurso**: entrada en `RES` y `R` (`sim/state.ts`), color en `render/palette.ts` y, si se fabrica, su receta en `RECIPES`.
 - **Edificio**: entrada en `BUILDINGS`, puntaje en `planning.ts` y dibujo en `render/art/houses.ts` (y su mástil en `FLAG`, si lleva bandera). Si es sede de una institución, sumarlo a la lista de sedes en `ui/institutions.ts`.
+- **Edificio cultural**: entrada en `HERITAGE` (`economy/heritage.ts`) y dibujo en `RELICS` (`render/art/relics.ts`); la barra, la ficha de la cultura y el consejo lo toman solos.
 - **Especie**: entrada en `entities/species.ts`, sílabas en `entities/names.ts`, cuerpo y colores en `render/art/people.ts`, tejado y muro en `render/art/houses.ts`.
 - **Técnica**: entrada en `politics/tech.ts` y consultar su id donde tenga efecto.
 - **Poder**: entrada en `POWERS` y su caso en `castPower`; la interfaz lo muestra sola.

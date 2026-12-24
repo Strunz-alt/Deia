@@ -93,5 +93,10 @@ export function migrate(st: State): State {
     for (const p of st.people) if (!p.dead && !p.army && !p.exp && !at(p.x, p.y)) { const s = home(p.set); if (s) add(s, 'barca', p.party > 0 ? p.party : p.id); }
     st.version = 12;
   }
+  if (st.version === 12) {
+    // La versión 13 trae la arquitectura de cada cultura: lo ya construido toma la de su pueblo.
+    for (const b of st.buildings) { const c = st.settlements.find((s) => s.id === b.set)?.culture; b.arq ??= st.cultures.find((q) => q.id === c)?.cosmos ?? ''; }
+    st.version = 13;
+  }
   return st;
 }

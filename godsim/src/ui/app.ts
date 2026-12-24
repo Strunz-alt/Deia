@@ -25,7 +25,7 @@ import { Minimap } from './minimap';
 import { PANELS, panelIcon, controls, newPanelState, panel, type PanelId } from './panels';
 import { tabsHtml, trayHtml } from './bar';
 import { ico } from './icons';
-import { GROUPS, aimAt, aimName, aimSpot, toolById, type Tool } from './tools';
+import { BUILD, GROUPS, aimAt, aimName, aimSpot, toolById, type Tool } from './tools';
 import { treatyLock, type Treaty } from '../divine/realm';
 
 type Target = Pick | { kind: 'reino' | 'religion' | 'cultura' | 'org'; id: number };
@@ -267,7 +267,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
   private post(post: Post, at: number, id: number, on: boolean): void { this.sim.send({ k: 'cargo', post, at, id, on }); this.sim.flush(); this.html = ''; this.drawBody(true); }
 
   /** Da una orden y cuenta qué pasó con las palabras de la crónica. */
-  private order(c: Parameters<Sim['send']>[0], none = 'Hecho.'): void { const { sim } = this, n = sim.st.events.length; sim.send(c); sim.flush(); const e = sim.st.events; this.toast(e.length > n ? e.slice(n).reduce((a, b) => (b.imp >= a.imp ? b : a)).s : none); if (e.length > n) this.seen = e.length; }
+  private order(c: Parameters<Sim['send']>[0], none = 'Hecho.'): void { const { sim } = this, n = sim.st.events.length; sim.send(c); sim.flush(); const e = sim.st.events, say = e.length > n ? e.slice(n).reduce((a, b) => (b.imp >= a.imp ? b : a)).s : none; if (say) this.toast(say); if (e.length > n) this.seen = e.length; }
   private cast(sx: number, sy: number, first: boolean): void {
     const t = this.tool; if (!t) return; const { sim, r } = this, [x, y] = r.cam.toTile(sx, sy); if (x < 0 || y < 0 || x >= sim.w.w || y >= sim.w.h) return; const i = sim.idx(x, y);
     if (t.grab) { this.grab(t, sx, sy, x, y, i); return; } if (!first && !t.drag) return;
@@ -276,8 +276,8 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       this.picked.push(id); if (this.picked.length < t.steps.length) { this.hint(); return; }
       const c = t.run!(sim, this.picked); if (typeof c !== 'string' && c.k === 'jugar') { this.drop(); this.setPaused(false); this.play.take(c.id); return; } if (typeof c === 'string') { this.toast(c); if (this.picked.length > 1) this.picked.pop(); else this.picked = []; } else { this.order(c); this.picked = []; } this.hint(); return;
     }
-    if (!first && i === this.lastTile) return; this.lastTile = i;
-    const c = t.cast!(sim, x, y, t.radius ? this.radius : 0, r.pick(sx, sy)); if (typeof c === 'string') this.toast(c); else sim.send(c);
+    if (!first && i === this.lastTile) return; this.lastTile = i; if (first && t.begin) { const no = t.begin(sim, x, y); if (no) { this.toast(no); return; } }
+    const c = t.cast!(sim, x, y, t.radius ? this.radius : 0, r.pick(sx, sy)); if (typeof c === 'string') { if (c && (first || !t.drag)) this.toast(c); } else if (c.k === 'alzar' || c.k === 'gentes') this.order(c, ''); else sim.send(c);
   }
   /** La mano levanta lo que toca; el imán, todo lo que entra en el círculo. */
   private grab(t: Tool, sx: number, sy: number, x: number, y: number, i: number): void {
@@ -296,7 +296,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
     const map = $<HTMLCanvasElement>('#map'), bar = $('#bar'), side = $('#side'), mini = $<HTMLCanvasElement>('#mini');
     this.input = new Input(map, {
       view: () => this.r, armed: () => !!this.tool || this.play.aiming, steer: (x, y) => this.play.steer(x || this.pad[0], y || this.pad[1]), look: (sx, sy) => { this.show({ target: this.r.pick(sx, sy) }, false); }, panned: () => { this.follow = 0; },
-      hover: (sx, sy, on) => { if (this.play.aiming) { this.play.hover(sx, sy, on); return; } if (!on || !this.tool) { this.r.brush = null; return; } const [x, y] = this.r.cam.toTile(sx, sy); this.r.brush = { x, y, r: this.tool.radius ? this.radius : 0, color: this.tool.color }; },
+      hover: (sx, sy, on) => { if (this.play.aiming) { this.play.hover(sx, sy, on); return; } if (!on || !this.tool) { this.r.brush = null; return; } const [x, y] = this.r.cam.toTile(sx, sy); this.r.brush = { x, y, r: this.tool.radius ? this.radius : 0, color: this.tool.color, ghost: x >= 0 && y >= 0 && x < this.sim.w.w && y < this.sim.w.h ? this.tool.ghost?.(this.sim, x, y) : undefined }; },
       stroke: (sx, sy, first) => { if (this.play.aiming) { if (first) this.play.fire(sx, sy); } else this.cast(sx, sy, first); }, release: () => this.release(),
       tap: (sx, sy) => { if (this.view && this.play.on) { this.show(null); return; } if (this.play.tap(sx, sy)) return; this.show({ target: this.r.pick(sx, sy) }, false); },
       key: (k) => {
@@ -306,6 +306,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
     });
     document.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return; const d = b.dataset;
+      if (d.build) { const [k, v] = d.build.split(':'); if (k === 'cat') BUILD.cat = v; else if (k === 'done') BUILD.done = v === '1'; else BUILD.lvl = +v; const t = $('#tray'); t.innerHTML = trayHtml('construir'); this.marks(); return; }
       if (d.play) { if (d.play.startsWith('tomar')) this.setPaused(false); this.play.click(d.play); } else if (d.go) this.go(d.go); else if (d.ev) { const v = this.sim.st.events.find((q) => q.id === +d.ev!); if (v && v.x >= 0) { this.show(null); this.follow = 0; this.center(v.x, v.y); this.toast(v.s); } if (b.classList.contains('note')) b.remove(); }
       else if (d.act) this.act(b); else if (d.speed) { this.speed = +d.speed; this.setPaused(false); } else if (d.group !== undefined) this.setGroup(d.group); else if (d.tool) this.setTool(d.tool);
       else if (d.panel) { const cur = this.view && 'panel' in this.view && this.view.panel === d.panel; this.stack = []; this.view = null; this.show(cur ? null : { panel: d.panel as PanelId }); }
@@ -323,7 +324,7 @@ else if (d.layer) { this.r.layer = d.layer as Layer; if (this.view) this.show(nu
     side.addEventListener('pointerdown', () => { this.holding = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { this.holding = false; }, 0));
     const pad = $('#pad'), steer = (e: PointerEvent) => { const r = pad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; this.pad = Math.hypot(x, y) < 0.12 ? [0, 0] : [Math.abs(x) > 0.16 ? Math.sign(x) : 0, Math.abs(y) > 0.16 ? Math.sign(y) : 0]; }, halt = () => { this.pad = [0, 0]; };
     pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); steer(e); }); pad.addEventListener('pointermove', (e) => { if (e.buttons) steer(e); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, halt);
-    const tray = $('#tray'); tray.addEventListener('pointerover', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('.slot'); if (e.pointerType === 'mouse') this.hint(b ?? undefined); }); tray.addEventListener('pointerleave', () => this.hint()); const deck = $('#play'); deck.addEventListener('pointerover', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('.slot'); if (e.pointerType === 'mouse') this.hint(b ?? undefined); }); deck.addEventListener('pointerleave', () => this.hint());
+    const tray = $('#tray'); tray.addEventListener('change', (e) => { const t = e.target as HTMLSelectElement; if (t.dataset.arq !== undefined) { BUILD.arq = t.value; t.blur(); } }); tray.addEventListener('pointerover', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('.slot'); if (e.pointerType === 'mouse') this.hint(b ?? undefined); }); tray.addEventListener('pointerleave', () => this.hint()); const deck = $('#play'); deck.addEventListener('pointerover', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('.slot'); if (e.pointerType === 'mouse') this.hint(b ?? undefined); }); deck.addEventListener('pointerleave', () => this.hint());
     tray.addEventListener('wheel', (e) => { if (tray.scrollWidth > tray.clientWidth) tray.scrollLeft += e.deltaY + e.deltaX; }, { passive: true });
     new ResizeObserver(() => { this.shade = (bar.offsetHeight - $('#top').offsetHeight) / 2; document.documentElement.style.setProperty('--bar', `${bar.offsetHeight}px`); }).observe(bar);
     $('#size').addEventListener('input', (e) => this.setRadius(+(e.target as HTMLInputElement).value));

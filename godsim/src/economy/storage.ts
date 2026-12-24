@@ -1,6 +1,7 @@
 import { AT, edge } from '../entities/body';
 import { SPECIES } from '../entities/species';
 import { blankCivil } from '../law/types';
+import { HERITAGE, HERITAGES } from './heritage';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import { NRES, R, type Building, type BuildingType, type Person, type Settlement } from '../sim/state';
@@ -13,6 +14,7 @@ const ROOM: Partial<Record<BuildingType, Partial<Record<Store, number>>>> = {
   granero: { granero: 260 }, almacen: { acopio: 70, general: 120, armas: 10 }, deposito: { acopio: 200 }, armeria: { armas: 100 }, cuartel: { armas: 25 }, pozo: { agua: 70 },
   mercado: { general: 40, granero: 40 }, palacio: { general: 60 }, ayuntamiento: { general: 30 },
 };
+for (const h of HERITAGES) { const f = HERITAGE[h].fx; if (f.grano || f.agua || f.bienes) ROOM[h] = { granero: f.grano, agua: f.agua, general: f.bienes }; }
 export const roomOf = (type: BuildingType, r: number): number => ROOM[type]?.[KIND[r]] ?? 0;
 const plaza = (s: Settlement, r: number): number => { switch (KIND[r]) { case 'granero': return 110 + s.pop * 0.9; case 'acopio': return 80 + s.pop * 0.25; case 'armas': return 14 + s.pop * 0.08; case 'agua': return 40 + s.pop * 0.4; default: return 45 + s.pop * 0.15; } };
 

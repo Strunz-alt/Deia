@@ -11,15 +11,32 @@ import { milLock } from '../politics/command';
 import type { Layer } from '../render/overlay';
 import { GROUND } from '../render/palette';
 import type { Pick } from '../render/renderer';
-import { animalSprite, personSprite } from '../render/sprites';
+import { animalSprite, buildingSprite, personSprite } from '../render/sprites';
 import type { Command } from '../sim/commands';
 import { postLock } from '../sim/edit';
 import type { Sim } from '../sim/sim';
 import { B, BIOMES } from '../world/biomes';
 import { ORE } from '../world/world';
 import { iconUrl } from './icons';
+import { COSMO } from '../culture/cosmos';
+import { colonyLock, raiseLock, townFor, type Folk, type Rework } from '../divine/works';
+import { BUILDINGS } from '../economy/buildings';
+import { HERITAGE, HERITAGES } from '../economy/heritage';
+import { kcol } from '../render/palette';
+import { canPort } from '../sea/ships';
+import type { BuildingType, Heritage } from '../sim/state';
 
-export type Aim = 'reino' | 'ciudad' | 'persona';
+export type Aim = 'reino' | 'ciudad' | 'persona' | /** Un punto del mapa; vale su índice más uno. */ 'lugar';
+/** Cómo se construye: lo elige quien juega en la bandeja de Construir. No es parte de la partida. */
+export const BUILD = { done: true, lvl: 1, arq: '', cat: 'hogar' };
+export const BUILD_CATS: [string, string, BuildingType[]][] = [
+  ['hogar', 'Vivienda y campo', ['casa', 'pozo', 'granja', 'corral', 'establo', 'granero', 'almacen', 'deposito', 'campamento']],
+  ['oficios', 'Oficios y comercio', ['aserradero', 'horno', 'herreria', 'taller', 'molino', 'mercado', 'aduana', 'gremio', 'puerto', 'astillero', 'taberna', 'casa_avent']],
+  ['gobierno', 'Gobierno y justicia', ['ayuntamiento', 'concejo', 'palacio', 'senado', 'tesoreria', 'juzgado', 'tribunal', 'carcel']],
+  ['saber', 'Saber, fe y salud', ['templo', 'biblioteca', 'academia', 'esc_derecho', 'esc_magia', 'torre_arcana', 'hospital', 'banos', 'teatro']],
+  ['defensa', 'Defensa', ['muralla', 'torre', 'cuartel', 'armeria', 'esc_militar']],
+  ['culturas', 'De cada cultura', HERITAGES],
+];
 export interface Step { aim: Aim; ask: string }
 export interface Tool {
   id: string; name: string; /** Rótulo del casillero cuando el nombre no entra. */ tag?: string; desc: string; radius: number;
@@ -30,6 +47,9 @@ export interface Tool {
   /** Se usa señalando una cosa tras otra; `run` recibe los ids en ese orden. */
   steps?: Step[]; run?(sim: Sim, ids: number[]): Command | string;
   /** Orden que produce, o un aviso si ahí no se puede. */
+  /** Empieza un trazo: la herramienta toma nota de dónde. Devuelve un aviso si ahí no puede empezar. */
+  begin?(sim: Sim, x: number, y: number): string;
+  /** Figura que acompaña al puntero. */ ghost?(sim: Sim, x: number, y: number): HTMLCanvasElement;
   cast?(sim: Sim, x: number, y: number, r: number, hit: Pick): Command | string;
 }
 export interface ToolGroup { id: string; name: string; sets: Tool[][] }
@@ -45,6 +65,17 @@ const deed = (op: TownDeed, name: string, desc: string, ask: string): Tool => ({
 const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) + (t.endsWith('.') ? '' : '.') : '');
 const who = (id: string, name: string, desc: string, ask: string, run: (s: Sim, id: number) => Command | string): Tool => ({ id, name, desc, radius: 0, drag: false, color: '#ffe26b', icon: ic(id), steps: [{ aim: 'persona', ask }], run: (s, [a]) => run(s, a) });
 
+const site = (t: BuildingType): Tool => ({
+  id: 'e-' + t, name: BUILDINGS[t].name, desc: `${t in HERITAGE ? `Obra ${COSMO[HERITAGE[t as Heritage].cult].adj}. ` : ''}${BUILDINGS[t].desc}`, radius: 0, drag: t === 'casa', color: '#ffe26b', icon: () => buildingSprite(t, 1, 0, kcol(7), 1).toDataURL(),
+  ghost: (s, x, y) => { const q = townFor(s, x, y); return buildingSprite(t, t === 'casa' || t === 'muralla' ? BUILD.lvl : 1, q?.sp ?? 0, kcol(s.king(q?.kingdom ?? 0)?.color ?? 7), 1, 0, BUILD.arq || (q && s.culture(q.culture)?.cosmos) || ''); },
+  cast: (s, x, y) => raiseLock(s, t, x, y) || { k: 'alzar', t, x, y, done: BUILD.done, lvl: BUILD.lvl, arq: BUILD.arq },
+});
+const redo = (op: Rework, name: string, desc: string, icon: string, radius = 1): Tool => ({ id: 'r-' + op, name, desc, radius, drag: true, color: '#8ff0c8', icon: ic(icon), cast: (_s, x, y, r) => ({ k: 'reformar', op, x, y, r, arq: BUILD.arq }) });
+const crowd = (op: Folk, name: string, desc: string, icon: string, color = '#8ff0c8'): Tool => ({ id: 'g-' + op, name, desc, radius: 2, drag: false, color, icon: ic(icon), cast: (s, x, y, r) => { let n = 0; s.pgrid.near(x, y, r, (p) => { if (!p.dead) n++; }); return n ? { k: 'gentes', op, x, y, r } : 'Ahí no hay nadie.'; } });
+const stock = (op: 'llenar' | 'vaciar' | 'barco' | 'hijos', name: string, desc: string, icon: string, ask: string): Tool => ({ id: 'c-' + op, name, desc, radius: 0, drag: false, color: op === 'vaciar' ? '#ff7a5c' : '#8ff0c8', icon: ic(icon), layer: 'politica', steps: [{ aim: 'ciudad', ask }], run: (s, [a]) => (op === 'barco' && !canPort(s, s.sett(a)!) ? `${s.sett(a)!.name} no tiene costa.` : { k: 'surtir', s: a, op }) });
+/** Ampliar una frontera: el trazo empieza en la ciudad que crece. */
+const stretch = (): Tool => { let town = 0; return { id: 'l-ampliar', name: 'Ampliar frontera', desc: 'Empezá el trazo dentro de una ciudad y arrastrá: todo lo que pintes pasa a ser suyo, también si era de otra.', radius: 3, drag: true, color: '#ffe26b', icon: ic('ampliar'), layer: 'politica', begin: (s, x, y) => { town = s.sett(s.w.owner[s.idx(x, y)])?.id ?? 0; return town ? '' : 'Empezá el trazo dentro del territorio de una ciudad.'; }, cast: (_s, x, y, r) => (town ? { k: 'lindes', s: town, x, y, r } : '') }; };
+
 const myths = (good: boolean): Tool[] => MYTHS.flatMap((d, sp) => (d.good !== good ? [] : [{ id: 'm-' + d.id, name: d.pack[1] > 2 ? d.plural : d.name, desc: `${d.does} ${d.desc}`, radius: 0, drag: false, color: good ? '#8ff0c8' : '#ff7a5c', icon: () => mythSprite(d.id, 0).toDataURL(), cast: (s, x, y) => (s.st.off.includes('criaturas') ? 'Las criaturas fantásticas están apagadas en Reglas.' : !d.fly && BIOMES[s.w.biome[s.idx(x, y)]].cost >= 99 ? 'Necesita tierra firme.' : { k: 'criatura', x, y, sp }) } satisfies Tool]));
 export const GROUPS: ToolGroup[] = [
   { id: 'terreno', name: 'Terreno', sets: [
@@ -59,6 +90,14 @@ export const GROUPS: ToolGroup[] = [
     myths(false), myths(true),
     [who('arcano', 'Don arcano', 'Despierta la magia en una persona. La escuela que siga depende de su carácter: un ambicioso cruel puede caer en la sombra.', 'Tocá a quien va a recibir el don.', (_s, id) => ({ k: 'arcano', id })),
       { id: 'partida', name: 'Llamar aventureros', desc: 'Una ciudad reúne una partida. Cazan monstruos, persiguen nigromantes y exploran ruinas.', radius: 0, drag: false, color: '#ffe26b', icon: ic('aventura'), steps: [{ aim: 'ciudad', ask: 'Tocá la ciudad de donde van a salir.' }], run: (s, [a]) => partyLock(s, s.sett(a)) || { k: 'partida', s: a } }]] },
+  { id: 'construir', name: 'Construir', sets: [
+    [redo('terminar', 'Terminar obra', 'Las obras abiertas del círculo quedan listas en el acto, sin gastar materiales.', 'terminar'), redo('subir', 'Mejorar', 'Sube de nivel viviendas y murallas, y termina obras.', 'mejorar'), redo('arreglar', 'Reparar', 'Deja como nuevos los edificios dañados.', 'reparar'), redo('estilo', 'Cambiar estilo', 'Rehace la fachada con el estilo elegido abajo o, si está en automático, con el de la cultura del pueblo.', 'estilo'), redo('camino', 'Camino', 'Traza caminos: la gente anda más rápido y las cargas llegan antes.', 'camino', 0), redo('campo', 'Campo de cultivo', 'Rotura la tierra para el pueblo más cercano.', 'campo', 1)],
+    ...BUILD_CATS.map(([, , l]) => l.map(site))] },
+  { id: 'urbes', name: 'Ciudades', sets: [
+    [{ id: 'l-colonia', name: 'Fundar ciudad', desc: 'Una ciudad funda otra donde vos digas, con catorce colonos de su gente y algo para empezar.', radius: 0, drag: false, color: '#ffe26b', icon: ic('fundar'), layer: 'politica', steps: [{ aim: 'ciudad', ask: 'Tocá la ciudad madre.' }, { aim: 'lugar', ask: 'Ahora tocá dónde fundar.' }], run: (s, [a, b]) => { const i = b - 1, x = i % s.w.w, y = (i / s.w.w) | 0; return colonyLock(s, s.sett(a), x, y) || { k: 'colonia', s: a, x, y }; } },
+      stretch(), { id: 'l-nadie', name: 'Tierra de nadie', desc: 'Borra fronteras: nadie podrá reclamar ese suelo hasta que amplíes una ciudad sobre él.', radius: 3, drag: true, color: '#ff7a5c', icon: ic('nadie'), layer: 'politica', cast: (_s, x, y, r) => ({ k: 'lindes', s: 0, x, y, r }) },
+      { id: 'transmitir', name: 'Llevar cultura', desc: 'Una ciudad adopta la cultura de otra: sus leyes, sus armas y su forma de construir.', radius: 0, drag: false, color: '#c9a0f0', icon: ic('cultura'), layer: 'cultura', steps: [{ aim: 'ciudad', ask: 'Tocá la ciudad que enseña.' }, { aim: 'ciudad', ask: 'Ahora tocá la que aprende.' }], run: (s, [a, b]) => (a === b ? 'Hacen falta dos ciudades.' : s.sett(a)!.culture === s.sett(b)!.culture ? 'Ya comparten la misma cultura.' : { k: 'transmitir', a, b }) }],
+    [stock('llenar', 'Llenar depósitos', 'Todos los depósitos de la ciudad amanecen llenos.', 'abastecer', 'Tocá la ciudad.'), stock('vaciar', 'Vaciar depósitos', 'De lo guardado queda la décima parte.', 'vaciar', 'Tocá la ciudad.'), stock('hijos', 'Muchos hijos', 'Todas las parejas en edad esperan un hijo al mismo tiempo.', 'hijos', 'Tocá la ciudad.'), stock('barco', 'Regalar barco', 'Un mercante nuevo amarra en su costa.', 'barco', 'Tocá una ciudad con costa.')]] },
   { id: 'reinos', name: 'Reinos', sets: [
     [pact('guerra', 'Declarar guerra', 'Un reino le declara la guerra a otro. Los aliados pueden sumarse.', 'Tocá el reino que ataca.', 'Ahora tocá a su enemigo.', '#ff7a5c'), pact('paz', 'Imponer la paz', 'Termina la guerra entre dos reinos en el acto.', 'Tocá uno de los reinos en guerra.', 'Ahora tocá al otro.', '#8ff0c8'), pact('alianza', 'Alianza', 'Dos reinos quedan aliados y se defienden en la guerra.', 'Tocá el primer reino.', 'Ahora tocá a su aliado.', '#8ff0c8'), pact('romper', 'Romper pactos', 'Deshace la alianza y el pacto comercial entre dos reinos.', 'Tocá el primer reino.', 'Ahora tocá al otro.', '#ff7a5c')],
     [pact('vasallo', 'Vasallaje', 'Un reino jura obediencia a otro: le paga tributo y lo sigue a la guerra.', 'Tocá el reino que será el señor.', 'Ahora tocá al vasallo.'), pact('liberar', 'Liberar vasallo', 'Un vasallo recupera su independencia.', 'Tocá al vasallo.', ''), pact('tributo', 'Tributo', 'Un reino le paga a otro durante diez años.', 'Tocá el reino que cobra.', 'Ahora tocá al que paga.'), pact('comercio', 'Pacto comercial', 'Abre el comercio entre dos reinos.', 'Tocá el primer reino.', 'Ahora tocá al otro.')],
@@ -70,19 +109,24 @@ export const GROUPS: ToolGroup[] = [
       { id: 'mudar', name: 'Mudar de ciudad', desc: 'Una persona y su familia dejan su ciudad y se van a vivir a otra.', radius: 0, drag: false, color: '#ffe26b', icon: ic('mudar'), layer: 'politica', steps: [{ aim: 'persona', ask: 'Tocá a la persona.' }, { aim: 'ciudad', ask: 'Ahora tocá la ciudad adonde va.' }], run: (s, [a, b]) => moveLock(s, s.person(a), s.sett(b)) || { k: 'mudar', id: a, s: b } }],
     [who('coronar', 'Coronar', 'Pone a una persona al frente de su reino.', 'Tocá a quien va a gobernar.', (s, id) => { const p = s.person(id)!, k = s.kingOf(p); return !k ? `${p.name} no tiene reino.` : cap(postLock(s, 'gobernante', k.id, p)) || { k: 'cargo', post: 'gobernante', at: k.id, id, on: true }; }), who('general', 'Dar el mando', 'Pone a una persona al mando del ejército de su reino.', 'Tocá a quien va a ser general.', (s, id) => { const p = s.person(id)!, k = s.kingOf(p); return !k ? `${p.name} no tiene reino.` : cap(postLock(s, 'general', k.id, p)) || { k: 'cargo', post: 'general', at: k.id, id, on: true }; }),
       { id: 'casar', name: 'Casar', desc: 'Une a dos personas en matrimonio, aunque vivan lejos.', radius: 0, drag: false, color: '#ff9ac0', icon: ic('casar'), steps: [{ aim: 'persona', ask: 'Tocá a la primera persona.' }, { aim: 'persona', ask: 'Ahora tocá a su pareja.' }], run: (s, [a, b]) => wedLock(s, s.person(a), s.person(b)) || { k: 'casar', a, b } },
-      { id: 'predicar', name: 'Predicar', desc: 'Lleva el credo de una persona a toda una ciudad.', radius: 0, drag: false, color: '#c9a0f0', icon: ic('predicar'), layer: 'religion', steps: [{ aim: 'persona', ask: 'Tocá a una persona creyente.' }, { aim: 'ciudad', ask: 'Ahora tocá la ciudad que se convierte.' }], run: (s, [a, b]) => { const p = s.person(a)!; return p.religion ? { k: 'predicar', rel: p.religion, s: b } : `${p.name} no sigue ningún credo.`; } }]] },
+      who('copiar', 'Duplicar', 'Aparece otra persona igual: misma cara, mismo carácter y mismos saberes.', 'Tocá a quien querés duplicar.', (_s, id) => ({ k: 'copiar', id })),
+      { id: 'predicar', name: 'Predicar', desc: 'Lleva el credo de una persona a toda una ciudad.', radius: 0, drag: false, color: '#c9a0f0', icon: ic('predicar'), layer: 'religion', steps: [{ aim: 'persona', ask: 'Tocá a una persona creyente.' }, { aim: 'ciudad', ask: 'Ahora tocá la ciudad que se convierte.' }], run: (s, [a, b]) => { const p = s.person(a)!; return p.religion ? { k: 'predicar', rel: p.religion, s: b } : `${p.name} no sigue ningún credo.`; } }],
+    [crowd('joven', 'Rejuvenecer', 'Quienes estén en el círculo vuelven a la flor de la edad, sin dejar de ser mayores que sus hijos.', 'joven'), crowd('viejo', 'Envejecer', 'Diez años de golpe para todos los del círculo.', 'viejo', '#ff7a5c'), crowd('armar', 'Armar', 'Los adultos del círculo reciben armas y armadura de acero.', 'armar'), crowd('entrenar', 'Adiestrar', 'Los adultos del círculo pelean y mandan mejor.', 'entrenar'), crowd('reclutar', 'Reclutar', 'Los adultos del círculo dejan su oficio y pasan a ser soldados de su ciudad.', 'reclutar')]] },
   ...(['don', 'desastre'] as const).map((kind): ToolGroup => ({ id: kind, name: kind === 'don' ? 'Dones' : 'Desastres', sets: [POWERS.filter((p) => p.kind === kind).map((p): Tool => ({
     id: p.id, name: p.name, desc: p.desc, radius: p.radius, drag: p.id === 'lava' || p.id === 'vacio', color: kind === 'don' ? '#8ff0c8' : '#ff7a5c', icon: ic(p.id),
     cast: (s, x, y, r, hit) => { if (p.radius) return { k: 'poder', p: p.id, x, y, r }; const id = hit.kind === 'persona' ? hit.id : pickPerson(s, x, y)?.id; return id ? { k: 'poder', p: p.id, x, y, r: 0, id } : 'Señalá a una persona.'; },
   }))] })),
 ];
-const TAG: Record<string, string> = { 'm-guardian': 'Guardián', arcano: 'Don', partida: 'Partida',  't-guerra': 'Guerra', 't-paz': 'Paz', 't-romper': 'Romper', 't-liberar': 'Liberar', 't-comercio': 'Comercio', 't-unir': 'Unir', 'v-ceder': 'Ceder', 'v-independencia': 'Secesión', 'v-capital': 'Capital', [`b${B.DEEP}`]: 'Océano', [`b${B.SEA}`]: 'Mar', golpe: 'Golpe', mudar: 'Mudar', general: 'General', atomica: 'Atómica' };
+const TAG: Record<string, string> = { 'l-colonia': 'Fundar', 'l-ampliar': 'Ampliar', 'l-nadie': 'De nadie', transmitir: 'Cultura', 'c-llenar': 'Llenar', 'c-vaciar': 'Vaciar', 'c-hijos': 'Hijos', 'c-barco': 'Barco', 'r-terminar': 'Terminar', 'r-estilo': 'Estilo', 'r-campo': 'Campo',
+  'e-deposito': 'Depósito', 'e-campamento': 'Campam.', 'e-taller': 'Taller', 'e-molino': 'Molino', 'e-casa_avent': 'Aventura', 'e-gremio': 'Gremios', 'e-concejo': 'Concejo', 'e-tribunal': 'Tribunal', 'e-academia': 'Academia', 'e-esc_derecho': 'Derecho', 'e-esc_magia': 'Magia', 'e-torre_arcana': 'T. arcana', 'e-banos': 'Baños', 'e-torre': 'Torre', 'e-esc_militar': 'Oficiales', 'e-ayuntamiento': 'Alcaldía', 'e-aserradero': 'Aserrar',
+  'e-tablillas': 'Tablillas', 'e-casa_vida': 'C. de vida', 'e-memorial': 'Memorial', 'e-comedor': 'Comedor', 'e-pozo_esc': 'Baori', 'e-examenes': 'Exámenes', 'e-santuario': 'Santuario', 'e-casa_estudio': 'Estudio', 'e-apadana': 'Apadana', 'e-arboleda': 'Arboleda', 'e-templo_mayor': 'T. mayor', 'e-templo_sol': 'T. del Sol', 'e-qollqa': 'Qollqa', 'e-castillo': 'Castillo', 'e-torii': 'Torii', 'e-gran_cupula': 'G. cúpula', 'e-gran_salon': 'G. salón', 'e-gran_bazar': 'Bazar', 'm-guardian': 'Guardián', arcano: 'Don', partida: 'Partida',  't-guerra': 'Guerra', 't-paz': 'Paz', 't-romper': 'Romper', 't-liberar': 'Liberar', 't-comercio': 'Comercio', 't-unir': 'Unir', 'v-ceder': 'Ceder', 'v-independencia': 'Secesión', 'v-capital': 'Capital', [`b${B.DEEP}`]: 'Océano', [`b${B.SEA}`]: 'Mar', golpe: 'Golpe', mudar: 'Mudar', general: 'General', atomica: 'Atómica' };
 for (const t of GROUPS.flatMap((g) => g.sets.flat())) t.tag = TAG[t.id];
 const ALL = new Map(GROUPS.flatMap((g) => g.sets.flat()).map((t) => [t.id, t]));
 export const toolById = (id: string) => ALL.get(id) ?? null;
 
 /** Qué señaló el jugador según lo que la herramienta espera; 0 si ahí no hay nada de eso. */
 export function aimAt(sim: Sim, aim: Aim, hit: Pick, x: number, y: number): number {
+  if (aim === 'lugar') return sim.idx(x, y) + 1;
   if (aim === 'persona') return hit.kind === 'persona' ? hit.id : pickPerson(sim, x, y)?.id ?? 0;
   const town = hit.kind === 'asentamiento' ? hit.id : hit.kind === 'edificio' ? sim.buildings.get(hit.id)?.set ?? 0 : 0, s = sim.sett(town) ?? sim.sett(sim.w.owner[sim.idx(x, y)]);
   if (aim === 'ciudad') { if (s) return s.id; const near = sim.livingSetts().map((q) => [q, Math.hypot(q.x - x, q.y - y)] as const).sort((a, b) => a[1] - b[1])[0]; return near && near[1] < 8 ? near[0].id : 0; }
@@ -90,4 +134,4 @@ export function aimAt(sim: Sim, aim: Aim, hit: Pick, x: number, y: number): numb
 }
 export const aimName = (sim: Sim, aim: Aim, id: number): string => (aim === 'persona' ? (sim.person(id) ? fullName(sim.person(id)!) : '') : aim === 'ciudad' ? sim.sett(id)?.name : sim.king(id)?.name) ?? '';
 /** Dónde está lo señalado, para dibujar la flecha hacia el puntero. */
-export function aimSpot(sim: Sim, aim: Aim, id: number): { x: number; y: number } | null { const q = aim === 'persona' ? sim.person(id) : aim === 'ciudad' ? sim.sett(id) : sim.sett(sim.king(id)?.capital ?? 0); return q ? { x: q.x, y: q.y } : null; }
+export function aimSpot(sim: Sim, aim: Aim, id: number): { x: number; y: number } | null { if (aim === 'lugar') return { x: (id - 1) % sim.w.w, y: ((id - 1) / sim.w.w) | 0 }; const q = aim === 'persona' ? sim.person(id) : aim === 'ciudad' ? sim.sett(id) : sim.sett(sim.king(id)?.capital ?? 0); return q ? { x: q.x, y: q.y } : null; }

@@ -1,5 +1,6 @@
 import { TPY } from '../core/calendar';
 import { hasBuilding } from '../economy/buildings';
+import { HERITAGE, heritageOf } from '../economy/heritage';
 import { foodYears } from '../economy/labor';
 import { SPECIES } from '../entities/species';
 import { LAW } from '../law/catalog';
@@ -42,10 +43,13 @@ export function deeds(sim: Sim, c: Culture): Record<Deed, number> | null {
 /** Cuánto madura por año: poco por el solo paso del tiempo, mucho si vive según lo que su cosmovisión valora. */
 export function pull(c: Culture, d: Record<Deed, number>): number { const g = COSMO[c.cosmos].grows; let v = 0, n = 0; for (const q in g) { v += g[q as Deed]! * d[q as Deed]; n += g[q as Deed]!; } return 0.6 + (v / n) * 4.6; }
 
+/** Lo que una cultura construye la sostiene: cada obra propia en pie ayuda a que madure. */
+const legacy = (sim: Sim, c: Culture): number => { let n = 0; for (const s of sim.livingSetts()) if (s.culture === c.id) for (const h of heritageOf(c.cosmos)) if (hasBuilding(sim, s, h)) n += HERITAGE[h].great ? 0.5 : 0.2; return Math.min(1.2, n); };
+
 /** Una vez por año cada cultura madura y, al cruzar una etapa, estrena arma o leyes. */
 export function culturesYear(sim: Sim): void {
   for (const c of sim.st.cultures) {
-    const d = deeds(sim, c), q = COSMO[c.cosmos]; if (!d || !q) continue; const was = c.ripe; c.ripe = Math.min(100, c.ripe + pull(c, d)); const s = sim.livingSetts().filter((t) => t.culture === c.id).sort((a, b) => b.pop - a.pop || a.id - b.id)[0], say = (t: string, imp: number) => sim.log('cultura', t, imp, { set: s.id, k: [s.kingdom] });
+    const d = deeds(sim, c), q = COSMO[c.cosmos]; if (!d || !q) continue; const was = c.ripe; c.ripe = Math.min(100, c.ripe + pull(c, d) + legacy(sim, c)); const s = sim.livingSetts().filter((t) => t.culture === c.id).sort((a, b) => b.pop - a.pop || a.id - b.id)[0], say = (t: string, imp: number) => sim.log('cultura', t, imp, { set: s.id, k: [s.kingdom] });
     if (was < RIPE.arma && c.ripe >= RIPE.arma) say(`En ${s.name} se forjan las primeras armas propias del ${c.name}: ${ARM_PLURAL[q.arm]}.`, 2);
     if (was < RIPE.ley && c.ripe >= RIPE.ley) { if (!c.values.includes(q.value)) c.values = [...c.values, q.value]; say(`El ${c.name} ya tiene derecho propio, de raíz ${q.adj}: empieza a hablarse de «${LAW[q.laws[0]].name}».`, 3); }
     if (was < RIPE.apogeo && c.ripe >= RIPE.apogeo) say(`El ${c.name} vive su apogeo. Sus juristas proponen «${LAW[q.laws[1]].name}».`, 3);
