@@ -26,7 +26,7 @@ export const levelOf = (e: HistEvent): number => e.lvl ?? BASE[Math.min(5, e.imp
 function weigh(sim: Sim, e: HistEvent, o: Extra): number {
   if (o.lvl) return o.lvl; let v = BASE[Math.min(5, e.imp)]; const l = e.k.map((id) => sim.king(id)).filter((k): k is Kingdom => !!k), pop = l.reduce((n, k) => n + k.pop, 0), all = Math.max(1, sim.st.people.length), share = pop / all;
   if (e.type === 'guerra' && e.imp === 5) v = l.length > 2 || (share > 0.6 && sim.livingKings().length > 3) ? 4 : 3;
-  else if (e.type === 'caida') v = Math.max(...l.map((k) => k.peak), 0) > 120 ? 4 : 3;
+  else if (e.type === 'caida' && e.imp <= 2) v = 1; else if (e.type === 'caida') v = Math.max(...l.map((k) => k.peak), 0) > 120 ? 4 : 3;
   else if (e.type === 'milagro' || e.type === 'catastrofe') v = Math.min(3, v);
   else if (e.num) { const lost = Math.max(e.num[1], e.num[3]), side = sim.king(e.num[1] >= e.num[3] ? e.num[0] : e.num[2]); v = side && lost > side.pop * 0.12 ? 4 : lost > 12 ? 3 : 2; }
   else if (v >= 3 && l.length && pop < 30 && all > 150) v--;

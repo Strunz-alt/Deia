@@ -1,3 +1,4 @@
+import { FLAG_MAX, flagOf } from '../politics/flag';
 import { ATTRS, PSY, PSY_BASE, TRAITS, autoGenes, psy } from '../entities/body';
 import { SKS } from '../entities/practice';
 import { join } from '../orgs/guilds';
@@ -132,6 +133,10 @@ function editKing(sim: Sim, k: Kingdom, f: string, i: number | string | undefine
   if (f in KING_BARS) { const n = num(v, pct); if (n === null) return; if (f === 'legit' || f === 'exhaustion') k[f] = n; else k.legal[f as 'stab' | 'trust' | 'corr'] = n; return; }
   switch (f) {
     case 'name': { const t = clean(v); if (!t || t === k.base) break; const old = k.name; rename(k, t); fact(sim, k, 'gobierno', `${old} pasa a llamarse ${k.name}.`); sim.log('reino', `${old} pasa a llamarse ${k.name}.`, 2, { k: [k.id], set: k.capital }); break; }
+    case 'color': { // Un número elige de la paleta; un #rrggbb, un color propio.
+      const n = typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? 0x1000000 + parseInt(v.slice(1), 16) : Math.floor(Number(v)); if (Number.isInteger(n) && n >= 0 && n < 0x2000000 && (n < 16 || n >= 0x1000000)) k.color = n; break;
+    }
+    case 'flag': { const n = Math.floor(Number(v)), at = String(i) as 'p' | 'c' | 'e', max = FLAG_MAX[at]; if (max === undefined || !(n >= 0 && n < max)) break; k.flag = { ...flagOf(k), [at]: n }; break; }
     case 'treasury': { const q = num(v, qty); if (q !== null) k.treasury = q; break; }
     case 'fisc': {
       // Lo que falta aparece en la capital; lo que sobra se quita de todos los depósitos en proporción.

@@ -3,6 +3,7 @@ import { holdMen } from './defense';
 import type { Sim } from '../sim/sim';
 import { S, type Army, type Person, type Settlement } from '../sim/state';
 import { inMap } from '../world/world';
+import { inside, rim, span } from './ring';
 import { walkable } from '../world/biomes';
 
 /**
@@ -13,17 +14,17 @@ const cheb = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
 interface Line { t: number; at: Map<number, [number, number]> }
 const seen = new WeakMap<Settlement, Line>();
 /** Gente de la ciudad que está peleando por ella. */
-export const guards = (sim: Sim, s: Settlement, r = 8): Person[] => sim.mem(s.id).filter((p) => !p.dead && p.task?.k === 'defender' && cheb(p, s) < r);
+export const guards = (sim: Sim, s: Settlement, r = s.walls > 0 ? span(s) : 8): Person[] => sim.mem(s.id).filter((p) => !p.dead && p.task?.k === 'defender' && cheb(p, s) < r);
 
 /** Se arma una vez por día, mirando a la hueste enemiga más cercana. Sin enemigo cerca, o si son muchos menos que los de adentro, no hay línea: salen a buscarlos. */
 function lineOf(sim: Sim, s: Settlement): Map<number, [number, number]> {
   const old = seen.get(s); if (old?.t === sim.tick) return old.at; const at = new Map<number, [number, number]>(); seen.set(s, { t: sim.tick, at });
-  let foe: Army | undefined, g: Person | undefined, bd = 20; for (const a of sim.st.armies) { if (a.state === 'retirada' || !sim.atWar(a.kingdom, s.kingdom)) continue; const q = sim.person(a.general), d = q ? cheb(q, s) : 99; if (d < bd) { bd = d; foe = a; g = q; } }
-  if (!foe || !g) return at; const l = guards(sim, s, 16); if (l.length < 3 || (s.walls <= 0 && l.length > foe.men.length * 2)) return at;
+  let foe: Army | undefined, g: Person | undefined, bd = Math.max(20, span(s) + 8); for (const a of sim.st.armies) { if (a.state === 'retirada' || !sim.atWar(a.kingdom, s.kingdom)) continue; const q = sim.person(a.general), d = q ? cheb(q, s) : 99; if (d < bd) { bd = d; foe = a; g = q; } }
+  if (!foe || !g) return at; const l = guards(sim, s, Math.max(16, span(s))); if (l.length < 3 || (s.walls <= 0 && l.length > foe.men.length * 2)) return at;
   // De dieciséis rumbos, para que la línea no gire con cada paso del enemigo.
-  const ang = (Math.round((Math.atan2(g.y - s.y, g.x - s.x) / Math.PI) * 8) / 8) * Math.PI, fx = Math.cos(ang), fy = Math.sin(ang), far = s.walls > 0 ? 4 : Math.max(2, Math.min(5, Math.hypot(g.x - s.x, g.y - s.y) - 1));
+  const ang = (Math.round((Math.atan2(g.y - s.y, g.x - s.x) / Math.PI) * 8) / 8) * Math.PI, fx = Math.cos(ang), fy = Math.sin(ang), wall = s.walls > 0, far = wall ? Math.max(2, rim(sim, s, fx, fy) - 1) : Math.max(2, Math.min(5, Math.hypot(g.x - s.x, g.y - s.y) - 1));
   const rank = (p: Person) => (p.job === 'soldado' ? 200 : p.job === 'guardia' ? 100 : 0) + p.skills[S.COMBAT], sort = (q: Person[]) => q.sort((a, b) => rank(b) - rank(a) || a.id - b.id), foot = sort(l.filter((p) => !ranged(p))), bows = sort(l.filter(ranged)), wide = Math.max(3, Math.min(11, Math.ceil(foot.length / 2)));
-  const put = (q: Person[], deep: number) => q.forEach((p, i) => { const c = i % wide, side = (c + 1 >> 1) * (c % 2 ? 1 : -1), d = deep - Math.min(2, Math.floor(i / wide)); let x = Math.round(s.x + fx * d - fy * side), y = Math.round(s.y + fy * d + fx * side); if (!inMap(sim.w, x, y) || !walkable(sim.w.biome[sim.idx(x, y)])) { x = s.x; y = s.y; } at.set(p.id, [x, y]); });
+  const put = (q: Person[], deep: number) => q.forEach((p, i) => { const c = i % wide, side = (c + 1 >> 1) * (c % 2 ? 1 : -1), row = Math.min(2, Math.floor(i / wide)); let d = deep - row, x = 0, y = 0; const at_ = () => { x = Math.round(s.x + fx * d - fy * side); y = Math.round(s.y + fy * d + fx * side); }; at_(); /* La línea sigue la curva de la muralla. */ while (wall && d > 1 && (!inMap(sim.w, x, y) || !inside(sim, s, { x, y }))) { d--; at_(); } if (!inMap(sim.w, x, y) || !walkable(sim.w.biome[sim.idx(x, y)])) { x = s.x; y = s.y; } at.set(p.id, [x, y]); });
   put(foot, far); put(bows, far - 2); return at;
 }
 /** El puesto de alguien en la línea, si hoy hay línea. */
@@ -38,7 +39,7 @@ export function grip(s: Settlement, def: number, close: number, need: number): G
 export const taking = (sim: Sim, a: Army): Settlement | undefined => { const t = a.state === 'asedio' ? sim.sett(a.target) : undefined; return t && t.capProg > 0 && t.walls <= 0 && sim.atWar(t.kingdom, a.kingdom) ? t : undefined; };
 /** La hueste está a las puertas de una ciudad sin muralla en pie y sin nadie que alcance a frenarla: puede tomarla ya. */
 export function open(sim: Sim, a: Army): Settlement | undefined {
-  const t = sim.sett(a.target), g = sim.person(a.general); if (!t || !g || t.walls > 0 || !sim.atWar(t.kingdom, a.kingdom) || cheb(g, t) > 10) return undefined;
-  let n = 0; for (const id of a.men) { const p = sim.person(id); if (p && cheb(p, t) <= 12) n++; } let def = guards(sim, t, 12).length; for (const o of sim.st.armies) { const q = sim.atWar(o.kingdom, a.kingdom) && o.state !== 'retirada' ? sim.person(o.general) : undefined; if (q && cheb(q, t) < 14) def += o.men.length; }
+  const t = sim.sett(a.target), g = sim.person(a.general); if (!t || !g || t.walls > 0 || !sim.atWar(t.kingdom, a.kingdom) || cheb(g, t) > Math.max(10, t.wallsMax > 0 ? span(t) + 3 : 0)) return undefined;
+  const r = Math.max(12, t.wallsMax > 0 ? span(t) + 3 : 0); let n = 0; for (const id of a.men) { const p = sim.person(id); if (p && cheb(p, t) <= r) n++; } let def = guards(sim, t, r).length; for (const o of sim.st.armies) { const q = sim.atWar(o.kingdom, a.kingdom) && o.state !== 'retirada' ? sim.person(o.general) : undefined; if (q && cheb(q, t) < r + 2) def += o.men.length; }
   return grip(t, def, n, holdMen(t)) === 'dentro' ? t : undefined;
 }

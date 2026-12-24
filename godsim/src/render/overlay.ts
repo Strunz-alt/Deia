@@ -4,7 +4,7 @@ import { fishCap } from '../world/deposits';
 import { ORE, habitability } from '../world/world';
 import { parcelAt } from '../law/property';
 import { tempNow } from '../world/environment';
-import { kcol, rcol } from './palette';
+import { rcol } from './palette';
 
 export type Layer = 'ninguna' | 'politica' | 'recursos' | 'poblacion' | 'temperatura' | 'religion' | 'conflictos' | 'cultura' | 'fertilidad' | 'habitabilidad' | 'propiedad';
 export const LAYERS: { id: Layer; name: string; desc: string }[] = [
@@ -28,10 +28,10 @@ export class Overlay {
   constructor(private sim: Sim) { this.canvas.width = sim.w.w * RES; this.canvas.height = sim.w.h * RES; this.cx = this.canvas.getContext('2d')!; this.img = this.cx.createImageData(this.canvas.width, this.canvas.height); }
 
   update(layer: Layer, now: number): void {
-    if (layer === this.last && now - this.at < 550) return; this.at = now; this.last = layer; if (layer === 'ninguna') return;
+    if (layer === this.last && now - this.at < 550) return; this.at = now; this.last = layer; if (layer === 'ninguna' || layer === 'politica') return;
     const { sim, img } = this, w = sim.w, W = w.w, H = w.h, d = img.data; d.fill(0);
     const key = (i: number): number => { const s = w.owner[i] ? sim.setts.get(w.owner[i]) : undefined; if (!s) return 0; return layer === 'religion' ? s.religion + 1 : layer === 'cultura' ? s.culture : s.kingdom; };
-    const areal = layer === 'politica' || layer === 'religion' || layer === 'cultura' || layer === 'conflictos';
+    const areal = layer === 'religion' || layer === 'cultura' || layer === 'conflictos';
     let dens: Float32Array | null = null, max = 1;
     if (layer === 'poblacion') { dens = new Float32Array(W * H); for (const p of sim.st.people) for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { const a = p.x + x, b = p.y + y; if (a >= 0 && b >= 0 && a < W && b < H) dens[b * W + a] += 1 / (1 + x * x + y * y); } for (const v of dens) if (v > max) max = v; }
     const atWar = new Set<number>(); if (layer === 'conflictos') for (const q of sim.st.wars) if (!q.end) for (const k of [...q.a, ...q.d]) atWar.add(k);
@@ -39,7 +39,7 @@ export class Overlay {
       const i = y * W + x; let c: [number, number, number] | null = null, a = 0; const k = areal ? key(i) : 0;
       if (areal && k) {
         const s = sim.setts.get(w.owner[i])!;
-        if (layer === 'politica') { c = rgb(kcol(sim.king(s.kingdom)!.color)); a = 88; } else if (layer === 'religion') { const r = sim.religion(s.religion); c = r ? rgb(rcol(r.color)) : [150, 150, 150]; a = r ? 120 : 60; } else if (layer === 'cultura') { c = rgb(rcol(s.culture * 3)); a = 115; }
+        if (layer === 'religion') { const r = sim.religion(s.religion); c = r ? rgb(rcol(r.color)) : [150, 150, 150]; a = r ? 120 : 60; } else if (layer === 'cultura') { c = rgb(rcol(s.culture * 3)); a = 115; }
         else { c = atWar.has(s.kingdom) ? [205, 45, 40] : s.loyalty < 35 ? [240, 150, 40] : [90, 130, 120]; a = atWar.has(s.kingdom) ? 125 : 80; }
       } else if (layer === 'temperatura') { c = ramp((tempNow(sim, i) + 25) / 65, HEAT); a = 165; }
       else if (layer === 'fertilidad' && !isWater(w.biome[i])) { c = ramp(w.fert[i] / 100, GREEN); a = 175; }

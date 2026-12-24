@@ -42,7 +42,7 @@ type View = { panel: PanelId } | { target: Target };
 
 /** Ticks por segundo a ×1. */
 const RATE = 6;
-const SPEEDS = [1, 2, 5, 10, 30];
+const SPEEDS = [0.5, 1, 2, 5, 10, 30];
 /** Milisegundos por cuadro que la simulación puede ocupar antes de ceder al dibujo. */
 const BUDGET = 22;
 const AUTOSAVE_MS = 30_000, REFRESH_MS = 600, AUTO = 'auto';
@@ -122,7 +122,7 @@ export class App {
 
   // --------------------------------------------------------------- interfaz
   private buildChrome(): void {
-    $('#speed').innerHTML = `<button id="pause" data-act="pause">Pausa</button>${SPEEDS.map((s) => `<button data-speed="${s}">×${s}</button>`).join('')}`;
+    $('#speed').innerHTML = `<button id="pause" data-act="pause">Pausa</button>${SPEEDS.map((s) => `<button data-speed="${s}">×${String(s).replace('.', ',')}</button>`).join('')}`;
     $('#groups').innerHTML = tabsHtml(); this.group = 'mundo'; $('#tray').innerHTML = trayHtml('mundo'); $('#tray').hidden = false;
   }
   private marks(): void {
@@ -202,6 +202,7 @@ export class App {
     const [a, x, y] = v.split(':'), u = this.ps.news; const redo = () => { this.unfocus(); this.drawControls(); this.drawBody(true); };
     switch (a) {
       case 'open': this.missed = 0; $('#feed .rest')?.remove(); this.stack = []; this.view = null; u.tab = 'portada'; this.show({ panel: 'cronica' }); break; case 'tab': u.tab = x as NewsTab; u.limit = 40; redo(); $('#side-body').scrollTop = 0; break; case 'more': u.more = !u.more; redo(); break; case 'limit': u.limit += 60; this.drawBody(true); break; case 'span': u.span = +x as 12; this.drawBody(true); break;
+      case 'vol': u.book = x as 'hechos'; redo(); break; case 'book': u.shelf = y ? `${x}:${y}` : 'mundo'; u.tab = 'libro'; if (this.view && 'panel' in this.view && this.view.panel === 'cronica') redo(); else this.show({ panel: 'cronica' }); $('#side-body').scrollTop = 0; break;
       case 'fav': if (x) { this.quiet({ k: 'prensa', op: 'guardar', id: +x }); this.drawBody(true); } else { u.q.fav = !u.q.fav; redo(); } break; case 'seen': this.quiet({ k: 'prensa', op: 'visto', id: 0 }); this.missed = 0; this.drawBody(true); break; case 'eye': this.quiet({ k: 'prensa', op: 'ojos', id: +x }); this.drawBody(true); break;
       case 'note': this.quiet(x === 'off' ? { k: 'aviso', f: 'off', v: y } : { k: 'aviso', f: x as 'min', v: +y }); this.drawBody(true); break; case 'gag': this.order({ k: 'prensa', op: 'callar', id: +x }); this.html = ''; this.drawBody(true); break;
       case 'laws': this.law.tab = 'leyes'; this.go(`reino:${x}`); break; case 'gov': this.law.tab = 'gobierno'; this.go(`reino:${x}`); break; case 'court': this.law.tab = 'justicia'; this.go(`reino:${x}`); break; case 'eco': this.tab = 'economia'; this.go(`asentamiento:${x}`); break;
@@ -256,6 +257,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       case 'tab': this.unfocus(); this.editing = false; this.tab = id as TownTab; this.drawBody(true); $('#side-body').scrollTop = 0; break;
       case 'lui': { const [key, v] = id.split(':'); Object.assign(this.law, { [key]: v }); this.drawBody(true); if (key === 'tab') $('#side-body').scrollTop = 0; break; }
       case 'ptab': this.unfocus(); this.ptab = id as PersonTab; this.drawBody(true); break; case 'track': { this.follow = +b.dataset.n!; this.show(null); const c = this.r.cam; c.tz = Math.max(c.tz, 2.6); break; }
+      case 'flag': this.editing = true; this.drawBody(true); $('#side-body .flagtop')?.scrollIntoView({ block: 'start' }); break;
       case 'edit': this.editing = !this.editing; this.drawBody(true); $('#side-body').scrollTop = 0; break;
       case 'to-laws': this.unfocus(); this.editing = false; this.law.tab = 'leyes'; this.law.mode = 'imponer'; this.drawBody(true); $('#side-body').scrollTop = 0; break;
       case 'ed': this.edit(id, b.dataset.i, +b.dataset.n!); break;
@@ -307,7 +309,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
     if (t.steps) {
       const st = t.steps[this.picked.length], id = aimAt(sim, st.aim, r.pick(sx, sy), x, y); if (!id) { this.toast(st.aim === 'persona' ? 'Ahí no hay nadie.' : st.aim === 'ciudad' ? 'Ahí no hay ninguna ciudad.' : 'Esa tierra no es de ningún reino.'); return; }
       this.picked.push(id); if (this.picked.length < t.steps.length) { this.hint(); return; }
-      const c = t.run!(sim, this.picked); if (typeof c !== 'string' && c.k === 'jugar') { this.drop(); this.setPaused(false); this.play.take(c.id); return; } if (typeof c === 'string') { this.toast(c); if (this.picked.length > 1) this.picked.pop(); else this.picked = []; } else { this.order(c); this.picked = []; } this.hint(); return;
+      if (t.edits) { const id = this.picked[0]; this.drop(); this.go('reino:' + id); this.editing = true; this.drawBody(true); $('#side-body .flagtop')?.scrollIntoView({ block: 'start' }); return; } const c = t.run!(sim, this.picked); if (typeof c !== 'string' && c.k === 'jugar') { this.drop(); this.setPaused(false); this.play.take(c.id); return; } if (typeof c === 'string') { this.toast(c); if (this.picked.length > 1) this.picked.pop(); else this.picked = []; } else { this.order(c); this.picked = []; } this.hint(); return;
     }
     if (!first && i === this.lastTile) return; this.lastTile = i; if (first && t.begin) { const no = t.begin(sim, x, y); if (no) { this.toast(no); return; } }
     const c = t.cast!(sim, x, y, t.radius ? this.radius : 0, r.pick(sx, sy)); if (typeof c === 'string') { if (c && (first || !t.drag)) this.toast(c); } else if (c.k === 'alzar' || c.k === 'gentes') this.order(c, ''); else sim.send(c);
@@ -329,11 +331,11 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
     const map = $<HTMLCanvasElement>('#map'), bar = $('#bar'), side = $('#side'), mini = $<HTMLCanvasElement>('#mini');
     this.input = new Input(map, {
       view: () => this.r, armed: () => !!this.tool || this.play.aiming, steer: (x, y) => this.play.steer(x || this.pad[0], y || this.pad[1]), look: (sx, sy) => { this.show({ target: this.r.pick(sx, sy) }, false); }, panned: () => { this.follow = 0; },
-      hover: (sx, sy, on) => { if (this.play.aiming) { this.play.hover(sx, sy, on); return; } if (!on || !this.tool) { this.r.brush = null; return; } const [x, y] = this.r.cam.toTile(sx, sy); this.r.brush = { x, y, r: this.tool.radius ? this.radius : 0, color: this.tool.color, ghost: x >= 0 && y >= 0 && x < this.sim.w.w && y < this.sim.w.h ? this.tool.ghost?.(this.sim, x, y) : undefined }; },
+      hover: (sx, sy, on) => { if (this.play.aiming) { this.play.hover(sx, sy, on); return; } { const [x, y] = this.r.cam.toTile(sx, sy), w = this.sim.w; this.r.hoverTown = on && x >= 0 && y >= 0 && x < w.w && y < w.h ? w.owner[y * w.w + x] : 0; } if (!on || !this.tool) { this.r.brush = null; return; } const [x, y] = this.r.cam.toTile(sx, sy); this.r.brush = { x, y, r: this.tool.radius ? this.radius : 0, color: this.tool.color, ghost: x >= 0 && y >= 0 && x < this.sim.w.w && y < this.sim.w.h ? this.tool.ghost?.(this.sim, x, y) : undefined }; },
       stroke: (sx, sy, first) => { if (this.play.aiming) { if (first) this.play.fire(sx, sy); } else this.cast(sx, sy, first); }, release: () => this.release(),
       tap: (sx, sy) => { if (this.view && this.play.on) { this.show(null); return; } if (this.play.tap(sx, sy)) return; this.show({ target: this.r.pick(sx, sy) }, false); },
       key: (k) => {
-        if (k === ' ') this.setPaused(!this.paused); else if (k === 'escape' && this.view && this.play.on) this.show(null); else if (this.play.key(k)) return true; else if (k >= '1' && k <= '5') { this.speed = SPEEDS[+k - 1]; this.setPaused(false); } else if (k === 'escape') { if (this.tool) this.drop(); else if (this.view) this.show(null); else if (this.group) this.setGroup(''); }
+        if (k === ' ') this.setPaused(!this.paused); else if (k === 'escape' && this.view && this.play.on) this.show(null); else if (this.play.key(k)) return true; else if (k >= '0' && k <= '5') { this.speed = SPEEDS[+k]; this.setPaused(false); } else if (k === 'escape') { if (this.tool) this.drop(); else if (this.view) this.show(null); else if (this.group) this.setGroup(''); }
         else if (k === '[') this.setRadius(this.radius - 1); else if (k === ']') this.setRadius(this.radius + 1); else if (k === '+' || k === '=') this.r.cam.zoomAt(1.3); else if (k === '-') this.r.cam.zoomAt(1 / 1.3); else return false; return true;
       },
     });
@@ -348,12 +350,12 @@ else if (d.layer) { this.r.layer = d.layer as Layer; if (this.view) this.show(nu
     });
     const field = (e: Event) => {
       const t = e.target as HTMLInputElement, f = this.ps.news.q, p = this.ps.people; this.ps.limit = 160; this.ps.news.limit = 40;
-      if (t.id === 'n-text') f.text = t.value; else if (t.id === 'n-cat') f.cat = t.value as typeof f.cat; else if (t.id === 'n-min') f.min = +t.value; else if (t.id === 'n-k') f.k = +t.value; else if (t.id === 'n-set') f.set = +t.value; else if (t.id === 'n-who') f.who = +t.value; else if (t.id === 'n-org') f.org = +t.value; else if (t.id === 'n-from') f.from = +t.value; else if (t.id === 'n-to') f.to = +t.value; else if (t.id === 'p-text') p.text = t.value; else if (t.id === 'p-sort') p.sort = t.value as typeof p.sort; else if (t.id === 't-king') this.ps.tech = +t.value; else return;
+      if (t.id === 'n-shelf') { this.press('book:' + t.value); return; } if (t.id === 'n-text') f.text = t.value; else if (t.id === 'n-cat') f.cat = t.value as typeof f.cat; else if (t.id === 'n-min') f.min = +t.value; else if (t.id === 'n-k') f.k = +t.value; else if (t.id === 'n-set') f.set = +t.value; else if (t.id === 'n-who') f.who = +t.value; else if (t.id === 'n-org') f.org = +t.value; else if (t.id === 'n-from') f.from = +t.value; else if (t.id === 'n-to') f.to = +t.value; else if (t.id === 'p-text') p.text = t.value; else if (t.id === 'p-sort') p.sort = t.value as typeof p.sort; else if (t.id === 't-king') this.ps.tech = +t.value; else return;
       this.drawBody(true); $('#side-body').scrollTop = 0;
     };
     $('#controls').addEventListener('input', field);
     side.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.type === 'range') { const o = t.parentElement?.querySelector('output'); if (o) o.textContent = t.value; } });
-    side.addEventListener('change', (e) => { const t = e.target as HTMLInputElement, d = t.dataset; if (t.type === 'select-one') t.blur(); if (d.press) { this.quiet({ k: 'prensa', op: 'ojos', id: +t.value }); this.drawBody(true); } else if (d.tropa) this.troops({ k: 'tropa', op: d.tropa as ArmsOp, id: +d.id!, ...(d.by === 'n' ? { n: +t.value } : { v: t.value }) }); else if (d.post && t.value) this.post(d.post as Post, +d.at!, +t.value, true); else if (d.ed && (t.type === 'text' || t.type === 'select-one' || t.value !== '')) this.edit(d.ed, d.i, t.type === 'text' || t.type === 'select-one' ? t.value : +t.value); });
+    side.addEventListener('change', (e) => { const t = e.target as HTMLInputElement, d = t.dataset; if (t.type === 'select-one') t.blur(); if (d.press) { this.quiet({ k: 'prensa', op: 'ojos', id: +t.value }); this.drawBody(true); } else if (d.tropa) this.troops({ k: 'tropa', op: d.tropa as ArmsOp, id: +d.id!, ...(d.by === 'n' ? { n: +t.value } : { v: t.value }) }); else if (d.post && t.value) this.post(d.post as Post, +d.at!, +t.value, true); else if (d.ed && t.type === 'color') this.edit(d.ed, d.i, t.value); else if (d.ed && (t.type === 'text' || t.type === 'select-one' || t.value !== '')) this.edit(d.ed, d.i, t.type === 'text' || t.type === 'select-one' ? t.value : +t.value); });
     side.addEventListener('pointerdown', () => { this.holding = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { this.holding = false; }, 0));
     const pad = $('#pad'), steer = (e: PointerEvent) => { const r = pad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; this.pad = Math.hypot(x, y) < 0.12 ? [0, 0] : [Math.abs(x) > 0.16 ? Math.sign(x) : 0, Math.abs(y) > 0.16 ? Math.sign(y) : 0]; }, halt = () => { this.pad = [0, 0]; };
     pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); steer(e); }); pad.addEventListener('pointermove', (e) => { if (e.buttons) steer(e); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, halt);

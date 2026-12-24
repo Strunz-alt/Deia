@@ -21,6 +21,9 @@ import type { Sim } from '../sim/sim';
 import { PERS, RES, S, SKILLS, type Government, type Kingdom, type Person, type Settlement } from '../sim/state';
 import type { Pick } from '../render/renderer';
 import { BIOMES } from '../world/biomes';
+import { FIGURES, INKS, INK_NAMES, PATTERNS, flagOf } from '../politics/flag';
+import { KCOL, kcol } from '../render/palette';
+import { crest, designPic, flagPic } from './icons';
 import { esc, link, sec, sw } from './html';
 
 /**
@@ -81,10 +84,20 @@ function town(sim: Sim, s: Settlement): string {
 }
 
 // ------------------------------------------------------------------ reino
+/** Taller de banderas: fondo, diseño, segundo color y figura, con la muestra de cada opción sobre la bandera actual. */
+function heraldry(sim: Sim, k: Kingdom): string {
+  const f = flagOf(k), col = kcol(k.color), same = sim.livingKings().find((o) => o !== k && kcol(o.color) === col), b = (i: 'p' | 'c' | 'e', n: number, name: string, body: string, cls = '') => `<button class="${cls}" data-act="ed" data-id="flag" data-i="${i}" data-n="${n}" aria-pressed="${f[i] === n}" title="${esc(name)}" aria-label="${esc(name)}">${body}</button>`, dot = (c: string) => `<i class="dot" style="background:${c}"></i>`;
+  return `<div class="flagtop">${flagPic(k, 'flag big')}${crest(k, 'xl')}</div>
+  <h4>Color del reino</h4><div class="picks">${KCOL.map((c, n) => `<button data-act="ed" data-id="color" data-n="${n}" aria-pressed="${col === c}" aria-label="Color ${n + 1}">${dot(c)}</button>`).join('')}</div><label class="ed n"><span>Otro color</span><input type="color" ${key('color')} value="${col}"></label>${same ? mute(`${esc(same.name)} usa el mismo color: en el mapa se van a confundir.`) : ''}
+  <h4>Diseño</h4><div class="picks">${PATTERNS.map((n, p) => b('p', p, n, designPic(col, { ...f, p, e: 0 }))).join('')}</div>
+  <h4>Segundo color</h4><div class="picks">${INKS.map((c, n) => b('c', n, INK_NAMES[n], dot(c))).join('')}</div>
+  <h4>Figura</h4><div class="picks">${FIGURES.map((n, e) => b('e', e, n, designPic(col, { ...f, e }))).join('')}</div>`;
+}
 function realm(sim: Sim, k: Kingdom): string {
   const setts = sim.livingSetts(k.id), pool = setts.flatMap((s) => sim.mem(s.id)).filter((p) => !p.dead), bodies = REALM_POSTS.filter((q) => q === 'gobernante' || q === 'heredero' || q === 'general' || k.legal.inst.some((i) => i.k === { senador: 'senado', magistrado: 'magistrados', tribuno: 'tribunado', anciano: 'ancianos' }[q as 'senador']));
   return `<header><small>Modo edición · reino</small><h2>${esc(k.name)}</h2><p>Los cambios valen en el acto. Después, las instituciones siguen su curso.</p></header>
   ${sec('Reino', text('name', 'Nombre', k.base) + (setts.length > 1 ? choice('capital', 'Capital', k.capital, setts.map((s) => [s.id, `${s.name} (${s.pop})`])) : '') + (sim.st.religions.some((r) => !r.dead) ? choice('religion', 'Culto oficial', k.religion, faiths(sim).filter(([id]) => id || !k.religion)) : ''))}
+  ${sec('Bandera y color', heraldry(sim, k))}
   ${sec('Mandatarios y funcionarios', bodies.map((q) => post(sim, q, k.id, pool)).join('') + mute('Alcaldes, concejales y jueces se nombran en cada ciudad.') + `<div class="acts">${setts.slice(0, 12).map((s) => link('asentamiento', s.id, s.name)).join('')}</div>`)}
   ${sec('Régimen', `<div class="acts">${(Object.keys(GOVS) as Government[]).map((g) => `<button data-act="regime" data-id="${g}" aria-pressed="${g === k.gov}">${GOVS[g].label}</button>`).join('')}</div>` + mute('Instala las leyes fundamentales de esa forma de gobierno y quita las que no tolera.'))}
   ${sec('Leyes', '<div class="acts"><button data-act="to-laws" data-id="imponer">Sancionar, reformar o derogar leyes</button></div>')}

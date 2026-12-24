@@ -4,9 +4,10 @@ import { prose } from '../history/prose';
 import { led, manual } from '../player/me';
 import { retreat, sideOf } from '../politics/war';
 import type { Sim } from '../sim/sim';
-import { S, type Army, type Bat, type Battle, type Kingdom, type Person, type Unit } from '../sim/state';
+import { S, type Army, type Bat, type Battle, type Kingdom, type Person, type Settlement, type Unit } from '../sim/state';
 import { B, walkable } from '../world/biomes';
 import { inMap } from '../world/world';
+import { inside } from '../politics/ring';
 import { TAL, defiance, record, skillOf, talents, temper } from './leaders';
 import { F, ORDERS, PLANS, ROLE, type OrderKind, type Plan } from './tables';
 import { clamp, docOf, honour, mixOf, note, present } from './units';
@@ -62,9 +63,9 @@ export function formFx(fp: number, ff: number, reach: number, horse: boolean, sh
 
 // ------------------------------------------------------------------ lo que se ve
 export interface Near { n: number; x: number; y: number; bow: number; cav: number; d: number; /** Desde cuántos lados llegan. */ sides: number }
-function look(sim: Sim, kid: number, x: number, y: number, r: number, skip?: { x: number; y: number; r: number }, u?: Unit): Near {
+function look(sim: Sim, kid: number, x: number, y: number, r: number, skip?: Settlement, u?: Unit): Near {
   const o: Near = { n: 0, x: 0, y: 0, bow: 0, cav: 0, d: 99, sides: 0 }; let L = 0, R = 0, T = 0;
-  sim.pgrid.near(Math.round(x), Math.round(y), r, (q, d) => { if (q.dead || (!q.army && q.task?.k !== 'defender')) return; const s = sideOf(sim, q); if (!s || !sim.atWar(s, kid) || (skip && cheb(q.x, q.y, skip.x, skip.y) <= skip.r)) return; o.n++; o.x += q.x; o.y += q.y; if (ranged(q)) o.bow++; if (cavalry(q)) o.cav++; if (d < o.d) o.d = d; if (u && d <= 5) { const dx = q.x - x, dy = q.y - y, f = dx * u.fx + dy * u.fy, s = dy * u.fx - dx * u.fy; if (f < 0.3) { if (Math.abs(s) >= -f) { if (s > 0) R++; else L++; } else T++; } } });
+  sim.pgrid.near(Math.round(x), Math.round(y), r, (q, d) => { if (q.dead || (!q.army && q.task?.k !== 'defender')) return; const s = sideOf(sim, q); if (!s || !sim.atWar(s, kid) || (skip && inside(sim, skip, q))) return; o.n++; o.x += q.x; o.y += q.y; if (ranged(q)) o.bow++; if (cavalry(q)) o.cav++; if (d < o.d) o.d = d; if (u && d <= 5) { const dx = q.x - x, dy = q.y - y, f = dx * u.fx + dy * u.fy, s = dy * u.fx - dx * u.fy; if (f < 0.3) { if (Math.abs(s) >= -f) { if (s > 0) R++; else L++; } else T++; } } });
   if (o.n) { o.x /= o.n; o.y /= o.n; } o.sides = (o.n ? 1 : 0) + +(L > 2) + +(R > 2) + +(T > 2); return o;
 }
 
@@ -113,8 +114,8 @@ export function setPlan(sim: Sim, a: Army, k: Kingdom, gen: Person, units: Unit[
 
 // ------------------------------------------------------------------ paso diario
 /** Un día de batalla. Devuelve true mientras el ejército esté desplegado. */
-export function battleDay(sim: Sim, a: Army, k: Kingdom, gen: Person, units: Unit[], siege?: { x: number; y: number; walls: number }): boolean {
-  let b = a.bat; const skip = siege && siege.walls > 0 ? { x: siege.x, y: siege.y, r: 5 } : undefined;
+export function battleDay(sim: Sim, a: Army, k: Kingdom, gen: Person, units: Unit[], siege?: Settlement): boolean {
+  let b = a.bat; const skip = siege && siege.walls > 0 ? siege : undefined;
   if (!b) {
     if (a.state === 'retirada' || a.state === 'reunion' || !units.length || (sim.tick + a.id) % 2) return false; const f = look(sim, a.kingdom, gen.x, gen.y, 15, skip); if (f.n < Math.max(4, a.men.length * 0.12)) return false; begin(sim, a, k, gen, units, f); b = a.bat!;
   }
@@ -139,7 +140,7 @@ export function surprise(a: Army, units: Unit[]): void { for (const u of units) 
 function rejoin(sim: Sim, a: Army, units: Unit[]): void { finish(a, units); for (const u of units) if (u.cmd?.k === 'huir') { u.cmd = null; u.mor = Math.max(u.mor, 30); } for (const id of a.men) { const p = sim.person(id); if (p) p.path = null; } }
 export function finish(a: Army, units: Unit[]): void { a.bat = null; for (const u of units) { if (u.cmd?.k !== 'huir') u.cmd = null; u.next = null; u.form = F.columna; } }
 
-function unitDay(sim: Sim, a: Army, k: Kingdom, gen: Person, u: Unit, b: Bat, skip?: { x: number; y: number; r: number }): void {
+function unitDay(sim: Sim, a: Army, k: Kingdom, gen: Person, u: Unit, b: Bat, skip?: Settlement): void {
   if (u.next && u.next.due <= sim.tick && u.hold <= 0) deliver(sim, a, gen, u); if (u.hold > 0) u.hold--; const l = present(sim, u); if (!l.length) return; const c = (u.cmd ??= { k: 'avanzar', x: Math.round(b.x), y: Math.round(b.y), due: sim.tick, lost: false }), role = ROLE[u.role] ?? ROLE.milicia;
   const n = look(sim, a.kingdom, u.x, u.y, 7, skip, u), hot = n.n > 0 && n.d <= 2;
   // Ánimo: pesan las bajas, verse rodeado y quién manda; sostienen la costumbre de estar juntos y los años.

@@ -2,7 +2,9 @@ import { cosmosOf } from '../culture/culture';
 import type { Lair } from '../sim/state';
 import { lairSprite } from '../render/art/lairs';
 import { mythSprite } from '../render/art/myths';
-import { canvas, outline, type Cx } from '../render/art/base';
+import { canvas, memo, outline, type Cx } from '../render/art/base';
+import { cloth, plain, shield } from '../render/art/flag';
+import { flagOf, type Flag } from '../politics/flag';
 import { kcol } from '../render/palette';
 import { animalSprite, buildingSprite, personSprite } from '../render/sprites';
 import type { Sim } from '../sim/sim';
@@ -74,6 +76,7 @@ const DRAW: Record<string, (q: Pen) => Pen> = {
   locura: (q) => face(q, G).l(4, 5, 6, 7, K).l(6, 5, 4, 7, K).l(9, 5, 11, 7, K).l(11, 5, 9, 7, K).r(5, 10, 6, 2, r2), acido: (q) => drop(drop(drop(cloud(q, '#b8e04a', '#7fae2a'), 4, 10, V), 8, 12, V), 12, 10, V), lava: (q) => q.r(0, 8, 16, 8, R).p(O, 0, 8, 4, 6, 8, 9, 12, 6, 16, 8, 16, 11, 0, 11).d(5, 13, 1, G).d(11, 12, 1.3, G).d(8, 4, 1.4, O), fuerza: (q) => q.d(7.5, 7.5, 7, B, 5.6).d(7.5, 7.5, 4, W, 2.8).d(7.5, 7.5, 1.4, G), bomba: (q) => q.d(7, 9.5, 5.4, K).r(4, 7, 2, 2, s2).r(9, 3, 3, 2, s2).l(11, 3, 14, 1, M).d(14, 1, 1, O), atomica: (q) => q.d(7.5, 5, 5, O).d(7.5, 4, 3, G).r(6, 9, 4, 5, O).r(3, 13, 10, 3, G).r(4, 9, 8, 1, r2), vacio: (q) => q.d(7.5, 7.5, 7, p2, 4.6).d(7.5, 7.5, 4.4, '#140a20').r(6, 6, 1, 1, W).r(9, 9, 1, 1, P), explosion: boom,
   natural: (q) => hill(q).d(12, 3.5, 2.2, G), politica: (q) => q.p(R, 0, 1, 7, 1, 9, 7, 5, 15, 0, 15).p(B, 7, 1, 16, 1, 16, 9, 9, 7).p(V, 9, 7, 16, 9, 16, 15, 5, 15), recursos: (q) => rock(q, G), poblacion: (q) => figure(figure(figure(q, 3, V), 12, O), 7, B), temperatura: (q) => thermo(q, O, 6), religion: (q) => q.d(7.5, 3, 3, G, 1.6).r(6, 6, 3, 10, W).r(3, 8, 9, 2, W), conflictos: (q) => swords(q.d(7.5, 7.5, 7, r2)), cultura: (q) => q.p(M, 1, 2, 15, 2, 12, 12, 8, 15, 4, 12).r(4, 5, 3, 2, W).r(9, 5, 3, 2, W).r(5, 9, 6, 2, R), fertilidad: (q) => q.l(8, 15, 8, 4, g2).d(6, 5, 1.4, G).d(10, 5, 1.4, G).d(6, 8, 1.4, G).d(10, 8, 1.4, G).d(6, 11, 1.4, G).d(10, 11, 1.4, G).d(8, 2, 1.4, G), habitabilidad: (q) => q.p(R, 1, 8, 8, 1, 15, 8).r(3, 8, 10, 7, W).r(7, 10, 3, 5, M).r(4, 9, 2, 2, B), propiedad: (q) => q.r(2, 1, 12, 14, W).l(4, 4, 11, 4, s2).l(4, 6, 11, 6, s2).l(4, 8, 9, 8, s2).d(10, 11, 2, R),
   nombres: (q) => q.r(1, 4, 14, 8, W).l(3, 10, 5, 6, K).l(5, 6, 7, 10, K).r(4, 9, 3, 1, K).r(9, 6, 3, 4, K).r(10, 7, 1, 1, W), noche: (q) => q.d(7.5, 7.5, 6.5, Y).d(10.5, 5.5, 5, K).r(12, 11, 1, 1, W), clima: (q) => cloud(q.d(11, 3.5, 3, G)).l(5, 11, 4, 14, B).l(10, 11, 9, 14, B), vinculos: (q) => q.l(3, 12, 12, 3, V, 1).d(3, 12, 2.6, R).d(12, 3, 2.6, B).d(12, 12, 2.6, G).l(5, 12, 10, 12, R),
+  bandera: (q) => q.r(2, 0, 2, 16, M).p(R, 4, 1, 15, 2, 12, 5.5, 15, 9, 4, 9).r(4, 4, 9, 2, W),
   oro: (q) => coin(coin(coin(q, 4, 11), 11, 11), 7.5, 5), escudo: (q) => q.p(B, 1, 1, 15, 1, 15, 8, 8, 16, 1, 8).p(W, 7, 1, 9, 1, 9, 14, 7, 14).r(1, 5, 14, 2, W), pan: (q) => q.p('#d99a4e', 1, 11, 2, 6, 8, 3, 14, 6, 15, 11).r(4, 6, 1, 3, Y).r(7, 5, 1, 3, Y).r(10, 6, 1, 3, Y).r(1, 11, 14, 2, M), gota: (q) => q.p(B, 8, 0, 13, 8, 12, 13, 8, 15.5, 4, 13, 3, 8).r(5, 9, 2, 3, W), casa: (q) => q.p(R, 1, 8, 8, 1, 15, 8).r(3, 8, 10, 7, W).r(7, 10, 3, 5, M).r(4, 9, 2, 2, B), animo: (q) => face(q, G).l(5, 10, 6, 11, K).l(6, 11, 9, 11, K).r(10, 10, 1, 1, K), edad: (q) => q.r(3, 0, 10, 2, M).r(3, 14, 10, 2, M).p(W, 4, 2, 12, 2, 8.5, 8, 12, 14, 4, 14, 7.5, 8).p(G, 5, 4, 11, 4, 8, 8).p(G, 5, 14, 11, 14, 8, 10), animal: (q) => q.d(5, 4, 1.6, M).d(10, 4, 1.6, M).d(2.6, 7.5, 1.6, M).d(12.6, 7.5, 1.6, M).d(7.5, 11, 3.4, M), energia: (q) => q.p(Y, 9, 0, 3, 9, 7, 9, 5, 16, 13, 6, 9, 6, 12, 0), familia: (q) => figure(figure(q, 4, R), 11, B), carta: (q) => q.r(3, 1, 10, 13, W).l(5, 4, 10, 4, s2).l(5, 6, 10, 6, s2).l(5, 8, 10, 8, s2).d(10, 12, 2, R), martillo: (q) => q.l(4, 14, 9, 5, M, 2).p(S, 5, 2, 9, 0, 14, 5, 12, 8), cara: (q) => face(q).r(3, 1, 9, 3, M).l(6, 11, 9, 11, K), libro: (q) => book(q),
 };
 for (const [n, c] of [['piedra', W], ['hierro', '#d8703a'], ['carbon', K], ['oro_m', G], ['cobre', '#3cc8a0'], ['estano', '#a8c0f0'], ['arcilla', '#d08850']] as const) DRAW['mena_' + n] = (q) => rock(q, c);
@@ -92,17 +95,12 @@ export const hasIcon = (id: string) => id in DRAW;
 export const lairPic = (l: Lair, cls = 'face') => `<img class="${cls} pix" src="${BLIND ? '' : lairSprite(l.kind, l.state === 'habitada').toDataURL()}" alt="">`;
 export const ico = (id: string, cls = '') => `<img class="ico ${cls}" src="${iconUrl(id)}" alt="">`;
 
-/** Escudo de armas propio de cada reino: su color, una partición y una figura que salen de su número. */
+/** Escudo de armas: el mismo diseño que la bandera del reino. */
 export function crest(k: Kingdom, cls = ''): string {
-  const id = `crest:${k.id}:${k.color}`; let u = BLIND ? '' : urls.get(id);
-  if (u === undefined) {
-    const [c, x] = canvas(16, 16), q = new Pen(x), a = kcol(k.color), b = [W, G, K, S][(k.id * 7) % 4], n = (k.id * 5) % 6; q.p(a, 1, 0, 15, 0, 15, 9, 8, 16, 1, 9);
-    const inside = new Set<number>(), im = x.getImageData(0, 0, 16, 16).data; for (let i = 0; i < 256; i++) if (im[i * 4 + 3]) inside.add(i);
-    if (n === 0) q.r(8, 0, 8, 16, b); else if (n === 1) q.p(b, 0, 9, 8, 3, 16, 9, 16, 13, 8, 7, 0, 13); else if (n === 2) q.r(6, 0, 4, 16, b).r(0, 5, 16, 4, b); else if (n === 3) q.r(0, 3, 16, 3, b).r(0, 9, 16, 3, b); else if (n === 4) q.d(7.5, 6.5, 4, b); else q.p(b, 0, 0, 16, 16, 16, 10, 6, 0);
-    const e = x.getImageData(0, 0, 16, 16); for (let i = 0; i < 256; i++) if (!inside.has(i)) e.data[i * 4 + 3] = 0; x.putImageData(e, 0, 0); u = outline(c, 0.85).toDataURL(); urls.set(id, u);
-  }
-  return `<img class="crest ${cls}" src="${u}" alt="">`;
+  const f = flagOf(k), id = `crest:${k.color}:${f.p}:${f.c}:${f.e}`; let u = BLIND ? '' : urls.get(id); if (u === undefined) urls.set(id, (u = shield(k).toDataURL())); return `<img class="crest ${cls}" src="${u}" alt="">`;
 }
+export const flagPic = (k: Kingdom, cls = 'flag') => pic(() => cloth(k, 54, 36), cls);
+export const designPic = (color: string, f: Flag, cls = 'flag') => pic(() => memo(`fp${color}|${f.p}|${f.c}|${f.e}`, () => plain(color, f)), cls);
 export const pic = (f: () => HTMLCanvasElement, cls: string) => BLIND ? '' : `<img class="${cls}" src="${url(f())}" alt="">`;
 /** Retrato: la misma figura que camina por el mapa. */
 export function portrait(sim: Sim, p: Person, cls = 'face'): string { const kid = sim.age(p) < (p.sp === 1 ? 14 : 9) && !p.dead; return pic(() => personSprite(p.sp, p.job, p.sex, p.look ?? p.id >> 2, 0, kid, kcol(sim.kingOf(p)?.color ?? 7), !kid && p.job === 'soldado'), cls + (p.dead ? ' gone' : '')); }

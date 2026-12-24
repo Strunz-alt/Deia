@@ -47,6 +47,15 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **Noticias, rumores y crónicas**: panel de la crónica con nueve secciones, ficha de cada hecho y de cada medio, y la opción de leer sólo lo que se sabe en un reino.
 - [x] **Guerra y paz sólo por tu mano**: regla del mundo. Con ella ningún reino declara la guerra, se suma a una ni firma la paz por su cuenta.
 - [x] **Repeler un ataque**: los defensores forman una línea entre el enemigo y las casas y mantienen su puesto; se ocupa una plaza cuando la muralla cayó y adentro se es tres veces más que los que resisten. Una hueste que puede tomar la ciudad ya no se va.
+- [x] **Fronteras, banderas y libros**: límites trazados con curvas, murallas sobre la frontera que ningún soldado enemigo cruza en pie, guerras resaltadas en rojo al alejar el mapa, bandera y color de cada reino a elección, dos libros por ciudad y por reino (hechos y personas) y velocidad ×0,5.
+
+## Límites de las fronteras y los libros
+
+- La muralla se corre con el territorio sin costo de obra: al crecer la ciudad, el recinto crece con ella y conserva su resistencia.
+- Los campamentos y minas lejanos quedan fuera del recinto aunque sean de la ciudad.
+- Una nueva bandera no es un hecho de la crónica: la cambia quien juega.
+- Los libros se arman al abrirlos con lo que la crónica conserva. Los hechos menores viejos se borran para que la partida no crezca sin fin, así que un reino de siglos conserva sus grandes hechos y no los chicos.
+- La gente que nunca se destacó y murió hace mucho no figura: su ficha ya no existe.
 
 ## Límites del orden jurídico
 

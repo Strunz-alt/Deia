@@ -7,6 +7,7 @@ import { R } from '../sim/state';
 import { board, holder, shipStep } from '../sea/ships';
 import { B, isDeepWater, walkable } from '../world/biomes';
 import { findPath, stepCost } from './path';
+import { barred, hedge } from '../politics/ring';
 
 /** Traza la ruta hacia un tile. Si está en otra masa de tierra exige navegación (o `sail`). */
 export function goTo(sim: Sim, p: Person, x: number, y: number, sail = false): boolean {
@@ -20,7 +21,7 @@ export function goTo(sim: Sim, p: Person, x: number, y: number, sail = false): b
     const l = sim.sailing.get(holder(p)) ?? board(sim, p); if (!l?.length) return false; const q = l[0];
     if (reg[sim.idx(q.lx, q.ly)] === a && (q.lx !== p.x || q.ly !== p.y)) { const land = findPath(sim.w, p.x, p.y, q.lx, q.ly, false, SPECIES[p.sp].climb, 12000), trip = land && findPath(sim.w, q.lx, q.ly, x, y, true, SPECIES[p.sp].climb, 30000); if (land && trip) { p.path = [...land, ...trip]; return true; } }
   }
-  p.path = findPath(sim.w, p.x, p.y, x, y, sea, SPECIES[p.sp].climb, sea || far ? 30000 : 5000);
+  p.path = findPath(sim.w, p.x, p.y, x, y, sea, SPECIES[p.sp].climb, sea || far ? 30000 : 5000, p.army ? hedge(sim, p, sim.idx(x, y)) : undefined);
   return !!p.path;
 }
 
@@ -43,7 +44,7 @@ export function walk(sim: Sim, p: Person, factor = 1): number {
   p.mp += d.speed * factor * (age < d.adult ? 0.8 : age > d.life * 0.8 ? 0.75 : 1) * (p.unit === 2 && p.army ? 1.5 : 1) * gait(sim, p);
   while (p.pi < p.path.length) {
     const i = p.path[p.pi], c = stepCost(w, i, sea || isDeepWater(w.biome[i]), d.climb);
-    if (c >= 99) { p.path = null; p.mp = 0; return -1; }
+    if (c >= 99 || (p.army && barred(sim, p, i))) { p.path = null; p.mp = 0; return -1; }
     if (p.mp < c) return 0;
     p.mp -= c; p.pi++; enter(sim, p, i);
   }
@@ -57,7 +58,7 @@ export function stepToward(sim: Sim, p: Person, x: number, y: number, factor = 1
   p.mp = Math.min(6, p.mp + d.speed * factor * (p.unit === 2 && p.army ? 1.5 : 1) * gait(sim, p));
   for (const [nx, ny] of [[p.x + dx, p.y + dy], [p.x + dx, p.y], [p.x, p.y + dy]]) {
     if ((nx === p.x && ny === p.y) || nx < 0 || ny < 0 || nx >= w.w || ny >= w.h) continue;
-    const i = sim.idx(nx, ny), c = stepCost(w, i, sea, d.climb); if (c >= 99) continue;
+    const i = sim.idx(nx, ny), c = stepCost(w, i, sea, d.climb); if (c >= 99 || (p.army && barred(sim, p, i))) continue;
     if (p.mp >= c) { p.mp -= c; enter(sim, p, i); }
     return true;
   }

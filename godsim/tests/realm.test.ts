@@ -1,3 +1,4 @@
+import { editView } from '../src/ui/edit';
 import { expect, test } from 'vitest';
 import { TPY } from '../src/core/calendar';
 import { HANDS, NORMS, townLock, treatyLock, wedLock, type RealmCommand } from '../src/divine/realm';
@@ -78,6 +79,7 @@ test('cada casillero de la barra da una orden o explica por qué no puede', () =
   const [sim, L] = open(), s = sim.sett(L[0].capital)!, p = sim.mem(s.id).find((q) => !q.dead)!, ids = { reino: [L[0].id, L[1].id], ciudad: [s.id, sim.livingSetts()[1].id], persona: [p.id, sim.mem(s.id)[1].id], lugar: [sim.idx(s.x, s.y) + 1] }, seen = new Set<string>();
   for (const t of GROUPS.flatMap((g) => g.sets.flat())) {
     expect(seen.has(t.id), t.id).toBe(false); seen.add(t.id); if (t.grab) continue; if (t.begin) expect(t.begin(sim, s.x, s.y)).toBe('');
+    if (t.edits) { expect(editView(sim, 'reino', L[0].id), t.id).toContain('Bandera y color'); continue; }
     const c = t.steps ? t.run!(sim, t.steps.map((q, i) => q.aim === 'lugar' ? ids.lugar[0] : ids[q.aim][q.aim === t.steps![0].aim ? i : 0])) : t.cast!(sim, s.x, s.y, t.radius, { kind: 'persona', id: p.id }); expect(typeof c === 'string' ? c.length > 5 : !!c.k, t.id).toBe(true);
   }
 });

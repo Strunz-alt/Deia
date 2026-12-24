@@ -147,7 +147,16 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - `retreat` devuelve `false` cuando la hueste no se va porque la ciudad está abierta (`open`). Las órdenes del jugador llegan sin motivo y siempre se cumplen.
 - `taking` protege una ocupación en marcha: no la cortan el cansancio ni una paz mensual.
 
+### Recinto, fronteras y banderas
+
+- `politics/ring.ts` es la única definición del recinto. `inside` dice si un punto está dentro de la ciudad, `gap` cuánto falta para llegar al límite, `ringOf` da los tramos y puertas que dibuja el renderer y `barred`/`hedge` impiden que un soldado cruce una muralla enemiga y lo hacen rodearla. No se guarda nada: sale de `world.owner`.
+- `render/borders.ts` recorre el contorno de cada territorio y lo suaviza en un `Path2D`. Sólo se rehace cuando cambia la firma de dueños. También pinta la capa política y el resaltado de enemigos.
+- `politics/flag.ts` define la bandera (datos) y `render/art/flag.ts` la dibuja como tela, estandarte y escudo. `Kingdom.flag` es opcional: sin él sale del número del reino. `Kingdom.color` es un índice de la paleta o un color propio desde `OWN`; siempre se lee con `kcol`.
+
 ## Noticias (`src/news/`)
+
+- `books.ts` arma los dos libros de un reino, una ciudad o el mundo. No guarda estado, así que nunca queda viejo.
+
 
 | Archivo | Qué decide |
 |---|---|

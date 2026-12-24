@@ -152,7 +152,7 @@ export interface Camp { id: number; kingdom: number; name: string; x: number; y:
 export interface Bat { t: number; plan: Plan; fix: boolean; /** Lo que cree que tiene enfrente y hacia dónde está. */ foe: number; est: number; x: number; y: number; fx: number; fy: number; last: number; turn: number; n0: number }
 export interface Mil { /** Doctrina, la anterior que todavía pesa, reforma en marcha, prioridad y tipo de ejército. */ doc: string; mix: string; docT: number; reform: { to: string; t: number; until: number; why: string } | null; bent: Bent; sys: string; /** Victorias y derrotas en la memoria del Estado Mayor. */ lore: { t: number; win: boolean; doc: string; foe: number }[]; gen: number; plot: { head: number; in: number[]; t: number; heat: number; why: string; sure?: boolean; /** Hecho secreto que la abrió. */ ev?: number } | null; /** Último golpe o conjura descubierta; última paga extraordinaria. */ last: number; relief: number; hist: { t: number; s: string }[] }
 export interface Kingdom {
-  id: number; name: string; color: number; sp: number; founded: number; dead: number;
+  id: number; name: string; /** Índice de la paleta o, desde 0x1000000, un color propio (kcol). */ color: number; /** Bandera elegida a mano: diseño, segundo color y figura (render/art/flag.ts). */ flag?: { p: number; c: number; e: number }; sp: number; founded: number; dead: number;
   ruler: number; base: string; rulers: { id: number; from: number; to: number }[]; dynasty: string;
   capital: number; gov: Government; legit: number; /** Último cambio de régimen por ideas. */ reform?: number; treasury: number; legal: Legal; culture: number; religion: number;
   techs: Record<string, number>; research: string; know: number; knowTotal: number;

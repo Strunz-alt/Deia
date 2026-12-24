@@ -355,7 +355,7 @@ export function goBuild(sim: Sim, p: Person, b: Building): boolean { if (!goTo(s
 export function startBuild(sim: Sim, p: Person, s: Settlement): boolean {
   const open = buildingsOf(sim, s).filter(working).sort((a, b) => Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)) - Math.max(Math.abs(b.x - p.x), Math.abs(b.y - p.y)) || a.id - b.id);
   for (const b of open) { for (const [r, n] of wants(b)) if (s.stock[r] >= 0.5 && n > inTransit(sim, b.id, r) + 0.01 && fetchFor(sim, p, s, b.id, r)) return true; if (b.prog < b.need * supplied(b) - 0.01 && goBuild(sim, p, b)) return true; }
-  if (s.walls < s.wallsMax * 0.95 && s.stock[R.STONE] >= 4 && fetchFor(sim, p, s, -1, R.STONE)) return true;
+  if (s.walls < s.wallsMax * 0.95 && (s.walls > 0 || !s.capProg) && s.stock[R.STONE] >= 4 && fetchFor(sim, p, s, -1, R.STONE)) return true;
   let worst: Building | undefined, bw = 0.62; for (const id of s.bld) { const b = sim.buildings.get(id); if (!b || working(b) || b.type === 'muralla') continue; const f = b.hp / maxHp(b); if (f < bw && !sim.claimed(sim.idx(b.x, b.y))) { bw = f; worst = b; } }
   if (worst) { const r = worst.lvl > 1 || ['horno', 'herreria', 'templo', 'cuartel', 'torre', 'pozo', 'palacio', 'ayuntamiento'].includes(worst.type) ? R.STONE : R.WOOD, q = free(sim, s, r) >= 2 ? r : r === R.STONE ? R.WOOD : R.STONE; if (free(sim, s, q) >= 2 && fetchFor(sim, p, s, worst.id, q, 1)) { sim.claim(sim.idx(worst.x, worst.y)); return true; } }
   return false;

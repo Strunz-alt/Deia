@@ -10,7 +10,8 @@ export const GROUND: Record<number, [string, string, string]> = {
 };
 /** Colores de reino: distinguibles entre sí y sobre el terreno. */
 export const KCOL = ['#d8433b', '#3b6fd8', '#f0b429', '#8e4fd0', '#17a398', '#ee7b30', '#e25fa8', '#5b6472', '#7ec23f', '#7a3e1d', '#59c3e8', '#b01e5b', '#2f7d4f', '#c9a0f0', '#ffe26b', '#1e2f6b'];
-export const kcol = (c: number) => KCOL[c % KCOL.length];
+export const OWN = 0x1000000;
+export const kcol = (c: number) => (c >= OWN ? '#' + (c - OWN).toString(16).padStart(6, '0') : KCOL[c % KCOL.length]);
 export const RCOL = ['#f2c14e', '#6ec6ca', '#e4572e', '#b388eb', '#9bc53d', '#f78fb3', '#4f8ef7', '#c8a27c', '#2ec4b6', '#d7263d'];
 export const rcol = (c: number) => RCOL[c % RCOL.length];
 /** Color de cada recurso, en el mismo orden que RES. */

@@ -6,6 +6,7 @@ import { fullName, hurt } from '../entities/life';
 import type { Sim } from '../sim/sim';
 import { P, R, S, type Army, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { frontier, power, relOf } from './diplomacy';
+import { span } from './ring';
 import { muster, toll } from './war';
 
 /**
@@ -39,7 +40,7 @@ export const holdMen = (s: Settlement): number => Math.max(3, Math.ceil(s.adults
 
 /** Un día de sitio: golpes a la muralla, tiros desde las torres, reparaciones y pedido de socorro. */
 export function siegeDay(sim: Sim, a: Army, t: Settlement, close: Person[]): void {
-  const { rng } = sim, k = sim.king(t.kingdom); if (!k) return; const lvl = wallLevel(t), inside = sim.mem(t.id).filter((p) => !p.dead && p.task?.k === 'defender' && near(p, t, 7));
+  const { rng } = sim, k = sim.king(t.kingdom); if (!k) return; const lvl = wallLevel(t), inside = sim.mem(t.id).filter((p) => !p.dead && p.task?.k === 'defender' && near(p, t, t.walls > 0 ? span(t) : 7));
   if (t.walls > 0) {
     // En la muralla no entran todos a la vez, y los de arriba estorban.
     const melee = close.filter((p) => !ranged(p)).length, hands = Math.min(melee, 24 + melee * 0.25); t.walls = Math.max(0, t.walls - (hands * ENGINES[a.engine].wall * BITE[lvl][a.engine]) / (1 + (inside.length / Math.max(6, close.length)) * 0.8));

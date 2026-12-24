@@ -91,7 +91,7 @@ function collapse(sim: Sim, s: Settlement): void {
   if (sim.st.expeditions.some((e) => e.men.length && sim.person(e.men[0])?.set === s.id)) return;
   s.dead = sim.tick; s.pop = 0; leaveRuin(sim, s); releaseLand(sim, s);
   const yrs = Math.floor((sim.tick - s.founded) / TPY);
-  sim.log('caida', `${s.name} queda deshabitada tras ${yrs} ${yrs === 1 ? 'año' : 'años'}; llegó a tener ${s.peak} habitantes.`, s.peak > 40 ? 4 : 2, { set: s.id });
+  sim.log('caida', `${s.name} queda deshabitada ${yrs < 1 ? 'antes de cumplir un año' : `tras ${yrs} ${yrs === 1 ? 'año' : 'años'}`}; llegó a tener ${s.peak} ${s.peak === 1 ? 'habitante' : 'habitantes'}.`, s.peak > 40 ? 4 : 2, { set: s.id });
 }
 
 function fieldsMonth(sim: Sim, s: Settlement): void {
