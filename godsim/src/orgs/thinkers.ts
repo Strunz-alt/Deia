@@ -9,7 +9,7 @@ import { hasBuilding } from '../economy/buildings';
 import { setGov, GOVS } from '../politics/kingdom';
 import type { Sim } from '../sim/sim';
 import { P, S, type Government, type Kingdom, type Org, type Person, type Settlement } from '../sim/state';
-import { chron, close, folk, heir, like, living, newOrg, orgById } from './orgs';
+import { chron, close, exile, folk, heir, like, living, newOrg, orgById } from './orgs';
 
 /**
  * Escuelas filosóficas como organizaciones. Cada una defiende una idea del gobierno y de la ley, forma discípulos en varias
@@ -79,8 +79,7 @@ export function regimeMonth(sim: Sim, k: Kingdom): void {
   // O la persigue si lo que enseña le quita autoridad. La gente que echa lleva las ideas a otra parte.
   else if (at <= -2 && r.creed !== o.id && v > 0.14 && o.foe !== k.id && !has(k, 'catedra_libre') && rng.chance(0.02 + Math.max(0, r.pers[P.AGR] - 45) / 900)) {
     o.foe = k.id; o.patron = 0; for (const s of sim.livingSetts(k.id)) if (s.school === o.id) { s.school = 0; s.thought = ''; } for (const p of folk(sim, o)) if (sim.sett(p.set)?.kingdom === k.id) p.loyal = Math.max(0, p.loyal - 14); k.legit = Math.max(0, k.legit - 3);
-    const to = sim.livingSetts().filter((s) => s.kingdom !== k.id && !sim.atWar(s.kingdom, k.id)).sort((a, b) => Math.hypot(a.x - head.x, a.y - head.y) - Math.hypot(b.x - head.x, b.y - head.y))[0], reg = sim.regions(), out = to && !head.army && !head.office && !head.exp && head.party === 0 && sim.sett(head.set)?.kingdom === k.id && reg[sim.idx(to.x, to.y)] === reg[sim.idx(head.x, head.y)];
-    if (out) { head.set = to.id; head.home = 0; head.job = 'ninguno'; head.task = null; head.path = null; o.set = to.id; sim.bio(head, `Desterrado por sus ideas, se instaló en ${to.name}.`.replace('Desterrado', head.sex ? 'Desterrado' : 'Desterrada')); } chron(sim, o, `${fullName(r)} cierra sus academias en ${k.name}${out ? `; ${fullName(head)} se va a ${to.name}` : ''}.`); sim.log('cultura', `${fullName(r)} prohíbe la ${o.name}: enseña que ${c.says[0].toLowerCase()}${c.says.slice(1, -1)}.`, 3, mark); return;
+    const to = exile(sim, k, head), out = !!to; if (to) o.set = to.id; chron(sim, o, `${fullName(r)} cierra sus academias en ${k.name}${out ? `; ${fullName(head)} se va a ${to!.name}` : ''}.`); sim.log('cultura', `${fullName(r)} prohíbe la ${o.name}: enseña que ${c.says[0].toLowerCase()}${c.says.slice(1, -1)}.`, 3, mark); return;
   }
   // Proyectos de ley que nacen en la academia y siguen el trámite de cualquier otro.
   if (rng.chance(0.05 + v * 0.2)) { const l = Object.entries(c.law).filter(([id, n]) => LAW[id] && !o.log.some((e) => sim.tick - e.t < TPY * 6 && e.s.includes(`«${LAW[id].name}»`) && e.s.includes(k.base)) && (n > 0 ? !has(k, id) && possible(sim, k, LAW[id]) : has(k, id))).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0]; if (l) { const by = folk(sim, o).find((p) => sim.sett(p.set)?.kingdom === k.id && p.office) ?? (sim.sett(head.set)?.kingdom === k.id ? head : undefined), b = by && propose(sim, k, { law: l[0], op: l[1] > 0 ? 'sancion' : 'derogacion', by: by.id, fac: factionOf(sim, k, by), why: `lo pide la ${o.name}` }); if (b) chron(sim, o, `Lleva al gobierno de ${k.name} un proyecto para ${l[1] > 0 ? 'sancionar' : 'derogar'} «${LAW[l[0]].name}».`); } }

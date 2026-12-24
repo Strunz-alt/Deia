@@ -1,3 +1,5 @@
+import { CURRENT } from '../law/thought';
+import { lawSchoolSheet } from './legalhist';
 import { yearOf } from '../core/calendar';
 import { QUALITY, rarity } from '../entities/items';
 import { fullName } from '../entities/life';
@@ -61,7 +63,7 @@ export const lairList = (sim: Sim): string => { const l = [...sim.st.lairs].sort
 export const resist = (sp: number): string => { const v = Object.entries(MYTHS[sp].vs ?? {}) as [Harm, number][], w = v.filter(([, n]) => n > 1).map(([k]) => HARMS[k]), r = v.filter(([, n]) => n < 1).map(([k]) => HARMS[k]); return (w.length ? row('La lastima más', w.join(', ')) : '') + (r.length ? row('Resiste', r.join(', ')) : ''); };
 
 // ------------------------------------------------------------------ organizaciones
-export function orgSheet(sim: Sim, id: number): string { const o = orgById(sim, id); return !o ? '<p>Nadie recuerda esa organización.</p>' : o.kind === 'aventureros' ? guildSheet(sim, o) : schoolSheet(sim, o); }
+export function orgSheet(sim: Sim, id: number): string { const o = orgById(sim, id); return !o ? '<p>Nadie recuerda esa organización.</p>' : o.kind === 'aventureros' ? guildSheet(sim, o) : o.kind === 'derecho' ? lawSchoolSheet(sim, o) : schoolSheet(sim, o); }
 const rivals = (sim: Sim, o: Org) => Object.entries(o.rel).filter(([, v]) => Math.abs(v) > 5).map(([i, v]) => `${orgLink(orgById(sim, +i))} <span class="mute">${v > 0 ? '+' : ''}${Math.round(v)}</span>`).join(', ');
 function guildSheet(sim: Sim, o: Org): string {
   const men = folk(sim, o).sort((a, b) => score(b) - score(a)), r = RULES[o.idea];
@@ -85,5 +87,5 @@ export function guildsPanel(sim: Sim): string {
   const g = living(sim, 'aventureros'), e = living(sim, 'escuela'), open = sim.st.contracts.filter((c) => c.state === 'abierto' || c.state === 'tomado'), old = sim.st.orgs.filter((o) => o.dead).slice(-12).reverse();
   return tiles(tile('aventura', 'Gremios', g.length), tile('nuevo', 'Encargos en pie', open.length), tile('personas', 'Grupos en el camino', sim.st.parties.filter((a) => a.goal !== 'descanso').length), tile('mundo', 'Escuelas', e.length))
     + sec('Gremios de aventureros', g.sort((a, b) => b.rep - a.rep).map((o) => `<div class="card"><div>${orgLink(o)}<span>${n1(o.gold)} de oro</span></div><small>${settLink(sim, o.set)}. ${o.men.length} miembros, ${o.done} encargos cumplidos, reputación ${Math.round(o.rep)}.</small></div>`).join('') || mute('Nacen en ciudades de más de 55 habitantes donde alguien con fama, mando y oro se anima.')) + sec('Encargos', open.map((c) => contractCard(sim, c)).join('') || mute('Ningún pueblo ofrece trabajo ahora.'))
-    + sec('Partidas', sim.st.parties.map((a) => partyCard(sim, a)).join('') || mute('Nadie salió al camino.')) + sec('Escuelas filosóficas', e.sort((a, b) => b.rep - a.rep).map((o) => `<div class="card"><div>${orgLink(o)}<span>${o.men.length} discípulos</span></div><small>${esc(CREEDS[o.idea].says)}</small></div>`).join('') || mute('Aparecen cuando una ciudad tiene academia y filósofos.')) + sec('Las que ya no están', old.map((o) => row(`${yearOf(o.born)}–${yearOf(o.dead)}`, orgLink(o))).join(''));
+    + sec('Partidas', sim.st.parties.map((a) => partyCard(sim, a)).join('') || mute('Nadie salió al camino.')) + sec('Escuelas filosóficas', e.sort((a, b) => b.rep - a.rep).map((o) => `<div class="card"><div>${orgLink(o)}<span>${o.men.length} discípulos</span></div><small>${esc(CREEDS[o.idea].says)}</small></div>`).join('') || mute('Aparecen cuando una ciudad tiene academia y filósofos.')) + sec('Escuelas de juristas', living(sim, 'derecho').sort((a, b) => b.rep - a.rep).map((o) => `<div class="card"><div>${orgLink(o)}<span>${o.men.length} juristas</span></div><small>${esc(CURRENT[o.idea].name)}. ${settLink(sim, o.set)}.</small></div>`).join('') || mute('Aparecen donde hay escuela de derecho y alguien con una idea propia.')) + sec('Las que ya no están', old.map((o) => row(`${yearOf(o.born)}–${yearOf(o.dead)}`, orgLink(o))).join(''));
 }

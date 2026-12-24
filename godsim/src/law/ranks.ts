@@ -1,3 +1,4 @@
+import { knows } from '../juris/concepts';
 import { TPY } from '../core/calendar';
 import { hasBuilding } from '../economy/buildings';
 import { hasTech } from '../politics/tech';
@@ -51,7 +52,7 @@ export function ordinancesMonth(sim: Sim, s: Settlement, k: Kingdom): void {
 /** Control anual: un tribunal revisa si alguna ley de ciudad contradice al reino en una rama compartida. */
 export function reviewYear(sim: Sim, k: Kingdom): void {
   const cap = sim.sett(k.capital); if (!cap) return; const { rng } = sim, court = hasBuilding(sim, cap, 'tribunal') ? 0.45 : cap.judges.length ? 0.25 : 0.08;
-  if (rng.chance(court * (holds(k, 'jerarquia') ? 1.8 : 1))) for (const s of sim.livingSetts(k.id)) {
+  if (rng.chance(court * (holds(k, 'jerarquia') ? 1.8 : 1) * (1 + knows(k, 'natural') * 0.5 + knows(k, 'constitucion') * 0.5))) for (const s of sim.livingSetts(k.id)) {
     const bad = Object.keys(s.city.fuero).find((id) => { const f = s.city.fuero[id]; if (f.how === 'divina' || seatOf(k, LAW[id].branch) !== 'compartida') return false; const l = k.legal.laws.find((q) => !q.off && (f.on ? rivals(q.id, id) : q.id === id)); return !!l && sim.tick - f.t > TPY; });
     if (!bad) continue; const on = s.city.fuero[bad].on, by = k.legal.laws.find((q) => !q.off && (on ? rivals(q.id, bad) : q.id === bad))!.id; setFuero(sim, s, bad, null, 'concejo'); s.loyalty = Math.max(0, s.loyalty - 4); strike(sim, k, s, bad, 3, by);
     note(sim, s, `El tribunal del reino anula la norma de la ciudad sobre «${LAW[bad].name}».`); fact(sim, k, 'juicio', sim.log('ley', `Un tribunal de ${k.name} anula una ley de ${s.name}: ${on ? `«${LAW[bad].name}» contradice «${LAW[by].name}»` : `la ciudad no puede excluir «${LAW[bad].name}»`}.`, 2, { set: s.id, k: [k.id] }).s); break;

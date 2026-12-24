@@ -103,6 +103,21 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - El jugador usa las órdenes `ley` (como proyecto o por imposición), `regimen`, `competencia`, `codigo`, `principio` y `costumbre`.
 - `sim/cases.ts` arma las diez situaciones que usan las pruebas y el diálogo de Mundo nuevo.
 
+### Historia del pensamiento jurídico (`src/juris/`)
+
+| Módulo | Qué resuelve |
+|---|---|
+| `types`, `concepts`, `traditions` | datos: fuentes, fueros, 23 conceptos (de qué problema nacen, qué exigen, qué leyes empujan) y 16 tradiciones descritas por rasgos |
+| `mind` | peso de cada fuente, presión de los problemas, nacimiento, maduración y olvido de ideas, choques entre fuentes, fueros, instituciones |
+| `works` | obras: escribir, copiar, traducir, prohibir, perder, desenterrar |
+| `schools` | escuelas de juristas, maestros y discípulos, cátedras, debates y persecuciones |
+| `spread` | lo que llega de afuera y las reacciones a conquistas, códigos y sentencias |
+
+- Todo cuelga de `legal.mind` (reino), `State.texts` (obras), `Person.jur` y `Settlement.bench`. Un reino caído conserva su registro.
+- `press(k, concepto, n, porqué)` es la única puerta por la que un problema pide una idea. `learn` la hace madurar hasta `ceiling`, que baja si faltan libros, escuelas o escritura.
+- `thoughtPull` suma a la agenda de leyes, `bench` al criterio de cada juez y `knows(k, id)` responde de 0 a 1 a cualquier otro sistema.
+- `realmClock` corre una vez por mes desde `law/index`, para no sumar costo diario.
+
 ## Gobierno de cada ciudad
 
 - `Settlement.city` guarda concejo, oficiales, arcas, ordenanzas, fuero, cuentas y actas. `cityMonth` lo mueve una vez por mes.
@@ -292,6 +307,9 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 - `State.version` rechaza partidas de versiones más nuevas; las viejas pasan por `persistence/migrate.ts`. Todo campo nuevo del estado necesita su valor por defecto ahí.
 
 ## Agregar contenido
+
+- **Un concepto jurídico**: una entrada en `juris/concepts.ts` con leyes que ya existan en `push`, y un `press` desde el sistema donde ocurre el problema. `tests/thought.test.ts` comprueba los nombres.
+- **Una tradición**: una entrada en `juris/traditions.ts` con sus rasgos.
 
 - **Recurso**: entrada en `RES` y `R` (`sim/state.ts`), color en `render/palette.ts` y, si se fabrica, su receta en `RECIPES`.
 - **Edificio**: entrada en `BUILDINGS`, puntaje en `planning.ts` y dibujo en `render/art/houses.ts` (y su mástil en `FLAG`, si lleva bandera). Si es sede de una institución, sumarlo a la lista de sedes en `ui/institutions.ts`.

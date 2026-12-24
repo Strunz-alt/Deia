@@ -1,3 +1,4 @@
+import { inherit } from '../juris/mind';
 import { dissolve, stand } from '../military/units';
 import { boon } from '../culture/works';
 import { sk } from '../entities/practice';
@@ -48,6 +49,7 @@ export function createKingdom(sim: Sim, founder: Person, s: Settlement, gov: Gov
   };
   // Quien se separa conserva las leyes que ya tenía.
   if (from) k.legal.laws = active(from).map((l) => ({ ...l, ex: [...l.ex] }));
+  if (from) inherit(sim, from, k);
   sim.st.kingdoms.push(k); sim.kings.set(k.id, k); s.kingdom = k.id; s.status = 'propia'; s.statute = null; s.city.held = 0; installRegime(sim, k, gov, true); fact(sim, k, 'gobierno', from ? `${k.name} se separa de ${from.name} y conserva sus leyes.` : `${k.name} se rige por la costumbre de sus mayores.`);
   sim.log('reino', `Nace ${k.name}` + (from ? `, tras separarse de ${from.name}.` : '.'), from ? 3 : 4, { k: from ? [k.id, from.id] : [k.id], set: s.id, who: [founder.id] });
   crown(sim, k, founder, from ? 'encabeza la secesión' : 'es reconocido como guía');

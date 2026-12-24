@@ -59,7 +59,7 @@ test('5: las unidades cambian de formación en medio del combate', () => {
 });
 
 test('6: la falange rinde en el llano y sufre en el monte', () => {
-  const Fa: Host = { doc: 'falange', roles: ['piqueros', 'piqueros', 'piqueros'] }, Le: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'pesada'] }, flat = duel(8, Fa, Le), wood = duel(8, Fa, Le, 100, { wood: 90 }); expect(flat.edge).toBeGreaterThan(wood.edge + 3); expect(flat.edge).toBeGreaterThan(0); expect(wood.lx - wood.ly).toBeGreaterThan(flat.lx - flat.ly);
+  const Fa: Host = { doc: 'falange', roles: ['piqueros', 'piqueros', 'piqueros'] }, Le: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'pesada'] }, flat = duel(24, Fa, Le), wood = duel(24, Fa, Le, 100, { wood: 90 }); /* Con pocos duelos manda el azar. */ expect(flat.edge).toBeGreaterThan(wood.edge + 3); expect(flat.edge).toBeGreaterThan(0); expect(wood.lx - wood.ly).toBeGreaterThan(flat.lx - flat.ly);
 });
 
 test('7: la caballería rodea y pega por el costado', () => {

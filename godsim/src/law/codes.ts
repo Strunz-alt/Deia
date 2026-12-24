@@ -1,3 +1,4 @@
+import { onCode } from '../juris/spread';
 import { fullName } from '../entities/life';
 import type { Sim } from '../sim/sim';
 import { S, type Kingdom } from '../sim/state';
@@ -40,7 +41,7 @@ export function recode(sim: Sim, k: Kingdom, b: Branch, now: boolean): boolean {
 }
 function tell(sim: Sim, k: Kingdom, b: Branch): void {
   const c = k.legal.codes.find((q) => q.b === b)!, p = sim.person(c.by), e = sim.log('ley', `${k.name} promulga ${b === 'constitucional' ? 'la' : 'el'} «${c.name}»${c.ed > 1 ? `, ${c.ed}.ª edición` : ''}: ${c.arts.length} leyes en un solo cuerpo${p ? `, obra de ${fullName(p)}` : ''}.`, 3, { k: [k.id], set: k.capital, who: p ? [p.id] : [] }); fact(sim, k, 'ley', e.s);
-  if (p) { p.fame += 12; sim.bio(p, `Dirigió la redacción de «${c.name}».`); } k.legal.trust = Math.min(100, k.legal.trust + 5); k.legit = Math.min(100, k.legit + 3);
+  if (p) { p.fame += 12; sim.bio(p, `Dirigió la redacción de «${c.name}».`); } k.legal.trust = Math.min(100, k.legal.trust + 5); k.legit = Math.min(100, k.legit + 3); onCode(sim, k, c);
 }
 /** Lo que avanza por mes la redacción de un código, entre 0 y 1. */
 export const codePace = (sim: Sim, k: Kingdom): number => { let n = 0; for (const s of sim.livingSetts(k.id)) n += lawSchool(sim, s); return (0.02 + Math.min(0.14, n * 0.022)) * (1 + doctrine(k, 'code') * 0.5); };

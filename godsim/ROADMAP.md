@@ -66,6 +66,14 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - La gente vota según bando, vínculos y conveniencia; no hay campañas ni partidos organizados.
 - Los reinos chicos cosechan poco y suelen dejar sueldos impagos. Es una crisis fiscal frecuente que falta suavizar.
 
+## Límites de la historia del derecho
+
+- Los conceptos son 23 y tienen nombre fijo. Cambia cuándo nacen, quién los formula, cuánto maduran y si se olvidan.
+- Las obras guardan de qué tratan y quién las comentó, no un texto completo.
+- La tradición de un reino es una comparación: no da ventajas ni obliga a un recorrido.
+- Los fueros cambian quién se queda con la causa, su prueba y la lealtad de las ciudades, pero no tienen edificios ni jueces aparte.
+- Un pueblo sin escritura también piensa el derecho, aunque sus ideas maduran poco y mueren con quien las sostiene.
+
 ## Límites del pensamiento jurídico y del trabajo
 
 - El reino sigue una sola política económica por vez.
@@ -160,7 +168,7 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
 | Organizaciones | base hecha: gremios y escuelas comparten estructura | `orgs/orgs` |
 | Causalidad y espionaje | parcial: cada hecho guarda sus causas comprobadas; el espionaje falta | `news/events` |
 | Finanzas | parcial: deudas e inflación; sin bancos ni deuda pública negociable | `law/credit`, `law/policy` |
-| Derecho | amplio: corrientes, principios, códigos, costumbres, precedentes; faltan juristas con obra y el origen histórico de los conceptos | `law/` |
+| Derecho | amplio: corrientes, principios, códigos, costumbres, precedentes; fuentes, conceptos, escuelas, obras, fueros y tradiciones con historia | `law/`, `juris/` |
 | Combate individual y editor de personas | hecho: cuerpo, heridas, práctica, duelos, ficha y editor | `entities/body`, `combat/`, `ui/person` |
 | Noticias | hecho: hechos con causa e hilo, medios, rumores, versiones, censura, crónicas y avisos | `news/`, `ui/news` |
 | Ejércitos | hecho: unidades, mandos, doctrinas, formaciones, órdenes, campaña y reformas; sin espionaje | `military/`, `politics/war`, `politics/command` |
@@ -173,7 +181,7 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
 2. [x] **Acontecimientos con causa, noticias y crónicas**: un solo registro de hechos con causas comprobadas, consecuencias, hilo, secreto y nivel; nueve clases de medios con público, crédito, caja y posición; rumores, propaganda y censura; portada, línea temporal, crónicas de procesos largos, libro y avisos configurables.
    2b. [ ] **Memoria personal**: que cada persona recuerde hechos, tenga metas propias y cambie por lo que vivió.
 3. [ ] **Familias, linajes, clases** y movilidad social.
-4. [ ] **Pensamiento jurídico histórico**: juristas y escuelas de derecho como organizaciones con obras y discípulos; conceptos que nacen de casos repetidos; tradiciones antiguas, medievales y modernas; proyectos de codificación con resistencia; jurisdicciones superpuestas; historia jurídica por civilización.
+4. [x] **Pensamiento jurídico histórico**: el derecho sale de doce fuentes con autoridad propia; 23 conceptos nacen de problemas repetidos; juristas y escuelas con discípulos, obras, debates y cátedras; libros que se copian, traducen, prohíben, pierden y recuperan; fueros superpuestos y su unificación; códigos con resistencia; 16 tradiciones históricas como espejo y no como etapas; solapa «Historia jurídica» por reino y vida intelectual por persona.
 5. [ ] **Conocimiento, educación, ideologías y religión**: saber que vive en personas y libros, se copia, se censura y se pierde.
 6. [ ] **Regiones, fronteras y capacidad estatal**.
 7. [ ] **Infraestructura, rutas y economía regional**.

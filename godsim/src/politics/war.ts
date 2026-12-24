@@ -1,3 +1,4 @@
+import { knows } from '../juris/concepts';
 import { resolve, woundKind } from '../combat/duel';
 import { armSkill, practice } from '../entities/practice';
 import { AT, disarm, edge, injure } from '../entities/body';
@@ -395,7 +396,7 @@ function conquer(sim: Sim, a: Army, s: Settlement, gen: Person, w: War): void {
   for (const p of pop) {
     if (p.army) { p.set = refuge?.id ?? 0; p.home = 0; continue; }
     if (p.id === old.ruler && rng.chance(0.4)) { kill(sim, p, 'ejecución', gen.id); slain++; continue; }
-    if (rng.chance(cruel ? 0.22 : 0.05)) { kill(sim, p, 'saqueo'); slain++; }
+    if (rng.chance((cruel ? 0.22 : 0.05) * (1 - knows(win, 'guerra_justa') * 0.5))) { kill(sim, p, 'saqueo'); slain++; }
     else if (refuge && rng.chance(0.3)) { p.set = refuge.id; p.home = 0; p.path = null; p.job = 'ninguno'; p.task = { k: 'migrar', x: refuge.x, y: refuge.y, ph: 0, t: 0, id: refuge.id, a: 0, b: 0 }; sim.bio(p, `Huyó de ${s.name}, tomada por ${win.name}.`); fled++; }
     else { p.loyal = Math.max(5, p.loyal - 30); p.happy = Math.max(5, p.happy - 25); if (rng.chance(0.4)) sim.bio(p, `Vivió la caída de ${s.name} en manos de ${win.name}.`); }
   }

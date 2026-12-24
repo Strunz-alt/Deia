@@ -1,3 +1,4 @@
+import { knows } from '../juris/concepts';
 import { arm } from '../entities/gear';
 import { TPY, monthOf } from '../core/calendar';
 import { goTo } from '../ai/move';
@@ -37,7 +38,7 @@ export const collector = (p: Person): boolean => p.job === 'funcionario' || p.jo
 
 // ------------------------------------------------------------------ en especie
 /** ¿Esconde parte de lo que debe? Depende de su lealtad, de la carga y de cuánto alcanza a vigilar el Estado. */
-const dodges = (sim: Sim, p: Person, k: Kingdom): boolean => sim.rng.chance(Math.max(0.01, (0.7 - p.loyal / 150 - p.pers[P.LOY] / 500 + k.legal.burden * 0.6) * (1.3 - enforcement(k) * reach(k))));
+const dodges = (sim: Sim, p: Person, k: Kingdom): boolean => sim.rng.chance(Math.max(0.01, (0.7 - p.loyal / 150 - p.pers[P.LOY] / 500 + k.legal.burden * 0.6) * (1.3 - enforcement(k) * reach(k)) * (1 - knows(k, 'consentimiento') * 0.35)));
 /** Un recaudador alcanza a controlar a unas ochenta personas. */
 const reach = (k: Kingdom): number => Math.min(1, ((k.legal.inst.find((i) => i.k === 'funcionarios')?.members.length ?? 0) * 80 + 25) / Math.max(1, k.pop * 0.7));
 /** Donde rige el tributo según la crecida, la tasa sigue a lo que hay en el granero. */

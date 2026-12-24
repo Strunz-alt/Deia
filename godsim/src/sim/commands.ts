@@ -1,3 +1,6 @@
+import { CONCEPT } from '../juris/concepts';
+import { centralise, forget, learn, note as mindNote } from '../juris/mind';
+import { drop as dropWork, recover, workById } from '../juris/works';
 import { pressOrder, type PressCommand } from '../news/orders';
 import { workCommand, type WorkCommand } from '../divine/works';
 import { entrench } from '../law/ranks';
@@ -61,7 +64,7 @@ export type Command =
   | { k: 'ley'; r: number; op: BillOp; law: string; p?: number; ex?: FactionKind[]; now: boolean }
   | { k: 'regimen'; r: number; gov: Government }
   /** Quién dicta una rama del derecho; rehacer su código; imponer o sacar un principio; dar o borrar una costumbre. */
-  | { k: 'competencia'; r: number; b: Branch; seat: Seat } | { k: 'codigo'; r: number; b: Branch } | { k: 'principio'; r: number; id: string; on: boolean } | { k: 'costumbre'; s: number; id: string; v: number }
+  | { k: 'competencia'; r: number; b: Branch; seat: Seat } | { k: 'codigo'; r: number; b: Branch } | { k: 'principio'; r: number; id: string; on: boolean } | { k: 'concepto'; r: number; id: string; v: number } | { k: 'obra'; id: number; op: 'perder' | 'hallar'; s: number } | { k: 'fueros'; r: number } | { k: 'costumbre'; s: number; id: string; v: number }
   /** Guardar una ley en la constitución o sacarla; aplacar una revuelta; encenderla por un motivo. */ | { k: 'rango'; r: number; id: string; on: boolean } | { k: 'calmar'; s: number; id: string } | { k: 'agitar'; s: number; cause: string } /** Reforzar la defensa de una ciudad, o de todas las de un reino. */ | { k: 'defensa'; s: number; r: number; on: boolean } /** Fundar un gremio; publicar un encargo contra una guarida o una criatura. */ | { k: 'gremio'; s: number } | { k: 'encargo'; s: number; aim: number } /** Encargar un barco al astillero; mandar o llamar una flota. */ | { k: 'barco'; s: number; kind: ShipKind } | { k: 'flota'; s: number; op: 'bloqueo' | 'monstruo' | 'volver'; aim: number }
   | { k: 'guerra'; a: number; b: number } | { k: 'paz'; a: number; b: number }
   /** Organización militar, mandos, campaña y batalla (military/orders.ts). */ | ArmsCommand
@@ -136,6 +139,9 @@ export function runCommand(sim: Sim, c: Command): void {
     case 'competencia': { const k = sim.king(c.r); if (k && !k.dead && c.seat in SEAT_NAMES) setSeat(sim, k, c.b, c.seat, 'divina'); break; }
     case 'codigo': { const k = sim.king(c.r); if (k && !k.dead) recode(sim, k, c.b, true); break; }
     case 'principio': { const k = sim.king(c.r); if (k && !k.dead) setPrinciple(sim, k, c.id, c.on, 'divina'); break; }
+    case 'concepto': { const k = sim.king(c.r); if (!k || k.dead || !CONCEPT[c.id]) break; const v = Math.max(0, Math.min(100, Number(c.v) || 0)); if (!v) { forget(sim, k, c.id, 'una voluntad superior lo borró'); break; } const had = k.legal.mind.con.find((q) => q.id === c.id); if (had) had.v = v; else { learn(sim, k, c.id, v, 'divina'); mindNote(sim, k, 'concepto', `Los juristas de ${k.name} despiertan sabiendo qué es «${CONCEPT[c.id].name}».`, 1); } break; }
+    case 'obra': { const w = workById(sim, c.id), s = sim.sett(c.s); if (!w) break; if (c.op === 'perder') { for (const id of [...w.at]) dropWork(sim, w, id, 'nadie sabe cómo desapareció'); } else if (w.lost && s && !s.dead) { const k = sim.king(s.kingdom); if (k) recover(sim, w, k, s, `Aparece en ${s.name} una copia de «${w.t}», de ${w.name}`); } break; }
+    case 'fueros': { const k = sim.king(c.r); if (k && !k.dead) centralise(sim, k); break; }
     case 'costumbre': { const s = sim.sett(c.s); if (s && !s.dead && usable().includes(c.id)) setUsage(sim, s, c.id, Math.max(0, Math.min(100, c.v || 0))); break; }
     case 'gremio': { const s = sim.sett(c.s); if (s) foundGuild(sim, s); break; }
     case 'encargo': { const s = sim.sett(c.s), l = sim.st.lairs.find((q) => q.id === c.aim), b = sim.st.creatures.find((q) => q.id === c.aim && q.hp > 0); if (!s) break; if (l) { reveal(sim, l, s.kingdom); const d = danger(sim, l); post(sim, s, { kind: 'guarida', aim: l.id, x: l.x, y: l.y, why: 'Así lo pide quien todo lo ve.' }, bid(s, 2 + d * 1.8), d); } else if (b) { const d = MYTHS[b.sp].rank; post(sim, s, { kind: 'bestia', aim: b.id, x: b.x, y: b.y, why: 'Así lo pide quien todo lo ve.' }, bid(s, 1.5 + d * 1.7), d); } break; }

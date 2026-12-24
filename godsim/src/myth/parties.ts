@@ -1,3 +1,4 @@
+import { unearth } from '../juris/works';
 import { MOVES, hitPerson, pauseOf } from '../combat/duel';
 import { practice, sk } from '../entities/practice';
 import { AT, edge } from '../entities/body';
@@ -86,7 +87,7 @@ export function updateParties(sim: Sim): void {
 }
 /** Una ruina guarda lo que dejó su pueblo: oro, saber, armas viejas y, a veces, algo que no quiere visitas. */
 function dig(sim: Sim, a: Party, men: Person[], lead: Person): void {
-  const { rng } = sim, r = sim.st.ruins.find((q) => q.set === a.aim); if (!r || r.dug) { home(sim, a); return; } r.dug = sim.tick; a.dug++; const old = Math.min(3, (sim.tick - r.t) / 1200), roll = rng.next(); let text = '';
+  const { rng } = sim, r = sim.st.ruins.find((q) => q.set === a.aim); if (!r || r.dug) { home(sim, a); return; } r.dug = sim.tick; a.dug++; unearth(sim, r.set, lead); const old = Math.min(3, (sim.tick - r.t) / 1200), roll = rng.next(); let text = '';
   const kk = contract(sim, a.job); if (kk?.kind === 'ruina' && kk.aim === r.set) win(sim, a, kk); (a.stash ??= []).push(...hoard(sim, 1 + Math.round(old), `De las ruinas de ${r.name}`));
   if (roll < 0.3) { const sp = rng.chance(0.3) ? M.espectro : M.esqueleto, n = sp === M.espectro ? 1 : 2 + rng.int(3); for (let i = 0; i < n; i++) spawnCreature(sim, sp, r.x, r.y, { quiet: true }); text = `despiertan en las ruinas de ${r.name} a ${n > 1 ? `${n} esqueletos` : 'un espectro'}`; a.goal = 'cazar'; a.aim = sim.st.creatures.at(-1)!.id; a.gold += 3 + old * 4; }
   else if (roll < 0.65) { const g = 5 + rng.int(9) + old * 6; a.gold += g; text = `encuentran ${Math.round(g)} de oro en las ruinas de ${r.name}`; }

@@ -1,3 +1,5 @@
+import { blankMind } from '../juris/types';
+
 /** Estado del orden jurídico. Todo se guarda con la partida. */
 export type Branch = 'constitucional' | 'administrativa' | 'penal' | 'procesal' | 'civil' | 'laboral' | 'mercantil' | 'agraria' | 'tributaria' | 'economica' | 'internacional' | 'imperial';
 /** Quién dicta las normas de una rama: el reino solo, los dos (la ciudad con autonomía puede apartarse) o cada ciudad, con la ley del reino como suplente. */
@@ -33,6 +35,7 @@ export interface Legal {
   /** Códigos, principios reconocidos, peso de cada corriente jurídica y qué suele resolverse en cada delito. */ codes: Code[]; prin: Principle[]; jur: Record<string, number>; prec: Record<string, { n: number; g: number }>;
   /** Quién legisla en cada rama; las que fijó el jugador; última redistribución. */ comp: Partial<Record<Branch, Seat>>; compFix: Branch[]; compT: number;
   /** Leyes comunes con rango constitucional, y normas de ciudad anuladas por chocar con una superior. */ consti: string[]; struck: { t: number; set: number; id: string; rank: number; by: string }[];
+  /** Historia del pensamiento jurídico (juris/). */ mind: import('../juris/types').Mind;
   plan: Plan | null; /** Nivel de precios, 1 es normal. */ infl: number;
   fy: Fiscal; last: Fiscal; /** Tributo pendiente con el señor. */ trib: number; /** Último proyecto oficial. */ lastBill: number; lastPlot: number;
 }
@@ -46,7 +49,7 @@ export type Stage = 'oculto' | 'denunciado' | 'juicio' | 'apelacion' | 'condena'
 export interface Case {
   id: number; set: number; k: number; crime: CrimeId; t: number; at: number; x: number; y: number;
   /** Autor real, que la justicia puede no descubrir. */ author: number; victim: number; suspect: number; accuser: number; wit: number[];
-  ev: number; tries: number; stage: Stage; guard: number; judge: number; how: string; yes: number; no: number; loss: number; pen: string[]; note: string; fine: number; ref: number; appealed: boolean; /** Hecho secreto del registro que esta causa puede aclarar. */ fact?: number;
+  ev: number; tries: number; stage: Stage; guard: number; judge: number; how: string; yes: number; no: number; loss: number; pen: string[]; note: string; fine: number; ref: number; appealed: boolean; /** Hecho secreto del registro que esta causa puede aclarar. */ fact?: number; /** Quién se quedó con la causa: un fuero (juris/types.ts) o los jueces del reino. */ forum?: string;
 }
 
 /** Ordenanza de una ciudad. `ok`: este mes hubo fondos para cumplirla; sin fondos no tiene efecto. */
@@ -67,7 +70,7 @@ export const blankCity = (): City => ({ council: [], clerk: 0, chief: 0, chest: 
 /** ¿La ciudad tiene en marcha y con fondos esta ordenanza? */
 export const ruled = (s: { city: City }, id: string): boolean => s.city.ord.some((o) => o.id === id && o.ok);
 export const blankFiscal = (): Fiscal => ({ due: 0, direct: {}, paid: {}, evaded: 0, stolen: 0, spent: {}, unpaid: 0 });
-export const blankLegal = (): Legal => ({ laws: [], past: [], bills: [], done: [], inst: [], fac: [], hist: [], term: 0, emergency: 0, heir: 0, heirFix: 0, stab: 60, corr: 5, trust: 50, cap: 6, load: 0, gini: 0, crime: 0, impunity: 0, evasion: 0, burden: 0, fy: blankFiscal(), last: blankFiscal(), trib: 0, lastBill: 0, lastPlot: 0, codes: [], prin: [], jur: {}, prec: {}, comp: {}, compFix: [], compT: 0, consti: [], struck: [], plan: null, infl: 1 });
+export const blankLegal = (): Legal => ({ laws: [], past: [], bills: [], done: [], inst: [], fac: [], hist: [], term: 0, emergency: 0, heir: 0, heirFix: 0, stab: 60, corr: 5, trust: 50, cap: 6, load: 0, gini: 0, crime: 0, impunity: 0, evasion: 0, burden: 0, fy: blankFiscal(), last: blankFiscal(), trib: 0, lastBill: 0, lastPlot: 0, codes: [], prin: [], jur: {}, prec: {}, comp: {}, compFix: [], compT: 0, consti: [], struck: [], mind: blankMind(), plan: null, infl: 1 });
 /** Revuelta en curso de una ciudad (politics/revolt.ts). `in`: quienes participan; `heat`: 0 se disuelve, 100 asalta el poder. */
 export interface Riot { t: number; cause: string; foe: string; /** Persona señalada, si hay una. */ who: number; lead: number; heat: number; in: number[]; /** Toque de queda. */ curfew: number; dead: number; tried: { t: number; id: string; s: string; d: number }[] }
 export const blankWork = (): Work => ({ hours: 11, safe: 35, tired: 20, wage: 1, owe: 0, tab: 0, spend: 1, cond: 55, anger: 10, strike: 0, last: 0, raise: 1, hurt: 0, hurt0: 0, strikes: 0, fiado: false, lost: 0 });

@@ -12,6 +12,7 @@ import { enrich } from '../world/deposits';
 import { computeRegions } from '../world/world';
 import { LAW } from '../law/catalog';
 import { GOV_LAWS } from '../law/legal';
+import { blankMind } from '../juris/types';
 import { blankCity, blankCivic, blankCivil, blankLegal, blankWork } from '../law/types';
 
 /** Las cinco leyes que existían antes del sistema jurídico. */
@@ -109,6 +110,11 @@ export function migrate(st: State): State {
     // La versión 15 trae medios y noticias. Los hechos viejos quedan sin causas: no se inventan.
     st.press ??= blankPress(); st.press.read = st.tick;
     st.version = 15;
+  }
+  if (st.version === 15) {
+    // La versión 16 trae la historia del pensamiento jurídico. Empieza en blanco: lo que no se registró no se inventa.
+    st.texts ??= []; for (const k of st.kingdoms) k.legal.mind ??= blankMind();
+    st.version = 16;
   }
   return st;
 }

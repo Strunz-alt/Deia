@@ -1,3 +1,5 @@
+import { codeBranch } from './codes';
+import { thoughtPull } from '../juris/mind';
 import { passes } from './ranks';
 import { TPY } from '../core/calendar';
 import { closeVote, holdVote } from '../player/ballots';
@@ -72,7 +74,7 @@ export function agenda(sim: Sim, k: Kingdom, c: Ctx): void {
   const broke = lg.last.unpaid + lg.fy.unpaid > (Object.values(lg.last.spent).reduce((a, b) => a + b, 0) + 1) * 0.35;
   const income = Math.max(1, Object.values(lg.last.paid).reduce((a, b) => a + b, 0));
   for (const d of CATALOG) {
-    const cur = lg.laws.find((l) => l.id === d.id), good = d.need(c), pol = politics(k, d.id), idea = leaning(k, d.id) * 1.6 + customPull(sim, k, d.id); if (seatOf(k, d.branch) === 'ciudad' && local(d.id)) continue; // Esa rama la dictan las ciudades.
+    const cur = lg.laws.find((l) => l.id === d.id), good = d.need(c), pol = politics(k, d.id), idea = leaning(k, d.id) * 1.6 + customPull(sim, k, d.id) + thoughtPull(k, d.id, codeBranch(d.id)); if (seatOf(k, d.branch) === 'ciudad' && local(d.id)) continue; // Esa rama la dictan las ciudades.
     if (!cur) {
       if (fresh(d.id) || !allowed(sim, k, d)) continue; if (d.group === 'Sucesión y mandato' && sim.tick - k.founded < TPY * 5) continue;
       // Reemplazar una ley que hoy funciona cuesta lo que esa ley aporta.

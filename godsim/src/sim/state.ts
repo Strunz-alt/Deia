@@ -34,7 +34,7 @@ export interface Person {
   pers: number[]; traits: string[]; skills: number[];
   rel: Rel[]; loyal: number;
   /** Carga principal (recurso y cantidad) y lo que lleva además en el morral. */
-  carry: number; carryN: number; bag: [number, number][]; /** Objetos con historia (entities/items.ts), veneno o sangrado en días y carrera de aventurero. */ items?: Item[]; bleed?: number; /** Escuela filosófica que sigue. */ creed?: number; adv?: { xp: number; slain: number; done: number; failed: number; org: number }; weapon: number; armor: number; tool: number; /** Meses de abrigo que le quedan a su ropa. */ cloth: number; gold: number;
+  carry: number; carryN: number; bag: [number, number][]; /** Objetos con historia (entities/items.ts), veneno o sangrado en días y carrera de aventurero. */ items?: Item[]; bleed?: number; /** Escuela filosófica que sigue. */ creed?: number; /** Vida intelectual en el derecho (juris/schools.ts). */ jur?: import('../juris/types').Jurist; adv?: { xp: number; slain: number; done: number; failed: number; org: number }; weapon: number; armor: number; tool: number; /** Meses de abrigo que le quedan a su ropa. */ cloth: number; gold: number;
   /** Días de experiencia por oficio, oficios pasados y paga del último año. */
   xp: Partial<Record<Job, number>>; past: { j: Job; t: number }[]; pay: number;
   /** Atributos heredados, práctica, matices de carácter puestos a mano y estado del cuerpo (entities/body.ts, entities/practice.ts). */ gen?: number[]; sk?: Record<string, number>; bent?: Record<string, number>; body?: Body; /** Pelea cuerpo a cuerpo en curso (combat/duel.ts). */ fight?: Fight;
@@ -96,7 +96,7 @@ export interface Body { w: Wound[]; sta?: number; ko?: number; down?: number; fx
 /** Pelea en curso. `to`: hasta dónde llega. `wind`: día en que descarga el golpe cargado. `guard` y `until`: postura y su fin. `open`: hasta cuándo puede contragolpear. */
 export interface Fight { foe: number; to: 'sangre' | 'muerte'; t: number; last: number; why: string; wind?: number; guard?: 'bloqueo' | 'esquiva'; gt?: number; until?: number; open?: number; feint?: number; flee?: 1; /** Quien la empezó. */ first?: 1 }
 /** Organización con vida propia: gremio de aventureros o escuela filosófica. */
-export interface Org { id: number; kind: 'aventureros' | 'escuela'; name: string; born: number; dead: number; set: number; founder: number; head: number; men: number[]; gold: number; rep: number; items: Item[]; log: { t: number; s: string }[]; rel: Record<number, number>; /** Regla interna de un gremio o corriente de una escuela. */ idea: string; branches: number[]; done: number; failed: number; lost: number; inc: number; out: number; broke: number; /** Reino que la protege o la persigue. */ patron: number; foe: number; works: { t: string; s: string; by: number; y: number }[] }
+export interface Org { id: number; kind: 'aventureros' | 'escuela' | 'derecho'; name: string; born: number; dead: number; set: number; founder: number; head: number; men: number[]; gold: number; rep: number; items: Item[]; log: { t: number; s: string }[]; rel: Record<number, number>; /** Regla interna de un gremio o corriente de una escuela. */ idea: string; branches: number[]; done: number; failed: number; lost: number; inc: number; out: number; broke: number; /** Reino que la protege o la persigue. */ patron: number; foe: number; works: { t: string; s: string; by: number; y: number }[] }
 /** Encargo pagado por adelantado: el oro queda apartado hasta que se cumple o vence. */
 export interface Contract { id: number; t: number; until: number; kind: 'bestia' | 'guarida' | 'ruina' | 'brujo' | 'explorar'; set: number; by: number; who: string; aim: number; x: number; y: number; pay: number; risk: number; org: number; party: number; state: 'abierto' | 'tomado' | 'cumplido' | 'fallido' | 'vencido'; why: string; end: number }
 /** Partida de aventureros. */
@@ -111,7 +111,7 @@ export interface Fleet { id: number; kingdom: number; from: number; lead: number
 
 export interface Settlement {
   /** Vida marítima: barco en la grada, encargo de quien juega, último día de bloqueo, botados y perdidos. */ sea: { slip: ShipKind | ''; want: ShipKind | ''; block: number; built: number; lost: number };
-  /** Escuela filosófica que sigue la academia (law/schools.ts), vacío si no hay. */ thought: string; /** Escuela (Org) que la enseña. */ school?: number; /** Corriente jurídica de su escuela de derecho (law/thought.ts). */ juris: string; /** Condiciones de trabajo. */ work: Work; /** Usos que la gente repite (law/usage.ts). */ usage: Usage[];
+  /** Escuela filosófica que sigue la academia (law/schools.ts), vacío si no hay. */ thought: string; /** Escuela (Org) que la enseña. */ school?: number; /** Corriente jurídica de su escuela de derecho (law/thought.ts). */ juris: string; /** Escuela de juristas (Org) que tiene la cátedra. */ bench?: number; /** Condiciones de trabajo. */ work: Work; /** Usos que la gente repite (law/usage.ts). */ usage: Usage[];
   id: number; name: string; x: number; y: number; kingdom: number; sp: number; culture: number; religion: number;
   founded: number; founder: number; stock: number[]; price: number[]; bld: number[]; fields: number[]; radius: number;
   walls: number; wallsMax: number; loyalty: number; pop: number; adults: number; housing: number; peak: number;
@@ -198,7 +198,7 @@ export interface State {
   units: Unit[]; camps: Camp[]; /** Batallas mandadas, ganadas y perdidas, y sorpresas sufridas por cada jefe. */ brass: Record<number, number[]>;
   armies: Army[]; battles: Battle[]; wars: War[]; expeditions: Expedition[]; diseases: Disease[];
   storms: Storm[]; droughts: Drought[]; fires: number[]; lava: { i: number; t: number }[];
-  press: Press; events: HistEvent[]; routes: Route[]; drops: Drop[]; creatures: Creature[]; parties: Party[]; ships: Ship[]; fleets: Fleet[]; orgs: Org[]; contracts: Contract[]; lairs: Lair[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
+  press: Press; events: HistEvent[]; routes: Route[]; drops: Drop[]; creatures: Creature[]; parties: Party[]; ships: Ship[]; fleets: Fleet[]; orgs: Org[]; /** Obras jurídicas (juris/works.ts). */ texts: import('../juris/types').Work[]; contracts: Contract[]; lairs: Lair[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
   /** Anomalía climática global (°C) y su objetivo de largo plazo. */
   climate: number; climateGoal: number; /** Reglas del mundo que el jugador apagó (divine/realm.ts, NORMS). */ off: string[];
   wildlife: number[]; extinct: number[];
@@ -210,9 +210,9 @@ export interface State {
 
 /** Los campos opcionales de una persona, siempre en el mismo orden. Darles lugar al nacer mantiene igual la forma interna de todos los objetos: sin esto el motor de JavaScript lee cada persona mucho más despacio. */
 export function roomy(p: Person): Person {
-  p.items = p.items; p.bleed = p.bleed; p.creed = p.creed; p.adv = p.adv; p.gen = p.gen; p.sk = p.sk; p.bent = p.bent; p.body = p.body; p.fight = p.fight; p.helm = p.helm; p.limb = p.limb; p.wear = p.wear; p.ench = p.ench; p.alt = p.alt; p.nick = p.nick; p.look = p.look; p.ink = p.ink; return p;
+  p.items = p.items; p.bleed = p.bleed; p.creed = p.creed; p.jur = p.jur; p.adv = p.adv; p.gen = p.gen; p.sk = p.sk; p.bent = p.bent; p.body = p.body; p.fight = p.fight; p.helm = p.helm; p.limb = p.limb; p.wear = p.wear; p.ench = p.ench; p.alt = p.alt; p.nick = p.nick; p.look = p.look; p.ink = p.ink; return p;
 }
 /** Al cargar: los opcionales vuelven al final, en su orden, así guardar y seguir da lo mismo que seguir sin guardar. */
 /** Una pelea siempre lleva sus campos en el mismo orden: guardar y abrir no altera nada. */
 export const fightOf = (f: Fight): Fight => ({ foe: f.foe, to: f.to, t: f.t, last: f.last, why: f.why, wind: f.wind, guard: f.guard, gt: f.gt, until: f.until, open: f.open, feint: f.feint, flee: f.flee, first: f.first });
-export function reshape(p: Person): Person { const { items, bleed, creed, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, ...core } = p; return { ...core, items, bleed, creed, adv, gen, sk, bent, body, fight: fight && fightOf(fight), helm, limb, wear, ench, alt, nick, look, ink }; }
+export function reshape(p: Person): Person { const { items, bleed, creed, jur, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, ...core } = p; return { ...core, items, bleed, creed, jur, adv, gen, sk, bent, body, fight: fight && fightOf(fight), helm, limb, wear, ench, alt, nick, look, ink }; }

@@ -1,3 +1,4 @@
+import { onTaken } from '../juris/spread';
 import { TPY } from '../core/calendar';
 import type { Sim } from '../sim/sim';
 import { R, S, type Army, type Kingdom, type Person, type Settlement } from '../sim/state';
@@ -14,6 +15,7 @@ export function onConquest(sim: Sim, win: Kingdom, old: Kingdom, s: Settlement, 
   const grain = s.fisc[R.FOOD]; a.food += grain * 0.5 + loot.grain; s.fisc[R.FOOD] -= grain * 0.5; const gold = s.fisc[R.GOLD]; s.fisc[R.GOLD] = 0; spoils(win, men, gold + loot.gold);
   if (has(win, 'tierras_conq')) { let n = 0; for (const q of s.parcels) { q.o = n % 3 === 0 && men.length ? men[n % men.length].id : -1; q.by = `conquista de ${win.name}`; q.t = sim.tick; n++; } }
   if (has(win, 'esclav_hered') && men.length) { let n = 0; const home = sim.sett(a.from); for (const p of sim.mem(s.id)) if (!p.dead && p.set === s.id && !p.army && !p.master && sim.adult(p) && rng.chance(cruel ? 0.25 : 0.1)) { const m = rng.chance(0.4) ? undefined : rng.pick(men); p.master = m ? m.id : -1; p.civ = 0; p.office = ''; p.job = 'ninguno'; p.loyal = Math.max(0, p.loyal - 30); n++; if (home) { p.set = home.id; p.home = 0; p.path = null; p.task = { k: 'migrar', x: home.x, y: home.y, ph: 0, t: 0, id: home.id, a: 0, b: 0 }; if (p.spouse) { const q = sim.person(p.spouse); if (q) q.spouse = 0; p.spouse = 0; } } sim.bio(p, `Fue ${p.sex ? 'llevado' : 'llevada'} en cautiverio cuando cayó ${s.name}.`); } if (n) { const e = sim.log('ley', `${win.name} esclaviza a ${n} habitantes de ${s.name}.`, 3, { set: s.id, k: [win.id] }); fact(sim, win, 'gobierno', e.s); } }
+  onTaken(sim, win, old, s);
 }
 /** El oro tomado: la mitad a la tropa si hay ley de reparto. */
 export function spoils(k: Kingdom, men: Person[], gold: number): void { if (gold <= 0) return; if (has(k, 'botin') && men.length) { for (const p of men) { p.gold += gold * 0.5 / men.length; p.loyal = Math.min(100, p.loyal + 4); } gold *= 0.5; } k.treasury += gold; }
