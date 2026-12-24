@@ -158,8 +158,8 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
 | Tema | Estado | Dónde está |
 |---|---|---|
 | Personas, vínculos, biografía | parcial: carácter y biografía sí; memoria de hechos y metas propias no | `entities/life`, `ai/people` |
-| Familias y herencia | parcial: parentesco y bienes sí; casas y linajes no | `entities/life`, `law/family` |
-| Clases sociales | parcial: bandos y ciudadanía; sin movilidad medida | `law/factions` |
+| Familias y herencia | hecho: casas, linajes, alianzas, pretendientes y sucesiones disputadas | `society/`, `entities/life`, `law/family`, `ui/society` |
+| Clases sociales | hecho: clase propia y de origen, movilidad entre generaciones y tensión | `society/classes`, `law/factions` |
 | Religión y cultura | parcial: credos, cismas y cosmovisiones; sin clero organizado ni mezcla gradual | `politics/beliefs`, `culture/` |
 | Técnica y saber | parcial: el saber es del reino y no se pierde | `politics/tech`, `law/schools` |
 | Salud, natalidad, migraciones | parcial: epidemias, hambre y mudanzas; sin refugiados | `ai/people`, `economy/expansion` |
@@ -179,10 +179,11 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
    1b. [x] **Construir a mano y poderes de PowerBox**: sección de la barra para levantar cualquier edificio en un pueblo; **arquitectura propia de cada cultura**, que cada pueblo usa según la suya.
    1c. [x] **Expansión militar**: legiones, cohortes y centurias con identidad e historia; generales con carácter; doctrinas, formaciones, órdenes que se demoran o se pierden; logística, moral, campamentos y reformas; panel militar completo.
    1d. [x] **Maquinaria de guerra**: murallas con puertas para la gente del reino y daño por tramo; ariete, catapulta, trabuquete y torre de asedio con dotación propia; los sitiados les tiran primero, montan balistas, hacen salidas y tapan brechas.
-   1e. [x] **Interfaz blanca y dorada** con los sprites del jugador.
+   1e. [x] **Interfaz negra y roja** (antes blanca y dorada) con los sprites del jugador.
 2. [x] **Acontecimientos con causa, noticias y crónicas**: un solo registro de hechos con causas comprobadas, consecuencias, hilo, secreto y nivel; nueve clases de medios con público, crédito, caja y posición; rumores, propaganda y censura; portada, línea temporal, crónicas de procesos largos, libro y avisos configurables.
    2b. [ ] **Memoria personal**: que cada persona recuerde hechos, tenga metas propias y cambie por lo que vivió.
-3. [ ] **Familias, linajes, clases** y movilidad social.
+3. [x] **Familias, linajes, clases** y movilidad social: casas con jefatura, fortuna, prestigio, alianzas y enemistades que se heredan; pretendientes, crisis de sucesión y cambios de dinastía; pleitos por herencias; diez clases medidas cada año, con ascensos, caídas y tensión entre ellas; árbol familiar y órdenes para intervenir.
+   3b. [x] **Ciudades abiertas y adornos urbanos**: manzanas con calle a los cuatro costados y 42 adornos, tres por cultura, que el pueblo paga con sus materiales o que se ponen a mano.
 4. [x] **Pensamiento jurídico histórico**: el derecho sale de doce fuentes con autoridad propia; 23 conceptos nacen de problemas repetidos; juristas y escuelas con discípulos, obras, debates y cátedras; libros que se copian, traducen, prohíben, pierden y recuperan; fueros superpuestos y su unificación; códigos con resistencia; 16 tradiciones históricas como espejo y no como etapas; solapa «Historia jurídica» por reino y vida intelectual por persona.
 5. [ ] **Conocimiento, educación, ideologías y religión**: saber que vive en personas y libros, se copia, se censura y se pierde.
 6. [ ] **Regiones, fronteras y capacidad estatal**.

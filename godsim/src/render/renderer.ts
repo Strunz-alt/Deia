@@ -1,5 +1,7 @@
 import { ENGINES } from '../siege/engines';
 import { fullHp } from '../siege/walls';
+import { ORN } from '../culture/ornaments';
+import { ornamentSprite } from './art/ornaments';
 import { engineSprite } from './art/engines';
 import { lairSprite } from './art/lairs';
 import { holder } from '../sea/ships';
@@ -121,6 +123,7 @@ export class Renderer {
     if (z > 0.35) {
       for (const s of st.settlements) if (!s.dead && x1 > s.x - span(s) && x0 < s.x + span(s) && y1 > s.y - span(s) && y0 < s.y + span(s)) {
         const own = sim.king(s.kingdom); if (own) items.push({ y: s.y * TS + 7, f: () => { const b = standard(own, this.calm ? 0 : Math.floor(now / 150) & 3); cx.drawImage(b, s.x * TS, s.y * TS + 8 - b.height * FINE, b.width * FINE, b.height * FINE); } }); if (s.wallsMax > 0) this.walls(s, inV, items);
+        for (const q of s.deco) { const x = q.i % w.w, y = (q.i / w.w) | 0, d = ORN[q.o]; if (!d || !inV(x, y)) continue; const spr = ornamentSprite(q.o, d.cult); items.push({ y: y * TS + 6.5, f: () => { const W = spr.width * FINE, H = spr.height * FINE, px = x * TS + 4, py = y * TS + 8; if (z > 0.9) { cx.fillStyle = 'rgba(20,12,30,.22)'; cx.fillRect(px - W / 2 + 0.6, py - 1.2, W, 1.8); } cx.drawImage(stamp(spr), px - W / 2, py - H, W, H); } }); }
       }
       for (const b of st.buildings) if (inV(b.x, b.y)) {
         const s = sim.setts.get(b.set), col = kcol(sim.king(s?.kingdom ?? 0)?.color ?? 0), spr = buildingSprite(b.type, Math.min(3, b.lvl), s?.sp ?? 0, col, working(b) ? Math.min(0.99, Math.floor(b.prog / b.need * 6) / 6) : 1, b.type === 'casa' ? (b.id * 7 >> 2) & 3 : 0, b.arq);

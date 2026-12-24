@@ -1,3 +1,4 @@
+import { housesYear } from '../society/houses';
 import { enrich, type Extra } from '../news/events';
 import { blankPress, pressMonth } from '../news/press';
 import { lairMonth } from '../myth/lairs';
@@ -32,7 +33,7 @@ import type { Animal, Building, BuildingType, Culture, Drop, EventType, HistEven
 export interface Fx { k: 'rayo' | 'explosion' | 'golpe' | 'milagro' | 'humo' | 'temblor' | 'flecha' | 'ola' | 'roca' | 'fuego' | 'hielo' | 'arcano' | 'cura' | 'dano'; x: number; y: number; x2?: number; y2?: number; r?: number; /** Cifra de daño o palabra que flota sobre quien la recibe. */ n?: number; c?: 'mal' | 'bien' | 'critico' | 'nada'; t?: string }
 
 /** 2: economía física (nuevos recursos, capas de frutos y peces, obras con materiales). 3: orden jurídico, propiedad y hacienda. 4: gobierno de las ciudades y edición. Ver persistence/migrate.ts. */
-export const VERSION = 17;
+export const VERSION = 18;
 const NONE: Building[] = [], NO_CASES: Case[] = [];
 
 export class Sim {
@@ -97,7 +98,7 @@ export class Sim {
       tick: 0, rng: hashSeed('godsim:' + opts.seed), nextId: 1, popCap: opts.popCap ?? 2200, w,
       people: [], graves: [], animals: [], buildings: [], settlements: [], kingdoms: [], cultures: [], religions: [],
       units: [], camps: [], brass: {}, machines: [], armies: [], battles: [], wars: [], expeditions: [], diseases: [], storms: [], droughts: [], fires: [], lava: [], press: blankPress(), events: [], routes: [], drops: [], ruins: [], cases: [], debts: [],
-      climate: 0, climateGoal: 0, off: [], creatures: [], parties: [], orgs: [], texts: [], contracts: [], lairs: [], ships: [], fleets: [], wildlife: ANIMALS.map(() => 0), extinct: ANIMALS.map(() => 0), stats: [],
+      climate: 0, climateGoal: 0, off: [], creatures: [], parties: [], orgs: [], texts: [], contracts: [], houses: [], lairs: [], ships: [], fleets: [], wildlife: ANIMALS.map(() => 0), extinct: ANIMALS.map(() => 0), stats: [],
       counters: { births: 0, deaths: 0, byCause: {} }, player: null,
     };
     const sim = new Sim(st);
@@ -252,7 +253,7 @@ export class Sim {
 
   private yearEnd(): void {
     const st = this.st;
-    beliefsYear(this); culturesYear(this); censusWildlife(this);
+    beliefsYear(this); culturesYear(this); housesYear(this); censusWildlife(this);
     st.stats.push([yearOf(st.tick) - 1, st.people.length, st.animals.length, this.livingSetts().length, this.livingKings().length, st.wars.filter((w) => !w.end).length]);
     for (const k of this.livingKings()) k.stats.push([yearOf(st.tick) - 1, k.pop, this.livingSetts(k.id).length, Math.round(k.treasury)]);
     st.routes = st.routes.filter((r) => st.tick - r.last < TPY * 6);

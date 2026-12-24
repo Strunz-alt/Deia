@@ -1,8 +1,10 @@
+import { breakOrnaments } from '../culture/ornaments';
 import { CONCEPT } from '../juris/concepts';
 import { centralise, forget, learn, note as mindNote } from '../juris/mind';
 import { drop as dropWork, recover, workById } from '../juris/works';
 import { pressOrder, type PressCommand } from '../news/orders';
 import { workCommand, type WorkCommand } from '../divine/works';
+import { houseCommand, type HouseCommand } from '../society/orders';
 import { entrench } from '../law/ranks';
 import { CAUSES, calm, ignite, type Cause } from '../politics/revolt';
 import { recode } from '../law/codes';
@@ -68,6 +70,7 @@ export type Command =
   /** Guardar una ley en la constitución o sacarla; aplacar una revuelta; encenderla por un motivo. */ | { k: 'rango'; r: number; id: string; on: boolean } | { k: 'calmar'; s: number; id: string } | { k: 'agitar'; s: number; cause: string } /** Reforzar la defensa de una ciudad, o de todas las de un reino. */ | { k: 'defensa'; s: number; r: number; on: boolean } /** Fundar un gremio; publicar un encargo contra una guarida o una criatura. */ | { k: 'gremio'; s: number } | { k: 'encargo'; s: number; aim: number } /** Encargar un barco al astillero; mandar o llamar una flota. */ | { k: 'barco'; s: number; kind: ShipKind } | { k: 'flota'; s: number; op: 'bloqueo' | 'monstruo' | 'volver'; aim: number }
   | { k: 'guerra'; a: number; b: number } | { k: 'paz'; a: number; b: number }
   /** Organización militar, mandos, campaña y batalla (military/orders.ts). */ | ArmsCommand
+  /** Casas, jefaturas y reclamos al trono (society/orders.ts). */ | HouseCommand
   | PressCommand | EditCommand | RealmCommand | WorkCommand | PlayerCommand;
 
 export function disc(sim: Sim, x: number, y: number, r: number, fn: (i: number, d: number, x: number, y: number) => void): void {
@@ -102,7 +105,7 @@ export function runCommand(sim: Sim, c: Command): void {
         else if (c.op === 'talar') w.trees[i] = 0;
         else if (c.op === 'calor' || c.op === 'frio') { w.temp[i] = Math.max(-40, Math.min(50, w.temp[i] + (c.op === 'calor' ? 3 : -3))); if (climatic(w.biome[i])) { const nb = classify(w, i); if (nb !== w.biome[i] && !isWater(nb)) sim.setBiome(i, nb); } }
         else if (c.op === 'mena') { if (isWater(w.biome[i]) || w.bld[i] || !rng.chance(c.r ? 0.45 : 1)) return; w.ore[i] = c.b ?? 0; w.oreN[i] = c.b ? 90 + rng.int(120) : 0; w.crop[i] = 0; w.trees[i] = 0; const s = sim.sett(w.owner[i]); if (s && c.b && !s.ores.includes(i)) s.ores.push(i); }
-        else if (c.op === 'borrar') { w.crop[i] = 0; w.road[i] = 0; const b = w.bld[i] ? sim.buildings.get(w.bld[i]) : undefined; if (b) destroyBuilding(sim, b); }
+        else if (c.op === 'borrar') { w.crop[i] = 0; w.road[i] = 0; const b = w.bld[i] ? sim.buildings.get(w.bld[i]) : undefined; if (b) destroyBuilding(sim, b); breakOrnaments(sim, i % w.w, (i / w.w) | 0, 0); }
         else if (c.op === 'fertil') { w.fert[i] = Math.min(100, w.fert[i] + 12); w.grass[i] = Math.max(w.grass[i], BIOMES[w.biome[i]].grass * 0.8); w.rad[i] = w.rad[i] > 60 ? w.rad[i] - 60 : 0; w.corr[i] = w.corr[i] > 60 ? w.corr[i] - 60 : 0; }
         reconcile(sim, i);
       });
@@ -127,6 +130,7 @@ export function runCommand(sim: Sim, c: Command): void {
       const s = sim.sett(c.s); if (!s || !ASSIGNABLE.includes(c.job)) return; if (c.n < 0) delete s.quota[c.job]; else s.quota[c.job] = Math.min(s.adults, Math.round(c.n));
       assignJobs(sim, s, sim.mem(s.id).filter((p) => !p.dead && sim.adult(p))); break;
     }
+    case 'casa': houseCommand(sim, c); break;
     case 'tropa': armsCommand(sim, c); break; case 'prensa': case 'aviso': pressOrder(sim, c); break;
     case 'ejercito': { const a = sim.st.armies.find((q) => q.id === c.id); if (a) orderArmy(sim, a, c.op, c.set); break; }
     case 'ley': {
@@ -154,7 +158,7 @@ export function runCommand(sim: Sim, c: Command): void {
     case 'editar': edit(sim, c); break; case 'cargo': appoint(sim, c); break; case 'mando': command(sim, c); break; case 'ordenanza': ordinance(sim, c); break; case 'fuero': fuero(sim, c); break;
     case 'trato': treaty(sim, c.op, c.a, c.b); break; case 'villa': townDeed(sim, c.op, c.s, c.r); break; case 'mover': carry(sim, c.ids, c.beasts, c.x, c.y); break; case 'mudar': relocate(sim, c.id, c.s); break;
     case 'casar': wed(sim, c.a, c.b); break; case 'predicar': preach(sim, c.rel, c.s); break; case 'norma': norm(sim, c.id, c.on); break; case 'era': era(sim, c.v); break;
-    case 'alzar': case 'reformar': case 'lindes': case 'colonia': case 'transmitir': case 'surtir': case 'gentes': case 'copiar': workCommand(sim, c); break;
+    case 'alzar': case 'reformar': case 'lindes': case 'colonia': case 'transmitir': case 'surtir': case 'gentes': case 'copiar': case 'adornar': workCommand(sim, c); break;
     case 'guerra': treaty(sim, 'guerra', c.a, c.b); break;
     case 'jugar': case 'andar': case 'tocar': case 'actuar': case 'votar': case 'piloto': playerCommand(sim, c); break;
     case 'paz': for (const q of sim.st.wars) if (!q.end && ((q.a.includes(c.a) && q.d.includes(c.b)) || (q.a.includes(c.b) && q.d.includes(c.a)))) makePeace(sim, q); break;

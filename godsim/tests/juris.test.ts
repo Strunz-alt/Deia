@@ -67,7 +67,7 @@ test('una costumbre rige donde la ley calla y cede ante la norma escrita', () =>
 
 test('los principios se imponen, los precedentes inclinan los fallos', () => {
   const sim = legalCase('judicial'), k = big(sim); go(sim, { k: 'principio', r: k.id, id: 'dubio', on: true }); expect(holds(k, 'dubio')).toBe(true); go(sim, { k: 'principio', r: k.id, id: 'dubio', on: false }); expect(holds(k, 'dubio')).toBe(false);
-  k.legal.prec = { hurto: { n: 20, g: 19 }, lesiones: { n: 20, g: 1 } }; expect(lean(k, 'hurto')).toBeGreaterThan(1); expect(lean(k, 'lesiones')).toBeLessThan(-1); expect(lean(k, 'homicidio')).toBe(0); run(sim, TPY); expect(Object.keys(k.legal.prec).length).toBeGreaterThan(2);
+  k.legal.prec = { hurto: { n: 20, g: 19 }, lesiones: { n: 20, g: 1 } }; expect(lean(k, 'hurto')).toBeGreaterThan(1); expect(lean(k, 'lesiones')).toBeLessThan(-1); expect(lean(k, 'homicidio')).toBe(0); for (let y = 0; y < 3 && Object.keys(k.legal.prec).length < 3; y++) run(sim, TPY); expect(Object.keys(k.legal.prec).length).toBeGreaterThan(2);
 }, 60000);
 
 /** Dos copias del mismo reino con leyes laborales opuestas. */

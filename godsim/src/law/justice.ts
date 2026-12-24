@@ -1,3 +1,4 @@
+import { chron, houseOf } from '../society/houses';
 import { knows } from '../juris/concepts';
 import { forumBar } from '../juris/mind';
 import { bench } from '../juris/schools';
@@ -160,6 +161,7 @@ export function seize(sim: Sim, s: Settlement, p: Person): number { let n = tran
 function settleCivil(sim: Sim, c: Case, s: Settlement, k: Kingdom, won: boolean, p: Person): void {
   const a = sim.person(c.accuser); close(sim, c, 'cerrado', won ? 'gana quien demandó' : 'gana quien fue demandado'); if (!a) return; c.pen.push(won ? 'a favor de la demanda' : 'demanda rechazada');
   if (c.crime === 'linderos') { if (won) { const q = s.parcels.find((o) => o.b === c.ref && o.o === p.id); if (q && c.note.includes('límite')) { q.o = a.id; q.by = `sentencia contra ${fullName(p)}`; q.t = sim.tick; c.pen.push('pasa el título'); } else { c.fine = transfer(p, a, 3); c.pen.push('paga el paso'); } } else transfer(a, p, 1); return; }
+  if (c.crime === 'herencia') { c.fine = won ? transfer(p, a, c.loss) : transfer(a, p, 1); if (won) c.pen.push('entrega su parte'); relate(won ? p : a, won ? a.id : p.id, -20); sim.bio(a, `${won ? 'Ganó' : 'Perdió'} el pleito ${c.note}.`); const h = houseOf(sim, a.house); if (h) chron(sim, h, `${fullName(a)} y ${fullName(p)} llevan a los tribunales una herencia; ${won ? 'gana quien reclamaba' : 'pierde quien reclamaba'}.`); return; }
   const d = sim.st.debts.find((q) => q.id === c.ref); if (!d) return; d.suit = 0; if (!won) { d.sum = 0; return; }
   // Embargo: primero bienes, después tierra y casa; por último, la persona o la quiebra.
   let got = transfer(p, a, d.sum); d.sum -= got; for (const q of s.parcels) if (d.sum > 0.5 && q.o === p.id) { q.o = a.id; q.by = `embargo a ${fullName(p)}`; q.t = sim.tick; d.sum -= 12; got += 12; c.pen.push('embargo de tierra'); }

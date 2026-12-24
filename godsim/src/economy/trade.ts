@@ -23,7 +23,7 @@ export const TR = { GO: 0, DEAL: 1, BACK: 2, LOAD: 5, SUPPLY: 6, TAX: 7 } as con
  * depósito y camina (o navega) hasta el destino. No hay teletransporte de bienes.
  */
 export function startTrade(sim: Sim, p: Person, s: Settlement): boolean {
-  let b: Deal | null = null; for (const o of deals(sim, p, s, () => sim.rng.next() * 3)) if (o.sc > (b?.sc ?? 2.5)) b = o; return !!b && beginTrade(sim, p, s, b.to, b.r);
+  if ((sim.king(s.kingdom)?.soc.shut ?? 0) > sim.tick) return false; /* El comercio cerró en protesta (society/classes.ts). */ let b: Deal | null = null; for (const o of deals(sim, p, s, () => sim.rng.next() * 3)) if (o.sc > (b?.sc ?? 2.5)) b = o; return !!b && beginTrade(sim, p, s, b.to, b.r);
 }
 export interface Deal { to: number; r: number; /** Conveniencia según precios, impuestos y distancia. */ sc: number; d: number }
 const loadCap = (sim: Sim, p: Person, s: Settlement, k: Kingdom): number => (hasTech(k, 'moneda') ? 20 : 12) * (1 + p.skills[S.TRADE] / 150) * (has(k, 'moneda_oficial') ? 1.2 : 1) * (has(k, 'sociedades') ? 1.25 : 1) * (fairNow(sim, k) ? 1.35 : 1) * (ruled(s, 'arbitraje') ? 1.2 : 1);

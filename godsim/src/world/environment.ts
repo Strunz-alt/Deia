@@ -1,3 +1,4 @@
+import { breakOrnaments } from '../culture/ornaments';
 import { MONTH_TEMP, TPY, monthOf } from '../core/calendar';
 import { burnBuilding } from '../economy/buildings';
 import { hurt } from '../entities/life';
@@ -163,7 +164,7 @@ function storms(sim: Sim): void {
         if (w.crop[i] > 1) { w.crop[i] = 1; sim.touch(i); }
         if (w.bld[i]) burnBuilding(sim, w.bld[i], 14, 'tornado');
       }
-      sim.pgrid.near(cx, cy, s.r, (p) => { if (!p.dead) hurt(sim, p, 9, 'un tornado'); });
+      breakOrnaments(sim, cx, cy, s.r, 0.3); sim.pgrid.near(cx, cy, s.r, (p) => { if (!p.dead) hurt(sim, p, 9, 'un tornado'); });
       sim.agrid.near(cx, cy, s.r, (a) => { a.hp -= 9; });
     }
   }

@@ -99,9 +99,18 @@ function rawCost(sim: Sim, s: Settlement, type: BuildingType): Cost {
 }
 export const lacking = (sim: Sim, s: Settlement, cost: Cost): Cost => cost.map(([r, n]) => [r, n - free(sim, s, r)] as [number, number]).filter((c) => c[1] > 0.01);
 
+const mod = (v: number, m: number) => ((v % m) + m) % m;
+/** Manzanas desde la plaza: un solar cada cuatro pasos de ancho y tres de fondo, con calles a los cuatro costados. */
+export const isLot = (dx: number, dy: number): boolean => mod(dx, 4) === 2 && mod(dy, 3) === 1;
+/** Uno de cada cinco solares se guarda para edificios públicos y no recibe viviendas. */
+const civic = (dx: number, dy: number): boolean => mod(Math.floor(dx / 4) + 2 * Math.floor(dy / 3), 5) === 0;
+/** Trazas de la más abierta a la más apretada: se pasa a la siguiente cuando la anterior se llenó. */
+const GRIDS: ((dx: number, dy: number, home: boolean) => boolean)[] = [(a, b, h) => isLot(a, b) && !(h && civic(a, b)), (a, b) => isLot(a, b), (a, b) => mod(a, 4) === 0 && mod(b, 3) === 1 && Math.abs(a) > 4, () => true];
+/** Medio lado, en pasos, de la parte edificada que le corresponde a un pueblo de este tamaño. */
+export const townCore = (s: Settlement): number => Math.max(4, Math.min(s.radius * 0.55, Math.sqrt(s.pop) * 0.6));
 /** Busca un solar libre en espiral, dejando aire para calles. Los barrios nuevos crecen alrededor de lo ya construido. */
 export function findSite(sim: Sim, s: Settlement, type: BuildingType): number {
-  const w = sim.w, max = Math.min(s.radius, Math.max(13, Math.round(s.radius * 0.8))), inner = Math.sqrt(s.pop) * 0.55;
+  const w = sim.w, max = Math.min(s.radius, Math.max(13, Math.round(s.radius * 0.8))), inner = townCore(s) * 1.3;
   let ox = s.x, oy = s.y;
   if (type === 'granja' && s.fields.length) { const f = sim.rng.pick(s.fields); ox = f % w.w; oy = (f / w.w) | 0; }
   else if ((type === 'granero' || type === 'pozo' || (type === 'casa' && s.pop > 1500 && sim.rng.chance(0.5))) && s.pop > 400 && s.fields.length) {
@@ -110,11 +119,11 @@ export function findSite(sim: Sim, s: Settlement, type: BuildingType): number {
     for (let n = 0; n < 10; n++) { const f = sim.rng.pick(s.fields), x = f % w.w, y = (f / w.w) | 0; let d = Math.max(Math.abs(x - s.x), Math.abs(y - s.y)); for (const b of near) d = Math.min(d, Math.max(Math.abs(b.x - x), Math.abs(b.y - y))); if (d > bd) { bd = d; ox = x; oy = y; } }
   }
   else if (type !== 'casa' && s.pop > 200 && buildingsOf(sim, s, type).length) { const h = buildingsOf(sim, s, 'casa'); if (h.length) { const b = sim.rng.pick(h); ox = b.x; oy = b.y; } }
-  // Primero se respeta la traza: una casa cada dos pasos, con calle a los cuatro costados, y avenidas y solares sin viviendas para los edificios públicos. Si ya no queda lugar así, se edifica entre medio.
-  const from = type === 'torre' ? Math.min(max, 7) : 1; for (const grid of [true, false]) for (let r = from; r <= max; r++) {
+  // Primero se respeta la traza abierta, con calles y aire entre las casas. Si ya no queda lugar así, se edifica entre medio.
+  const from = type === 'torre' ? Math.min(max, 7) : 1; for (const grid of GRIDS) for (let r = from; r <= max; r++) {
     const opts: number[] = [];
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx += Math.abs(dy) === r ? 1 : 2 * r) {
-      const x = ox + dx, y = oy + dy; if (!inMap(w, x, y) || x === s.x || y === s.y || (grid && (!((x - s.x) & 1) || !((y - s.y) & 1) || (type === 'casa' && (Math.abs(x - s.x) % 12 === 5 || (Math.abs(y - s.y) % 12 === 7 && Math.abs(x - s.x) % 4 === 1)))))) continue;
+      const x = ox + dx, y = oy + dy; if (!inMap(w, x, y) || x === s.x || y === s.y || !grid(x - s.x, y - s.y, type === 'casa')) continue;
       const i = sim.idx(x, y);
       if (w.owner[i] !== s.id || w.bld[i] || !buildable(w.biome[i]) || (w.oreN[i] && w.ore[i] > ORE.STONE) || w.flood[i]) continue;
       if (w.crop[i] && (w.crop[i] > 1 || r > inner)) continue;
@@ -132,7 +141,7 @@ export function place(sim: Sim, s: Settlement, type: BuildingType, i: number, co
   const def = BUILDINGS[type], w = sim.w;
   const b: Building = { id: sim.id(), type, x: i % w.w, y: (i / w.w) | 0, set: s.id, prog: 0, need: def.need, hp: def.hp, lvl: 0, born: sim.tick, mat: cost.map(([r, n]) => [r, n]), res, inv: res >= 0 ? zeros() : [], arq: cosmosOf(sim, s)?.id ?? '' };
   sim.st.buildings.push(b); sim.buildings.set(b.id, b); s.bld.push(b.id); sim.rebuilt(s.id); for (const [r, n] of cost) sim.owe(s.id, r, n);
-  w.bld[i] = b.id; w.trees[i] = 0; w.road[i] = 0; w.berry[i] = 0; w.crop[i] = 0; sim.touch(i);
+  s.deco = s.deco.filter((q) => q.i !== i); w.bld[i] = b.id; w.trees[i] = 0; w.road[i] = 0; w.berry[i] = 0; w.crop[i] = 0; sim.touch(i);
   return b;
 }
 /** Abre una obra si el pueblo ya tiene todo lo necesario. Los materiales se llevan a pie: acá no se descuenta nada. */
@@ -190,11 +199,11 @@ export function burnBuilding(sim: Sim, id: number, dmg: number, cause = 'fuego')
 
 /** Los `n` mejores tiles para campos nuevos: fértiles, llanos, cercanos y pegados a otros campos. */
 export function findFields(sim: Sim, s: Settlement, n: number): number[] {
-  const w = sim.w, core = Math.max(3, Math.sqrt(s.pop) * 0.3), far = Math.min(3.2, 48 / s.radius), at: number[] = [], sc: number[] = [], where = new Map<number, number>(), out: number[] = [];
+  const w = sim.w, core = townCore(s), far = Math.min(3.2, 48 / s.radius), at: number[] = [], sc: number[] = [], where = new Map<number, number>(), out: number[] = [], art = new Set(s.deco.map((q) => q.i));
   for (let dy = -s.radius; dy <= s.radius; dy++) for (let dx = -s.radius; dx <= s.radius; dx++) {
-    const x = s.x + dx, y = s.y + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (d < core || !inMap(w, x, y)) continue;
+    const x = s.x + dx, y = s.y + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (d < core || (d < core * 1.6 && isLot(dx, dy)) || !inMap(w, x, y)) continue;
     const i = sim.idx(x, y);
-    if (w.owner[i] !== s.id || w.bld[i] || w.crop[i] || w.road[i] || !farmable(w.biome[i]) || w.oreN[i]) continue;
+    if (w.owner[i] !== s.id || w.bld[i] || w.crop[i] || w.road[i] || !farmable(w.biome[i]) || w.oreN[i] || art.has(i)) continue;
     let nb = 0; if (x > 0 && w.crop[i - 1]) nb++; if (x < w.w - 1 && w.crop[i + 1]) nb++; if (y > 0 && w.crop[i - w.w]) nb++; if (y < w.h - 1 && w.crop[i + w.w]) nb++;
     where.set(i, at.length); at.push(i); sc.push(w.fert[i] - d * far + nb * 7 - w.trees[i] / 12);
   }

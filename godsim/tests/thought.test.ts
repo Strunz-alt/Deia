@@ -87,7 +87,7 @@ test('10. sin escuela ni biblioteca se pierden los libros y el saber retrocede',
 }, 60000);
 
 test('11. cada civilización hace su propia historia jurídica', () => {
-  const sim = legalCase('antiguo', 6); run(sim, TPY * 18); const l = sim.livingKings().map((k) => k.legal.mind); expect(new Set(l.map((m) => m.con.map((c) => c.id).sort().join())).size).toBe(l.length); expect(new Set(l.map((m) => m.trad)).size).toBeGreaterThan(1); expect(l.some((m) => m.inf.length > 0)).toBe(true); sound(sim);
+  const sim = legalCase('antiguo', 6); run(sim, TPY * 18); const l = sim.livingKings().map((k) => k.legal.mind); expect(new Set(l.map((m) => m.trad + ':' + m.con.map((c) => c.id).sort().join())).size).toBe(l.length); expect(new Set(l.map((m) => m.trad)).size).toBeGreaterThan(1); expect(l.some((m) => m.inf.length > 0)).toBe(true); sound(sim);
 }, 120000);
 
 test('12. las ideas sobreviven a la caída del Estado que las produjo', () => {

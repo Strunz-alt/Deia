@@ -1,3 +1,4 @@
+import { prebuilt } from '../src/economy/buildings';
 import { describe, expect, it } from 'vitest';
 import { ASSIGNABLE, setJob } from '../src/economy/labor';
 import { convert } from '../src/entities/life';
@@ -27,11 +28,12 @@ const heal = (p: Person) => { p.hp = Math.max(p.hp, 90); p.hunger = p.thirst = 0
 const as = (sim: Sim, job: Job): Person => { go(sim, { k: 'jugar', id: 0 }); const p = free(sim, job) ?? free(sim); if (p.job !== job) setJob(sim, p, job); heal(p); if (job === 'hechicero') { p.magic = 'fuego'; p.gift = p.mana = 90; } if (job === 'sacerdote' && !p.religion) convert(sim, p, sim.st.religions[0].id); go(sim, { k: 'jugar', id: p.id }); return p; };
 
 describe('jugar con un personaje', () => {
-  const sim = legalCase('ciudad', 5); furnish(sim);
+  const sim = legalCase('ciudad', 5); furnish(sim); for (const t of ['taller', 'horno', 'herreria', 'aserradero', 'molino'] as const) prebuilt(sim, sim.livingSetts()[0], t, 1);
   it('comerciar: elige destino y mercadería, y viaja', () => {
     const w = legalCase('republica', 5), p = as(w, 'comerciante'), a = actionsFor(w, p).find((q) => q.id === 'comerciar')!, o = a.pick!(w, p); expect(o.length).toBeGreaterThan(0); go(w, { k: 'actuar', a: a.id, v: o[0].v }); expect(last(w).ok, last(w).s).toBe(true); const x = p.x, y = p.y; run(w, 30); expect(Math.hypot(p.x - x, p.y - y)).toBeGreaterThan(5);
   });
   it.each(ASSIGNABLE.filter((j) => j !== 'aventurero' && j !== 'comerciante'))('el oficio de %s tiene acciones propias que funcionan', (job) => {
+    if (job === 'agricultor') sim.livingSetts()[0].fields.forEach((i) => { sim.w.crop[i] = 220; });
     const p = as(sim, job); expect(sim.st.player!.id).toBe(p.id); const list = actionsFor(sim, p).filter((a) => shelf(a) === 'oficio' && !a.aim); expect(list.length).toBeGreaterThan(0);
     let ok = 0; const why: string[] = []; for (const a of list) {
       const lock = lockOf(sim, p, a); if (lock) { why.push(`${a.id}: ${lock}`); continue; } const o = a.pick?.(sim, p); if (o && !o.some((q) => !q.off)) { why.push(`${a.id}: sin opciones (${o.map((q) => q.off).join(", ")})`); continue; }
@@ -50,7 +52,7 @@ describe('jugar con un personaje', () => {
     go(sim, { k: 'actuar', a: 'orar' }); run(sim, 9); expect(sim.st.player!.fervor).toBeGreaterThan(8); const b = n(); for (const c of Object.keys(sim.st.player!.cds)) delete sim.st.player!.cds[c]; go(sim, { k: 'actuar', a: 'predicar' }); run(sim, 13); expect(said(sim, /Te escucharon/), last(sim).s).toBe(true); expect(n()).toBeGreaterThan(b);
   });
   it('atacar a un vecino es delito', () => {
-    const p = as(sim, 'herrero'), q = sim.mem(p.set).find((o) => o !== p && sim.adult(o) && !o.army && o.jail <= sim.tick)!; q.x = p.x; q.y = p.y; q.task = null; q.path = null; const n = sim.st.cases.length; go(sim, { k: 'actuar', a: 'atacar', id: q.id, on: 'persona', x: q.x, y: q.y }); for (let i = 0; i < 80 && !sim.st.cases.some((c) => c.author === p.id); i++) { heal(p); run(sim, 1); } expect(sim.st.cases.length).toBeGreaterThan(n); expect(sim.st.cases.some((c) => c.author === p.id), JSON.stringify([sim.st.player!.log.slice(-4), sim.st.player!.foe, p.dead, p.jail > sim.tick, q.dead])).toBe(true);
+    const p = as(sim, 'herrero'), q = sim.mem(p.set).find((o) => o !== p && sim.adult(o) && !o.army && o.jail <= sim.tick)!; q.x = p.x; q.y = p.y; q.task = null; q.path = null; const n = sim.st.cases.length; go(sim, { k: 'actuar', a: 'atacar', id: q.id, on: 'persona', x: q.x, y: q.y }); for (let i = 0; i < 80 && !sim.st.cases.slice(n).some((c) => c.author === p.id); i++) { heal(p); run(sim, 1); } expect(sim.st.cases.length).toBeGreaterThan(n); expect(sim.st.cases.some((c) => c.author === p.id), JSON.stringify([sim.st.player!.log.slice(-4), sim.st.player!.foe, p.dead, p.jail > sim.tick, q.dead])).toBe(true);
   });
   it('el juez dicta su propia sentencia', () => {
     const p = free(sim, 'juez') ?? sim.person(sim.livingSetts()[0].judges[0])!; heal(p); go(sim, { k: 'jugar', id: p.id }); const s = sim.sett(p.set)!, k = sim.king(s.kingdom)!, q = free(sim); const c = openCase(sim, s, k, { crime: 'hurto', author: q.id, suspect: q.id, x: s.x, y: s.y, ev: 95 });

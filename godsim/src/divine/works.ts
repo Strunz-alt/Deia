@@ -1,3 +1,4 @@
+import { ORN, breakOrnaments, ornamentLock, putOrnament } from '../culture/ornaments';
 import { COSMO } from '../culture/cosmos';
 import { BUILDINGS, costOf, finishBuilding, maxHp, place, working } from '../economy/buildings';
 import { foundSettlement } from '../economy/expansion';
@@ -26,7 +27,8 @@ export type WorkCommand =
   /** Da tierras a la ciudad `s`; con 0 quedan libres para siempre. */ | { k: 'lindes'; s: number; x: number; y: number; r: number }
   | { k: 'colonia'; s: number; x: number; y: number } | { k: 'transmitir'; a: number; b: number }
   | { k: 'surtir'; s: number; op: 'llenar' | 'vaciar' | 'barco' | 'hijos' }
-  | { k: 'gentes'; op: Folk; x: number; y: number; r: number } | { k: 'copiar'; id: number };
+  | { k: 'gentes'; op: Folk; x: number; y: number; r: number } | { k: 'copiar'; id: number }
+  /** Pone un adorno urbano, o quita los del círculo si `o` va vacío. */ | { k: 'adornar'; o: string; x: number; y: number; r: number };
 
 const cheb = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 /** A qué pueblo pertenecería algo construido acá: el dueño del suelo o el más cercano que llegue. */
@@ -114,6 +116,7 @@ function copy(sim: Sim, id: number): void {
 }
 export function workCommand(sim: Sim, c: WorkCommand): void {
   switch (c.k) {
+    case 'adornar': { if (!c.o) { breakOrnaments(sim, c.x, c.y, c.r); break; } const s = ORN[c.o] && townFor(sim, c.x, c.y); if (s && !ornamentLock(sim, s, c.x, c.y)) { const i = sim.idx(c.x, c.y); if (sim.w.owner[i] !== s.id) land(sim, s, c.x, c.y, 0); putOrnament(sim, s, i, c.o); } break; }
     case 'alzar': raise(sim, c); break; case 'reformar': rework(sim, c); break; case 'lindes': borders(sim, c); break; case 'gentes': people(sim, c); break; case 'copiar': copy(sim, c.id); break;
     case 'colonia': { const s = sim.sett(c.s); if (s) colony(sim, s, c.x, c.y); break; }
     case 'transmitir': { const a = sim.sett(c.a), b = sim.sett(c.b); if (a && b && a !== b) teach(sim, a, b); break; }

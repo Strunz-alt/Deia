@@ -29,6 +29,7 @@ interfaz ──Command──▶ Sim.step() ──▶ State ──(sólo lectura)
 | `news` | hechos con causa, medios, versiones, redacción y avisos |
 | `magic` | escuelas de magia, conjuros en combate y vida arcana de la ciudad (`spells`) |
 | `myth` | bestiario, comportamiento de las criaturas, guaridas y partidas de aventureros |
+| `society` | parentesco, casas, sucesión y clases |
 | `orgs` | organizaciones con vida propia: gremios, encargos y escuelas filosóficas |
 | `sea` | barcos, flotas y bloqueos |
 | `culture` | cosmovisiones, armas y leyes propias de cada pueblo |
@@ -124,7 +125,7 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - `autonomyParts` suma lo que el régimen, las leyes y la situación dan o quitan. Por debajo de 30 la corona nombra al alcalde, y también hasta 45 si rige `gob_prov`; desde 45 la ciudad puede apartarse en las ramas compartidas (las de `ciudad` son suyas siempre); desde 55 los vecinos eligen al alcalde.
 - `hasIn(sim, pueblo, id)` mira primero el fuero de la ciudad, después el estatuto de la provincia, el reino y al final la costumbre. Todo sistema que actúa en un pueblo debe usar `hasIn` y no `has`.
 - `ui/institutions.ts` arma las pestañas Instituciones y Ejército de una ciudad. No guarda nada: lee `city`, `legal.inst` y la guarnición. En la capital muestra los cuerpos del reino enteros; en las demás, a quiénes salieron de ahí.
-- `findSite` (`economy/buildings.ts`) ubica cada obra en una traza de un solar cada dos pasos, con avenidas donde no van viviendas; si no queda lugar, edifica entre medio.
+- `findSite` (`economy/buildings.ts`) ubica cada obra en manzanas de un solar cada cuatro pasos de ancho y tres de fondo (`isLot`), con calle a los cuatro costados y uno de cada cinco solares reservado a edificios públicos; `GRIDS` pasa a una traza más apretada sólo cuando la anterior se llenó. `townCore` es el radio de lo edificado: los campos empiezan más allá.
 - `ruled(pueblo, id)` dice si una ordenanza rige y además se pudo pagar ese mes.
 
 ## Cadena de mando y golpes de Estado
@@ -211,6 +212,15 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 ## Escuelas y dificultad de las leyes
 
 `law/tiers.ts` da a cada ley y ordenanza una dificultad de 1 a 3 y calcula el lugar que tiene un reino (`realmRoom`) o una ciudad (`cityRoom`) según su escuela de derecho y sus juristas. `possible` mira los requisitos de siempre; `allowed` suma el lugar. Quien legisla dentro del mundo usa `allowed`; la orden del jugador usa `possible`. `law/schools.ts` lleva las corrientes filosóficas (`THOUGHTS`) y sus efectos mensuales.
+
+## Familias y clases (`src/society/`)
+
+- **`kin.ts`** deduce el parentesco de los padres guardados en cada persona; no hay un árbol aparte que pueda quedar desactualizado.
+- **`houses.ts`** lleva las casas (`State.houses`): jefatura, caja, prestigio y trato con las demás. Las bodas las acercan, los crímenes las enfrentan y el trato pasa a quienes heredan. `Person.house` dice a cuál pertenece cada quien.
+- **`dynasty.ts`** arma la lista de pretendientes al morir quien gobierna, según la ley de sucesión, y resuelve la crisis si hay dos con apoyo.
+- **`classes.ts`** ubica a cada persona en su clase (`cls`) y recuerda la de origen (`orig`). `Kingdom.soc` guarda el reparto, la tensión y los pases del año.
+- **`orders.ts`** son las órdenes del jugador (`k: 'casa'`). `ui/society.ts` dibuja árbol, casas, clases y sucesión.
+- Los objetos con campos opcionales que cambian (`body`, `fight`) se crean y se cargan con todas sus claves en el mismo orden (`bodyShape`, `fightOf`): si no, guardar y seguir da un texto distinto a seguir sin guardar.
 
 ## Magia, criaturas y partidas
 
@@ -299,6 +309,7 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 ### Arquitectura de cada cultura
 
 - `Building.arq` guarda la cosmovisión con que se levantó. `render/art/styles.ts` da a cada una su muro, techo, zócalo y colores; `render/art/houses.ts` los usa en todos los edificios comunes y `NATIVE` da planta propia a templo, palacio, granero, cuartel y torre.
+- `culture/ornaments.ts` define los adornos urbanos: portal, monumento y detalle de cada cultura. Viven en `Settlement.deco` (casilla, cuál y desde cuándo), no son edificios, cuestan madera o piedra y suben un poco el ánimo. `ornamentMonth` los suma y los cuida; quedan aunque cambie la cultura. Su dibujo está en `render/art/ornaments.ts`; para agregar uno alcanza una entrada en `ORNAMENTS` y su trazo en `DRAW`.
 - `economy/heritage.ts` define los 28 edificios culturales y qué aporta cada uno; `culture/works.ts` aplica esos aportes. `planWorks` los propone sólo a los pueblos de esa cultura: el de todos los días con madurez 15 y la obra mayor con madurez 55. Su dibujo está en `render/art/relics.ts`.
 
 ## Decisiones

@@ -27,7 +27,7 @@ export function refreshStores(sim: Sim, s: Settlement): void {
 /** Campos económicos de un pueblo recién fundado. */
 export const blankEconomy = () => ({
   mayor: 0, stage: 0, quota: {}, goal: new Array<number>(NRES).fill(0), cap: new Array<number>(NRES).fill(100), stores: [] as number[], ores: [] as number[], near: { trees: [] as number[], berries: [] as number[], fish: [] as number[] }, scouted: -999,
-  needs: [] as [string, number][], next: [] as Settlement['next'], crises: [] as Settlement['crises'], lastCrisis: {} as Record<string, number>, escort: 0, sold: 0, bought: 0, sea: { slip: '', want: '', block: 0, built: 0, lost: 0 } as Settlement['sea'], ...blankCivil(NRES),
+  needs: [] as [string, number][], next: [] as Settlement['next'], crises: [] as Settlement['crises'], lastCrisis: {} as Record<string, number>, deco: [] as Settlement['deco'], escort: 0, sold: 0, bought: 0, sea: { slip: '', want: '', block: 0, built: 0, lost: 0 } as Settlement['sea'], ...blankCivil(NRES),
 });
 export const full = (s: Settlement, r: number): boolean => s.stock[r] >= s.cap[r] * 0.97;
 

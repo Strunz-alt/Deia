@@ -56,6 +56,8 @@ export interface Person {
   // ---- Escalafón militar (politics/command.ts) ----
   /** 0 tropa, 1 sargento, 2 capitán, 3 comandante de plaza, 4 general. */ rank: number; /** Superior inmediato. */ boss: number; /** 1: el jugador fijó su grado; -1: no vuelve a ascender. */ rankFix: number;
   // ---- Trabajo (law/labour.ts) ----
+  // ---- Familia y estrato (society/) ----
+  /** Casa a la que pertenece por sangre. */ house: number; /** Estrato social de hoy y estrato de sus padres cuando llegó a la adultez; -1 si no se sabe. */ cls: number; orig: number;
   /** Cansancio, 0-100. */ tire: number; /** Grano que debe a la despensa por lo que comió fiado; negativo si la despensa le debe jornales. */ tab: number;
 }
 
@@ -117,6 +119,7 @@ export interface Settlement {
   walls: number; wallsMax: number; loyalty: number; pop: number; adults: number; housing: number; peak: number;
   jobs: Record<string, number>; water: number; dead: number; conquered: number; hungry: number;
   /** Último tick con enemigos cerca. */ alarm: number;
+  /** Adornos de calles y plazas (culture/ornaments.ts): dónde, cuál y desde cuándo. */ deco: { i: number; o: string; t: number }[];
   capProg: number; capBy: number; lastExp: number; origin: number; prod: number[]; cons: number[]; plague: number; left: number; /** Hasta dónde llega el territorio si se amplió a mano más allá de su radio. */ reach?: number;
   /** Alcalde, etapa de desarrollo y cupos de oficio fijados por el jugador. */
   mayor: number; stage: number; quota: Partial<Record<Job, number>>;
@@ -154,7 +157,7 @@ export interface Bat { t: number; plan: Plan; fix: boolean; /** Lo que cree que 
 export interface Mil { /** Doctrina, la anterior que todavía pesa, reforma en marcha, prioridad y tipo de ejército. */ doc: string; mix: string; docT: number; reform: { to: string; t: number; until: number; why: string } | null; bent: Bent; sys: string; /** Victorias y derrotas en la memoria del Estado Mayor. */ lore: { t: number; win: boolean; doc: string; foe: number }[]; gen: number; plot: { head: number; in: number[]; t: number; heat: number; why: string; sure?: boolean; /** Hecho secreto que la abrió. */ ev?: number } | null; /** Último golpe o conjura descubierta; última paga extraordinaria. */ last: number; relief: number; hist: { t: number; s: string }[] }
 export interface Kingdom {
   id: number; name: string; /** Índice de la paleta o, desde 0x1000000, un color propio (kcol). */ color: number; /** Bandera elegida a mano: diseño, segundo color y figura (render/art/flag.ts). */ flag?: { p: number; c: number; e: number }; sp: number; founded: number; dead: number;
-  ruler: number; base: string; rulers: { id: number; from: number; to: number }[]; dynasty: string;
+  ruler: number; base: string; rulers: { id: number; from: number; to: number; /** Casa que reinaba. */ h?: number }[]; dynasty: string; /** Casa reinante; 0 si el mando no se hereda. */ house: number; /** Quiénes reclaman el trono. */ claims: Claim[]; soc: Social;
   capital: number; gov: Government; legit: number; /** Último cambio de régimen por ideas. */ reform?: number; treasury: number; legal: Legal; culture: number; religion: number;
   techs: Record<string, number>; research: string; know: number; knowTotal: number;
   rel: Record<number, Relation>; overlord: number; tributeTo: number; tributeUntil: number;
@@ -177,7 +180,14 @@ export interface Disease { id: number; name: string; lethal: number; contagion: 
 export interface Storm { id: number; kind: 'lluvia' | 'tormenta' | 'tornado' | 'nieve'; x: number; y: number; vx: number; vy: number; r: number; until: number }
 export interface Drought { x: number; y: number; r: number; until: number }
 
-export type EventType = 'fundacion' | 'reino' | 'coronacion' | 'guerra' | 'batalla' | 'tratado' | 'asesinato' | 'rebelion' | 'tecnologia' | 'epidemia' | 'catastrofe' | 'migracion' | 'caida' | 'extincion' | 'religion' | 'cultura' | 'muerte' | 'economia' | 'milagro' | 'ley' | 'justicia' | 'magia' | 'criatura';
+/** Casa: familia con nombre, jefatura, arcas e historia (society/houses.ts). `rel`: trato con otras casas, de -100 a 100. `reigns`: veces que llegó a un trono. */
+export interface House { id: number; name: string; fam: string; sp: number; born: number; dead: number; founder: number; head: number; seat: number; parent: number; prest: number; peak: number; n: number; wealth: number; land: number; gold: number; reigns: number; low: boolean; rel: Record<number, number>; log: { t: number; s: string }[] }
+/** Derecho a un trono: de quién, por qué y con cuánta fuerza. */
+export interface Claim { p: number; h: number; v: number; why: string; t: number }
+/** Censo social de un reino (society/classes.ts): gente por estrato, movilidad entre generaciones, tensión y cierre del comercio. */
+export interface Social { cls: number[]; up: number; down: number; n: number; rose: number; fell: number; heat: number; shut: number; hist: number[][]; moves: { t: number; p: number; a: number; b: number; why: string }[] }
+export const blankSocial = (): Social => ({ cls: [], up: 0, down: 0, n: 0, rose: 0, fell: 0, heat: 0, shut: 0, hist: [], moves: [] });
+export type EventType = 'linaje' | 'fundacion' | 'reino' | 'coronacion' | 'guerra' | 'batalla' | 'tratado' | 'asesinato' | 'rebelion' | 'tecnologia' | 'epidemia' | 'catastrofe' | 'migracion' | 'caida' | 'extincion' | 'religion' | 'cultura' | 'muerte' | 'economia' | 'milagro' | 'ley' | 'justicia' | 'magia' | 'criatura';
 export interface HistEvent {
   id: number; t: number; type: EventType; s: string; imp: number; x: number; y: number; who: number[]; k: number[]; set: number;
   /** Lo que sigue lo completa news/events.ts. `th`: proceso; `why`: causas comprobadas; `pub`: -1 secreto, o el día en que se supo; `nm`: nombres de entonces; `rd`, `fav`: leída y guardada por quien juega. */
@@ -201,7 +211,7 @@ export interface State {
   units: Unit[]; camps: Camp[]; /** Batallas mandadas, ganadas y perdidas, y sorpresas sufridas por cada jefe. */ brass: Record<number, number[]>;
   machines: Machine[]; armies: Army[]; battles: Battle[]; wars: War[]; expeditions: Expedition[]; diseases: Disease[];
   storms: Storm[]; droughts: Drought[]; fires: number[]; lava: { i: number; t: number }[];
-  press: Press; events: HistEvent[]; routes: Route[]; drops: Drop[]; creatures: Creature[]; parties: Party[]; ships: Ship[]; fleets: Fleet[]; orgs: Org[]; /** Obras jurídicas (juris/works.ts). */ texts: import('../juris/types').Work[]; contracts: Contract[]; lairs: Lair[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
+  press: Press; events: HistEvent[]; routes: Route[]; drops: Drop[]; creatures: Creature[]; parties: Party[]; ships: Ship[]; fleets: Fleet[]; orgs: Org[]; /** Obras jurídicas (juris/works.ts). */ texts: import('../juris/types').Work[]; contracts: Contract[]; houses: House[]; lairs: Lair[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
   /** Anomalía climática global (°C) y su objetivo de largo plazo. */
   climate: number; climateGoal: number; /** Reglas del mundo que el jugador apagó (divine/realm.ts, NORMS). */ off: string[];
   wildlife: number[]; extinct: number[];
@@ -218,4 +228,6 @@ export function roomy(p: Person): Person {
 /** Al cargar: los opcionales vuelven al final, en su orden, así guardar y seguir da lo mismo que seguir sin guardar. */
 /** Una pelea siempre lleva sus campos en el mismo orden: guardar y abrir no altera nada. */
 export const fightOf = (f: Fight): Fight => ({ foe: f.foe, to: f.to, t: f.t, last: f.last, why: f.why, wind: f.wind, guard: f.guard, gt: f.gt, until: f.until, open: f.open, feint: f.feint, flee: f.flee, first: f.first });
-export function reshape(p: Person): Person { const { items, bleed, creed, jur, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, ...core } = p; return { ...core, items, bleed, creed, jur, adv, gen, sk, bent, body, fight: fight && fightOf(fight), helm, limb, wear, ench, alt, nick, look, ink }; }
+/** Lo mismo para el estado del cuerpo. */
+export const bodyShape = (b: Body): Body => ({ w: b.w, sta: b.sta, ko: b.ko, down: b.down, fx: b.fx, won: b.won, lost: b.lost, fled: b.fled });
+export function reshape(p: Person): Person { const { items, bleed, creed, jur, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, ...core } = p; return { ...core, items, bleed, creed, jur, adv, gen, sk, bent, body: body && bodyShape(body), fight: fight && fightOf(fight), helm, limb, wear, ench, alt, nick, look, ink }; }

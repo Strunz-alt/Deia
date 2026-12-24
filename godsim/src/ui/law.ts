@@ -24,15 +24,16 @@ import { ico, good } from './icons';
 import { codesTab, doctrineTab, economyTab } from './juris';
 import { settLink, who } from './inspector';
 import { realmChart, type OrgArea } from './orgchart';
+import { societyTab } from './society';
 import { realmRanks } from './ranks';
 
-export type KingTab = 'resumen' | 'instituciones' | 'jerarquia' | 'gobierno' | 'leyes' | 'doctrina' | 'codigos' | 'economia' | 'justicia' | 'ejercito' | 'tributos' | 'historia' | 'pensamiento';
+export type KingTab = 'resumen' | 'instituciones' | 'jerarquia' | 'gobierno' | 'leyes' | 'doctrina' | 'codigos' | 'economia' | 'justicia' | 'ejercito' | 'tributos' | 'historia' | 'pensamiento' | 'sociedad';
 /** Lo que se está mirando del reino. Es de la interfaz: no se guarda con la partida. */
 export interface LawUi { tab: KingTab; /** Apartado de la historia jurídica. */ jh: HistPane; /** Área del organigrama, para reinos y ciudades. */ area: OrgArea; branch: Branch | 'todas'; tier: 'todas' | '1' | '2' | '3'; list: 'vigentes' | 'propuestas' | 'derogadas' | 'posibles'; order: 'fecha' | 'autoridad' | 'favorece'; mode: 'impulsar' | 'imponer'; cases: 'abiertos' | 'condenas' | 'impunes' | 'civiles'; hist: 'todo' | 'ley' | 'gobierno' | 'juicio' | 'crisis' | 'revuelta' }
 export const newLawUi = (): LawUi => ({ tab: 'instituciones', jh: 'orden', area: 'todo', branch: 'todas', tier: 'todas', list: 'vigentes', order: 'fecha', mode: 'impulsar', cases: 'abiertos', hist: 'todo' });
-const TABS: [KingTab, string][] = [['instituciones', 'Instituciones'], ['resumen', 'Resumen'], ['gobierno', 'Gobierno'], ['jerarquia', 'Jerarquía'], ['leyes', 'Leyes'], ['codigos', 'Códigos'], ['doctrina', 'Doctrina'], ['pensamiento', 'Historia jurídica'], ['justicia', 'Justicia'], ['ejercito', 'Ejército'], ['tributos', 'Tributos'], ['economia', 'Economía'], ['historia', 'Historia']];
+const TABS: [KingTab, string][] = [['instituciones', 'Instituciones'], ['resumen', 'Resumen'], ['gobierno', 'Gobierno'], ['jerarquia', 'Jerarquía'], ['sociedad', 'Sociedad'], ['leyes', 'Leyes'], ['codigos', 'Códigos'], ['doctrina', 'Doctrina'], ['pensamiento', 'Historia jurídica'], ['justicia', 'Justicia'], ['ejercito', 'Ejército'], ['tributos', 'Tributos'], ['economia', 'Economía'], ['historia', 'Historia']];
 const pick = <T extends string>(ui: LawUi, key: keyof LawUi, l: [T, string][], label: string) => `<div class="sub" role="group" aria-label="${label}">${l.map(([v, n]) => `<button data-act="lui" data-id="${key}:${v}" aria-pressed="${ui[key] === v}">${n}</button>`).join('')}</div>`;
-const TAB_ICON: Record<KingTab, string> = { instituciones: 'instituciones', jerarquia: 'escudo', resumen: 'reinos', gobierno: 'normas', leyes: 'carta', codigos: 'libro', doctrina: 'cultura', pensamiento: 'libro', economia: 'comercio', justicia: 'conflictos', ejercito: 'general', tributos: 'oro', historia: 'cronica' };
+const TAB_ICON: Record<KingTab, string> = { instituciones: 'instituciones', jerarquia: 'escudo', resumen: 'reinos', sociedad: 'familia', gobierno: 'normas', leyes: 'carta', codigos: 'libro', doctrina: 'cultura', pensamiento: 'libro', economia: 'comercio', justicia: 'conflictos', ejercito: 'general', tributos: 'oro', historia: 'cronica' };
 export const kingTabs = (ui: LawUi) => `<div class="sub six five" role="group" aria-label="Secciones del reino">${TABS.map(([v, n]) => `<button data-act="lui" data-id="tab:${v}" aria-pressed="${ui.tab === v}">${ico(TAB_ICON[v])}${n}</button>`).join('')}</div>`;
 const num = (v: number) => (v > 0 && v < 0.5 ? 'menos de 1' : Math.round(v).toLocaleString('es-AR'));
 const fold = (key: string, title: string, note: string, body: string) => `<details class="fold" data-key="${key}"><summary>${title}<span>${note}</span></summary>${body}</details>`;
@@ -41,7 +42,7 @@ const mute = (s: string) => `<p class="mute">${s}</p>`;
 const table = (head: string[], rows: string[][]) => (rows.length ? `<table class="jobs"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '');
 
 export function kingdomTab(sim: Sim, k: Kingdom, ui: LawUi): string {
-  if (ui.tab === 'instituciones') return realmChart(sim, k, ui.area); if (ui.tab === 'jerarquia') return realmRanks(sim, k);
+  if (ui.tab === 'sociedad') return societyTab(sim, k); if (ui.tab === 'instituciones') return realmChart(sim, k, ui.area); if (ui.tab === 'jerarquia') return realmRanks(sim, k);
   if (ui.tab === 'pensamiento') return thoughtTab(sim, k, ui.jh, pick(ui, 'jh', HIST_PANES, 'Qué parte de la historia jurídica'));
   if (ui.tab === 'doctrina') return doctrineTab(sim, k); if (ui.tab === 'codigos') return codesTab(sim, k); if (ui.tab === 'economia') return economyTab(sim, k, ui);
   if (ui.tab === 'gobierno') return government(sim, k) + advisers(sim, k); if (ui.tab === 'leyes') return laws(sim, k, ui); if (ui.tab === 'justicia') return justice(sim, k, ui); if (ui.tab === 'tributos') return taxes(sim, k); if (ui.tab === 'ejercito') return chain(sim, k); return history(k, ui);

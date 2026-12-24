@@ -10,7 +10,7 @@ import { quote } from './quotes';
  */
 export type Cat = 'politica' | 'derecho' | 'militar' | 'economia' | 'cultura' | 'sociedad' | 'aventura' | 'mundo';
 export const CATS: Record<Cat, [string, string]> = { politica: ['Política', 'reinos'], derecho: ['Derecho y justicia', 'normas'], militar: ['Guerra', 'guerras'], economia: ['Economía', 'oro'], cultura: ['Religión y cultura', 'credos'], sociedad: ['Sociedad', 'poblacion'], aventura: ['Aventuras', 'aventura'], mundo: ['Naturaleza y prodigios', 'desastres'] };
-const CAT: Record<EventType, Cat> = { fundacion: 'sociedad', reino: 'politica', coronacion: 'politica', guerra: 'militar', batalla: 'militar', tratado: 'politica', asesinato: 'politica', rebelion: 'politica', tecnologia: 'cultura', epidemia: 'sociedad', catastrofe: 'mundo', migracion: 'sociedad', caida: 'politica', extincion: 'mundo', religion: 'cultura', cultura: 'cultura', muerte: 'sociedad', economia: 'economia', milagro: 'mundo', ley: 'derecho', justicia: 'derecho', magia: 'aventura', criatura: 'aventura' };
+const CAT: Record<EventType, Cat> = { linaje: 'sociedad', fundacion: 'sociedad', reino: 'politica', coronacion: 'politica', guerra: 'militar', batalla: 'militar', tratado: 'politica', asesinato: 'politica', rebelion: 'politica', tecnologia: 'cultura', epidemia: 'sociedad', catastrofe: 'mundo', migracion: 'sociedad', caida: 'politica', extincion: 'mundo', religion: 'cultura', cultura: 'cultura', muerte: 'sociedad', economia: 'economia', milagro: 'mundo', ley: 'derecho', justicia: 'derecho', magia: 'aventura', criatura: 'aventura' };
 export const catOf = (e: HistEvent): Cat => (e.th?.[0] === 'r' ? 'sociedad' : CAT[e.type]);
 export const LEVELS = ['', 'Menor', 'Regional', 'Importante', 'Extraordinaria'];
 

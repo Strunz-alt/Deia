@@ -1,3 +1,5 @@
+import { comeOfAge } from '../society/classes';
+import { lineage, mourn, wed } from '../society/houses';
 import { lastOf } from '../news/events';
 import { quarrel, startFight } from '../combat/duel';
 import { sk } from './practice';
@@ -32,19 +34,19 @@ const INNATE: [string, number][] = [['genio', 0.014], ['fortachón', 0.03], ['en
 export interface NewPerson { sp: number; x: number; y: number; ageYears?: number; sex?: 0 | 1; mother?: Person; father?: Person; set?: number; culture?: number; religion?: number; fam?: string }
 
 export function createPerson(sim: Sim, o: NewPerson): Person {
-  const { rng } = sim, d = SPECIES[o.sp], sex = o.sex ?? (rng.chance(0.5) ? 1 : 0), ma = o.mother, pa = o.father;
+  const { rng } = sim, d = SPECIES[o.sp], sex = o.sex ?? (rng.chance(0.5) ? 1 : 0), ma = o.mother, pa = o.father, src = lineage(sim, ma, pa);
   const pers = d.pers.map((bias, k) => Math.round(clamp(ma && pa ? (ma.pers[k] + pa.pers[k]) / 2 * 0.55 + (50 + bias) * 0.45 + rng.bell() * 34 : 50 + bias + rng.bell() * 45)));
   const traits: string[] = [];
   for (const [t, pr] of INNATE) if (rng.chance((ma?.traits.includes(t) || pa?.traits.includes(t)) ? pr * 6 : pr)) traits.push(t);
   const adultPts = o.ageYears && o.ageYears >= d.adult ? 14 : 0;
   const skills = d.skill.map((v, k) => clamp(v + adultPts + rng.int(8) + (k === S.LORE && traits.includes('genio') ? 35 : 0) + (k === S.LEAD && traits.includes('carismático') ? 25 : 0) + (k === S.COMBAT && traits.includes('fortachón') ? 15 : 0)));
   const p: Person = {
-    id: sim.id(), name: personName(rng, o.sp, sex), fam: o.fam ?? pa?.fam ?? ma?.fam ?? familyName(rng, o.sp), sp: o.sp, sex, born: sim.tick - Math.round((o.ageYears ?? 0) * TPY),
+    id: sim.id(), name: personName(rng, o.sp, sex), fam: o.fam ?? src?.fam ?? familyName(rng, o.sp), sp: o.sp, sex, born: sim.tick - Math.round((o.ageYears ?? 0) * TPY),
     x: o.x, y: o.y, mother: ma?.id ?? 0, father: pa?.id ?? 0, spouse: 0, children: [],
     set: o.set ?? 0, culture: o.culture ?? 0, religion: o.religion ?? 0, job: 'ninguno', hp: d.hp, hunger: rng.int(30), thirst: rng.int(30), energy: 80, happy: 60,
     pers, traits, skills, rel: [], loyal: 60 + Math.round((pers[P.LOY] - 50) / 3), carry: -1, carryN: 0, bag: [], weapon: 0, armor: 0, ...blankGear(), tool: 0, cloth: o.ageYears ? 20 : 0, gold: 0, xp: {}, past: [], pay: 0,
     task: null, path: null, pi: 0, mp: 0, army: 0, unit: 0, cd: 0, sick: 0, sickT: 0, immune: [], home: ma?.home ?? 0, preg: 0, pregBy: 0, exp: 0,
-    bio: [], title: '', fame: 0, kills: 0, dead: 0, cause: '', ...blankCivic(),
+    bio: [], title: '', fame: 0, kills: 0, dead: 0, cause: '', house: src?.house ?? 0, cls: -1, orig: -1, ...blankCivic(),
   };
   if (traits.includes('don arcano')) p.gift = Math.min(95, 28 + rng.int(48) + Math.round(Math.max(ma?.gift ?? 0, pa?.gift ?? 0) * 0.2));
   roomy(p); p.gen = genes(p.id, p.sp, ma, pa); bornTraits(p.id, traits, ma, pa); p.hp = maxLife(p);
@@ -79,7 +81,7 @@ export function kill(sim: Sim, p: Person, cause: string, by = 0): void {
   if (killer) for (const h of heirs) relate(h, killer.id, -70);
   p.rel = p.rel.slice(0, 6); p.lots = []; p.owe = []; p.wives = [];
   if (p.fame >= 20 || p.title) sim.log('muerte', `Muere ${p.title ? p.title + ' ' : ''}${fullName(p)} a los ${age} años (${cause}).`, p.fame >= 60 ? 3 : 2, { x: p.x, y: p.y, who: [p.id], set: p.set });
-  onRulerDeath(sim, p, killer);
+  mourn(sim, p, killer); onRulerDeath(sim, p, killer);
 }
 const causeKey = (c: string) => (c.startsWith('el ataque') ? 'fieras' : c.startsWith('enfermedad') ? 'enfermedad' : c);
 
@@ -114,9 +116,12 @@ export function convert(sim: Sim, p: Person, rel: number): void {
   if (r) sim.bio(p, had ? `Abandonó su fe y abrazó ${r.name}.` : `Abrazó la fe de ${r.name}.`);
 }
 
-const kin = (a: Person, b: Person) => a.id === b.mother || a.id === b.father || b.id === a.mother || b.id === a.father || (!!a.mother && a.mother === b.mother) || (!!a.father && a.father === b.father);
+export const kin = (a: Person, b: Person) => a.id === b.mother || a.id === b.father || b.id === a.mother || b.id === a.father || (!!a.mother && a.mother === b.mother) || (!!a.father && a.father === b.father);
 /** Una de cada veinte personas busca pareja de su mismo sexo. */
-const sameSex = (p: Person) => p.id % 20 === 7;
+export const sameSex = (p: Person) => p.id % 20 === 7;
+
+/** Quien se casa con alguien de otro pueblo deja el suyo. */
+export function moveIn(sim: Sim, p: Person, q: Person): void { const s = sim.sett(p.set)!; sim.bio(q, `Dejó ${sim.sett(q.set)?.name ?? 'su pueblo'} para casarse en ${s.name}.`); q.set = p.set; q.home = 0; q.path = null; q.job = 'ninguno'; q.task = { k: 'migrar', x: s.x, y: s.y, ph: 0, t: 0, id: s.id, a: 0, b: 0 }; }
 
 function courtship(sim: Sim, p: Person, age: number): void {
   if (manual(sim, p.id)) return;
@@ -129,13 +134,13 @@ function courtship(sim: Sim, p: Person, age: number): void {
     const qa = sim.age(q); if (qa < d.adult || Math.abs(qa - age) > d.life * 0.2) continue;
     const v = p.rel.find((r) => r.id === q.id)?.v ?? 0;
     if (!rng.chance(0.22 + matchScore(sim, sim.sett(p.set)!, p, q, affinity(p, q)) * 0.5 + v / 150)) continue;
-    if (q.set !== p.set) { const s = sim.sett(p.set)!; sim.bio(q, `Dejó ${sim.sett(q.set)?.name ?? 'su pueblo'} para casarse en ${s.name}.`); q.set = p.set; q.home = 0; q.path = null; q.job = 'ninguno'; q.task = { k: 'migrar', x: s.x, y: s.y, ph: 0, t: 0, id: s.id, a: 0, b: 0 }; }
+    if (q.set !== p.set) moveIn(sim, p, q);
     if (p.spouse) { p.wives.push(q.id); q.spouse = p.id; if (p.home) q.home = p.home; relate(p, q.id, 40); relate(q, p.id, 30); sim.bio(p, `Tomó también por esposa a ${fullName(q)}.`); sim.bio(q, `Se casó con ${fullName(p)}, que ya tenía otra esposa.`); dowry(sim, sim.sett(p.set)!, p, q); return; }
     marry(sim, p, q); dowry(sim, sim.sett(p.set)!, p, q); return;
   }
 }
 export function marry(sim: Sim, p: Person, q: Person): void {
-  p.spouse = q.id; q.spouse = p.id; relate(p, q.id, 55); relate(q, p.id, 55);
+  p.spouse = q.id; q.spouse = p.id; wed(sim, p, q); relate(p, q.id, 55); relate(q, p.id, 55);
   const home = p.home || q.home; if (home) { p.home = home; q.home = home; }
   p.happy = clamp(p.happy + 20); q.happy = clamp(q.happy + 20);
   sim.bio(p, `Se unió en matrimonio con ${fullName(q)}.`); sim.bio(q, `Se unió en matrimonio con ${fullName(p)}.`);
@@ -227,7 +232,7 @@ export function monthlyPerson(sim: Sim, p: Person): void {
   p.happy = clamp(p.happy + (goal - p.happy) * 0.15);
   p.loyal = clamp(p.loyal + ((k.legit * 0.4 + p.happy * 0.35 + p.pers[P.LOY] * 0.25) - p.loyal) * 0.06);
 
-  if (age < d.adult) return; bodyMonth(sim, p, s);
+  if (age < d.adult) return; if (age < d.adult + 1 / 12) comeOfAge(sim, p); bodyMonth(sim, p, s);
   if (p.jail > sim.tick || p.held > sim.tick) return;
   if (!p.army && !p.exp) { familyMonth(sim, p, s); temptation(sim, p, s, k); if (p.dead || !p.set) return; }
   if (!p.spouse && age < d.life * 0.6 && !p.army && !p.exp) courtship(sim, p, age); else if (p.spouse && !p.army && !p.exp && age < d.life * 0.5 && rng.chance(0.1) && mayTakeWife(sim, s, p)) courtship(sim, p, age);

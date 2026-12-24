@@ -1,3 +1,6 @@
+import { tierOf } from '../society/classes';
+import { courtly } from '../society/houses';
+import { openCase } from './crime';
 import { fullName, relate } from '../entities/life';
 import type { Sim } from '../sim/sim';
 import { R, type Kingdom, type Person, type Settlement } from '../sim/state';
@@ -28,7 +31,13 @@ export function settleEstate(sim: Sim, p: Person): Person[] {
   for (const d of sim.st.debts) { if (d.from === p.id) { const h = pick(0); if (h) d.from = h.id; else d.sum = 0; } if (d.to === p.id) { const h = pick(0); if (h && cash(h) + 1 > d.sum * 0.3) d.to = h.id; else d.sum = 0; } }
   // Huérfanos menores: con tutela conservan lo suyo; sin ella, lo absorbe la familia o el pueblo.
   if (s) for (const [q] of heirs) if (!sim.adult(q) && !alive(sim, [q.mother, q.father]).some((a) => a !== p)) guard(sim, s, q);
-  return heirs.map((h) => h[0]);
+  if (s && k) contest(sim, s, k, p, heirs, gold * 20 + grain); return heirs.map((h) => h[0]);
+}
+/** Quien se siente despojado de su parte va a juicio contra quien se la quedó. Con una ley de sucesiones clara, el reclamo vale menos. */
+function contest(sim: Sim, s: Settlement, k: Kingdom, p: Person, heirs: [Person, number][], goods: number): void {
+  if (goods < 12 || !heirs.length || !s.judges.length) return; const main = heirs.reduce((a, b) => (b[1] > a[1] ? b : a))[0], kids = alive(sim, p.children).filter((q) => q !== p && !q.master && q.set === s.id && sim.adult(q)), fair = 1 / Math.max(1, kids.length);
+  const out = kids.filter((q) => q !== main && (heirs.find((h) => h[0] === q)?.[1] ?? 0) < fair * 0.6 && (q.pers[0] > 52 || (q.rel.find((r) => r.id === main.id)?.v ?? 0) < -15)).sort((a, b) => b.pers[0] - a.pers[0] || a.id - b.id)[0]; if (!out || out.exp || out.army || !sim.adult(main) || main.set !== s.id || !sim.rng.chance(0.6)) return;
+  const loss = goods * fair, firm = hasIn(sim, s, 'primogenito') || hasIn(sim, s, 'her_conyugal'); openCase(sim, s, k, { crime: 'herencia', author: main.id, suspect: main.id, victim: out.id, accuser: out.id, ev: (firm ? 22 : 40) + sim.rng.int(38), x: main.x, y: main.y, loss, note: `por la herencia de ${fullName(p)}` }); relate(out, main.id, -25); relate(main, out.id, -18); sim.bio(out, `Reclamó ante la justicia su parte de la herencia de ${fullName(p)}.`);
 }
 function guard(sim: Sim, s: Settlement, kid: Person): void {
   const kin = alive(sim, [kid.mother, kid.father, ...kid.children]), rel = sim.mem(s.id).filter((q) => !q.dead && !q.master && sim.adult(q) && !q.exp && (q.fam === kid.fam || kin.includes(q)));
@@ -38,7 +47,7 @@ function guard(sim: Sim, s: Settlement, kid: Person): void {
 
 /** Matrimonio: 1 si la ley y las familias lo admiten sin más; menos de 0 si lo impiden. */
 export function matchScore(sim: Sim, s: Settlement, p: Person, q: Person, affinity: number): number {
-  if (isSlave(p) !== isSlave(q)) return -9; if (hasIn(sim, s, 'mat_aristo') && (p.civ === 2) !== (q.civ === 2)) return -9;
+  if (isSlave(p) !== isSlave(q)) return -9; affinity += courtly(sim, p, q) - (hasIn(sim, s, 'mat_libre') || p.cls < 0 || q.cls < 0 ? 0 : Math.max(0, Math.abs(tierOf(p.cls) - tierOf(q.cls)) - 1) * 0.07); if (hasIn(sim, s, 'mat_aristo') && (p.civ === 2) !== (q.civ === 2)) return -9;
   if (hasIn(sim, s, 'mat_libre')) return affinity * 1.15 + 0.03;
   if (hasIn(sim, s, 'mat_concert')) { const a = cash(p) + p.fame, b = cash(q) + q.fame; return 0.3 - Math.min(0.5, Math.abs(a - b) / 80) + Math.min(0.2, (a + b) / 200) + affinity * 0.1; }
   return affinity;
@@ -63,7 +72,7 @@ export function familyMonth(sim: Sim, p: Person, s: Settlement): void {
     if (p.id < q.id && hasIn(sim, s, 'divorcio') && (p.rel.find((r) => r.id === q.id)?.v ?? 0) < -25 && rng.chance(0.15)) { divorce(sim, p, q); return; }
     if (!p.sex && !p.children.length && sim.age(p) > 28 && hasIn(sim, s, 'adopcion') && rng.chance(0.04)) {
       const kid = sim.mem(s.id).find((c) => !c.dead && !sim.adult(c) && !c.master && !sim.person(c.mother) && !sim.person(c.father) && !c.traits.includes('adoptado'));
-      if (kid) { kid.traits.push('adoptado'); p.children.push(kid.id); q.children.push(kid.id); kid.home = p.home; kid.tutor = 0; if (p.civ === 2) kid.civ = 2; sim.bio(kid, `Fue adoptado por ${fullName(p)} y ${fullName(q)}.`.replace('adoptado', kid.sex ? 'adoptado' : 'adoptada')); sim.bio(p, `Adoptó a ${fullName(kid)}.`); }
+      if (kid) { kid.traits.push('adoptado'); p.children.push(kid.id); q.children.push(kid.id); kid.home = p.home; kid.tutor = 0; if (p.civ === 2) kid.civ = 2; kid.house = q.house || p.house || kid.house; sim.bio(kid, `Fue adoptado por ${fullName(p)} y ${fullName(q)}.`.replace('adoptado', kid.sex ? 'adoptado' : 'adoptada')); sim.bio(p, `Adoptó a ${fullName(kid)}.`); }
     }
   }
   // La despensa de casa alimenta a la familia.

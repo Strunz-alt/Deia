@@ -8,7 +8,7 @@ import { TPY } from '../core/calendar';
 import { COSMOS } from '../culture/cosmos';
 import { VERSION } from '../sim/sim';
 import { ANIMALS } from '../entities/species';
-import { NRES, type State } from '../sim/state';
+import { NRES, type State, blankSocial } from '../sim/state';
 import { enrich } from '../world/deposits';
 import { computeRegions } from '../world/world';
 import { LAW } from '../law/catalog';
@@ -122,6 +122,11 @@ export function migrate(st: State): State {
     st.machines ??= []; for (const s of st.settlements) { s.ring ??= { t: [], g: [] }; s.holes ??= []; s.sally ??= null; }
     for (const a of st.armies) if (a.engine > 0) { const g = st.people.find((p) => p.id === a.general), e = Math.min(3, a.engine); if (g) st.machines.push({ id: st.nextId++, e, k: a.kingdom, army: a.id, set: 0, x: g.x, y: g.y, hp: ENGINES[e].hp, work: 0, crew: [], cd: 0, aim: -1, dock: -1, born: st.tick, left: 0, hits: 0 }); }
     st.version = 17;
+  }
+  if (st.version === 17) {
+    // La versión 18 trae casas y estratos. Las casas reinantes nacen de quien gobierna hoy; el resto se funda con los años. La cuna de los adultos se deduce de sus padres si se los recuerda.
+    for (const s of st.settlements) s.deco ??= []; st.houses ??= []; for (const p of [...st.people, ...st.graves]) { p.house ??= 0; p.cls ??= -1; p.orig ??= -1; } for (const k of st.kingdoms) { k.house ??= 0; k.claims ??= []; k.soc ??= blankSocial(); }
+    st.version = 18;
   }
   return st;
 }

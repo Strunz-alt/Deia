@@ -1,3 +1,5 @@
+import { ORNAMENTS, ornamentLock, type Ornament } from '../culture/ornaments';
+import { ornamentSprite } from '../render/art/ornaments';
 import { unrestParts } from '../politics/revolt';
 import { playLock } from '../player/control';
 import { partyLock } from '../myth/parties';
@@ -35,7 +37,7 @@ export const BUILD_CATS: [string, string, BuildingType[]][] = [
   ['gobierno', 'Gobierno y justicia', ['ayuntamiento', 'concejo', 'palacio', 'senado', 'tesoreria', 'juzgado', 'tribunal', 'carcel']],
   ['saber', 'Saber, fe y salud', ['templo', 'biblioteca', 'academia', 'esc_derecho', 'esc_magia', 'torre_arcana', 'hospital', 'banos', 'teatro']],
   ['defensa', 'Defensa', ['muralla', 'torre', 'cuartel', 'armeria', 'esc_militar']],
-  ['culturas', 'De cada cultura', HERITAGES],
+  ['culturas', 'De cada cultura', HERITAGES], ['adornos', 'Adornos', []],
 ];
 export interface Step { aim: Aim; ask: string }
 export interface Tool {
@@ -66,6 +68,8 @@ const deed = (op: TownDeed, name: string, desc: string, ask: string): Tool => ({
 const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) + (t.endsWith('.') ? '' : '.') : '');
 const who = (id: string, name: string, desc: string, ask: string, run: (s: Sim, id: number) => Command | string): Tool => ({ id, name, desc, radius: 0, drag: false, color: '#ffe26b', icon: ic(id), steps: [{ aim: 'persona', ask }], run: (s, [a]) => run(s, a) });
 
+const adorn = (d: Ornament): Tool => ({ id: 'o-' + d.id, name: d.name, desc: `Adorno ${COSMO[d.cult].adj}. ${d.desc}`, radius: 0, drag: false, color: '#ffe26b', icon: () => ornamentSprite(d.id, d.cult).toDataURL(), ghost: () => ornamentSprite(d.id, d.cult), cast: (s, x, y) => ornamentLock(s, townFor(s, x, y), x, y) || { k: 'adornar', o: d.id, x, y, r: 0 } });
+const sweep: Tool = { id: 'o-quitar', name: 'Quitar adornos', tag: 'Quitar', desc: 'Retira los adornos del círculo sin tocar casas ni caminos.', radius: 1, drag: true, color: '#ff7a5c', icon: ic('borrar'), cast: (_s, x, y, r) => ({ k: 'adornar', o: '', x, y, r }) };
 const site = (t: BuildingType): Tool => ({
   id: 'e-' + t, name: BUILDINGS[t].name, desc: `${t in HERITAGE ? `Obra ${COSMO[HERITAGE[t as Heritage].cult].adj}. ` : ''}${BUILDINGS[t].desc}`, radius: 0, drag: t === 'casa', color: '#ffe26b', icon: () => buildingSprite(t, 1, 0, kcol(7), 1).toDataURL(),
   ghost: (s, x, y) => { const q = townFor(s, x, y); return buildingSprite(t, t === 'casa' || t === 'muralla' ? BUILD.lvl : 1, q?.sp ?? 0, kcol(s.king(q?.kingdom ?? 0)?.color ?? 7), 1, 0, BUILD.arq || (q && s.culture(q.culture)?.cosmos) || ''); },
@@ -93,7 +97,7 @@ export const GROUPS: ToolGroup[] = [
       { id: 'partida', name: 'Llamar aventureros', desc: 'Una ciudad reúne una partida. Cazan monstruos, persiguen nigromantes y exploran ruinas.', radius: 0, drag: false, color: '#ffe26b', icon: ic('aventura'), steps: [{ aim: 'ciudad', ask: 'Tocá la ciudad de donde van a salir.' }], run: (s, [a]) => partyLock(s, s.sett(a)) || { k: 'partida', s: a } }]] },
   { id: 'construir', name: 'Construir', sets: [
     [redo('terminar', 'Terminar obra', 'Las obras abiertas del círculo quedan listas en el acto, sin gastar materiales.', 'terminar'), redo('subir', 'Mejorar', 'Sube de nivel viviendas y murallas, y termina obras.', 'mejorar'), redo('arreglar', 'Reparar', 'Deja como nuevos los edificios dañados.', 'reparar'), redo('estilo', 'Cambiar estilo', 'Rehace la fachada con el estilo elegido abajo o, si está en automático, con el de la cultura del pueblo.', 'estilo'), redo('camino', 'Camino', 'Traza caminos: la gente anda más rápido y las cargas llegan antes.', 'camino', 0), redo('campo', 'Campo de cultivo', 'Rotura la tierra para el pueblo más cercano.', 'campo', 1)],
-    ...BUILD_CATS.map(([, , l]) => l.map(site))] },
+    ...BUILD_CATS.map(([c, , l]) => (c === 'adornos' ? [sweep, ...ORNAMENTS.map(adorn)] : l.map(site)))] },
   { id: 'urbes', name: 'Ciudades', sets: [
     [{ id: 'l-colonia', name: 'Fundar ciudad', desc: 'Una ciudad funda otra donde vos digas, con catorce colonos de su gente y algo para empezar.', radius: 0, drag: false, color: '#ffe26b', icon: ic('fundar'), layer: 'politica', steps: [{ aim: 'ciudad', ask: 'Tocá la ciudad madre.' }, { aim: 'lugar', ask: 'Ahora tocá dónde fundar.' }], run: (s, [a, b]) => { const i = b - 1, x = i % s.w.w, y = (i / s.w.w) | 0; return colonyLock(s, s.sett(a), x, y) || { k: 'colonia', s: a, x, y }; } },
       stretch(), { id: 'l-nadie', name: 'Tierra de nadie', desc: 'Borra fronteras: nadie podrá reclamar ese suelo hasta que amplíes una ciudad sobre él.', radius: 3, drag: true, color: '#ff7a5c', icon: ic('nadie'), layer: 'politica', cast: (_s, x, y, r) => ({ k: 'lindes', s: 0, x, y, r }) },

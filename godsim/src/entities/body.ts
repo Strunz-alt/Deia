@@ -4,7 +4,7 @@ import { SPECIES } from './species';
 import { bonus } from './items';
 import { hasBuilding } from '../economy/buildings';
 import type { Sim } from '../sim/sim';
-import { P, S, type Body, type Person, type Settlement, type Wound, type WoundKind } from '../sim/state';
+import { P, S, bodyShape, type Body, type Person, type Settlement, type Wound, type WoundKind } from '../sim/state';
 
 /**
  * El cuerpo de cada persona: atributos, rasgos con efecto, carácter, heridas por zona y estados pasajeros.
@@ -86,7 +86,7 @@ export const ZONES = [
 export const Z = { HEAD: 0, TORSO: 1, ARM_R: 2, ARM_L: 3, HANDS: 4, LEG_R: 5, LEG_L: 6, FEET: 7 } as const;
 /** Zona al azar según lo expuesta que está. */
 export const rollZone = (sim: Sim): number => { let r = sim.rng.next() * 100; for (let i = 0; i < ZONES.length; i++) if ((r -= ZONES[i].w) < 0) return i; return 1; };
-export const bodyOf = (p: Person): Body => (p.body ??= { w: [] });
+export const bodyOf = (p: Person): Body => (p.body ??= bodyShape({ w: [] }));
 const hurtAt = (p: Person, l: number[]): number => { let n = 0; if (p.body) for (const w of p.body.w) if (l.includes(w.z)) n += w.lost ? 0.9 : (w.sev + w.perm) / 100; return n; };
 const LEGS = [Z.LEG_R, Z.LEG_L, Z.FEET], ARMS_ = [Z.ARM_R, Z.HANDS], HEAD = [Z.HEAD];
 /** Cuánto le queda de andar, de manejar un arma y de lucidez, 0-1. */

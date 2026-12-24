@@ -1,3 +1,4 @@
+import { ORN } from '../culture/ornaments';
 import { LAYERS } from '../render/overlay';
 import { esc } from './html';
 import { ico, iconUrl } from './icons';
@@ -24,7 +25,7 @@ export function trayHtml(id: string): string {
 /** Bandeja de Construir: cómo se levanta, con qué estilo y, por rubro, qué. */
 function works(): string {
   const [tools, ...sets] = GROUPS.find((g) => g.id === 'construir')!.sets, n = Math.max(0, BUILD_CATS.findIndex(([c]) => c === BUILD.cat)), b = (k: string, t: string, on: boolean, tip: string) => `<button data-build="${k}" aria-pressed="${on}" data-name="${esc(t)}" data-tip="${esc(tip)}">${esc(t)}</button>`;
-  return `<div class="works"><div class="pick">${BUILD_CATS.map(([c, t]) => b('cat:' + c, t, BUILD.cat === c, `Edificios: ${t.toLowerCase()}.`)).join('')}</div>
-    <div class="pick">${b('done:1', 'Terminado', BUILD.done, 'Aparece listo para usar, sin costo.')}${b('done:0', 'Como obra', !BUILD.done, 'Se abre la obra y el pueblo lleva los materiales y la levanta.')}<i></i>${[1, 2, 3].map((l) => b('lvl:' + l, `Nivel ${l}`, BUILD.lvl === l, 'Nivel de las viviendas y murallas que coloques terminadas.')).join('')}<i></i><label>Estilo <select data-arq aria-label="Estilo de construcción"><option value="">el de cada pueblo</option>${COSMOS.map((c) => `<option value="${c.id}"${BUILD.arq === c.id ? ' selected' : ''}>${esc(c.adj)}</option>`).join('')}</select></label></div></div>`
-    + set(sets[n].map(tool)) + set(tools.map(tool));
+  return `<div class="works"><div class="pick">${BUILD_CATS.map(([c, t]) => b('cat:' + c, t, BUILD.cat === c, c === 'adornos' ? 'Portales, monumentos y detalles de calle de cada cultura.' : `Edificios: ${t.toLowerCase()}.`)).join('')}</div>
+    <div class="pick">${BUILD.cat === 'adornos' ? '' : b('done:1', 'Terminado', BUILD.done, 'Aparece listo para usar, sin costo.') + b('done:0', 'Como obra', !BUILD.done, 'Se abre la obra y el pueblo lleva los materiales y la levanta.') + '<i></i>' + [1, 2, 3].map((l) => b('lvl:' + l, `Nivel ${l}`, BUILD.lvl === l, 'Nivel de las viviendas y murallas que coloques terminadas.')).join('') + '<i></i>'}<label>Estilo <select data-arq aria-label="Estilo de construcción"><option value="">${BUILD.cat === 'adornos' ? 'todas las culturas' : 'el de cada pueblo'}</option>${COSMOS.map((c) => `<option value="${c.id}"${BUILD.arq === c.id ? ' selected' : ''}>${esc(c.adj)}</option>`).join('')}</select></label></div></div>`
+    + set(sets[n].filter((t) => BUILD.cat !== 'adornos' || !BUILD.arq || t.id === 'o-quitar' || ORN[t.id.slice(2)]?.cult === BUILD.arq).map(tool)) + set(tools.map(tool));
 }

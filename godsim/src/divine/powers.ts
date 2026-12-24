@@ -1,3 +1,4 @@
+import { breakOrnaments } from '../culture/ornaments';
 import { blast } from '../siege/walls';
 import { scorch } from '../siege/machines';
 import { maxLife } from '../entities/body';
@@ -44,6 +45,8 @@ export const POWERS: PowerDef[] = [
   { id: 'resurreccion', name: 'Resurrección', kind: 'don', radius: 4, desc: 'Devuelve a la vida a quien murió más recientemente en la zona.' },
 ];
 
+/** Probabilidad de que cada desastre derribe los adornos que alcanza. */
+const WRECK: Partial<Record<PowerId, number>> = { terremoto: 0.5, tsunami: 0.7, meteorito: 1, volcan: 1, lava: 1, bomba: 0.9, atomica: 1 };
 const DEATH: Partial<Record<PowerId, string>> = { rayo: 'un rayo', terremoto: 'un terremoto', meteorito: 'un meteorito', volcan: 'una erupción', tsunami: 'un tsunami' };
 
 /** La persona viva más cercana al punto elegido. */
@@ -58,6 +61,7 @@ export function castPower(sim: Sim, id: PowerId, x: number, y: number, r: number
   const cause = DEATH[id] ?? '', near = sim.livingSetts().filter((s) => Math.hypot(s.x - x, s.y - y) <= r + 8).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
   /** Registra el desastre con sus víctimas reales. */
   const report = (name: string, imp: number) => { const n = sim.st.counters.deaths - before; if (near || n) sim.log('catastrofe', `${name}${near ? ` cerca de ${near.name}` : ''}${n ? `: ${n} ${n === 1 ? 'muerto' : 'muertos'}` : ', sin víctimas inmediatas'}.`, Math.min(5, imp + (n > 12 ? 1 : 0)), { x, y, set: near?.id }); };
+  if (WRECK[id]) breakOrnaments(sim, x, y, r, WRECK[id]);
   const one = () => (target ? sim.person(target) : undefined) ?? pickPerson(sim, x, y, 3);
   switch (id) {
     case 'rayo': sim.fx.push({ k: 'rayo', x, y }); folk(1, (p, d) => hurt(sim, p, d ? 45 : 200, cause)); beasts(1, 90); scorch(sim, x, y, 1, 90, 'le cae un rayo'); ignite(sim, sim.idx(x, y)); if (w.bld[sim.idx(x, y)]) burnBuilding(sim, w.bld[sim.idx(x, y)], 60); report('Un rayo cae', 1); break;

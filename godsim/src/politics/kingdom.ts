@@ -1,3 +1,5 @@
+import { claim, claimsYear, crisis, enthrone, royalMatch } from '../society/dynasty';
+import { socialYear } from '../society/classes';
 import { inherit } from '../juris/mind';
 import { dissolve, stand } from '../military/units';
 import { boon } from '../culture/works';
@@ -17,7 +19,7 @@ import { active, fact, has, installRegime } from '../law/legal';
 import { blankLegal, type FactionKind } from '../law/types';
 import { setJob } from '../economy/labor';
 import type { Sim } from '../sim/sim';
-import { P, R, S, type Government, type Kingdom, type Person, type Settlement } from '../sim/state';
+import { P, R, S, type Government, type Kingdom, type Person, type Settlement, blankSocial } from '../sim/state';
 import { diplomacyYear, power, relOf } from './diplomacy';
 import { TECH_BY_ID, available, hasTech, type TechBranch } from './tech';
 import { endWarsOf, startWar } from './war';
@@ -43,7 +45,7 @@ export const heritage = (k: Kingdom) => k.name;
 export function createKingdom(sim: Sim, founder: Person, s: Settlement, gov: Government, from?: Kingdom): Kingdom {
   const used = new Set(sim.livingKings().map((q) => q.color)); let color = 0; while (used.has(color)) color++;
   const k: Kingdom = {
-    id: (sim.st.kingdoms.at(-1)?.id ?? 0) + 1, name: GOVS[gov].name(s.name), color, sp: founder.sp, founded: sim.tick, dead: 0, ruler: 0, base: s.name, rulers: [], dynasty: founder.fam, capital: s.id, gov,
+    id: (sim.st.kingdoms.at(-1)?.id ?? 0) + 1, name: GOVS[gov].name(s.name), color, sp: founder.sp, founded: sim.tick, dead: 0, ruler: 0, base: s.name, rulers: [], dynasty: founder.fam, house: 0, claims: [], soc: blankSocial(), capital: s.id, gov,
     legit: 62, treasury: 0, legal: blankLegal(), culture: s.culture, religion: s.religion, techs: from ? { ...from.techs } : {}, research: '', know: 0, knowTotal: from ? from.knowTotal : 0,
     rel: {}, overlord: 0, tributeTo: 0, tributeUntil: 0, exhaustion: 0, pop: s.pop, peak: s.pop, army: 0, stats: [], mil: { doc: '', mix: '', docT: 0, reform: null, bent: 'equilibrio', sys: '', lore: [], gen: 0, plot: null, last: 0, relief: 0, hist: [] },
   };
@@ -59,9 +61,9 @@ export function createKingdom(sim: Sim, founder: Person, s: Settlement, gov: Gov
 export function crown(sim: Sim, k: Kingdom, p: Person, how: string): void {
   const old = sim.anyone(k.ruler); if (old && !old.dead) old.title = '';
   const last = k.rulers.at(-1); if (last && !last.to) last.to = sim.tick;
-  k.ruler = p.id; k.rulers.push({ id: p.id, from: sim.tick, to: 0 });
+  k.ruler = p.id; k.rulers.push({ id: p.id, from: sim.tick, to: 0, h: 0 });
   p.title = g(p, GOVS[k.gov].m, GOVS[k.gov].f); p.fame += 45; if (p.office === 'juez') { const q = sim.sett(p.set); if (q) q.judges = q.judges.filter((i) => i !== p.id); } p.office = ''; p.master = 0; p.jail = p.forced = 0; if (p.civ !== 2) p.civ = 1; setJob(sim, p, 'gobernante'); p.exp = 0; k.legal.term = 0;
-  if (dynastic(k)) k.dynasty = p.fam;
+  if (dynastic(k)) k.dynasty = p.fam; enthrone(sim, k, p);
   const how2 = p.sex ? how : how.replace('reconocido', 'reconocida').replace('elegido', 'elegida').replace('impuesto', 'impuesta').replace('designado', 'designada').replace('aclamado', 'aclamada');
   sim.log('coronacion', `${fullName(p)} ${how2} y gobierna ${k.name} como ${p.title}.`, k.rulers.length === 1 ? 2 : 3, { who: [p.id], k: [k.id], set: k.capital });
   if (k.rulers.length > 1 && !how2.includes('mandato')) fact(sim, k, 'gobierno', `${fullName(p)} ${how2} y gobierna como ${p.title}.`);
@@ -102,10 +104,10 @@ export function succession(sim: Sim, k: Kingdom, prev?: Person): void {
       const minor = !sim.adult(heir); if (minor) k.legit = clamp(k.legit - 12);
       crown(sim, k, heir, `hereda el mando de ${fullName(prev)}${minor ? ', aún menor de edad,' : ''}`);
       const setts = sim.livingSetts(k.id);
-      if (rival && !sim.st.off.includes('rebeliones') && setts.length >= 3 && k.legit < 62 && sim.rng.chance(0.45)) civilWar(sim, k, rival, setts);
+      if (rival && !sim.st.off.includes('rebeliones') && setts.length >= 3 && k.legit < 62 && sim.rng.chance(0.45)) civilWar(sim, k, rival, setts); else if (rival) claim(sim, k, rival, 46, `es de la misma sangre que ${fullName(heir)}`);
       return;
     }
-    const n = best(all, charisma)!; k.legit = clamp(k.legit - 10); sim.log('coronacion', `La casa ${prev.fam} se extingue sin herederos.`, 2, { k: [k.id], set: k.capital }); crown(sim, k, n, 'es elegido por los jefes'); return;
+    crisis(sim, k, prev, all); return;
   }
   const n = elect(sim, k, prev?.id) ?? best(all, charisma);
   if (n) crown(sim, k, n, k.gov === 'oligarquia' ? 'es designado por las familias ricas' : k.gov === 'teocracia' ? 'es elegido por el sacerdocio' : 'es elegido en asamblea');
@@ -236,7 +238,7 @@ export function kingdomYear(sim: Sim, k: Kingdom): void {
   else if (lord && (power(sim, k) > power(sim, lord) * 0.85 || lord.legit < 25) && rng.chance(0.25)) { k.overlord = 0; sim.log('rebelion', `${k.name} rompe su vasallaje con ${lord.name}.`, 4, { k: [k.id, lord.id], set: k.capital }); if (ruler.pers[P.AMB] > 50) { startWar(sim, k, lord, 'independencia'); return; } }
   // Los grandes reinados envejecen con sus gobernantes: aprenden a mandar.
   if (ruler.skills[S.LEAD] < 100 && rng.chance(0.6)) ruler.skills[S.LEAD]++;
-  diplomacyYear(sim, k);
+  socialYear(sim, k); royalMatch(sim, k); claimsYear(sim, k); if (k.dead || !k.ruler) return; diplomacyYear(sim, k);
 }
 
 /** Lealtad mensual de un asentamiento a su reino; por debajo del umbral, se rebela. */

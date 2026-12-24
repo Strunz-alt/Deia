@@ -1,3 +1,5 @@
+import { COST, ORN, nextOrnament } from '../culture/ornaments';
+import { ornamentSprite } from '../render/art/ornaments';
 import { eyeOf, knows } from '../news/index';
 import { cultLink } from './culture';
 import { labourBox } from './juris';
@@ -24,7 +26,8 @@ import { publicGoods } from './law';
 import { harbour } from './port';
 import { townGuild } from './guilds';
 import { bar, esc, link, row, sec, tile, tiles } from './html';
-import { ico, portrait, townPic, good } from './icons';
+import { ico, pic, portrait, townPic, good } from './icons';
+import { COSMO } from '../culture/cosmos';
 import { hero, kingLink, relg, settLink, who } from './inspector';
 
 export type TownTab = 'resumen' | 'trabajo' | 'economia' | 'obras' | 'gente' | 'gobierno' | 'instituciones' | 'jerarquia' | 'pueblo' | 'ejercito';
@@ -81,12 +84,19 @@ function economy(sim: Sim, s: Settlement): string {
   ${sec('Comercio', `<dl>${row('Vendió', `${Math.round(s.sold)} unidades en el último año`)}${row('Compró', `${Math.round(s.bought)} unidades`)}${row('Rutas', routes.map((r) => settLink(sim, r.a === s.id ? r.b : r.a)).join(', ') || 'ninguna activa')}</dl>`)}`;
 }
 
+/** Lo que adorna las calles, agrupado por la cultura que lo hizo. */
+function ornaments(sim: Sim, s: Settlement): string {
+  const by = new Map<string, Map<string, number>>(), next = nextOrnament(sim, s); for (const q of s.deco) { const d = ORN[q.o]; if (!d) continue; const m = by.get(d.cult) ?? new Map<string, number>(); m.set(q.o, (m.get(q.o) ?? 0) + 1); by.set(d.cult, m); }
+  return ([...by].map(([c, m]) => `<div class="card"><b>Estilo ${esc(COSMO[c].adj)}</b>${[...m].map(([id, n]) => `<div class="kv"><dt>${pic(() => ornamentSprite(id, c), 'face sm')} ${esc(ORN[id].name)}</dt><dd>${n}</dd></div>`).join('')}</div>`).join('') || '<p class="mute">Todavía no hay ninguno. Aparecen cuando el pueblo sabe construir y le sobran materiales.</p>')
+    + (next ? `<p class="mute">Lo próximo: ${esc(next.name.toLowerCase())}, ${COST[next.size]} de ${next.of}.</p>` : '');
+}
 function works(sim: Sim, s: Settlement): string {
   const all = s.bld.map((id) => sim.buildings.get(id)).filter((b): b is Building => !!b), open = all.filter(working), g = new Map<string, Building[]>(); for (const b of all) if (b.lvl) { const l = g.get(buildingName(b)) ?? []; l.push(b); g.set(buildingName(b), l); }
   const wear = all.filter((b) => b.lvl).reduce((a, b) => a + b.hp / maxHp(b), 0) / Math.max(1, all.filter((b) => b.lvl).length), k = sim.king(s.kingdom), res = TECHS.find((t) => t.id === k?.research), births = sim.mem(s.id).filter((p) => !p.dead && sim.tick - p.born < TPY).length, deaths = sim.st.graves.filter((p) => p.set === s.id && sim.tick - p.dead < TPY).length;
   return `${sec(`En obra (${open.length})`, open.slice(0, 14).map((b) => { const left = b.mat.filter((m) => m[1] > 0.01); return `<div class="card"><div>${link('edificio', b.id, buildingName(b))}<span>${Math.round((b.prog / b.need) * 100)} %</span></div><i class="mini"><b style="width:${(b.prog / b.need) * 100}%"></b></i><small>${left.length ? `Falta acercar ${costText(left)}. Con lo que hay se llega al ${Math.round(supplied(b) * 100)} %.` : 'Tiene todos los materiales en el lugar.'}</small></div>`; }).join('') || '<p class="mute">No hay obras abiertas.</p>')}
   ${sec('Próximos proyectos', s.next.map((p) => `<div class="kv"><dt>${esc(p.t)}</dt><dd>${p.lack.length ? `falta ${costText(p.lack)}` : 'espera albañiles libres'}</dd></div>`).join('') || '<p class="mute">El consejo no tiene planes pendientes.</p>')}
   ${sec('Edificios', `<dl>${[...g].sort((a, b) => b[1].length - a[1].length).map(([n, l]) => row(n, l.length > 1 ? String(l.length) : link('edificio', l[0].id, 'ver'))).join('')}</dl>`)}
+  ${sec(`Adornos de las calles (${s.deco.length})`, ornaments(sim, s))}
   ${sec('Infraestructura', bar('Conservación', wear * 100, 100, wear < 0.5) + `<dl>${row('Viviendas', `lugar para ${s.housing} personas`)}${row('Depósitos', `${Math.round(s.cap[R.FOOD])} de comida, ${Math.round(s.cap[R.WOOD])} de cada material`)}</dl>`)}
   ${sec('Desarrollo', `<dl>${row('Etapa', STAGES[s.stage])}${row('Saberes', `${Object.keys(k?.techs ?? {}).length} de ${TECHS.length}${res ? `, investiga ${res.name.toLowerCase()}` : ''}`)}${row('Este año', `${births} nacimientos y ${deaths} muertes`)}${row('Máximo', `${s.peak} habitantes`)}</dl>`)}`;
 }
