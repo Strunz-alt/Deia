@@ -5,10 +5,14 @@ import { B, isWater } from '../world/biomes';
 import { STUMP, bushCap } from '../world/deposits';
 import { ORE } from '../world/world';
 import { GROUND, abgr, mix } from './palette';
+import { ready } from './art/atlas';
+import { Ground, average } from './ground';
 import { TREE, unit, treeSprite } from './sprites';
 
 export const TS = 8;
-const G = Object.fromEntries(Object.entries(GROUND).map(([k, v]) => [k, v.map(abgr)])) as Record<number, number[]>;
+let G = Object.fromEntries(Object.entries(GROUND).map(([k, v]) => [k, v.map(abgr)])) as Record<number, number[]>;
+/** Con la hoja cargada, el mapa de lejos toma el color medio de cada textura. */
+const retint = () => { if (ready()) G = Object.fromEntries(Object.entries(GROUND).map(([k, v]) => [k, (average(+k) ?? v).map(abgr)])); };
 const SNOW = abgr('#fbfdff'), SOIL = abgr('#a8743f'), SOIL2 = abgr('#935f31'), ROAD = abgr('#e0bd84'), ROAD2 = abgr('#d0ab70'), FOAM = abgr('#e6f8ff'), INK = abgr('#1c1030'), CREAM = abgr('#fff8dc'), ASH = abgr('#3a332f'), RADC = abgr('#7dff5a'), CORC = abgr('#4b1f5c'), WATER = abgr('#5bbcf2'), BRIDGE = abgr('#c58a45');
 /** Desplazamiento suave y repetible con el que se deforman los bordes entre tiles: costas orgánicas en vez de cuadradas. */
 const WN = 128, WARP = (() => {
@@ -34,27 +38,29 @@ export class Terrain {
   canvas: HTMLCanvasElement; wood: HTMLCanvasElement; kind: Uint8Array; felled: { i: number; kind: number }[] = []; sprouted: number[] = [];
   private wx: CanvasRenderingContext2D; private cx: CanvasRenderingContext2D; private img: ImageData; private px: Uint32Array;
   private W: number; private H: number; private sweep = 0; private month = -1;
+  /** Suelo de cerca; sólo existe si se cargó la hoja de dibujos. */ ground: Ground | null = null;
   constructor(private sim: Sim) {
+    retint();
     this.W = sim.w.w; this.H = sim.w.h; this.canvas = document.createElement('canvas'); this.canvas.width = this.W * TS; this.canvas.height = this.H * TS;
     this.kind = new Uint8Array(this.W * this.H); this.wood = document.createElement('canvas'); this.wood.width = this.canvas.width; this.wood.height = this.canvas.height; this.wx = this.wood.getContext('2d')!;
-    this.cx = this.canvas.getContext('2d')!; this.img = this.cx.createImageData(this.W * TS, this.H * TS); this.px = new Uint32Array(this.img.data.buffer); this.full();
+    this.cx = this.canvas.getContext('2d')!; this.img = this.cx.createImageData(this.W * TS, this.H * TS); this.px = new Uint32Array(this.img.data.buffer); if (ready()) this.ground = new Ground(sim, { kind: this.kind, x: (i) => treeX(i, this.W), y: (i) => treeY(i, this.W) }); this.full();
   }
   /** Bioma con que se pintó cada tile. */
   private land!: Uint8Array;
-  full(): void { this.waves.clear(); this.land = Uint8Array.from(this.sim.w.biome); for (let i = 0; i < this.kind.length; i++) this.kind[i] = this.treeKind(i); for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) this.tile(x, y); this.cx.putImageData(this.img, 0, 0); this.plant(0, 0, this.W, this.H); this.sim.dirty.clear(); this.sweep = this.H; this.month = monthOf(this.sim.tick); }
+  full(): void { this.ground?.all(); this.waves.clear(); this.land = Uint8Array.from(this.sim.w.biome); for (let i = 0; i < this.kind.length; i++) this.kind[i] = this.treeKind(i); for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) this.tile(x, y); this.cx.putImageData(this.img, 0, 0); this.plant(0, 0, this.W, this.H); this.sim.dirty.clear(); this.sweep = this.H; this.month = monthOf(this.sim.tick); }
 
   update(): void {
     const { W, H } = this, m = monthOf(this.sim.tick); if (m !== this.month) { this.month = m; if (this.sweep >= H) this.sweep = 0; }
     if (this.sweep < H) {
       const a = this.sweep, b = Math.min(H, a + Math.ceil(H / 24)); let changed = false;
       for (let y = a; y < b; y++) for (let x = 0; x < W; x++) { const i = y * W + x, k = this.treeKind(i); if (k !== this.kind[i]) { this.kind[i] = k; changed = true; } this.tile(x, y); }
-      this.cx.putImageData(this.img, 0, 0, 0, a * TS, W * TS, (b - a) * TS); if (changed) this.plant(0, a - 2, W, b + 1); this.sweep = b;
+      this.cx.putImageData(this.img, 0, 0, 0, a * TS, W * TS, (b - a) * TS); if (changed) this.plant(0, a - 2, W, b + 1); this.sweep = b; if (b >= H) this.ground?.all();
     }
     const d = this.sim.dirty; if (!d.size) return;
     if (d.size > W * H * 0.25) { this.full(); return; }
     let n = 0;
     for (const i of d) {
-      const x = i % W, y = (i / W) | 0, k = this.treeKind(i), was = this.kind[i]; d.delete(i);
+      const x = i % W, y = (i / W) | 0, k = this.treeKind(i), was = this.kind[i]; d.delete(i); this.ground?.touch(x, y);
       if (k !== was) { this.kind[i] = k; if (!k && this.felled.length < 40) this.felled.push({ i, kind: was }); if (!was && this.sprouted.length < 40) this.sprouted.push(i); this.plant(x - 1, y - 2, x + 2, y + 1); }
       // El agua y los acantilados reaccionan a sus vecinos, pero sólo si cambió el bioma: lo demás se repinta en su lugar.
       const v = this.sim.w.biome[i], e = v === this.land[i] ? 0 : 1; this.land[i] = v;

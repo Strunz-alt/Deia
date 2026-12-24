@@ -280,6 +280,8 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 ## Dibujo y animación
 
 - **Arte** (`render/art`): mapas de texto, rectángulos y bultos sombreados sobre lienzos diminutos; `outline` agrega el contorno. Un píxel de arte fino mide 1/3 de píxel de mundo (`FINE`); los dibujos viejos usan `U` (2/3). `fine` marca la escala de cada lienzo y `unit` la devuelve: quien dibuja debe multiplicar por `unit(lienzo)`. Cada figura se arma una vez y queda en memoria. `render/sprites.ts` es la única puerta de entrada.
+- **Hoja de sprites**: los PNG de `art/sprites` se empaquetan con `python3 scripts/atlas.py` en `src/render/art/atlas.png` y `atlas.json`, que viajan dentro del HTML. `render/art/atlas.ts` los recorta (`cut`, `at`, `once`) y cambia los magentas por el color del reino. Cada función de dibujo pregunta primero por la hoja y, si falta la imagen, usa la dibujada en código: `cut(...) ?? memo(...)`. Un sprite ausente nunca rompe nada.
+- **Suelo de cerca** (`render/ground.ts`): a zoom de detalle, el suelo se compone por trozos de 8×8 casillas con los tiles de la hoja, bordes irregulares entre biomas, orillas, caminos, cultivos y nieve. Se arman con un presupuesto de tiempo por cuadro y se guardan los últimos usados.
 - **Terreno**: el suelo y los árboles van en lienzos separados. De lejos se estampan enteros; de cerca (zoom mayor que 2) cada árbol se dibuja en orden de profundidad y puede mecerse, brotar o caer. Los desniveles entre biomas (`TIER`) dibujan los acantilados. Las olas salen de un atlas que se llena a pedido.
 - **Gestos**: el renderizador los deduce comparando el estado con el cuadro anterior (baja la vida: destello; sube `cd`: embestida; muere: caída; cambia el nivel de un edificio: rebote). La simulación no sabe nada de animaciones.
 - **Costo**: con más de 260 seres a la vista se apagan inclinaciones, sombras sueltas y parte del humo. Con «reducir movimiento» no hay saltos, viento, olas ni rebotes.
@@ -296,7 +298,7 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 | TypeScript, Vite y Canvas 2D, sin dependencias en ejecución | el cuello de botella es la simulación, no el dibujo |
 | Un único HTML | se comparte y se abre sin servidor |
 | Interfaz en HTML | texto accesible, selección y móvil sin rehacer controles |
-| Sprites definidos en código | arte propio, recoloreable por reino y oficio |
+| Hoja de sprites con respaldo en código | arte a mano donde lo hay; lo que falta se dibuja solo y sigue siendo recoloreable por reino y oficio |
 | Tope blando de población (`popCap`, configurable) | mantiene fluido el juego; la natalidad cae al acercarse |
 | Archivo de muertos y hechos con límite (9.000 cada uno) | se olvida primero a los anónimos remotos; los ilustres quedan |
 
@@ -311,6 +313,7 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 - **Un concepto jurídico**: una entrada en `juris/concepts.ts` con leyes que ya existan en `push`, y un `press` desde el sistema donde ocurre el problema. `tests/thought.test.ts` comprueba los nombres.
 - **Una tradición**: una entrada en `juris/traditions.ts` con sus rasgos.
 
+- **Sprite**: poner o reemplazar el PNG en `art/sprites` con el nombre que pide el código (la lista está en `art/sprites/LEEME.txt`), correr `python3 scripts/atlas.py` y volver a compilar. Las tiras de animación van en horizontal.
 - **Recurso**: entrada en `RES` y `R` (`sim/state.ts`), color en `render/palette.ts` y, si se fabrica, su receta en `RECIPES`.
 - **Edificio**: entrada en `BUILDINGS`, puntaje en `planning.ts` y dibujo en `render/art/houses.ts` (y su mástil en `FLAG`, si lleva bandera). Si es sede de una institución, sumarlo a la lista de sedes en `ui/institutions.ts`.
 - **Edificio cultural**: entrada en `HERITAGE` (`economy/heritage.ts`) y dibujo en `RELICS` (`render/art/relics.ts`); la barra, la ficha de la cultura y el consejo lo toman solos.

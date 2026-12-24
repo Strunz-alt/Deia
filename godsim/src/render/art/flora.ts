@@ -1,3 +1,4 @@
+import { cut } from './atlas';
 import { hash2 } from '../../core/rng';
 import { canvas, fine, inked, memo, outline, tone } from './base';
 
@@ -25,8 +26,9 @@ function conifer(v: number, snow: boolean): HTMLCanvasElement {
   const top = v * 2; for (let y = top; y < H - 4; y++) { const t = (y - top) / (H - 4 - top), k = (y - top) % 7, half = Math.max(0, t * 10.5 * (0.55 + (k / 6) * 0.55)); for (let i = -Math.ceil(half); i <= half; i++) { if (Math.abs(i) > half - 1 && hash2(i, y, v) > 0.6) continue; const l = -i / (half + 1) * 0.5 - (k > 4 ? 0.5 : k < 2 ? -0.2 : 0) + (hash2(i + 20, y >> 1, 5) - 0.5) * 0.7; px(snow && k < 3 && l > -0.35 ? (l > 0.1 ? '#eef2f4' : '#c9d4da') : tone(g, l > 0.45 ? 0.2 : l > 0.05 ? 0.06 : l > -0.35 ? -0.1 : -0.34), m + i, y); } }
   return fine(outline(c, 0.72));
 }
+const LEAF_OF = ['', 'roble', 'roble_otono', 'roble_invierno', 'pino', 'pino_nieve', 'palmera', 'selva', 'acacia', 'muerto'];
 export function treeSprite(kind: number, v: number): HTMLCanvasElement {
-  return memo(`t${kind}|${v}`, () => {
+  return cut('arbol_' + LEAF_OF[kind], v) ?? memo(`t${kind}|${v}`, () => {
     switch (kind) {
       case TREE.OAK: return leafy('oak', v, ['#4fb53c', '#42a63a', '#66c645'][v], '#94633a', 13); case TREE.OAK_A: return leafy('oak', v, ['#f08a2c', '#e2542f', '#f7b932'][v], '#94633a', 13);
       case TREE.JUNGLE: return leafy('jungle', v, ['#249a4c', '#1c8a48', '#37ad4f'][v], '#7d5736', 14); case TREE.ACACIA: return leafy('acacia', v, ['#a9bf3a', '#9bb036', '#bccb48'][v], '#a0713f', 20);

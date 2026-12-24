@@ -1,3 +1,4 @@
+import { cut, realm, slug } from './atlas';
 import type { Job } from '../../sim/state';
 import { FINE, canvas, fine, memo, muted, outline, tone, trim, type Cx } from './base';
 
@@ -81,6 +82,16 @@ function hat(r: R, blk: (c: string, a: number, b: number, w: number, h: number) 
   }
 }
 /** Persona: ropa y herramienta de su oficio, faja del color de su reino. Cuadros: 0 quieto, 1 paso abierto, 2 paso cerrado. */
+const FOLK = ['humano', 'elfo', 'enano', 'orco'];
+/** Piel y pelo de la hoja: [luz, medio, sombra] de cada especie. */
+const SHEET = [[['#f0c39a', '#dba078', '#b0744f'], ['#9a6b42', '#754a30', '#4f3026']], [['#f7dabb', '#e6b996', '#bb8a68'], ['#f0dfa6', '#d6b86a', '#a18042']], [['#f2bf98', '#d9966f', '#a96649'], ['#c9803f', '#a4582b', '#713820']], [['#a9b870', '#84974f', '#5d6e3b'], ['#5b5158', '#403840', '#2c2630']]];
+/** Cada aspecto cambia los tres tonos de piel y de pelo; el primero deja los de la hoja. */
+const guise = (sp: number, look: number): [string, string][] => (look & 3 ? [SKIN, HAIR].flatMap((T, k) => { const c = T[sp][look & 3]; return SHEET[sp][k].map((o, i): [string, string] => [o, tone(c, [0.2, -0.05, -0.34][i])]); }) : []);
+/** Cuerpo y ropa de la hoja, uno sobre otro. */
+function dressed(sp: number, job: Job, sex: number, look: number, frame: number, kid: boolean, kc: string, soldier: boolean): HTMLCanvasElement | null {
+  const g = guise(sp, look), body = cut(`cuerpo_${FOLK[sp]}_${kid ? 'ninez' : sex ? 'hombre' : 'mujer'}`, frame, g); if (!body) return null;
+  const [c, x] = canvas(body.width, body.height); x.drawImage(body, 0, 0); const own = soldier ? 'soldado' : slug(job), wear = kid ? null : cut(`ropa_${own}_${FOLK[sp]}`, frame, [...g, ...realm(kc)]); if (wear) x.drawImage(wear, 0, 0); return fine(trim(c));
+}
 export function personSprite(sp: number, job: Job, sex: number, look: number, frame: number, kid: boolean, kcolor: string, soldier: boolean): HTMLCanvasElement {
-  return memo(`p${sp}|${job}|${sex}|${look & 3}|${frame}|${kid ? 1 : 0}|${kcolor}|${soldier ? 1 : 0}`, () => { const [c, x] = canvas(X * 2, F); figure(x, sp, job, sex, look, frame, kid, kcolor, soldier); return fine(trim(outline(c, 0.7)), FINE * 0.88); });
+  return memo(`p${sp}|${job}|${sex}|${look & 3}|${frame}|${kid ? 1 : 0}|${kcolor}|${soldier ? 1 : 0}`, () => { const own = dressed(sp, job, sex, look, frame, kid, kcolor, soldier); if (own) return own; const [c, x] = canvas(X * 2, F); figure(x, sp, job, sex, look, frame, kid, kcolor, soldier); return fine(trim(outline(c, 0.7)), FINE * 0.88); });
 }

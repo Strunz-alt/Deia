@@ -1,0 +1,23 @@
+GODSIM - sprites (703 archivos, 1250 dibujos)
+
+Nombres, medidas y cantidad de cuadros: los de SPRITES.md.
+
+CÓMO DIBUJARLOS EN EL JUEGO
+- Agrandar sin suavizado y en múltiplos enteros (x2, x3, x4).
+- Personas: cuerpo + ropa + arma, mismo cuadro y mismo lienzo.
+
+LO QUE LA LISTA NO DEFINÍA Y HUBO QUE DECIDIR
+- borde_costa: va sobre el casillero de AGUA; cada número suma los lados donde hay TIERRA.
+- borde_acantilado: va sobre el casillero de ABAJO; suma los lados donde está el terreno ALTO.
+- camino: suma los lados por donde sigue el camino.
+- En los tres, el cuadro es la suma: arriba 1, derecha 2, abajo 4, izquierda 8 (de 0 a 15). En las dos primeras tiras el cuadro 0 está vacío.
+- Los colores de los suelos son algo más apagados que los de hoy.
+- En los enanos la ropa deja libre la barba o las trenzas.
+- cobre: el mineral se ve verdoso, como el color de la lista.
+
+PIEL Y PELO (luz, media, sombra)
+Humano  piel #F0C39A #DBA078 #B0744F   pelo #9A6B42 #754A30 #4F3026
+Elfo    piel #F7DABB #E6B996 #BB8A68   pelo #F0DFA6 #D6B86A #A18042
+Enano   piel #F2BF98 #D9966F #A96649   pelo #C9803F #A4582B #713820
+Orco    piel #A9B870 #84974F #5D6E3B   pelo #5B5158 #403840 #2C2630
+Las manos que sostienen un objeto están en el archivo de ropa y usan los tonos de piel de su especie: aplicarles el mismo cambio.

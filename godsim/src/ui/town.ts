@@ -12,7 +12,6 @@ import { routesOf } from '../economy/trade';
 import { cityComfort, fullName } from '../entities/life';
 import { SPECIES } from '../entities/species';
 import { TECHS } from '../politics/tech';
-import { RESCOL } from '../render/palette';
 import type { Sim } from '../sim/sim';
 import { R, RES, type Building, type Settlement } from '../sim/state';
 import { fishCap } from '../world/deposits';
@@ -24,15 +23,15 @@ import { revoltTab, riotLine } from './revolt';
 import { publicGoods } from './law';
 import { harbour } from './port';
 import { townGuild } from './guilds';
-import { bar, esc, link, row, sec, sw, tile, tiles } from './html';
-import { ico, portrait, townPic } from './icons';
+import { bar, esc, link, row, sec, tile, tiles } from './html';
+import { ico, portrait, townPic, good } from './icons';
 import { hero, kingLink, relg, settLink, who } from './inspector';
 
 export type TownTab = 'resumen' | 'trabajo' | 'economia' | 'obras' | 'gente' | 'gobierno' | 'instituciones' | 'jerarquia' | 'pueblo' | 'ejercito';
 const TABS: [TownTab, string][] = [['instituciones', 'Instituciones'], ['resumen', 'Resumen'], ['gobierno', 'Gobierno'], ['jerarquia', 'Jerarquía'], ['pueblo', 'Revueltas'], ['ejercito', 'Ejército'], ['trabajo', 'Trabajo'], ['economia', 'Economía'], ['obras', 'Obras'], ['gente', 'Gente']];
 const TAB_ICON: Record<TownTab, string> = { resumen: 'ciudades', gobierno: 'normas', instituciones: 'instituciones', jerarquia: 'escudo', pueblo: 'golpe', ejercito: 'general', trabajo: 'martillo', economia: 'oro', obras: 'casa', gente: 'familia' };
 const n1 = (v: number) => (Math.abs(v) < 0.005 ? '0' : Math.abs(v) < 1 ? v.toFixed(2).replace('.', ',') : Math.abs(v) < 10 ? v.toFixed(1).replace('.', ',') : String(Math.round(v)));
-const costText = (l: [number, number][]) => l.map(([r, n]) => `${sw(RESCOL[r])}${n1(Math.ceil(n * 10) / 10)} de ${RES[r].toLowerCase()}`).join(', ');
+const costText = (l: [number, number][]) => l.map(([r, n]) => `${good(r)}${n1(Math.ceil(n * 10) / 10)} de ${RES[r].toLowerCase()}`).join(', ');
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** Días de comida que quedan al ritmo de consumo de hoy. */
 export const foodDays = (s: Settlement) => Math.round(foodYears(s) * TPY);
@@ -71,7 +70,7 @@ function labour(sim: Sim, s: Settlement): string {
 }
 
 function economy(sim: Sim, s: Settlement): string {
-  const w = sim.w, rows = RES.map((r, i) => { const pd = s.prod[i] / TPY, cd = s.cons[i] / TPY, low = s.goal[i] > 0 && s.stock[i] < s.goal[i] * 0.3; return { i, h: `<tr${low ? ' class="low"' : ''}><td>${sw(RESCOL[i])}${r}</td><td>${Math.floor(s.stock[i])}<small>/${Math.round(s.cap[i])}</small></td><td>${n1(pd)}</td><td>${n1(cd)}</td><td>${s.price[i].toFixed(1).replace('.', ',')}</td></tr>` }; });
+  const w = sim.w, rows = RES.map((r, i) => { const pd = s.prod[i] / TPY, cd = s.cons[i] / TPY, low = s.goal[i] > 0 && s.stock[i] < s.goal[i] * 0.3; return { i, h: `<tr${low ? ' class="low"' : ''}><td>${good(i)}${r}</td><td>${Math.floor(s.stock[i])}<small>/${Math.round(s.cap[i])}</small></td><td>${n1(pd)}</td><td>${n1(cd)}</td><td>${s.price[i].toFixed(1).replace('.', ',')}</td></tr>` }; });
   const over = RES.map((r, i) => [r, s.stock[i] / Math.max(1, s.goal[i])] as const).filter(([, v], i) => v > 1.8 && s.stock[i] > 8).map(([r]) => r), lack = RES.map((r, i) => [r, s.goal[i] ? s.stock[i] / s.goal[i] : 1] as const).filter(([, v]) => v < 0.3).map(([r]) => r);
   const veins = new Map<number, [number, number, number]>(); for (const i of s.ores) { const r = ORE_RES[w.ore[i]]; if (r === undefined || !w.oreN[i]) continue; const v = veins.get(r) ?? [0, 0, 999]; v[0]++; v[1] += w.oreN[i]; v[2] = Math.min(v[2], cheb(w.w, i, s.x, s.y)); veins.set(r, v); }
   let fish = 0, room = 0; for (const i of s.near.fish) { fish += w.fish[i]; room += fishCap(w.biome[i]); } const ripe = s.fields.filter((i) => w.crop[i] >= 200).length, sown = s.fields.filter((i) => w.crop[i] > 1 && w.crop[i] < 200).length, herd = sim.herd(s.id).filter((a) => a.hp > 0).length;

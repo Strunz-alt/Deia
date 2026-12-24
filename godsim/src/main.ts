@@ -1,3 +1,4 @@
+import { loadAtlas } from './render/art/atlas';
 import { App } from './ui/app';
 
-void new App().start();
+void loadAtlas().then(() => new App().start());

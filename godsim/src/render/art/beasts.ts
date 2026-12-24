@@ -1,3 +1,4 @@
+import { cut } from './atlas';
 import { hash2 } from '../../core/rng';
 import { canvas, fine, inked, memo, outline, tone, trim, type Pal } from './base';
 
@@ -34,4 +35,5 @@ function quad(b: Beast, frame: number): HTMLCanvasElement {
   const h2 = b.head >> 1; oval(b.c, hx + h2 - 1, hy + h2, h2 + 0, h2, undefined); for (let j = 0; j < h2 + 1; j++) r(tone(b.c, 0.06 - j * 0.09), hx + h2, hy + h2 - 1 + j, h2 + b.snout - (j === h2 ? 1 : 0)); r('#17110f', hx + h2 + b.snout + h2 - 1, hy + h2 - 1, 1, 1); r('#17110f', hx + h2, hy + h2 - 1, 1, 1);
   b.extra?.(r, hx, hy, bx, by); return fine(trim(outline(c, 0.72)));
 }
-export const animalSprite = (sp: number, frame: number) => memo(`a${sp}|${frame}`, () => (Q[sp] ? quad(Q[sp], frame) : inked([...A[sp][0], A[sp][1][frame]], A[sp][2], 0.7, 0.3)));
+const BEASTS = ['conejo', 'ciervo', 'oveja', 'uro', 'caballo', 'jabali', 'lobo', 'oso', 'jaguar', 'camello', 'gallina'];
+export const animalSprite = (sp: number, frame: number) => cut('animal_' + BEASTS[sp], frame) ?? memo(`a${sp}|${frame}`, () => (Q[sp] ? quad(Q[sp], frame) : inked([...A[sp][0], A[sp][1][frame]], A[sp][2], 0.7, 0.3)));

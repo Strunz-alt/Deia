@@ -214,6 +214,7 @@ Cada etapa se cierra con pruebas propias, guardado compatible y su informe antes
 ## Técnica
 
 - [ ] Dibujar con WebGL: el arte nuevo cuesta entre 10 y 20 % más que el anterior en multitudes sin placa gráfica.
+- [ ] Sprites a mano que faltan en la hoja: mandoble, martillo de guerra y máquinas de asedio (hoy se dibujan en código).
 - [ ] Ataque con arma propia de cada unidad y cuadros de animación distintos por especie de animal.
 - [ ] Mover la simulación a un Web Worker: con 10.000 habitantes a la vista el juego anda a unos 20 cuadros por segundo sin placa gráfica, y al guardar se nota un tirón.
 - [ ] Reproducir una bitácora de órdenes desde la interfaz.

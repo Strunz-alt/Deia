@@ -1,3 +1,4 @@
+import { cut, realm } from './atlas';
 import { hash2 } from '../../core/rng';
 import type { BuildingType, Heritage } from '../../sim/state';
 import { RELICS } from './relics';
@@ -173,9 +174,26 @@ export function build(b: Brush, type: BuildingType, lvl: number, sp: number, col
   }
 }
 
+/** Edificio de la hoja: el de su cultura si lo tiene y, para quien no tiene cultura propia, la casa más afín a su especie. */
+function plan(type: BuildingType, lvl: number, sp: number, color: string, arq: string): HTMLCanvasElement | null {
+  const c = realm(color); return type === 'casa' ? cut(`casa_${arq || ['roma', 'atenas', 'germania', 'mesopotamia'][sp]}_${lvl}`, 0, c) : (arq ? cut(`${type}_${arq}`, 0, c) : null) ?? cut(`patrimonio_${type}`, 0, c) ?? cut(`edificio_${type}`, 0, c);
+}
+/** Obra: cimientos, la parte ya levantada y el andamio. Una ampliación sólo lleva el andamio. */
+function works(own: HTMLCanvasElement, stage: number, first: boolean): HTMLCanvasElement {
+  const base = cut('obra_cimientos')!, sc = cut('obra_andamio')!, w = Math.max(own.width, sc.width), up = first ? Math.round(own.height * stage) : own.height, h = Math.min(Math.max(own.height, 24), up + 14), [c, x] = canvas(w, Math.max(h, base.height)), H = c.height;
+  if (first) x.drawImage(base, (w - base.width) >> 1, H - base.height); if (up > 0) x.drawImage(own, 0, own.height - up, own.width, up, (w - own.width) >> 1, H - up, own.width, up);
+  for (let y = 0; y < H; y += sc.height) { const n = Math.min(sc.height, H - y); x.drawImage(sc, 0, sc.height - n, sc.width, n, (w - sc.width) >> 1, H - y - n, sc.width, n); } return fine(c);
+}
+/** Puntos altos de un edificio de la hoja, desde la base y el centro: dónde va el mástil y por dónde sale el humo. */
+const PEAK = new WeakMap<HTMLCanvasElement, { mast: number; vent: [number, number] }>();
+export function peaks(s: HTMLCanvasElement): { mast: number; vent: [number, number] } {
+  let p = PEAK.get(s); if (p) return p; const { width: w, height: h } = s, d = s.getContext('2d')!.getImageData(0, 0, w, h).data, top = (i: number) => { for (let y = 0; y < h; y++) if (d[(y * w + i) * 4 + 3] > 90) return y; return h; };
+  let vx = w >> 1, vy = h; for (let i = 0; i < w; i++) { const y = top(i); if (y < vy) { vy = y; vx = i; } } let e = vx; while (e + 1 < w && top(e + 1) === vy) e++; PEAK.set(s, (p = { mast: h - top(w >> 1), vent: [(vx + e) / 2 - w / 2, h - vy] })); return p;
+}
 /** Edificio con la base abajo al centro. `stage` < 1 es una obra: la pared sube entre andamios. */
 export function buildingSprite(type: BuildingType, lvl: number, sp: number, color: string, stage: number, v = 0, arq = ''): HTMLCanvasElement {
   return memo(`b${type}|${lvl}|${sp}|${color}|${stage}|${v}|${arq}`, () => {
+    const own = plan(type, Math.max(1, lvl), sp, color, arq); if (own) return stage < 1 ? works(own, stage, lvl === 0) : own;
     const [c, x] = canvas(W, H), first = stage < 1 && lvl === 0, b = new Brush(x, type.length * 7 + sp + v * 5, STYLES[arq]); build(b, type, Math.max(1, lvl), sp, color, v); x.clearRect(0, B, W, H - B);
     if (stage < 1) {
       let top = 0; const d = x.getImageData(0, 0, W, H).data; while (top < H && ![...Array(W).keys()].some((i) => d[(top * W + i) * 4 + 3])) top++;
@@ -186,7 +204,7 @@ export function buildingSprite(type: BuildingType, lvl: number, sp: number, colo
   });
 }
 /** Tramo de muralla de un tile de ancho, sin borde a los lados para que empalme con el siguiente. */
-export const wallSprite = (gate: boolean, broken: boolean, lvl = 2) => memo(`w${gate ? 1 : 0}${broken ? 1 : 0}${lvl}`, () => {
+export const wallSprite = (gate: boolean, broken: boolean, lvl = 2, col = '#d8433b') => cut(`muralla_${lvl}_${gate ? 'puerta' : broken ? 'rota' : 'tramo'}`, 0, lvl === 3 && gate ? realm(col) : []) ?? memo(`w${gate ? 1 : 0}${broken ? 1 : 0}${lvl}`, () => {
   const [c, x] = canvas(24, 32), y0 = 30 - B; x.translate(0, y0); const b = new Brush(x, 3), ink = '#4a474a'; if (gate) { for (const a of [0, 18]) { if (lvl === 1) { b.r(WOOD, a, 27, 6, 27); b.r(tone(WOOD, 0.3), a, 27, 2, 27); } else b.wall(a, 0, 6, 28, STONE, 'piedra'); b.r(ink, a, 1, 6, 1); if (lvl === 3) { b.r('#d8433b', a + 1, 14, 4, 8); b.r('#ffd447', a + 2, 17, 2, 2); } } b.r(WOOD, 6, 27, 12, 4); b.r(tone(WOOD, 0.2), 6, 27, 12, 1); return fine(c); }
   if (lvl === 1) { for (let i = 0; i < 6; i++) { const q = broken && i % 3 ? 7 + (i % 2) * 5 : 22 + (i % 2) * 2; b.r(WOOD, i * 4, q, 4, q); b.r(tone(WOOD, 0.28), i * 4, q, 1, q); b.r(tone(WOOD, -0.35), i * 4 + 3, q, 1, q); b.r(tone(WOOD, 0.35), i * 4 + 1, q + 2, 2, 2); } b.r(tone(WOOD, -0.45), 0, 8, 24, 2); return fine(c); }
   const h = broken ? 10 : 21; b.wall(0, 0, 24, h, STONE, 'piedra'); b.r(tone(STONE, 0.22), 0, h, 24, 1); b.r(ink, 0, 1, 24, 1); if (!broken) for (const a of [0, 12]) { b.r(STONE, a, 26, 8, 6); b.r(tone(STONE, 0.25), a, 26, 8, 1); b.r(tone(STONE, -0.25), a + 7, 26, 1, 6); } else { b.r(STONE, 3, 13, 6, 3); b.r(tone(STONE, -0.2), 15, 12, 4, 2); }

@@ -17,11 +17,10 @@ import { ruleOf } from '../law/constitution';
 import type { Branch, Case, FactionKind, LawRec } from '../law/types';
 import { GOVS } from '../politics/kingdom';
 import { TECH_BY_ID } from '../politics/tech';
-import { RESCOL } from '../render/palette';
 import type { Sim } from '../sim/sim';
 import { R, RES, type Government, type Kingdom, type Person, type Settlement } from '../sim/state';
-import { bar, esc, row, sec, sw } from './html';
-import { ico } from './icons';
+import { bar, esc, row, sec } from './html';
+import { ico, good } from './icons';
 import { codesTab, doctrineTab, economyTab } from './juris';
 import { settLink, who } from './inspector';
 import { realmChart, type OrgArea } from './orgchart';
@@ -129,7 +128,7 @@ function taxes(sim: Sim, k: Kingdom): string {
   ${sec('Impuestos y prestaciones', on.map((l) => `<div class="kv"><dt>${shown(LAW[l.id], l.p)}</dt><dd>${esc(LAW[l.id].name)}${l.ex.length ? `, salvo ${names(l.ex)}` : ''}</dd></div>`).join('') || mute('No rige ningún impuesto.'))}
   ${sec('Recaudación', table(['', 'Este año', 'El pasado'], [...both(y.paid, z.paid, taxName), ['Total', num(total(y.paid)), num(total(z.paid))], ['Exigido', num(y.due), num(z.due)], ['Evadido', num(y.evaded), num(z.evaded)], ['Robado', num(y.stolen), num(z.stolen)]]))}
   ${sec('Gastos', table(['', 'Este año', 'El pasado'], [...both(y.spent, z.spent, (s) => s[0].toUpperCase() + s.slice(1)), ['Total', num(total(y.spent)), num(total(z.spent))], ['Sin pagar', num(y.unpaid), num(z.unpaid)]]))}
-  ${sec('Bienes del Estado', `<p>${goods.map((n, r) => (n >= 0.5 ? `${sw(RESCOL[r])}${num(n)} de ${RES[r].toLowerCase()}` : '')).filter(Boolean).join(', ') || 'Los depósitos públicos están vacíos.'}</p>`)}
+  ${sec('Bienes del Estado', `<p>${goods.map((n, r) => (n >= 0.5 ? `${good(r)}${num(n)} de ${RES[r].toLowerCase()}` : '')).filter(Boolean).join(', ') || 'Los depósitos públicos están vacíos.'}</p>`)}
   ${setts.length > 1 ? sec('Por pueblo', table(['Pueblo', 'Grano', 'Sueldos'], setts.slice(0, 20).map((s) => [settLink(sim, s.id), num(s.fisc[R.FOOD]), num(payrollOf(sim, s) * 12)]))) : ''}
   ${sec('Deben impuestos', owing.length ? `<p>${owing.length} ${owing.length === 1 ? 'persona debe' : 'personas deben'} ${num(owing.reduce((a, p) => a + p.due, 0))} de grano.</p>` + owing.slice(0, 10).map((p) => `<div class="kv"><dt>${num(p.due)}</dt><dd>${who(sim, p.id)}</dd></div>`).join('') : mute('Nadie debe impuestos.'))}`;
 }

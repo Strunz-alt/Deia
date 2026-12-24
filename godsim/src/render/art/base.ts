@@ -1,4 +1,4 @@
-/** Herramientas de dibujo del arte propio: mapas de texto, contorno y sombreado automáticos. Nada se carga de archivos. */
+/** Herramientas de dibujo del arte propio: mapas de texto, contorno y sombreado automáticos. Es el respaldo de cada dibujo de la hoja (`atlas.ts`). */
 export type Pal = Record<string, string>;
 export type Cx = CanvasRenderingContext2D;
 /** Un píxel de arte mide 2/3 de píxel de mundo: figuras y casas tienen más detalle que el suelo. */

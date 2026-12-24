@@ -15,7 +15,6 @@ import { COSMOS } from '../culture/cosmos';
 import { civName } from '../law/legal';
 import { GOVS, charisma } from '../politics/kingdom';
 import { TECHS } from '../politics/tech';
-import { RESCOL } from '../render/palette';
 import { CITY_POSTS, FIXABLE, KING_BARS, LAND_FIELDS, ORES, PERSON_BARS, PERSON_GOODS, POST_NAMES, REALM_POSTS, TOWN_FIELDS, TOWN_FUNDS, TRAITS, ageRange, holders, orgLock, speciesLock, landLock, postLock, publicStock, techLock, type EditTarget, type Field, type Post } from '../sim/edit';
 import type { Sim } from '../sim/sim';
 import { PERS, RES, S, SKILLS, type Government, type Kingdom, type Person, type Settlement } from '../sim/state';
@@ -23,8 +22,8 @@ import type { Pick } from '../render/renderer';
 import { BIOMES } from '../world/biomes';
 import { FIGURES, INKS, INK_NAMES, PATTERNS, flagOf } from '../politics/flag';
 import { KCOL, kcol } from '../render/palette';
-import { crest, designPic, flagPic } from './icons';
-import { esc, link, sec, sw } from './html';
+import { crest, designPic, flagPic, good } from './icons';
+import { esc, link, sec } from './html';
 
 /**
  * Formularios del modo edición. Cada control lleva en `data-ed` el campo y en `data-i` su índice;
@@ -80,7 +79,7 @@ function town(sim: Sim, s: Settlement): string {
   ${sec('Autoridades', CITY_POSTS.map((q) => post(sim, q, s.id, pool)).join(''))}
   ${sec('Leyes propias', '<div class="acts"><button data-act="tab" data-id="gobierno">Ordenanzas y fuero de la ciudad</button></div>')}
   ${sec('Arcas y templo', nums(sim, s, TOWN_FUNDS))}
-  ${sec('Recursos', mute('Despensa es lo que usa el pueblo; Estado, lo que el reino guarda acá. Lo que pase la capacidad se echa a perder.') + `<table class="grid"><thead><tr><th>Recurso</th><th>Despensa</th><th>Estado</th></tr></thead><tbody>${RES.map((n, r) => `<tr><td>${sw(RESCOL[r])}${n}<small>entran ${Math.round(s.cap[r])}</small></td><td><input type="number" inputmode="decimal" ${key('stock', r)} min="0" max="99999" step="any" value="${Math.round(s.stock[r])}" aria-label="${n} en la despensa"></td><td><input type="number" inputmode="decimal" ${key('fisc', r)} min="0" max="99999" step="any" value="${Math.round(s.fisc[r])}" aria-label="${n} del Estado"></td></tr>`).join('')}</tbody></table>`)}`;
+  ${sec('Recursos', mute('Despensa es lo que usa el pueblo; Estado, lo que el reino guarda acá. Lo que pase la capacidad se echa a perder.') + `<table class="grid"><thead><tr><th>Recurso</th><th>Despensa</th><th>Estado</th></tr></thead><tbody>${RES.map((n, r) => `<tr><td>${good(r)}${n}<small>entran ${Math.round(s.cap[r])}</small></td><td><input type="number" inputmode="decimal" ${key('stock', r)} min="0" max="99999" step="any" value="${Math.round(s.stock[r])}" aria-label="${n} en la despensa"></td><td><input type="number" inputmode="decimal" ${key('fisc', r)} min="0" max="99999" step="any" value="${Math.round(s.fisc[r])}" aria-label="${n} del Estado"></td></tr>`).join('')}</tbody></table>`)}`;
 }
 
 // ------------------------------------------------------------------ reino
@@ -102,7 +101,7 @@ function realm(sim: Sim, k: Kingdom): string {
   ${sec('Régimen', `<div class="acts">${(Object.keys(GOVS) as Government[]).map((g) => `<button data-act="regime" data-id="${g}" aria-pressed="${g === k.gov}">${GOVS[g].label}</button>`).join('')}</div>` + mute('Instala las leyes fundamentales de esa forma de gobierno y quita las que no tolera.'))}
   ${sec('Leyes', '<div class="acts"><button data-act="to-laws" data-id="imponer">Sancionar, reformar o derogar leyes</button></div>')}
   ${sec('Situación', bars(sim, k, KING_BARS))}
-  ${sec('Recursos del Estado', number('treasury', 'Oro del tesoro', k.treasury, 0, 99999, 0.1) + mute('Bienes públicos de todo el reino. Lo que agregues aparece en la capital; lo que quites sale de todos los depósitos.') + RES.map((n, r) => number('fisc', n, publicStock(sim, k, r), 0, 99999, 1, r, sw(RESCOL[r]))).join(''))}
+  ${sec('Recursos del Estado', number('treasury', 'Oro del tesoro', k.treasury, 0, 99999, 0.1) + mute('Bienes públicos de todo el reino. Lo que agregues aparece en la capital; lo que quites sale de todos los depósitos.') + RES.map((n, r) => number('fisc', n, publicStock(sim, k, r), 0, 99999, 1, r, good(r))).join(''))}
   ${sec('Saberes', `<div class="acts">${TECHS.map((t) => { const on = k.techs[t.id] !== undefined, no = techLock(k, t.id); return `<button data-act="ed" data-id="tech" data-i="${t.id}" data-n="${on ? 0 : 1}" aria-pressed="${on}"${no ? ` disabled title="${esc(cap(no))}"` : ` title="${esc(t.effect)}"`}>${t.name}</button>`; }).join('')}</div>` + mute('Los apagados dependen de otro saber.'))}`;
 }
 

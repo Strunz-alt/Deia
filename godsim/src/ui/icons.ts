@@ -5,7 +5,9 @@ import { mythSprite } from '../render/art/myths';
 import { canvas, memo, outline, type Cx } from '../render/art/base';
 import { cloth, plain, shield } from '../render/art/flag';
 import { flagOf, type Flag } from '../politics/flag';
-import { kcol } from '../render/palette';
+import { RESCOL, kcol } from '../render/palette';
+import { cut, slug } from '../render/art/atlas';
+import { RES } from '../sim/state';
 import { animalSprite, buildingSprite, personSprite } from '../render/sprites';
 import type { Sim } from '../sim/sim';
 import type { Kingdom, Person, Settlement } from '../sim/state';
@@ -86,11 +88,13 @@ const urls = new Map<string, string>(), byCanvas = new WeakMap<HTMLCanvasElement
 const BLIND = typeof document === 'undefined';
 const url = (c: HTMLCanvasElement): string => { let u = byCanvas.get(c); if (!u) byCanvas.set(c, (u = c.toDataURL())); return u; };
 export function iconUrl(id: string): string {
-  if (BLIND) return ''; let u = urls.get(id); if (u) return u; const [c, x] = canvas(16, 16); (DRAW[id] ?? DRAW.mundo)(new Pen(x));
+  if (BLIND) return ''; let u = urls.get(id); if (u) return u; const own = cut('icono_' + id); if (own) { u = own.toDataURL(); urls.set(id, u); return u; } const [c, x] = canvas(16, 16); (DRAW[id] ?? DRAW.mundo)(new Pen(x));
   if (id === 'iman') { const im = x.getImageData(0, 0, 16, 16); for (let i = 0; i < im.data.length; i += 4) if (!im.data[i] && !im.data[i + 1] && !im.data[i + 2]) im.data[i + 3] = 0; x.putImageData(im, 0, 0); }
   u = outline(c, 0.8).toDataURL(); urls.set(id, u); return u;
 }
 export const hasIcon = (id: string) => id in DRAW;
+/** Muestra de un recurso: su dibujo o, si falta, una pastilla de su color. */
+export const good = (r: number): string => { const c = BLIND ? null : cut('recurso_' + slug(RES[r])); return c ? `<img class="ico res" src="${url(c)}" alt="">` : `<i class="sw" style="background:${RESCOL[r]}"></i>`; };
 /** Dibujo de una guarida para fichas y listas. */
 export const lairPic = (l: Lair, cls = 'face') => `<img class="${cls} pix" src="${BLIND ? '' : lairSprite(l.kind, l.state === 'habitada').toDataURL()}" alt="">`;
 export const ico = (id: string, cls = '') => `<img class="ico ${cls}" src="${iconUrl(id)}" alt="">`;

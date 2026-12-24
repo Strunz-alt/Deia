@@ -6,6 +6,8 @@ import { M, MYTHS } from '../myth/bestiary';
 import { mythScale, mythSprite } from './art/myths';
 import { ARMS } from '../entities/gear';
 import { drawArms } from './art/arms';
+import { at, cut, once, ready, realm } from './art/atlas';
+import { peaks } from './art/houses';
 import { hash2 } from '../core/rng';
 import { maxHp, working } from '../economy/buildings';
 import type { Fx, Sim } from '../sim/sim';
@@ -22,6 +24,7 @@ import { Borders, enemies } from './borders';
 import { cloth, standard } from './art/flag';
 import { ringOf, span, type Ring } from '../politics/ring';
 import { FINE, FLAG, FLAG_OWN, SMOKE, unit, animalSprite, bannerSprite, boatSprite, galleySprite, skiffSprite, buildingSprite, cloudSprite, flameSprite, personSprite, puff, shadowSprite, slashSprite, treeSprite, wallSprite } from './sprites';
+import { average, glint } from './ground';
 import { TS, Terrain, treeV, treeX, treeY } from './terrain';
 
 export interface Pick { kind: 'persona' | 'animal' | 'criatura' | 'guarida' | 'edificio' | 'asentamiento' | 'tile'; id: number }
@@ -72,6 +75,7 @@ export class Renderer {
   private rich = true;
   /** Figuras ya dibujadas en cada casilla en este cuadro (cuadro × 8 + cuántas). */
   private heap = new Float64Array(0);
+  /** Color de lo que queda fuera del mapa. */ private abyss = average(0)?.[0] ?? GROUND[0][0];
   private row(y: number) { const i = Math.max(0, Math.round(y)); return (this.rows[i] ??= []); }
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -95,12 +99,13 @@ export class Renderer {
     this.run = rate > 0; if (rate > 0 && !this.calm) this.clock = (this.clock + dt) % 120;
     cam.update(dt); this.terrain.update(); this.overlay.update(this.layer, now);
     const sh = cam.shake && !this.calm ? cam.shake : 0, ox = (Math.random() - 0.5) * sh * 3, oy = (Math.random() - 0.5) * sh * 3;
-    cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); cx.imageSmoothingEnabled = cam.z < 0.9; cx.fillStyle = GROUND[0][0]; cx.fillRect(0, 0, cam.vw, cam.vh);
+    cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); cx.imageSmoothingEnabled = cam.z < 0.9; cx.fillStyle = this.abyss; cx.fillRect(0, 0, cam.vw, cam.vh);
     const z = cam.z, X = cam.vw / 2 - cam.x * z + ox, Y = cam.vh / 2 - cam.y * z + oy;
     cx.setTransform(this.dpr * z, 0, 0, this.dpr * z, Math.round(X * this.dpr), Math.round(Y * this.dpr));
     cx.drawImage(this.terrain.canvas, 0, 0);
     const [wx0, wy0] = cam.toWorld(0, 0), [wx1, wy1] = cam.toWorld(cam.vw, cam.vh);
     const x0 = Math.max(0, Math.floor(wx0 / TS) - 1), y0 = Math.max(0, Math.floor(wy0 / TS) - 1), x1 = Math.min(w.w - 1, Math.ceil(wx1 / TS) + 1), y1 = Math.min(w.h - 1, Math.ceil(wy1 / TS) + 2);
+    const close = z * this.dpr >= 1.7 ? this.terrain.ground : null; close?.draw(cx, x0, y0, x1, y1); cx.imageSmoothingEnabled = cam.z < 0.9;
     if (z > 1.1) this.water(x0, y0, x1, y1, now);
     const near = z > 2 && !this.calm; if (!near) cx.drawImage(this.terrain.wood, 0, 0);
     if (this.layer === 'politica' || (this.layer === 'ninguna' && z < FAR)) this.borders.draw(cx, z, now, this.calm, this.layer === 'politica', [x0, y0, x1, y1], z < FAR ? this.focused() : 0);
@@ -121,7 +126,7 @@ export class Renderer {
     }
     // Barcos amarrados o a la espera en la costa: los que navegan se dibujan con quien los lleva.
     if (z > 0.6) { const n = new Map<number, number>(); for (const q of st.ships) if (inV(q.x, q.y) && !(q.use && q.out && sim.afloat(q.use))) { const at = q.y * w.w + q.x, m = n.get(at) ?? 0; n.set(at, m + 1); if (m > 5) continue; const col = kcol(sim.king(sim.setts.get(q.set)?.kingdom ?? 0)?.color ?? 7), px = q.x * TS + 4 + ((m % 3) - 1) * 8, py = q.y * TS + 6 + (m > 2 ? 7 : 0); items.push({ y: py, f: () => { const b = this.calm ? 0 : Math.sin(now / 700 + q.id); this.sprite(hull(q.kind, col, 0), px, py + b * 0.5, q.id & 1 ? 1 : -1, 1, 0, 1, false, 0); } }); } }
-    if (z > 0.5) for (const l of st.lairs) if (inV(l.x, l.y)) { const spr = lairSprite(l.kind, l.state === 'habitada'), px = l.x * TS + 4, py = l.y * TS + 8, big = l.kind === 'fosa' ? 1.7 : 1.5; items.push({ y: l.kind === 'fosa' ? py - 14 : py - 2, f: () => { if (l.kind !== 'fosa') { cx.fillStyle = 'rgba(20,14,34,.25)'; cx.beginPath(); cx.ellipse(px, py, 11, 2.6, 0, 0, 7); cx.fill(); } this.sprite(spr, px, py, 1, big, 0, 1, false, 0); if (l.lord) { cx.fillStyle = '#ffd447'; cx.fillRect(px - 3, py - spr.height * unit(spr) * big - 3, 6, 1.4); for (const o of [-3, -0.6, 1.8]) cx.fillRect(px + o, py - spr.height * unit(spr) * big - 4.6, 1.2, 1.8); } } }); }
+    if (z > 0.5) for (const l of st.lairs) if (inV(l.x, l.y)) { const spr = lairSprite(l.kind, l.state === 'habitada'), px = l.x * TS + 4, py = l.y * TS + 8, big = ready() ? 1 : l.kind === 'fosa' ? 1.7 : 1.5; items.push({ y: l.kind === 'fosa' ? py - 14 : py - 2, f: () => { if (l.kind !== 'fosa') { cx.fillStyle = 'rgba(20,14,34,.25)'; cx.beginPath(); cx.ellipse(px, py, 11, 2.6, 0, 0, 7); cx.fill(); } this.sprite(spr, px, py, 1, big, 0, 1, false, 0); if (l.lord) { cx.fillStyle = '#ffd447'; cx.fillRect(px - 3, py - spr.height * unit(spr) * big - 3, 6, 1.4); for (const o of [-3, -0.6, 1.8]) cx.fillRect(px + o, py - spr.height * unit(spr) * big - 4.6, 1.2, 1.8); } } }); }
     if (z > 0.8) { for (const d of st.drops) if (inV(d.x, d.y)) items.push({ y: d.y * TS + 6, f: () => dropPile(cx, d, TS) }); for (const r of st.ruins) if (r.x > x0 - 12 && r.x < x1 + 12 && r.y > y0 - 12 && r.y < y1 + 12) for (const i of r.at) this.rubble(i, items); }
     if (z > 0.5) this.camps(inV, items);
     for (const v of this.avis) if (v.a.hp <= 0 && this.bodies.length < 90) this.bodies.push({ s: v.s, x: v.x, y: v.y, face: v.q.face, t: 0, sc: v.sc });
@@ -186,12 +191,12 @@ export class Renderer {
     if (run && q.go && up < 0.4 && near) { cx.globalAlpha = 0.7; cx.drawImage(stamp(puff(1, '#e6d7b9')), x - 6 * k, foot - 2, 2.4, 2.4); cx.globalAlpha = 1; }
     if ((fighting || p.job === 'soldado' || p.job === 'guardia' || p.arm === 11) && !kid) {
       const hit = q.atk > 0; drawArms(cx, p, x, y, k, hit ? 1 - Math.min(1, q.atk / 0.26) : 0, kcol(sim.kingOf(p)?.color ?? 0));
-      if (hit && near && ARMS[p.arm].reach < 3) { cx.globalAlpha = Math.min(1, q.atk * 5); cx.drawImage(stamp(slashSprite(), k), k > 0 ? x + 4 : x - 10, y - 7.4, 6, 7.4); cx.globalAlpha = 1; }
+      if (hit && near && ARMS[p.arm].reach < 3) { cx.globalAlpha = Math.min(1, q.atk * 5); const cutf = cut('efecto_tajo', once('efecto_tajo', 1 - q.atk / 0.26)); cx.drawImage(stamp(cutf ?? slashSprite(), k), k > 0 ? x + 4 : x - 10, y - 8, 6, 7.4); cx.globalAlpha = 1; }
     }
     if (this.cam.z < 1) { if (p.carry >= 0) carried(cx, p, x, y, k); return; } // De lejos sólo se distingue la carga.
     if (!fighting && !kid) laboring(cx, sim, p, x, y, k, still ? 1 : beat, this.calm); carried(cx, p, x, y, k);
-    if (sim.kingOf(p)?.ruler === p.id) { const t = y - h - 0.6; cx.fillStyle = '#6b4310'; cx.fillRect(x - 2.7, t - 2.5, 5.4, 3); cx.fillStyle = '#ffd23f'; cx.fillRect(x - 2.2, t - 0.9, 4.4, 1); for (const d of [-2.2, -0.45, 1.3]) cx.fillRect(x + d, t - 2, 0.9, 1.2); cx.fillStyle = '#e0473c'; cx.fillRect(x - 0.4, t - 0.8, 0.8, 0.7); }
-    if (p.sick) { cx.fillStyle = '#8bdc4a'; const b = still ? 0 : (now / 700 + p.id) % 1; cx.globalAlpha = 1 - b * 0.7; cx.fillRect(x + 1.6, y - h - 1 - b * 2.5, 1.6, 1.6); cx.globalAlpha = 1; }
+    if (sim.kingOf(p)?.ruler === p.id && !(ready() && p.job === 'gobernante' && !p.army && p.task?.k !== 'defender')) { const t = y - h - 0.6; cx.fillStyle = '#6b4310'; cx.fillRect(x - 2.7, t - 2.5, 5.4, 3); cx.fillStyle = '#ffd23f'; cx.fillRect(x - 2.2, t - 0.9, 4.4, 1); for (const d of [-2.2, -0.45, 1.3]) cx.fillRect(x + d, t - 2, 0.9, 1.2); cx.fillStyle = '#e0473c'; cx.fillRect(x - 0.4, t - 0.8, 0.8, 0.7); }
+    if (p.sick && ready()) { const v = cut('efecto_veneno', at('efecto_veneno', still ? 0 : now, 260, p.id))!; cx.globalAlpha = 0.8; cx.drawImage(v, x - 2.4, y - h - 3.6, 5, 5); cx.globalAlpha = 1; } else if (p.sick) { cx.fillStyle = '#8bdc4a'; const b = still ? 0 : (now / 700 + p.id) % 1; cx.globalAlpha = 1 - b * 0.7; cx.fillRect(x + 1.6, y - h - 1 - b * 2.5, 1.6, 1.6); cx.globalAlpha = 1; }
     if (p.traits.includes('inmortal')) { cx.fillStyle = 'rgba(255,240,150,.95)'; cx.fillRect(x - 2, y - h - 2.2, 4, 0.7); }
   }
   /** Edificio con lo que le pasa: aparece y sube de nivel con un rebote, tiembla si lo golpean, flamea su bandera y humea. */
@@ -200,8 +205,8 @@ export class Renderer {
     if (!r) this.built.set(b.id, (r = { key, hp: b.hp, t: sim.tick - b.born < 2 ? 0 : 9, hit: 0, seen: 0 })); r.seen = this.frame; r.t += this.dt; if (r.hit > 0) r.hit -= this.dt; if (r.key !== key) { r.t = b.lvl > Math.floor(r.key / 10) || !working(b) ? 0 : 0.18; r.key = key; } if (b.hp < r.hp - 3) r.hit = 0.3; r.hp = b.hp;
     const sq = this.calm || r.t > 0.9 ? 1 : 1 + Math.sin(r.t * 17) * 0.2 * Math.exp(-r.t * 5.5), dx = r.hit > 0 && !this.calm ? Math.sin(r.hit * 70) * 0.9 : 0, W = spr.width * FINE * (2 - sq), H = spr.height * FINE * sq;
     if (z > 0.9) { cx.fillStyle = 'rgba(20,12,30,.24)'; cx.fillRect(x - 5.5, y - 1.6, 14, 2.2); } cx.drawImage(stamp(spr, 1, r.hit > 0.2 && !this.calm ? 2 : 0), x - W / 2 + dx, y - H, W, H); if (z <= 1) return;
-    const done = !working(b) || b.lvl > 0, fl = (b.arq && FLAG_OWN[b.type]) || FLAG[b.type]; if (fl && done) { const s = bannerSprite(col, this.calm ? 0 : (Math.floor(now / 130) + b.id) & 3, false); cx.drawImage(s, x + fl[0] * FINE - 1, y - fl[1] * FINE - 3, s.width * FINE, s.height * FINE); }
-    this.details(b, now); if (this.calm || z < 1.4 || !b.lvl || working(b)) return; const top = b.type === 'casa' && (b.lvl < 2 || b.id % (this.rich ? 2 : 5)) ? undefined : SMOKE[b.type]?.[b.type === 'casa' ? Math.min(3, b.lvl) - 1 : 0]; if (top) this.smoke(x + top[0] * FINE, y - top[1] * FINE, now + b.id * 431);
+    const done = !working(b) || b.lvl > 0, fl = (b.arq && FLAG_OWN[b.type]) || FLAG[b.type]; if (fl && done && ready()) { if (b.type !== 'palacio' && b.type !== 'cuartel' && b.type !== 'torre' && b.type !== 'ayuntamiento') { /* Los demás ya llevan su escudo pintado. */ } else { const s = cut('efecto_bandera', this.calm ? 0 : at('efecto_bandera', now, 150, b.id), realm(col))!; cx.drawImage(s, x - 0.6, y - (peaks(spr).mast + s.height - 2) * FINE, s.width * FINE, s.height * FINE); } } else if (fl && done) { const s = bannerSprite(col, this.calm ? 0 : (Math.floor(now / 130) + b.id) & 3, false); cx.drawImage(s, x + fl[0] * FINE - 1, y - fl[1] * FINE - 3, s.width * FINE, s.height * FINE); }
+    this.details(b, now); if (this.calm || z < 1.4 || !b.lvl || working(b)) return; const top = b.type === 'casa' && (b.lvl < 2 || b.id % (this.rich ? 2 : 5)) ? undefined : SMOKE[b.type]?.[b.type === 'casa' ? Math.min(3, b.lvl) - 1 : 0]; if (top) { const v = ready() ? peaks(spr).vent : top; this.smoke(x + v[0] * FINE, y - v[1] * FINE, now + b.id * 431); }
     if (b.type !== 'casa' && r.t < 0.5) for (let k = 0; k < 4; k++) { cx.globalAlpha = 0.8 * (1 - r.t * 2); const d = 5 + r.t * 9; cx.drawImage(stamp(puff(2, '#e6d7b9')), x + (k < 2 ? -d - k * 2 : d + (k - 2) * 2) - 1.6, y - 3 - (k & 1) * 2, 3.4, 3.4); } cx.globalAlpha = 1;
   }
   /** Árboles vistos de cerca: van a las mismas filas de profundidad que la gente, y los talados caen. */
@@ -231,7 +236,7 @@ export class Renderer {
     if (b.res >= 0) { if (b.inv[b.res] > 0.5) pile(cx, x + 8, y + 9, b.res, b.inv[b.res] / 3); return; }
     const s = sim.setts.get(b.set); if (!s) return;
     if (b.type === 'deposito') { const fill = (r: number) => Math.min(1, s.stock[r] / Math.max(1, s.cap[r])); if (s.stock[R.WOOD] > 1) pile(cx, x + 1.6, y + 8, R.WOOD, fill(R.WOOD) * 18); if (s.stock[R.STONE] > 1) pile(cx, x + 7, y + 8, R.STONE, fill(R.STONE) * 18); }
-    else if (b.type === 'molino') { cx.save(); cx.translate(x + 4, y - 1.4); cx.rotate(this.calm || !this.run ? 0.4 : now / 900 + b.id); for (let k = 0; k < 4; k++) { cx.rotate(Math.PI / 2); cx.fillStyle = '#5a3a26'; cx.fillRect(-0.5, 0, 1, 8); cx.fillRect(-0.4, 1.8, 3.2, 6.2); cx.fillStyle = '#fff6e4'; cx.fillRect(0.4, 2.3, 1.9, 5.2); } cx.fillStyle = '#5a3a26'; cx.fillRect(-1, -1, 2, 2); cx.restore(); }
+    else if (b.type === 'molino' && !ready()) { cx.save(); cx.translate(x + 4, y - 1.4); cx.rotate(this.calm || !this.run ? 0.4 : now / 900 + b.id); for (let k = 0; k < 4; k++) { cx.rotate(Math.PI / 2); cx.fillStyle = '#5a3a26'; cx.fillRect(-0.5, 0, 1, 8); cx.fillRect(-0.4, 1.8, 3.2, 6.2); cx.fillStyle = '#fff6e4'; cx.fillRect(0.4, 2.3, 1.9, 5.2); } cx.fillStyle = '#5a3a26'; cx.fillRect(-1, -1, 2, 2); cx.restore(); }
     if (b.hp < maxHp(b) * 0.5) { cx.fillStyle = 'rgba(40,30,28,.6)'; cx.fillRect(x + 1, y, 2, 3); cx.fillRect(x + 5, y + 3, 2, 2); }
   }
   private rubble(i: number, items: { y: number; f: () => void }[]): void {
@@ -244,14 +249,14 @@ export class Renderer {
   private focused(): number { const { sim, selected: q } = this; return sim.sett(this.hoverTown)?.kingdom ?? (q?.kind === 'asentamiento' ? sim.sett(q.id)?.kingdom : 0) ?? 0; }
   /** La muralla corre por el límite de la ciudad, con puertas donde la cruza un camino. */
   private walls(s: Settlement, inV: (x: number, y: number) => boolean, items: { y: number; f: () => void }[]): void {
-    const { cx, sim } = this, W = sim.w.w, hp = s.walls / s.wallsMax, lvl = wallLevel(s); let c = this.rings.get(s.id); if (!c || this.now - c.t > 900) this.rings.set(s.id, (c = { t: this.now, r: ringOf(sim, s) }));
-    for (const i of c.r.tiles) { const x = i % W, y = (i / W) | 0; if (!inV(x, y)) continue; const spr = wallSprite(c.r.gates.has(i), hash2(x, y, 3) > hp + 0.15, lvl); items.push({ y: y * TS + 5, f: () => cx.drawImage(spr, x * TS, y * TS - 2.67, TS, 10.67) }); }
+    const { cx, sim } = this, W = sim.w.w, hp = s.walls / s.wallsMax, lvl = wallLevel(s), col = kcol(sim.king(s.kingdom)?.color ?? 0); let c = this.rings.get(s.id); if (!c || this.now - c.t > 900) this.rings.set(s.id, (c = { t: this.now, r: ringOf(sim, s) }));
+    for (const i of c.r.tiles) { const x = i % W, y = (i / W) | 0; if (!inV(x, y)) continue; const spr = wallSprite(c.r.gates.has(i), hash2(x, y, 3) > hp + 0.15, lvl, col); items.push({ y: y * TS + 5, f: () => cx.drawImage(spr, x * TS, y * TS - 2.67, TS, 10.67) }); }
   }
   private water(x0: number, y0: number, x1: number, y1: number, now: number): void {
-    if (this.calm) return; const { cx, sim } = this, w = sim.w, t = Math.floor(now / 420); this.terrain.surf(cx, x0, y0, x1, y1, now);
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const b = w.biome[y * w.w + x]; if (b === B.LAVA) { cx.fillStyle = hash2(x, y, t) > 0.5 ? 'rgba(255,200,70,.4)' : 'rgba(255,90,30,.25)'; cx.fillRect(x * TS, y * TS, TS, TS); continue; } if (b > 3 || hash2(x, y, t >> 1) < 0.95) continue; if (b < B.LAKE + 2 && hash2(x, y, t + 5) < 0.1 && w.fish[y * w.w + x] > fishCap(b) * 0.55) { cx.fillStyle = '#d7dee6'; cx.fillRect(x * TS + 3, y * TS + 2, 2.4, 1); cx.fillRect(x * TS + 2.2, y * TS + 1.4, 0.8, 2); } cx.fillStyle = 'rgba(225,245,255,.5)'; const a = x * TS + Math.floor(hash2(x, y, (t >> 1) + 1) * 4), e = y * TS + 2 + Math.floor(hash2(x, y, (t >> 1) + 2) * 4); if (t & 1) { cx.fillRect(a, e, 2, 1); cx.fillRect(a + 2, e - 1, 2, 1); cx.fillRect(a + 4, e, 2, 1); } else cx.fillRect(a + 1, e, 4, 1); }
+    if (this.calm) return; const { cx, sim } = this, w = sim.w, t = Math.floor(now / 420), g = this.cam.z * this.dpr >= 1.7 ? this.terrain.ground : null; if (g) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * w.w + x; if (w.biome[i] <= 3 && hash2(x, y, 77) < 0.3) glint(cx, x * TS, y * TS, now, i); } } else this.terrain.surf(cx, x0, y0, x1, y1, now);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const b = w.biome[y * w.w + x]; if (b === B.LAVA) { cx.fillStyle = hash2(x, y, t) > 0.5 ? 'rgba(255,200,70,.4)' : 'rgba(255,90,30,.25)'; cx.fillRect(x * TS, y * TS, TS, TS); continue; } if (b > 3 || hash2(x, y, t >> 1) < 0.95) continue; if (g && hash2(x, y, t + 5) >= 0.1) continue; if (b < B.LAKE + 2 && hash2(x, y, t + 5) < 0.1 && w.fish[y * w.w + x] > fishCap(b) * 0.55) { cx.fillStyle = '#d7dee6'; cx.fillRect(x * TS + 3, y * TS + 2, 2.4, 1); cx.fillRect(x * TS + 2.2, y * TS + 1.4, 0.8, 2); } cx.fillStyle = 'rgba(225,245,255,.5)'; const a = x * TS + Math.floor(hash2(x, y, (t >> 1) + 1) * 4), e = y * TS + 2 + Math.floor(hash2(x, y, (t >> 1) + 2) * 4); if (t & 1) { cx.fillRect(a, e, 2, 1); cx.fillRect(a + 2, e - 1, 2, 1); cx.fillRect(a + 4, e, 2, 1); } else cx.fillRect(a + 1, e, 4, 1); }
   }
-  private smoke(x: number, y: number, now: number): void { const { cx } = this; const n = this.rich ? 4 : 2; for (let k = 0; k < n; k++) { const f = (now / 2600 + k / n) % 1, r = 1.4 + f * 3.4; cx.globalAlpha = 0.75 * (1 - f); cx.drawImage(stamp(puff(f < 0.5 ? 2 : 3, '#d9d6dc')), x + Math.sin(f * 4 + k) * 1.2 + f * 3 - r / 2, y - f * 12 - r / 2, r, r); } cx.globalAlpha = 1; }
+  private smoke(x: number, y: number, now: number): void { const { cx } = this; const n = this.rich ? 4 : 2; if (ready()) { for (let k = 0; k < (n >> 1); k++) { const f = (now / 2600 + (k * 2) / n) % 1, s = 5 + f * 4; cx.globalAlpha = 0.8 * (1 - f * 0.8); cx.drawImage(cut('efecto_humo', once('efecto_humo', f))!, x + f * 3 - s / 2, y - f * 10 - s + 1, s, s); } cx.globalAlpha = 1; return; } for (let k = 0; k < n; k++) { const f = (now / 2600 + k / n) % 1, r = 1.4 + f * 3.4; cx.globalAlpha = 0.75 * (1 - f); cx.drawImage(stamp(puff(f < 0.5 ? 2 : 3, '#d9d6dc')), x + Math.sin(f * 4 + k) * 1.2 + f * 3 - r / 2, y - f * 12 - r / 2, r, r); } cx.globalAlpha = 1; }
   private fires(inV: (x: number, y: number) => boolean, now: number): void {
     const { cx, sim } = this, z = this.cam.z; for (const i of sim.st.fires) { const x = i % sim.w.w, y = (i / sim.w.w) | 0; if (!inV(x, y)) continue; const t = this.calm ? 0 : Math.floor(now / 95);
       for (let k = 0; k < (z > 1 ? 2 : 1); k++) { const s = flameSprite(t + i + k * 2), g = 0.62 + hash2(i, k, 1) * 0.3, w = s.width * FINE * g * 1.15, h = s.height * FINE * g * (1.1 + (this.calm ? 0 : Math.sin(now / 90 + i + k) * 0.12)); cx.drawImage(s, x * TS + 1 + k * 4 + hash2(i, k, 2) * 2 - w / 4, y * TS + 6 + k * 2 - h, w, h); }
@@ -264,6 +269,7 @@ export class Renderer {
     this.live = this.live.filter((e) => (e.age += dt) < e.life);
     for (const e of this.live) {
       const f = e.age / e.life, x = e.x * TS + 4, y = e.y * TS + 4, r = (e.r ?? 2) * TS;
+      if (ready() && this.drawn(e, f, x, y, r)) continue;
       switch (e.k) {
         case 'rayo': if (f < 0.65) { cx.strokeStyle = f < 0.3 ? '#fffbe0' : '#bcd8ff'; cx.lineWidth = 2; cx.beginPath(); let a = x + (hash2(e.x, 1) - 0.5) * 30, b = y - 130; cx.moveTo(a, b); for (let k = 1; k < 7; k++) { a += (x - a) * 0.3 + (hash2(e.x * 7 + k, Math.floor(e.age * 22)) - 0.5) * 16; b += 130 / 7; cx.lineTo(a, b); } cx.lineTo(x, y); cx.stroke(); } cx.fillStyle = `rgba(255,255,235,${0.5 * (1 - f)})`; cx.beginPath(); cx.arc(x, y, 14 * (1 - f), 0, 7); cx.fill(); break;
         case 'explosion': { // Bola de fuego de bocanadas que pasan de blanco a naranja y a humo.
@@ -284,21 +290,39 @@ export class Renderer {
       }
     }
   }
+  /** Efectos de la hoja. Devuelve false si ése se sigue dibujando por código. */
+  private drawn(e: Live, f: number, x: number, y: number, r: number): boolean {
+    const { cx } = this, put = (n: string, fr: number, X: number, Y: number, w: number, rot = 0, by = 1) => { const c = cut(n, fr)!, h = (w * c.height) / c.width; if (rot) { cx.save(); cx.translate(X, Y); cx.rotate(rot); cx.drawImage(c, -w / 2, -h * by, w, h); cx.restore(); } else cx.drawImage(c, X - w / 2, Y - h * by, w, h); };
+    const tx = (e.x2 ?? e.x) * TS + 4, ty = (e.y2 ?? e.y) * TS + 2, fly = (g: number, up: number): [number, number] => [x + (tx - x) * g, y - 4 + (ty - y) * g - Math.sin(g * 3.14) * up], spin = (up: number) => Math.atan2(ty - y - Math.cos(f * 3.14) * up * 3.14, tx - x);
+    switch (e.k) {
+      case 'rayo': if (f < 0.7) put('efecto_rayo', Math.floor(e.age * 16) % 4, x, y + 1, 32); cx.fillStyle = `rgba(255,255,235,${0.45 * (1 - f)})`; cx.beginPath(); cx.arc(x, y, 13 * (1 - f), 0, 7); cx.fill(); return true;
+      case 'explosion': if (e.t === 'hongo') { put('efecto_hongo_atomico', once('efecto_hongo_atomico', f), x, y + r * 0.35, r * 2.2); return true; } put('efecto_explosion', once('efecto_explosion', f), x, y, Math.max(16, r * 2.3), 0, 0.55); return true;
+      case 'milagro': for (let k = 0, n = Math.min(9, 1 + Math.floor(r / 14)); k < n; k++) { const a = k * 2.4, d = n > 1 ? Math.sqrt(k / n) * r : 0; put('efecto_milagro', once('efecto_milagro', f), x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7 + 4, 11); } return true;
+      case 'humo': put('efecto_humo', once('efecto_humo', f), x, y + 4 - f * 5, 11 + f * 5); return true;
+      case 'flecha': { const [X, Y] = fly(f, 7); put('flecha', 0, X, Y, 4.8, spin(7), 0.5); return true; }
+      case 'roca': { const [X, Y] = fly(f, 26); put('efecto_roca', Math.floor(e.age * 9) & 1, X, Y, e.r ? 9 : 6, e.age * 7, 0.5); return true; }
+      case 'fuego': case 'hielo': case 'arcano': { const [X, Y] = fly(f, 4); put(e.k === 'fuego' ? 'efecto_bola_fuego' : 'efecto_' + e.k, Math.floor(e.age * 14) & 3, X, Y, 7, spin(4), 0.5); return true; }
+      case 'cura': put('efecto_cura', once('efecto_cura', f), x, y + 4, 9); return true;
+      case 'ola': { cx.globalAlpha = Math.min(1, 2.4 * (1 - f)); const n = Math.max(8, Math.floor(r / 5)); for (let k = 0; k < n; k++) { const a = (k / n) * 6.283, d = r * f; put('efecto_tsunami', Math.floor(e.age * 8 + k) & 3, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8 + 6, 14); } cx.globalAlpha = 1; return true; }
+      default: return false;
+    }
+  }
   private storms(now: number, dt: number): void {
     void dt; const { cx, sim } = this;
     for (const s of sim.st.storms) {
       const x = s.x * TS, y = s.y * TS, r = s.r * TS;
+      if (s.kind === 'tornado' && ready()) { const c = cut('efecto_tornado', this.calm ? 0 : at('efecto_tornado', now, 90))!, w = Math.max(24, r * 1.1), h = (w * c.height) / c.width; cx.drawImage(c, x - w / 2, y - h + 4, w, h); continue; }
       if (s.kind === 'tornado') { // Embudo de bocanadas que giran, con escombros alrededor.
         const t = this.calm ? 0 : now / 1000; for (let k = 0; k < 13; k++) { const w = 3 + k * 1.7, sway = Math.sin(t * 3 + k * 0.45) * (1.5 + k * 0.35), Y = y - k * 3.6; for (let j = 0; j < 3; j++) { const a = t * 9 + j * 2.1 + k * 0.7, d = 5 + k * 0.7; cx.globalAlpha = 0.85; cx.drawImage(stamp(puff(4, j === 1 ? '#8f8a98' : '#b3aeba')), x + sway + Math.cos(a) * w * 0.55 - d / 2, Y + Math.sin(a) * w * 0.16 - d / 2, d, d * 0.8); } }
         cx.globalAlpha = 1; for (let k = 0; k < 9; k++) { const a = t * 5 + k * 0.7, d = 7 + hash2(k, s.id) * 9; cx.fillStyle = k % 3 ? '#8a5c36' : '#5aa63e'; cx.fillRect(x + Math.cos(a) * d, y - 3 - hash2(k, 4) * 26 + Math.sin(a) * d * 0.3, 1.6, 1.4); } continue; }
       this.clouds(s.id, x, y, r, s.kind, now); const g = cx.createRadialGradient(x, y, r * 0.2, x, y, r); g.addColorStop(0, s.kind === 'tormenta' ? 'rgba(30,34,55,.42)' : s.kind === 'nieve' ? 'rgba(220,230,240,.3)' : 'rgba(60,80,105,.28)'); g.addColorStop(1, 'rgba(60,80,105,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill();
-      if (this.cam.z < 0.8 || this.calm) continue; const n = Math.min(150, r * 0.9); cx.fillStyle = s.kind === 'nieve' ? 'rgba(255,255,255,.85)' : 'rgba(190,220,240,.55)';
+      if (this.cam.z < 0.8 || this.calm) continue; if (ready()) { const c = cut(s.kind === 'nieve' ? 'efecto_nieve' : 'efecto_lluvia', at('efecto_lluvia', now, s.kind === 'nieve' ? 420 : 110))!, q = 16, off = s.kind === 'nieve' ? (now / 90) % q : (now / 9) % q; cx.save(); cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.clip(); cx.globalAlpha = 0.75; for (let b = -r - q; b < r; b += q) for (let a = -r; a < r; a += q) if (a * a + b * b < (r + q) * (r + q)) cx.drawImage(c, x + a, y + b + off, q, q); cx.restore(); cx.globalAlpha = 1; continue; } const n = Math.min(150, r * 0.9); cx.fillStyle = s.kind === 'nieve' ? 'rgba(255,255,255,.85)' : 'rgba(190,220,240,.55)';
       for (let k = 0; k < n; k++) { const a = hash2(k, s.id) * 6.28, d = Math.sqrt(hash2(k, s.id, 2)) * r, f = (now / (s.kind === 'nieve' ? 2200 : 480) + hash2(k, s.id, 3)) % 1; cx.fillRect(x + Math.cos(a) * d + (s.kind === 'nieve' ? Math.sin(f * 6 + k) * 4 : -f * 5), y + Math.sin(a) * d - 22 + f * 24, s.kind === 'nieve' ? 1.2 : 0.6, s.kind === 'nieve' ? 1.2 : 4); }
     }
   }
   /** La tormenta se ve como nubes de verdad, flotando sobre la sombra que dejan. */
   private clouds(id: number, x: number, y: number, r: number, kind: string, now: number): void {
-    this.sky.push(() => { const { cx } = this, col = kind === 'tormenta' ? '#6d7288' : kind === 'nieve' ? '#f2f6fb' : '#aeb8c8', n = Math.min(14, 3 + Math.floor(r / 14)); for (let k = 0; k < n; k++) { const a = k * 2.4, d = Math.sqrt((k + 0.3) / n) * r * 0.85, c = cloudSprite(k % 4, col), s = 0.75 + hash2(k, id, 5) * 0.55, bob = this.calm ? 0 : Math.sin(now / 1500 + k) * 2; cx.globalAlpha = this.cam.z > 3 ? 0.4 : 0.78; cx.drawImage(c, x + Math.cos(a) * d - c.width * s / 2 + bob, y + Math.sin(a) * d * 0.7 - 30 - c.height * s / 2, c.width * s, c.height * s); } cx.globalAlpha = 1; });
+    this.sky.push(() => { const { cx } = this, col = kind === 'tormenta' ? '#6d7288' : kind === 'nieve' ? '#f2f6fb' : '#aeb8c8', n = Math.min(14, 3 + Math.floor(r / 14)); for (let k = 0; k < n; k++) { const a = k * 2.4, d = Math.sqrt((k + 0.3) / n) * r * 0.85, c = cloudSprite(k % 4, col), s = (0.75 + hash2(k, id, 5) * 0.55) * (ready() ? 0.6 : 1), bob = this.calm ? 0 : Math.sin(now / 1500 + k) * 2; cx.globalAlpha = this.cam.z > 3 ? 0.4 : 0.78; cx.drawImage(c, x + Math.cos(a) * d - c.width * s / 2 + bob, y + Math.sin(a) * d * 0.7 - 30 - c.height * s / 2, c.width * s, c.height * s); } cx.globalAlpha = 1; });
   }
   private sky: (() => void)[] = [];
   private selection(now: number): void {
@@ -319,9 +343,10 @@ export class Renderer {
     const { cx, sim } = this; for (const c of sim.st.camps) {
       if (c.dead || !inV(c.x, c.y)) continue; const X = c.x * TS + 4, Y = c.y * TS + 4, r = 17, col = kcol(sim.king(c.kingdom)?.color ?? 7);
       if (c.lvl) items.push({ y: Y - r * 0.7 - 2, f: () => { cx.strokeStyle = 'rgba(74,54,38,.55)'; cx.lineWidth = 2.6; cx.beginPath(); cx.ellipse(X, Y, r + 2.5, (r + 2.5) * 0.72, 0, 0, 7); cx.stroke(); } });
-      const tent = (dx: number, dy: number) => items.push({ y: Y + dy + 3, f: () => { const x = X + dx, y = Y + dy; cx.fillStyle = 'rgba(20,14,34,.25)'; cx.fillRect(x - 4, y + 2.4, 8, 1.2); cx.fillStyle = '#d8c7a0'; cx.beginPath(); cx.moveTo(x - 4, y + 3); cx.lineTo(x, y - 3); cx.lineTo(x + 4, y + 3); cx.fill(); cx.fillStyle = '#a8926a'; cx.beginPath(); cx.moveTo(x, y - 3); cx.lineTo(x + 4, y + 3); cx.lineTo(x + 0.8, y + 3); cx.fill(); cx.fillStyle = col; cx.fillRect(x - 0.5, y - 4.6, 1, 2); } });
+      const own = cut('tienda_militar', 0, realm(col)), pale = cut('empalizada_campamento'), high = cut('torre_campamento', 0, realm(col)), foot = (s: HTMLCanvasElement, x: number, y: number) => cx.drawImage(s, x - s.width * FINE / 2, y - s.height * FINE, s.width * FINE, s.height * FINE);
+      const tent = (dx: number, dy: number) => items.push({ y: Y + dy + 3, f: () => { if (own) { foot(own, X + dx, Y + dy + 3.6); return; } const x = X + dx, y = Y + dy; cx.fillStyle = 'rgba(20,14,34,.25)'; cx.fillRect(x - 4, y + 2.4, 8, 1.2); cx.fillStyle = '#d8c7a0'; cx.beginPath(); cx.moveTo(x - 4, y + 3); cx.lineTo(x, y - 3); cx.lineTo(x + 4, y + 3); cx.fill(); cx.fillStyle = '#a8926a'; cx.beginPath(); cx.moveTo(x, y - 3); cx.lineTo(x + 4, y + 3); cx.lineTo(x + 0.8, y + 3); cx.fill(); cx.fillStyle = col; cx.fillRect(x - 0.5, y - 4.6, 1, 2); } });
       tent(-7, -3); tent(7, -3); if (c.lvl) { tent(-7, 6); tent(7, 6); }
-      if (c.lvl > 1) for (let k = 0; k < 36; k++) { const a = (k / 36) * 6.283, x = X + Math.cos(a) * r, y = Y + Math.sin(a) * r * 0.72; if (Math.abs(Math.cos(a)) < 0.12 && Math.sin(a) > 0) continue; const tower = c.lvl > 2 && k % 9 === 4; items.push({ y: y + 1, f: () => { if (tower) { cx.fillStyle = '#4b3424'; cx.fillRect(x - 2, y - 9, 4, 10); cx.fillStyle = '#8a6240'; cx.fillRect(x - 2.6, y - 10.4, 5.2, 2.6); cx.fillStyle = '#b98a58'; cx.fillRect(x - 2.6, y - 10.4, 5.2, 0.8); } else { cx.fillStyle = k & 1 ? '#7a5636' : '#8d6641'; cx.fillRect(x - 1.1, y - 4.6, 2.2, 5.6); cx.fillStyle = '#c29763'; cx.fillRect(x - 0.6, y - 5.6, 1.2, 1.2); } } }); }
+      if (c.lvl > 1) for (let k = 0; k < 36; k++) { const a = (k / 36) * 6.283, x = X + Math.cos(a) * r, y = Y + Math.sin(a) * r * 0.72; if (Math.abs(Math.cos(a)) < 0.12 && Math.sin(a) > 0) continue; const tower = c.lvl > 2 && k % 9 === 4; items.push({ y: y + 1, f: () => { if (tower && high) foot(high, x, y + 1); else if (!tower && pale) foot(pale, x, y + 1); else if (tower) { cx.fillStyle = '#4b3424'; cx.fillRect(x - 2, y - 9, 4, 10); cx.fillStyle = '#8a6240'; cx.fillRect(x - 2.6, y - 10.4, 5.2, 2.6); cx.fillStyle = '#b98a58'; cx.fillRect(x - 2.6, y - 10.4, 5.2, 0.8); } else { cx.fillStyle = k & 1 ? '#7a5636' : '#8d6641'; cx.fillRect(x - 1.1, y - 4.6, 2.2, 5.6); cx.fillStyle = '#c29763'; cx.fillRect(x - 0.6, y - 5.6, 1.2, 1.2); } } }); }
     }
   }
   /** Estandarte de cada hueste con cuántos son, y su marcha si es la elegida. */

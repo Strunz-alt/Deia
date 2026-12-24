@@ -1,3 +1,4 @@
+import { cut, ready } from './atlas';
 import { inked, memo, type Pal } from './base';
 
 /** Dos cuadros por criatura: [alas o paso en alto, abajo, paleta, escala]. Todas miran a la derecha. */
@@ -74,5 +75,5 @@ Object.assign(A, {
   sirena: one(['..hhh.....', '.hhssh....', '.hseshh...', '.hhsshh...', '..spps....', '..ssss..t.', '...ttt.ttt', '....tttt..', '.....tt...', 'aaaaaaaaaa'], { h: '#e0503a', s: '#ffd9bd', e: '#2a1a20', p: '#ffd447', t: '#35b5a0', a: '#8fd8f0' }, 0.95, 1),
   centauro: one(['.........hh..', '........hsss.', '........hses.', 'm........ss..', '.m.....rrrr..', '.m.t..srrrrs.', 'mmtbbbbrrr.s.', '.tbbbbbbbb...', '.tbbbbbbb....', '..b.b..b.b...', '..b.b..b.b...', '..k.k..k.k...'], { h: '#5a3420', s: '#f0b98c', e: '#2a1a20', r: '#3f8a6a', b: '#b0713c', t: '#5a3420', k: '#3a2418', m: '#d9b36a' }, 1.15),
 });
-export const mythSprite = (id: string, frame: number) => memo(`m${id}|${frame}`, () => inked(A[id][frame ? 1 : 0], A[id][2], 0.72, 0.38));
-export const mythScale = (id: string): number => A[id][3];
+export const mythSprite = (id: string, frame: number) => cut('mito_' + id, frame ? 1 : 0) ?? memo(`m${id}|${frame}`, () => inked(A[id][frame ? 1 : 0], A[id][2], 0.72, 0.38));
+export const mythScale = (id: string): number => (ready() ? 1 : A[id][3]); // La hoja ya trae a cada una en su tamaño.

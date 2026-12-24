@@ -1,3 +1,4 @@
+import { cut } from './atlas';
 import type { Lair } from '../../sim/state';
 import { inked, memo } from './base';
 
@@ -14,6 +15,6 @@ const A: Record<Lair['kind'], Art> = {
   fosa: [['...aaaaaaaa...', '.aabbbbbbbbaa.', 'aabbccccccbbaa', 'abbccddddccbba', 'aabbccccccbbaa', '.aabbbbbbbbaa.', '...aaaaaaaa...'], { a: '#9fdcee', b: '#3f86b8', c: '#234f86', d: '#101f44' }],
   campamento: [['..r.......r...', '..rr..k...rr..', '..k..www..k...', '..k.wwkww.k...', '..kwwwkwwwk...', '...wwkkkww....', '.o.wwkkkww.o..', 'kokttttttt.ok.'], { r: '#d2432f', w: '#c9a678', k: '#4a3222', t: '#8a5f3c', o: '#ff9a2e' }],
 };
-export const lairSprite = (kind: Lair['kind'], live: boolean) => memo(`lair${kind}${live}`, () => { const [r, p] = A[kind]; return inked(r, live ? p : Object.fromEntries(Object.entries(p).map(([k, v]) => [k, dim(v)]))); });
+export const lairSprite = (kind: Lair['kind'], live: boolean) => cut('guarida_' + kind, live ? 0 : 1) ?? memo(`lair${kind}${live}`, () => { const [r, p] = A[kind]; return inked(r, live ? p : Object.fromEntries(Object.entries(p).map(([k, v]) => [k, dim(v)]))); });
 /** Tono apagado de un lugar vacío. */
 const dim = (c: string): string => { const n = parseInt(c.slice(1), 16), g = [n >> 16, (n >> 8) & 255, n & 255], m = (g[0] + g[1] + g[2]) / 3; return '#' + g.map((v) => Math.round(v * 0.45 + m * 0.45 + 14).toString(16).padStart(2, '0')).join(''); };
