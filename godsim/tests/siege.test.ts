@@ -64,7 +64,7 @@ describe('máquinas de asedio', () => {
 describe('defensa contra las máquinas', () => {
   it('desde la muralla se tira a la máquina antes que a la gente', () => {
     const { sim, t, l, men } = siege(5, [CATAPULTA, ARIETE]), i = t.ring.g[0], W = sim.w.w, p = sim.mem(t.id).find((q) => !q.dead && sim.adult(q))!; const [cat, ram] = l; ram.x = i % W; ram.y = (i / W) | 0; ram.aim = i; sim.st.tick++; expect(watch(sim, t)[0]).toBe(ram); expect(watch(sim, t)).toContain(cat);
-    p.x = ram.x; p.y = ram.y; p.arm = 0; men[0].x = p.x; men[0].y = p.y; for (let n = 0; n < 40; n++) { p.cd = 0; expect(pelt(sim, p, t, 4)).toBe(true); } expect(ram.hp).toBeLessThan(ENGINES[ARIETE].hp); expect(men[0].hp).toBe(100); expect(cat.hp).toBe(ENGINES[CATAPULTA].hp);
+    p.x = ram.x; p.y = ram.y; p.arm = 0; men[0].x = p.x; men[0].y = p.y; for (let n = 0; n < 40; n++) { sim.st.tick++; p.cd = 0; expect(pelt(sim, p, t, 4)).toBe(true); } p.cd = 0; for (let n = 0; n < 4; n++) { p.cd = 0; pelt(sim, p, t, 4); } p.cd = 0; expect(pelt(sim, p, t, 4)).toBe(false); /* No entran más de tres por día sobre el mismo tramo. */ expect(ram.hp).toBeLessThan(ENGINES[ARIETE].hp); expect(men[0].hp).toBe(100); expect(cat.hp).toBe(ENGINES[CATAPULTA].hp);
   });
   it('una guarnición entera castiga a las máquinas más que una ciudad sin defensores', () => {
     const go = (mute: boolean) => { const q = siege(5, [ARIETE, CATAPULTA], { mute }); let harm = 0; const max = q.l.reduce((n, m) => n + m.hp, 0); run(q.sim, 40, () => { if (mute) calm(q); harm = max - q.l.reduce((n, m) => n + Math.max(0, m.hp), 0); return !sealed(q.sim, q.t); }); return harm; }; expect(go(false)).toBeGreaterThan(go(true) + 10);
