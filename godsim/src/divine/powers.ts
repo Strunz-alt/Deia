@@ -1,3 +1,4 @@
+import { maxLife } from '../entities/body';
 import { TPY } from '../core/calendar';
 import { burnBuilding } from '../economy/buildings';
 import { fullName, g, hurt, kill, startEpidemic, infect } from '../entities/life';
@@ -114,7 +115,7 @@ export function castPower(sim: Sim, id: PowerId, x: number, y: number, r: number
     case 'vacio': folk(r, (p) => kill(sim, p, 'el vacío')); sim.agrid.near(x, y, r, (a) => { a.hp = 0; }); report('Un silencio se traga toda vida', 2); break;
     case 'purificar': disc(sim, x, y, r, (i) => { w.rad[i] = 0; w.corr[i] = 0; sim.touch(i); }); sim.fx.push({ k: 'milagro', x, y, r }); break;
     case 'bendicion': sim.fx.push({ k: 'milagro', x, y, r }); disc(sim, x, y, r, (i) => { if (walkable(w.biome[i])) w.fert[i] = Math.min(100, w.fert[i] + 10); }); folk(r, (p) => { if (p.traits.includes('bendito')) return; p.traits = [...p.traits.filter((t) => t !== 'maldito'), 'bendito']; p.happy = Math.min(100, p.happy + 25); p.fame += 6; sim.bio(p, 'Recibió una bendición del cielo.'); }); break;
-    case 'curacion': sim.fx.push({ k: 'milagro', x, y, r }); folk(r, (p) => { if (p.sick || p.hp < 70) sim.bio(p, 'Sanó de manera milagrosa.'); if (p.sick) { p.immune.push(p.sick); p.sick = 0; } p.hp = SPECIES[p.sp].hp; p.hunger = 0; p.thirst = 0; }); break;
+    case 'curacion': sim.fx.push({ k: 'milagro', x, y, r }); folk(r, (p) => { if (p.sick || p.hp < 70) sim.bio(p, 'Sanó de manera milagrosa.'); if (p.sick) { p.immune.push(p.sick); p.sick = 0; } p.hp = maxLife(p); p.hunger = 0; p.thirst = 0; }); break;
     case 'inmortalidad': { const p = one(); if (!p || p.traits.includes('inmortal')) return; p.traits.push('inmortal'); p.fame += 40; sim.fx.push({ k: 'milagro', x: p.x, y: p.y, r: 2 }); sim.bio(p, 'Dejó de envejecer: la muerte ya no puede alcanzarle.'); sim.log('milagro', `${fullName(p)} recibe el don de la inmortalidad.`, 3, { x: p.x, y: p.y, who: [p.id], set: p.set }); break; }
     case 'maldicion': { const p = one(); if (!p || p.traits.includes('maldito')) return; p.traits = [...p.traits.filter((t) => t !== 'bendito' && t !== 'inmortal'), 'maldito']; p.happy = 5; sim.fx.push({ k: 'golpe', x: p.x, y: p.y }); sim.bio(p, 'Una maldición cayó sobre su sombra.'); break; }
     case 'resurreccion': {

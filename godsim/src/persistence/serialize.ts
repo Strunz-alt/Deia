@@ -1,5 +1,5 @@
 import { Sim, VERSION } from '../sim/sim';
-import type { State } from '../sim/state';
+import { reshape, type State } from '../sim/state';
 import { WORLD_LAYERS } from '../world/world';
 import { LATE_LAYERS, migrate } from './migrate';
 
@@ -8,7 +8,7 @@ export const snapshot = (sim: Sim): State => { sim.finish(); return structuredCl
 export const restore = (st: State): Sim => {
   if (!st || typeof st !== 'object' || !st.w || !Array.isArray(st.people)) throw new Error('El archivo no es una partida de GODSIM.');
   if (st.version > VERSION) throw new Error('La partida es de una versión más nueva del juego.');
-  return new Sim(migrate(st));
+  const v = migrate(st); v.people = v.people.map(reshape); v.graves = v.graves.map(reshape); return new Sim(v);
 };
 
 const CTORS = { Uint8Array, Int8Array, Uint16Array, Int32Array } as const;

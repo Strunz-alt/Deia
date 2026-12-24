@@ -36,6 +36,8 @@ export interface Person {
   carry: number; carryN: number; bag: [number, number][]; /** Objetos con historia (entities/items.ts), veneno o sangrado en días y carrera de aventurero. */ items?: Item[]; bleed?: number; /** Escuela filosófica que sigue. */ creed?: number; adv?: { xp: number; slain: number; done: number; failed: number; org: number }; weapon: number; armor: number; tool: number; /** Meses de abrigo que le quedan a su ropa. */ cloth: number; gold: number;
   /** Días de experiencia por oficio, oficios pasados y paga del último año. */
   xp: Partial<Record<Job, number>>; past: { j: Job; t: number }[]; pay: number;
+  /** Atributos heredados, práctica, matices de carácter puestos a mano y estado del cuerpo (entities/body.ts, entities/practice.ts). */ gen?: number[]; sk?: Record<string, number>; bent?: Record<string, number>; body?: Body; /** Pelea cuerpo a cuerpo en curso (combat/duel.ts). */ fight?: Fight;
+  /** Casco, protección de brazos y piernas, desgaste del arma, hechizo que lleva y segunda arma. */ helm?: number; limb?: number; wear?: number; ench?: Ench; alt?: SideArm; /** Apodo, aspecto elegido y tatuajes. */ nick?: string; look?: number; ink?: string[];
   task: Task | null; path: number[] | null; pi: number; mp: number;
   army: number; /** 0 infantería 1 arquero 2 caballería 3 élite */ unit: number; cd: number;
   sick: number; sickT: number; immune: number[];
@@ -79,7 +81,17 @@ export interface Creature { id: number; sp: number; x: number; y: number; hx: nu
 /** Guarida: un lugar del mapa con historia, habitantes y tesoro. */
 export interface Lair { id: number; kind: 'cueva' | 'nido' | 'cripta' | 'ruina' | 'torre' | 'laberinto' | 'fosa' | 'campamento'; name: string; x: number; y: number; born: number; sp: number; lord: number; state: 'habitada' | 'limpia' | 'sola'; gold: number; items: Item[]; victims: number; known: number[]; /** Pueblos que le pagan para que no ataque. */ tribute: number[]; log: { t: number; s: string }[]; cleared: number }
 /** Objeto con historia: vive en una persona, una partida, un gremio o una guarida. */
-export interface Item { id: number; n: string; mat: string; fem?: boolean; val: number; w: number; /** Calidad 1-5. */ q: number; dur: number; slot?: 'amuleto' | 'anillo' | 'poción' | 'libro'; eff?: Partial<Record<'atk' | 'def' | 'arc' | 'vida' | 'saber', number>>; from: string; t: number; hist: string[] }
+export interface Item { id: number; n: string; mat: string; fem?: boolean; val: number; w: number; /** Calidad 1-5. */ q: number; dur: number; slot?: Slot; /** Pieza de combate: qué es, material o nivel, desgaste y hechizo. */ g?: { arm: number; lvl: number; wear?: number; ench?: Ench }; eff?: Partial<Record<'atk' | 'def' | 'arc' | 'vida' | 'saber', number>>; from: string; t: number; hist: string[] }
+export type Slot = 'amuleto' | 'anillo' | 'poción' | 'libro' | 'arma' | 'armadura' | 'casco' | 'brazales' | 'escudo';
+export type Ench = 'fuego' | 'hielo' | 'rayo' | 'veneno' | 'sangre';
+export interface SideArm { arm: number; weapon: number; wear?: number; ench?: Ench }
+export type WoundKind = 'corte' | 'golpe' | 'punzada' | 'quemadura' | 'mordida';
+/** Herida o cicatriz. `sev` 0-100 baja al sanar; `top` recuerda lo peor que fue y `perm` la secuela. */
+export interface Wound { z: number; k: WoundKind; sev: number; top: number; perm: number; t: number; /** Vendada: 1, o 2 si fue un sanador. */ tr: number; by: string; lost?: 1 }
+/** Lo que el cuerpo arrastra. `sta` aliento (sin dato, entero); `ko` y `down` hasta cuándo está sin sentido o en el suelo. */
+export interface Body { w: Wound[]; sta?: number; ko?: number; down?: number; fx?: { k: 'amparo' | 'vigor' | 'debil' | 'confuso' | 'veneno' | 'lento'; until: number; n: number }[]; won?: number; lost?: number; fled?: number }
+/** Pelea en curso. `to`: hasta dónde llega. `wind`: día en que descarga el golpe cargado. `guard` y `until`: postura y su fin. `open`: hasta cuándo puede contragolpear. */
+export interface Fight { foe: number; to: 'sangre' | 'muerte'; t: number; last: number; why: string; wind?: number; guard?: 'bloqueo' | 'esquiva'; gt?: number; until?: number; open?: number; feint?: number; flee?: 1; /** Quien la empezó. */ first?: 1 }
 /** Organización con vida propia: gremio de aventureros o escuela filosófica. */
 export interface Org { id: number; kind: 'aventureros' | 'escuela'; name: string; born: number; dead: number; set: number; founder: number; head: number; men: number[]; gold: number; rep: number; items: Item[]; log: { t: number; s: string }[]; rel: Record<number, number>; /** Regla interna de un gremio o corriente de una escuela. */ idea: string; branches: number[]; done: number; failed: number; lost: number; inc: number; out: number; broke: number; /** Reino que la protege o la persigue. */ patron: number; foe: number; works: { t: string; s: string; by: number; y: number }[] }
 /** Encargo pagado por adelantado: el oro queda apartado hasta que se cumple o vence. */
@@ -167,3 +179,10 @@ export interface State {
   counters: { births: number; deaths: number; byCause: Record<string, number> };
   /** Personaje que maneja quien juega. */ player: Avatar | null;
 }
+
+/** Los campos opcionales de una persona, siempre en el mismo orden. Darles lugar al nacer mantiene igual la forma interna de todos los objetos: sin esto el motor de JavaScript lee cada persona mucho más despacio. */
+export function roomy(p: Person): Person {
+  p.items = p.items; p.bleed = p.bleed; p.creed = p.creed; p.adv = p.adv; p.gen = p.gen; p.sk = p.sk; p.bent = p.bent; p.body = p.body; p.fight = p.fight; p.helm = p.helm; p.limb = p.limb; p.wear = p.wear; p.ench = p.ench; p.alt = p.alt; p.nick = p.nick; p.look = p.look; p.ink = p.ink; return p;
+}
+/** Al cargar: los opcionales vuelven al final, en su orden, así guardar y seguir da lo mismo que seguir sin guardar. */
+export function reshape(p: Person): Person { const { items, bleed, creed, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, ...core } = p; return { ...core, items, bleed, creed, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink }; }

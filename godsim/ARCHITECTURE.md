@@ -30,6 +30,7 @@ interfaz ──Command──▶ Sim.step() ──▶ State ──(sólo lectura)
 | `orgs` | organizaciones con vida propia: gremios, encargos y escuelas filosóficas |
 | `sea` | barcos, flotas y bloqueos |
 | `culture` | cosmovisiones, armas y leyes propias de cada pueblo |
+| `combat` | duelo cuerpo a cuerpo y tabla de movimientos |
 | `player` | jugar con una persona: control, acciones por oficio y por cargo, votaciones |
 | `divine` | poderes (`powers`) y órdenes sobre reinos, ciudades y personas (`realm`) |
 | `history` | redacción y crónica por siglos |
@@ -121,6 +122,15 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 
 `entities/gear.ts` define armas (`ARMS`), armaduras (`ARMORS`), formaciones (`FORMS`) y máquinas (`ENGINES`). `blow` resuelve un golpe entre dos personas y es el único lugar donde se cruzan arma, armadura, escudo y formación. `person.weapon` sigue siendo la calidad del metal; `person.arm`, el tipo de arma. `politics/war.ts` decide a quién se golpea y desde qué distancia.
 
+### Cuerpo, práctica y duelos
+
+- **Cuerpo** (`entities/body.ts`): nueve atributos heredados (`Person.gen`), veintitantos rasgos con efecto y forma de ganarse, dieciocho rasgos de carácter que se calculan de la personalidad (`bent` guarda sólo lo editado), ocho zonas con heridas, secuelas y cicatrices, y peso cargado. Todo lo que puede calcularse se calcula: no hay copias guardadas de ataque, defensa o esquiva.
+- **Práctica** (`entities/practice.ts`): veinte habilidades que crecen usándolas, cada vez menos y hasta un techo que ponen los atributos. Sin práctica salen de las seis aptitudes generales.
+- **Equipo** (`entities/kit.ts`): poner, sacar, ajustar y reparar; lo que se saca va al bolso con su desgaste y su hechizo.
+- **Duelo** (`combat/duel.ts`, movimientos en `combat/moves.ts`): `hitPerson` es el único golpe del juego. Lo usan las riñas, el juicio por combate, los capitanes en batalla y quien juega. La IA elige según carácter, experiencia y aliento.
+- **Quien juega** (`player/fight.ts`): las mismas reglas con otra mano. La acción de pegar se llama `pegar`; `golpe` es el golpe de Estado. Una prueba impide que dos acciones compartan identificador.
+- **Forma de `Person`**: los campos opcionales se vacían con `= undefined`, nunca con `delete`, y se declaran en `roomy()`/`reshape()` (`sim/state.ts`). Un campo opcional nuevo va también ahí: si las personas tienen formas internas distintas, el día cuesta un 40 % más.
+
 ## Escuelas y dificultad de las leyes
 
 `law/tiers.ts` da a cada ley y ordenanza una dificultad de 1 a 3 y calcula el lugar que tiene un reino (`realmRoom`) o una ciudad (`cityRoom`) según su escuela de derecho y sus juristas. `possible` mira los requisitos de siempre; `allowed` suma el lugar. Quien legisla dentro del mundo usa `allowed`; la orden del jugador usa `possible`. `law/schools.ts` lleva las corrientes filosóficas (`THOUGHTS`) y sus efectos mensuales.
@@ -172,6 +182,10 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 - **Votaciones** (`ballots.ts`): si el personaje integra el cuerpo que decide, la votación queda abierta hasta 30 días y espera su voto. Los demás votan como siempre.
 - **Interfaz**: `ui/play.ts` dibuja el panel, el apuntado, los votos y la sucesión; `Renderer.mark` marca al personaje, su alcance, su destino y su presa.
 - **Pruebas**: `tests/player.test.ts` cubre cada oficio y cargo; `tests/player-fuzz.test.ts` juega al azar con 122 personajes y revisa mensajes, coherencia y guardado.
+
+## Ficha de una persona y modos
+
+`ui/person.ts` arma doce solapas que sólo leen el estado. `ui/edit.ts` y `sim/edit.ts` cubren los mismos campos en modo edición, con los límites y los motivos de rechazo del lado del motor (`speciesLock`, `orgLock`, `postLock`). La etiqueta junto a la fecha dice en qué modo se está: **Normal** (mirar), **Control** (jugar con alguien), **Edición** (cambiar valores a mano) o **Divino** (un poder en la mano). En pantallas táctiles, jugar muestra una cruceta para caminar.
 
 ## Edición del jugador
 

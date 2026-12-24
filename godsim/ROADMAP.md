@@ -40,6 +40,7 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **34. Escuelas filosóficas como organizaciones**: maestros, discípulos, obras, polémicas y protectores. Pesan en los votos, llevan proyectos de ley, pueden cambiar el régimen, ser perseguidas y revivir desde sus libros.
 - [x] **35. Fantasía, etapas 1 a 7**: 14 criaturas nuevas con resistencias, hambre y cría; guaridas con historia, tesoro y jefe; gremios con rangos, cuentas, rivalidades y quiebra; encargos pagados con oro real; expediciones con plan e imprevistos; objetos con calidad, efecto, historia, venta, robo y herencia.
 - [x] Arte y animación nuevos: figuras con contorno y sombrero de oficio, techos con el color del reino, árboles con volumen, acantilados y olas; caminata a saltos, embestidas, destellos de golpe, caídas, talas, rebotes de obra, banderas, fuego, nubes y tornado.
+- [x] Combate individual: atributos, heridas por zona, práctica, movimientos, equipo; ficha de doce solapas, editor completo y panel de pelea
 
 ## Límites del orden jurídico
 
@@ -87,8 +88,15 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - Se camina de casilla en casilla, al ritmo de los días del mundo: a ×1 son seis pasos por segundo.
 - Mientras el personaje predica, reza o estudia no hace otra cosa; caminar lo interrumpe.
 - Quien no alcanza a votar antes del cierre se cuenta como abstención.
-- Los objetos del personaje se ven en su ficha y actúan solos; todavía no se eligen, equipan ni regalan a mano.
 - Nadie recuerda diálogos escritos: hablar cambia el vínculo, no abre una conversación.
+
+## Límites del combate y la ficha
+
+- El cuerpo a cuerpo se decide por días del mundo, no por cuadros: con una pelea encima el juego baja a dos días y medio por segundo para poder elegir cada golpe.
+- Las batallas entre ejércitos siguen sumando fuerzas; sólo los capitanes se baten uno a uno. Las formaciones y órdenes llegan con la expansión militar.
+- El aspecto editable es el que el dibujo sabe mostrar: piel y cabello. Altura, peso y ojos se leen en la ficha, no se ven en el mapa.
+- Cada cultura tiene su lengua sólo de nombre: hablarla o no todavía no cambia nada.
+- La especie se cambia sólo si la persona no tiene familia conocida.
 
 ## Plan único de las expansiones grandes
 
@@ -110,12 +118,16 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
 | Causalidad y espionaje | falta | |
 | Finanzas | parcial: deudas e inflación; sin bancos ni deuda pública negociable | `law/credit`, `law/policy` |
 | Derecho | amplio: corrientes, principios, códigos, costumbres, precedentes; faltan juristas con obra y el origen histórico de los conceptos | `law/` |
-| Combate individual y editor de personas | parcial: duelos y edición de recursos y cargos | `player/`, `ui/edit` |
+| Combate individual y editor de personas | hecho: cuerpo, heridas, práctica, duelos, ficha y editor | `entities/body`, `combat/`, `ui/person` |
+| Noticias | parcial: crónica de sucesos y avisos; sin medios, versiones ni causas | `sim.log`, `ui/panels` |
+| Ejércitos | parcial: escalafón, cuatro tipos de tropa y batallas agregadas; sin formaciones, órdenes ni doctrinas | `politics/war`, `politics/command` |
 
 ### Orden
 
-1. [ ] **Combate individual, control directo, progresión y ficha completa** (fantasía 8 a 12).
-2. [ ] **Acontecimientos con causa y memoria**: cada hecho guarda qué lo produjo; las personas recuerdan, tienen metas y cambian. Es la base de lo que sigue.
+1. [x] **Combate individual, control directo, progresión y ficha completa** (fantasía 8 a 12).
+   1b. [ ] **Construir a mano y poderes de PowerBox**: sección de la barra para levantar cualquier edificio en un pueblo; **arquitectura propia de cada cultura**, que cada pueblo usa según la suya.
+   1c. [ ] **Expansión militar**: legiones, cohortes y centurias con identidad e historia; generales con carácter; doctrinas, formaciones, órdenes que se demoran o se pierden; logística, moral, campamentos y reformas; panel militar completo.
+2. [ ] **Acontecimientos con causa y memoria, noticias y crónicas**: un solo motor de acontecimientos (causas, consecuencias, implicados, quién lo sabe); medios con alcance, credibilidad y censura; rumores y versiones; periódico, avisos configurables y crónicas de procesos largos. Cada hecho guarda qué lo produjo; las personas recuerdan, tienen metas y cambian. Es la base de lo que sigue.
 3. [ ] **Familias, linajes, clases** y movilidad social.
 4. [ ] **Pensamiento jurídico histórico**: juristas y escuelas de derecho como organizaciones con obras y discípulos; conceptos que nacen de casos repetidos; tradiciones antiguas, medievales y modernas; proyectos de codificación con resistencia; jurisdicciones superpuestas; historia jurídica por civilización.
 5. [ ] **Conocimiento, educación, ideologías y religión**: saber que vive en personas y libros, se copia, se censura y se pierde.

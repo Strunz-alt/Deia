@@ -1,3 +1,6 @@
+import { practice, sk } from '../entities/practice';
+import { AT, edge, grip, injure, needsCare, treat } from '../entities/body';
+import { maxLife } from '../entities/body';
 import { idle, marchTo } from '../politics/revolt';
 import { cradle } from '../culture/ancient';
 import { giftOf } from '../culture/culture';
@@ -38,11 +41,11 @@ export const JOB_SKILL: Partial<Record<Job, number>> = { agricultor: S.FIELD, pa
 const LEVELS: [number, string][] = [[1500, 'maestro'], [500, 'oficial'], [120, 'aprendiz'], [0, 'novato']];
 export const levelOf = (p: Person, j: Job = p.job): string => LEVELS.find(([n]) => (p.xp[j] ?? 0) >= n)![1];
 export const elder = (sim: Sim, p: Person) => sim.age(p) > SPECIES[p.sp].life * 0.82;
-export const learn = (sim: Sim, p: Person, k: number, days = 0) => { if (p.skills[k] < 100 && sim.rng.chance(0.35 * (1 - p.skills[k] / 110))) p.skills[k]++; if (days) p.xp[p.job] = Math.round((p.xp[p.job] ?? 0) + days); };
+export const learn = (sim: Sim, p: Person, k: number, days = 0) => { if (p.skills[k] < 100 && sim.rng.chance(0.35 * (1 - p.skills[k] / 110) * (1 + edge(p, AT.INT) + (p.traits.length ? (p.traits.includes('talentoso') ? 0.33 : 0) - (p.traits.includes('torpe') ? 0.25 : 0) : 0)))) p.skills[k]++; if (days) p.xp[p.job] = Math.round((p.xp[p.job] ?? 0) + days); };
 /** Ritmo de trabajo: habilidad × experiencia en el oficio × herramienta × edad. Quien cambia de oficio arranca más lento. */
 const CRAFTS = new Set<string>(['herrero', 'carpintero', 'artesano']);
 export function pace(sim: Sim, p: Person, k: number, spend = true): number {
-  let f = (1 + p.skills[k] / 130) * (0.85 + 0.35 * Math.min(1, (p.xp[p.job] ?? 0) / 1200));
+  let f = (1 + p.skills[k] / 130) * (0.85 + 0.35 * Math.min(1, (p.xp[p.job] ?? 0) / 1200)); if (p.body) f *= 0.55 + grip(p) * 0.45; if (p.job === 'herrero') f *= 1 + sk(p, 'herreria') / 600;
   if (p.tool > 0) { if (spend) p.tool--; f *= hasTech(sim.kingOf(p), 'acero') ? 1.55 : 1.35; }
   // La ley, la política económica y las condiciones de trabajo mueven el rendimiento de cada jornada.
   const s = sim.sett(p.set); if (s) {
@@ -229,7 +232,7 @@ export function gather(sim: Sim, p: Person, s: Settlement): void {
   const i = findBush(sim, s, p); if (i >= 0 && at(sim, p, i, W.GATHER, days(sim, p, 5, S.FIELD, true))) return; fish(sim, p, s);
 }
 export function cart(sim: Sim, p: Person, s: Settlement): boolean { const b = campToEmpty(sim, s); return !!b && Math.max(Math.abs(b.x - p.x), Math.abs(b.y - p.y)) < 70 && sim.rng.chance(0.6) && at(sim, p, sim.idx(b.x, b.y), W.CART, 2, b.id); }
-function patient(sim: Sim, s: Settlement, doc: Person): Person | undefined { let b: Person | undefined, bv = 0; for (const q of sim.mem(s.id)) { if (q.dead || q === doc || q.army || q.exp || !(q.sick || q.hp < SPECIES[q.sp].hp * 0.45) || sim.claimed(sim.idx(q.x, q.y))) continue; const v = 60 - Math.max(Math.abs(q.x - doc.x), Math.abs(q.y - doc.y)) + (q.sick ? 20 : 0); if (v > bv) { bv = v; b = q; } } return b; }
+function patient(sim: Sim, s: Settlement, doc: Person): Person | undefined { let b: Person | undefined, bv = 0; for (const q of sim.mem(s.id)) { if (q.dead || q === doc || q.army || q.exp || !(q.sick || q.hp < maxLife(q) * 0.45 || needsCare(q) > 30) || sim.claimed(sim.idx(q.x, q.y))) continue; const v = 60 - Math.max(Math.abs(q.x - doc.x), Math.abs(q.y - doc.y)) + (q.sick ? 20 : 0) + needsCare(q) * 0.3; if (v > bv) { bv = v; b = q; } } return b; }
 
 // ------------------------------------------------------------------ resultado de cada jornada
 /** Resuelve el final de una labor. 'mas' si encadena otra sin volver, 'suelo' si dejó algo para recoger, 'fin' si no. */
@@ -274,7 +277,7 @@ function yieldWork(sim: Sim, p: Person, t: Task, s: Settlement): 'mas' | 'suelo'
     }
     case W.HEAL: {
       const q = sim.person(t.id); learn(sim, p, S.LORE, 5); if (!q || q.dead || Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) > 3) return 'fin';
-      const f = (0.25 + p.skills[S.LORE] / 250) * (hasTech(k, 'medicina') ? 1.4 : 0.8) * (hasBuilding(sim, s, 'hospital') ? 1.6 : 1); q.hp = Math.min(SPECIES[q.sp].hp, q.hp + 20 * (1 + f)); if (q.sick && rng.chance(f)) { q.immune.push(q.sick); if (q.immune.length > 8) q.immune.shift(); q.sick = 0; sim.bio(q, `Un médico de ${s.name} le salvó la vida.`); p.fame = Math.min(40, p.fame + 1); } return 'fin';
+      const med = sk(p, 'medicina'); if (q.body || q.bleed) treat(sim, p, q, med * (hasBuilding(sim, s, 'hospital') ? 1.4 : 1)); practice(sim, p, 'medicina', 0.8); const f = (0.2 + p.skills[S.LORE] / 280 + med / 400) * (hasTech(k, 'medicina') ? 1.4 : 0.8) * (hasBuilding(sim, s, 'hospital') ? 1.6 : 1); q.hp = Math.min(maxLife(q), q.hp + 20 * (1 + f)); if (q.sick && rng.chance(f)) { q.immune.push(q.sick); if (q.immune.length > 8) q.immune.shift(); q.sick = 0; sim.bio(q, `Un médico de ${s.name} le salvó la vida.`); p.fame = Math.min(40, p.fame + 1); } return 'fin';
     }
     case W.TAX: if (k) collect(sim, p, s, k); learn(sim, p, S.LORE, 4); return 'fin';
     case W.INQUIRE: { const c = sim.docket(s.id).find((q) => q.id === t.id); if (c && k) probe(sim, c, s, k, p); learn(sim, p, S.LORE, 6); return 'fin'; }
@@ -423,12 +426,12 @@ export function stepHunt(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   const a = sim.animals.get(t.id); if (!a || a.hp <= 0 || a.owner || --t.t <= 0 || p.hunger > 95) return quit();
   const d = Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)), k = sim.king(s.kingdom), def = ANIMALS[a.sp], range = hasTech(k, 'arqueria') ? 5 : 3;
   if (d > (t.a ? 1 : range)) { if (d > 26 || !stepToward(sim, p, a.x, a.y, t.a ? 1.3 : 1.15) || isDeepWater(sim.w.biome[sim.idx(p.x, p.y)])) { if (++t.b > 6) quit(); } return; }
-  if (p.cd) return; p.cd = 4; learn(sim, p, S.COMBAT, 5); p.energy -= 1;
+  if (p.cd) return; p.cd = 4; learn(sim, p, S.COMBAT, 5); practice(sim, p, 'caza', 0.6); p.energy -= 1;
   if (t.a) { if (sim.rng.chance(0.3 * (1 + p.skills[S.FIELD] / 130))) { a.owner = s.id; a.cd = sim.tick + 60; a.ripe = sim.tick + 40; quit(); } return; }
   if (d > 1) sim.fx.push({ k: 'flecha', x: p.x, y: p.y, x2: a.x, y2: a.y });
-  if (sim.rng.chance(0.45 + p.skills[S.COMBAT] / 220)) {
+  if (sim.rng.chance(0.4 + p.skills[S.COMBAT] / 320 + sk(p, 'caza') / 260 + edge(p, AT.PER) * 0.3)) {
     a.hp -= 15 * pace(sim, p, S.COMBAT);
     if (a.hp <= 0) { if (def.dmg > 18) sim.bio(p, `Abatió ${def.name === 'Oso' ? 'un oso' : `un ${def.name.toLowerCase()}`} en una cacería.`); drop(sim, a.x, a.y, R.FOOD, def.meat); if (def.meat >= 4) drop(sim, a.x, a.y, R.LEATHER, def.meat / 6); if (!at(sim, p, sim.idx(a.x, a.y), W.PICK, 2)) return quit(); return; }
   }
-  if (def.dmg > 7 && d <= 2 && sim.rng.chance(0.35)) hurt(sim, p, def.dmg * sim.rng.float(0.4, 1), `el ataque de un ${def.name.toLowerCase()}`);
+  if (def.dmg > 7 && d <= 2 && sim.rng.chance(0.35)) { const n = def.dmg * sim.rng.float(0.4, 1), why = `el ataque de un ${def.name.toLowerCase()}`; hurt(sim, p, n, why); injure(sim, p, n, 'mordida', why); }
 }

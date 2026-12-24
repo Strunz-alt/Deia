@@ -1,3 +1,6 @@
+import { quarrel, startFight } from '../combat/duel';
+import { sk } from './practice';
+import { AT, bodyMonth, bornTraits, edge, genes, injure, maxLife, pain, psy } from './body';
 import { bequeath, quaff } from './items';
 import { isDeepWater } from '../world/biomes';
 import { manual } from '../player/me';
@@ -7,7 +10,7 @@ import { TPY } from '../core/calendar';
 import { onRulerDeath } from '../politics/kingdom';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
-import { P, S, type Person, type Settlement } from '../sim/state';
+import { P, S, roomy, type Person, type Settlement } from '../sim/state';
 import { startMigration } from '../economy/expansion';
 import { buildingsOf } from '../economy/buildings';
 import { dropAll } from '../economy/storage';
@@ -42,6 +45,7 @@ export function createPerson(sim: Sim, o: NewPerson): Person {
     bio: [], title: '', fame: 0, kills: 0, dead: 0, cause: '', ...blankCivic(),
   };
   if (traits.includes('don arcano')) p.gift = Math.min(95, 28 + rng.int(48) + Math.round(Math.max(ma?.gift ?? 0, pa?.gift ?? 0) * 0.2));
+  roomy(p); p.gen = genes(p.id, p.sp, ma, pa); bornTraits(p.id, traits, ma, pa); p.hp = maxLife(p);
   sim.st.people.push(p); sim.people.set(p.id, p);
   return p;
 }
@@ -83,7 +87,8 @@ export function relate(a: Person, id: number, dv: number): number {
     if (a.rel.length >= 10) { let w = 0; for (let k = 1; k < a.rel.length; k++) if (Math.abs(a.rel[k].v) < Math.abs(a.rel[w].v)) w = k; a.rel.splice(w, 1); }
     r = { id, v: 0 }; a.rel.push(r);
   }
-  return (r.v = clamp(r.v + dv, -100, 100));
+  // La inteligencia emocional acerca y la desconfianza demora.
+  if (dv > 0) dv = Math.round(dv * (1 + (psy(a, 'emocional') - psy(a, 'desconfianza')) / 260) * 10) / 10; return (r.v = clamp(r.v + dv, -100, 100));
 }
 export const relLabel = (v: number) => (v >= 70 ? 'Amistad íntima' : v >= 30 ? 'Amistad' : v > -30 ? 'Conocidos' : v > -70 ? 'Rivalidad' : 'Enemistad');
 
@@ -173,7 +178,7 @@ export function startEpidemic(sim: Sim, s: Settlement, lethal = 0.1 + sim.rng.ne
   sim.log('epidemia', `Estalla ${plague(d.name)} en ${s.name}.`, 3, { set: s.id });
 }
 export function infect(sim: Sim, p: Person, id: number): void {
-  if (p.dead || p.sick || p.immune.includes(id) || p.traits.includes('bendito')) return;
+  if (p.dead || p.sick || p.immune.includes(id) || p.traits.includes('bendito') || p.traits.includes('inmune')) return;
   const d = sim.st.diseases.find((q) => q.id === id); if (!d) return;
   p.sick = id; p.sickT = 2 + sim.rng.int(4); d.cases++;
 }
@@ -182,7 +187,7 @@ function sickness(sim: Sim, p: Person): void {
   const med = hasTech(sim.kingOf(p), 'medicina') ? 0.45 : 1, home = sim.sett(p.set), filth = home && home.pop > home.housing * 1.2 ? 1.3 : 1;
   for (let k = 0; k < 3; k++) { const m = sim.mem(p.set); if (m.length > 1) { const q = rng.pick(m); if (rng.chance(d.contagion * filth * (med < 1 ? 0.7 : 1))) infect(sim, q, d.id); } }
   const age = sim.age(p), frail = age < 5 || age > SPECIES[p.sp].life * 0.7 ? 1.8 : 1;
-  if (rng.chance(d.lethal * 0.3 * med * frail * (p.traits.includes('enfermizo') ? 1.6 : 1))) { d.deaths++; kill(sim, p, `enfermedad: ${d.name}`); return; }
+  if (rng.chance(d.lethal * 0.3 * med * frail * (p.traits.includes('enfermizo') ? 1.6 : 1) * (1 - edge(p, AT.CON) * 1.1))) { d.deaths++; kill(sim, p, `enfermedad: ${d.name}`); return; }
   p.hp = Math.max(5, p.hp - 12); p.energy = Math.max(0, p.energy - 30);
   if (--p.sickT <= 0) { p.sick = 0; p.immune.push(d.id); if (p.immune.length > 8) p.immune.shift(); sim.bio(p, `Sobrevivió a ${plague(d.name)}.`); }
 }
@@ -197,7 +202,7 @@ export function cityComfort(sim: Sim, s: Settlement): number {
 export function monthlyPerson(sim: Sim, p: Person): void {
   const { rng, w } = sim, d = SPECIES[p.sp], age = sim.age(p), s = sim.sett(p.set), k = s && sim.king(s.kingdom);
   // Vejez: el riesgo crece de forma exponencial cerca de la esperanza de vida.
-  const life = d.life * (p.traits.includes('longevo') ? 1.25 : 1) * (p.traits.includes('bendito') ? 1.15 : p.traits.includes('maldito') ? 0.7 : 1) * (hasTech(k, 'medicina') ? 1.08 : 1);
+  const life = d.life * (p.traits.includes('longevo') ? 1.25 : 1) * (p.traits.includes('vampírico') ? 2 : 1) * (p.traits.includes('bendito') ? 1.15 : p.traits.includes('maldito') ? 0.7 : 1) * (hasTech(k, 'medicina') ? 1.08 : 1);
   if (!p.traits.includes('inmortal')) {
     if (age > life * 0.72 && !sim.st.off.includes('vejez') && rng.chance(0.0025 * Math.exp((age / life - 0.72) * 13))) return kill(sim, p, 'vejez');
     if (age < 2 && rng.chance(hasTech(k, 'medicina') ? 0.002 : 0.0055)) return kill(sim, p, 'muerte infantil');
@@ -208,7 +213,7 @@ export function monthlyPerson(sim: Sim, p: Person): void {
   if (w.rad[i] > 30) { hurt(sim, p, w.rad[i] / 6, 'radiación'); if (p.dead) return; if (rng.chance(0.05) && !p.traits.includes('estéril')) { p.traits.push('estéril'); sim.bio(p, 'La radiación le arrebató la posibilidad de tener descendencia.'); } }
   if (w.corr[i] > 90) { p.pers[P.AGR] = clamp(p.pers[P.AGR] + 1); p.happy = clamp(p.happy - 3); }
   // La locura ataca a quien tenga cerca.
-  if (p.traits.includes('loco') && !p.jail && rng.chance(0.35)) { let q: Person | undefined; sim.pgrid.near(p.x, p.y, 2, (o) => { if (!q && o !== p && !o.dead) q = o; }); if (q) hurt(sim, q, 14 + rng.int(26), 'un ataque de locura', p.id); }
+  if (p.traits.includes('loco') && !p.jail && rng.chance(0.35)) { let q: Person | undefined; sim.pgrid.near(p.x, p.y, 2, (o) => { if (!q && o !== p && !o.dead) q = o; }); if (q) { if (sim.adult(p) && !p.army && !p.exp && !p.fight && sim.adult(q) && !q.army && !q.exp) startFight(sim, p, q, 'sangre', 'un ataque de locura'); else { const n = 14 + rng.int(26); hurt(sim, q, n, 'un ataque de locura', p.id); injure(sim, q, n, 'golpe', 'un ataque de locura'); } } }
   if (p.preg && sim.tick >= p.preg && !isDeepWater(sim.w.biome[sim.idx(p.x, p.y)])) { birth(sim, p); if (p.dead) return; }
   if (!s || !k) return;
 
@@ -216,11 +221,11 @@ export function monthlyPerson(sim: Sim, p: Person): void {
   let goal = 52 + (p.home ? 9 : -9) + (p.spouse ? 7 : 0) - s.hungry * 0.35 - (p.sick ? 18 : 0) - k.legal.burden * 45 - (p.master ? 12 : 0) - Math.min(8, p.unpaid) + (p.grain > 6 ? 3 : 0) + (p.religion && p.religion === s.religion ? 5 : 0) - Math.min(26, Math.max(0, s.pop - cityComfort(sim, s)) * 0.16) - (p.thirst > 100 ? 12 : 0) - (p.cloth <= 0 && w.temp[i] + sim.st.climate < 4 ? 5 : 0) + (p.pay > 0.2 ? 2 : 0) - (p.job === 'soldado' && p.pay < 0.05 ? 5 : 0) + p.rel.reduce((a, r) => a + (r.v > 40 ? 3 : r.v < -40 ? -3 : 0), 0);
   if (p.cloth > 0) p.cloth--;
   if (p.culture !== k.culture) goal -= 6;
-  if (p.traits.includes('maldito')) goal -= 20;
+  if (p.traits.includes('maldito')) goal -= 20; if (p.traits.includes('vampírico')) goal -= 9; if (p.body) goal -= pain(p) * 0.22;
   p.happy = clamp(p.happy + (goal - p.happy) * 0.15);
   p.loyal = clamp(p.loyal + ((k.legit * 0.4 + p.happy * 0.35 + p.pers[P.LOY] * 0.25) - p.loyal) * 0.06);
 
-  if (age < d.adult) return;
+  if (age < d.adult) return; bodyMonth(sim, p, s);
   if (p.jail > sim.tick || p.held > sim.tick) return;
   if (!p.army && !p.exp) { familyMonth(sim, p, s); temptation(sim, p, s, k); if (p.dead || !p.set) return; }
   if (!p.spouse && age < d.life * 0.6 && !p.army && !p.exp) courtship(sim, p, age); else if (p.spouse && !p.army && !p.exp && age < d.life * 0.5 && rng.chance(0.1) && mayTakeWife(sim, s, p)) courtship(sim, p, age);
@@ -229,14 +234,15 @@ export function monthlyPerson(sim: Sim, p: Person): void {
   // Asesinatos: exige enemistad mortal, agresividad y cercanía.
   if (p.pers[P.AGR] > 66 && !p.army) for (const r of p.rel) if (r.v <= -70 && rng.chance(0.012)) {
     const q = sim.person(r.id); if (!q || q.dead || q.set !== p.set || q.army) continue;
-    if (rng.chance(0.55 + (p.skills[S.COMBAT] - q.skills[S.COMBAT]) / 160)) {
+    if (rng.chance(0.35 + sk(p, 'sigilo') / 160 + (p.skills[S.COMBAT] - q.skills[S.COMBAT]) / 200)) {
       kill(sim, q, 'asesinato', p.id); s.loyalty = clamp(s.loyalty - 2);
       if (!q.dead) break;
       sim.log('asesinato', `${fullName(p)} asesina a ${q.title ? q.title + ' ' : ''}${fullName(q)} en ${s.name}.`, q.fame >= 40 ? 4 : 2, { who: [p.id, q.id], set: s.id });
       openCase(sim, s, k, { crime: 'homicidio', author: p.id, victim: q.id, x: q.x, y: q.y }); // Desde acá, que se haga justicia depende de testigos, guardias y jueces.
-    } else { hurt(sim, p, 35, 'riña', q.id); if (p.dead) return; }
+    } else { startFight(sim, p, q, 'muerte', 'odio viejo'); openCase(sim, s, k, { crime: 'lesiones', author: p.id, victim: q.id, x: q.x, y: q.y }); }
     break;
   }
+  if (!p.army && !p.exp && !p.party && !p.fight && p.rel.length) quarrel(sim, p);
   // Hambre o desdicha prolongada: la familia busca otro hogar.
   if ((p.happy < 30 || s.hungry > 60) && !p.army && !p.exp && !p.master && p.forced <= sim.tick && rng.chance(0.09)) startMigration(sim, p, s);
 }

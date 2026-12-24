@@ -44,7 +44,7 @@ test('ceder, repartir grano y cargar contra la gente cambian el ardor y el mundo
 test('si gana contra la corona en la capital cambia quien gobierna; si pierde, juzgan a quien la encabezó', () => {
   const a = world('republica'); for (const p of a.sim.mem(a.cap.id)) p.loyal = 10; ignite(a.sim, a.cap, a.k, 'mando'); const was = a.k.ruler, r = a.cap.riot!; r.foe = 'corona'; r.who = was;
   const L = a.sim.person(r.lead)!; triumph(a.sim, a.cap, a.k, L, r.in.map((id) => a.sim.person(id)!)); expect(a.k.ruler).not.toBe(was); expect(a.cap.riot).toBeNull(); expect(a.cap.riots.at(-1)!.res).toContain('Ganó el pueblo');
-  let lost = false; for (let i = 0; i < 12 && !lost; i++) { const b = world('militar', 5 + i); for (const p of b.sim.mem(b.cap.id)) p.loyal = 10; if (ignite(b.sim, b.cap, b.k, 'impuestos')) continue; const h = b.cap.riot!.lead, n = b.sim.st.cases.length; b.cap.riot!.in = b.cap.riot!.in.slice(0, 5); storm(b.sim, b.cap, b.k); if (b.cap.riots.at(-1)!.res.includes('aplastó')) { lost = true; expect(b.sim.st.cases.length > n || b.sim.person(h)?.dead).toBeTruthy(); } }
+  let lost = false; /* Con guardia leal, cinco alzados casi nunca pueden. */ for (let i = 0; i < 12 && !lost; i++) { const b = world('militar', 5 + i); for (const p of b.sim.mem(b.cap.id)) p.loyal = p.job === 'guardia' || p.job === 'soldado' ? 90 : 10; if (ignite(b.sim, b.cap, b.k, 'impuestos')) continue; const h = b.cap.riot!.lead, n = b.sim.st.cases.length; b.cap.riot!.in = b.cap.riot!.in.slice(0, 5); storm(b.sim, b.cap, b.k); if (b.cap.riots.at(-1)!.res.includes('aplastó')) { lost = true; expect(b.sim.st.cases.length > n || b.sim.person(h)?.dead).toBeTruthy(); } }
   expect(lost).toBe(true);
 }, 90000);
 

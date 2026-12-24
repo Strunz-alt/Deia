@@ -1,3 +1,4 @@
+import { maxLife } from '../entities/body';
 import { mkTask, satisfy } from '../ai/people';
 import { goTo } from '../ai/move';
 import { seasonOf } from '../core/calendar';
@@ -10,7 +11,7 @@ import { carryCap, depot, full, laden } from '../economy/storage';
 import { beginTrade, deals } from '../economy/trade';
 import { arm } from '../entities/gear';
 import { fullName } from '../entities/life';
-import { ANIMALS, SPECIES } from '../entities/species';
+import { ANIMALS } from '../entities/species';
 import { CRIMES } from '../law/crime';
 import { courtroom, toTry, trialDays } from '../law/justice';
 import { cash, named } from '../law/legal';
@@ -68,7 +69,7 @@ export const WORK: Action[] = [
     pick: (sim, p) => { const s = town(sim, p), l = deals(sim, p, s, () => 0).sort((a, b) => b.sc - a.sc), seen = new Map<number, number>(); return l.filter((d) => { const n = seen.get(d.to) ?? 0; seen.set(d.to, n + 1); return n < 3; }).slice(0, 14).map((d) => { const t = sim.sett(d.to)!; return { v: `${d.to}|${d.r}`, group: t.name, name: `${RES[d.r]} a ${t.name}`, note: `A ${Math.round(d.d)} casillas. Acá vale ${s.price[d.r].toFixed(1).replace('.', ',')} y allá ${t.price[d.r].toFixed(1).replace('.', ',')}. ${d.sc > 12 ? 'Gran negocio.' : d.sc > 2.5 ? 'Buen negocio.' : 'Vas a pérdida.'}` }; }); },
     run: (sim, p, a) => { const [t, r] = a.v.split('|').map(Number), s = town(sim, p); if (!deals(sim, p, s, () => 0).some((d) => d.to === t && d.r === r)) return no('Ese negocio ya no se puede hacer.'); return beginTrade(sim, p, s, t, r) ? `Cargás ${RES[r].toLowerCase()} rumbo a ${sim.sett(t)!.name}.` : no('No hay camino.'); } },
   { id: 'curar', name: 'Curar', icon: 'curacion', desc: 'Elegís a quién atender. El hospital y la medicina mejoran el resultado.', show: isJob('médico'), lock: home,
-    pick: (sim, p) => sim.mem(p.set).filter((q) => !q.dead && !q.army && !q.exp && q !== p && (q.sick || q.hp < SPECIES[q.sp].hp * 0.7)).sort((a, b) => (b.sick ? 40 : 0) - b.hp - (a.sick ? 40 : 0) + a.hp || a.id - b.id).slice(0, 14).map((q) => ({ v: String(q.id), name: fullName(q), note: `${q.sick ? 'Con peste. ' : ''}Salud ${Math.round((q.hp / SPECIES[q.sp].hp) * 100)} %.` })),
+    pick: (sim, p) => sim.mem(p.set).filter((q) => !q.dead && !q.army && !q.exp && q !== p && (q.sick || q.hp < maxLife(q) * 0.7)).sort((a, b) => (b.sick ? 40 : 0) - b.hp - (a.sick ? 40 : 0) + a.hp || a.id - b.id).slice(0, 14).map((q) => ({ v: String(q.id), name: fullName(q), note: `${q.sick ? 'Con peste. ' : ''}Salud ${Math.round((q.hp / maxLife(q)) * 100)} %.` })),
     run: (sim, p, a) => { const q = sim.person(+a.v); return q && !q.dead && at(sim, p, sim.idx(q.x, q.y), W.HEAL, 4, q.id) ? `Vas a atender a ${fullName(q)}.` : no('No se puede llegar.'); } },
   { id: 'estudiar', name: 'Estudiar', icon: 'libro', desc: 'Pasás los días entre libros: sumás saber al reino y a vos.', loop: true, show: isJob('investigador', 'médico', 'jurista', 'filósofo', 'hechicero', 'juez'), lock: home, run: (sim, p) => (post(sim, p, p.job === 'jurista' ? ['esc_derecho', 'biblioteca'] : p.job === 'filósofo' ? ['academia', 'biblioteca'] : p.job === 'hechicero' ? ['torre_arcana', 'esc_magia', 'biblioteca'] : p.job === 'médico' ? ['hospital', 'biblioteca'] : ['biblioteca'], W.STUDY, 14) ? 'A los libros.' : no('No hay dónde estudiar.')) },
   { id: 'rumbo', name: 'Elegir qué investigar', icon: 'tecnica', desc: 'Orientás los estudios de tu reino hacia un saber.', cd: 120, show: isJob('investigador'), lock: home, pick: (sim, p) => { const k = sim.kingOf(p); return k ? available(k).map((t) => ({ v: t.id, name: t.name, group: t.branch, note: `Lleva ${Math.round(techCost(sim, k, t.id))} de saber; hay ${Math.round(k.know)}.`, off: k.research === t.id ? 'Ya se investiga.' : '' })) : []; }, run: (sim, p, a) => { const k = sim.kingOf(p); if (!k || !available(k).some((t) => t.id === a.v)) return no('Eso todavía no se puede estudiar.'); k.research = a.v; return `${k.name} investiga ahora ${TECH_BY_ID[a.v].name}.`; } },

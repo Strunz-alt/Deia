@@ -1,22 +1,22 @@
+import { maxLife } from '../entities/body';
+import { personSheet, type PersonTab } from './person';
 import { cultLink, cultureSheet } from './culture';
 import { GOALS, partyOf } from '../myth/parties';
 import { MYTHS } from '../myth/bestiary';
 import { crewText } from './port';
-import { careerBox, lairLink, lairSheet, lordBox, orgLink, orgSheet, plan, resist } from './guilds';
+import { lairLink, lairSheet, lordBox, orgLink, orgSheet, plan, resist } from './guilds';
 import { lairOf } from '../myth/lairs';
 import { maxHpOf } from '../myth/creatures';
 import { orgById } from '../orgs/orgs';
 import { mythName } from '../myth/creatures';
 import { myth } from './icons';
-import { SCHOOL, mageName } from '../magic/spells';
-import { gearList } from '../entities/gear';
-import { TPY, dateText, yearOf } from '../core/calendar';
+import { TPY, yearOf } from '../core/calendar';
 import { BUILDINGS, HOUSE_CAP, buildingName, maxHp, supplied, working } from '../economy/buildings';
 import { PH, WORK_NAMES } from '../economy/jobs';
 import { stateOf } from '../economy/status';
 import { armies } from './army';
-import { town, workLife, type TownTab } from './town';
-import { fullName, relLabel } from '../entities/life';
+import { town, type TownTab } from './town';
+import { fullName } from '../entities/life';
 import { ANIMALS, SPECIES } from '../entities/species';
 import { GOVS } from '../politics/kingdom';
 import { TECH_BY_ID } from '../politics/tech';
@@ -26,15 +26,15 @@ import { MONTH_NAMES } from '../core/calendar';
 import type { Pick } from '../render/renderer';
 import { GROUND, kcol, rcol } from '../render/palette';
 import type { Sim } from '../sim/sim';
-import { PERS, RES, SKILLS, type Kingdom, type Party, type Person } from '../sim/state';
+import { RES, type Kingdom, type Party, type Person } from '../sim/state';
 import { BIOMES } from '../world/biomes';
 import { PER_BERRY, PER_WOOD, bushCap, fishCap } from '../world/deposits';
 import { ORE, ORE_NAMES, habitability } from '../world/world';
 import { roomOf } from '../economy/storage';
 import { droughtAt, tempNow } from '../world/environment';
-import { kingTabs, kingdomTab, legalStatus, newLawUi, type LawUi } from './law';
+import { kingTabs, kingdomTab, newLawUi, type LawUi } from './law';
 import { treatyLock, type Treaty } from '../divine/realm';
-import { beast, buildingPic, crest, ico, portrait } from './icons';
+import { beast, buildingPic, crest, ico } from './icons';
 import { bar, esc, lineChart, link, row, sec, sw, tile, tiles } from './html';
 
 /** Encabezado de una ficha: figura, nombre y lo esencial. */
@@ -51,26 +51,6 @@ export function doing(sim: Sim, p: Person): string {
   const pt = partyOf(sim, p); if (pt && pt.goal !== 'descanso') return GOALS[pt.goal]; if (p.party < 0) return 'se esconde en tierras salvajes';
   if (!p.task) return 'decide qué hacer'; if (p.task.k !== 'trabajar') return p.task.k === 'construir' && p.task.ph !== PH.GO ? 'lleva materiales a una obra' : TASKS[p.task.k];
   const { ph, a } = p.task; return ph === PH.HAUL ? 'acarrea lo obtenido' : ph === PH.UNLOAD ? 'descarga en el depósito' : ph === PH.PICK ? 'recoge lo que obtuvo' : ph === PH.FETCH ? 'busca insumos' : ph === PH.GO ? `va camino a su tarea (${WORK_NAMES[a]})` : WORK_NAMES[a];
-}
-
-function person(sim: Sim, p: Person): string {
-  const d = SPECIES[p.sp], age = Math.floor(sim.age(p)), k = sim.kingOf(p), kin = new Set([p.mother, p.father].flatMap((id) => sim.anyone(id)?.children ?? [])); kin.delete(p.id);
-  const rel = [...p.rel].sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).filter((r) => sim.anyone(r.id));
-  const goods = [...gearList(p), p.tool > 0 ? 'herramienta' : '', p.gold > 0.05 ? `${p.gold.toFixed(1)} de oro` : '', p.cloth > 0 ? 'ropa de abrigo' : '', ...(p.carry >= 0 && p.carryN > 0.1 ? [[p.carry, p.carryN] as [number, number], ...p.bag] : p.bag).map(([r, n]) => `${n.toFixed(1)} de ${RES[r].toLowerCase()}`)].filter(Boolean);
-  return `${hero(portrait(sim, p, 'face xl'), `${p.title ? esc(p.title) + ', ' : ''}${esc(d.name)}, ${p.sex ? 'varón' : 'mujer'}`, esc(fullName(p)), p.dead ? `Murió en el año ${yearOf(p.dead)}, a los ${age} años: ${esc(p.cause)}.` : `${age} años. Ahora ${esc(doing(sim, p))}.`)}
-  ${p.dead ? '' : `<div class="acts"><button class="go" data-play="tomar:${p.id}">${ico('jugar')}Jugar</button><button data-act="follow">${ico('seguir')}Seguir</button><button data-act="arm" data-id="mudar" data-n="${p.id}">${ico('mudar')}Mudar</button><button data-act="arm" data-id="casar" data-n="${p.id}">${ico('casar')}Casar</button><button data-act="heal">${ico('curacion')}Curar</button><button data-act="immortal">${ico('inmortalidad')}Volver inmortal</button><button data-act="curse">${ico('maldicion')}Maldecir</button></div>`}
-  ${p.dead ? `<div class="acts"><button data-act="revive">${ico('resurreccion')}Resucitar</button></div>` : sec('Estado', bar('Salud', (p.hp / d.hp) * 100, 100, p.hp < d.hp * 0.4) + bar('Hambre', Math.min(100, p.hunger), 100, p.hunger > 70) + bar('Sed', Math.min(100, p.thirst), 100, p.thirst > 80) + bar('Energía', p.energy) + bar('Ánimo', p.happy, 100, p.happy < 30) + bar('Lealtad', p.loyal, 100, p.loyal < 30) + (p.sick ? `<p class="warn">Enfermedad: ${esc(sim.st.diseases.find((q) => q.id === p.sick)?.name)}</p>` : ''))}
-  ${sec('Vida', `<dl>${p.dead || !sim.adult(p) ? row('Oficio', esc(p.dead ? p.title.toLowerCase() || p.job : 'todavía es niñez')) : ''}${row('Hogar', settLink(sim, p.set))}${row('Reino', kingLink(k))}${row('Cultura', cultLink(sim, p.culture))}${row('Religión', relg(sim, p.religion))}${row('Posee', goods.join(', ') || 'nada')}${row('Ubicación', `${p.x}, ${p.y}`)}</dl>`)}
-  ${careerBox(sim, p)}
-  ${workLife(sim, p)}
-  ${legalStatus(sim, p)}
-  ${sec('Familia', `<dl>${row('Madre', who(sim, p.mother, 'desconocida'))}${row('Padre', who(sim, p.father, 'desconocido'))}${row('Pareja', who(sim, p.spouse, 'ninguna'))}${row(`Hijos (${p.children.length})`, p.children.map((c) => who(sim, c)).join(', ') || 'ninguno')}${row(`Hermanos (${kin.size})`, [...kin].map((c) => who(sim, c)).join(', ') || 'ninguno')}</dl>`)}
-  ${sec('Personalidad', (p.traits.length ? `<p class="tags">${p.traits.map((t) => `<b>${esc(t)}</b>`).join('')}</p>` : '') + PERS.map((n, i) => bar(n, p.pers[i])).join(''))}
-  ${p.party > 0 ? partyCard(sim, partyOf(sim, p)) : p.party < 0 ? '<p class="warn">Huyó de su pueblo por practicar magia de sombra. Levanta muertos y vive escondido.</p>' : ''}
-  ${p.magic ? sec('Magia', `<p>${mageName(p)}, escuela de ${SCHOOL[p.magic].name.toLowerCase()}.</p>` + bar('Don', p.gift) + bar('Maná', p.mana, Math.max(1, p.gift)) + `<p class="mute">${SCHOOL[p.magic].war} ${SCHOOL[p.magic].peace}</p>`) : p.gift ? `<p class="mute">Nació con un don arcano que todavía duerme.</p>` : ''}
-  ${sec('Habilidades', SKILLS.map((n, i) => bar(n, p.skills[i])).join(''))}
-  ${sec('Vínculos', rel.map((r) => `<div class="kv"><dt>${relLabel(r.v)}</dt><dd>${who(sim, r.id)} <span class="mute">${r.v > 0 ? '+' : ''}${r.v}</span></dd></div>`).join(''))}
-  ${sec('Biografía', `<ol class="bio">${p.bio.map((b) => `<li><time title="${dateText(b.t)}">${yearOf(b.t)}</time>${esc(b.s)}</li>`).join('')}</ol>`)}`;
 }
 
 export function kingdom(sim: Sim, k: Kingdom, ui: LawUi): string {
@@ -107,10 +87,11 @@ const n1 = (n: number) => n.toFixed(1).replace('.', ',');
 /** Ficha de una partida de aventureros. */
 export function partyCard(sim: Sim, a: Party | undefined): string {
   if (!a) return ''; const c = a.goal === 'cazar' ? sim.st.creatures.find((q) => q.id === a.aim) : undefined;
-  return `<div class="card"><div><b>${ico('aventura')} ${esc(a.name)}</b><span>${a.men.length} ${a.men.length === 1 ? 'persona' : 'personas'}</span></div><dl>${row('Al frente', who(sim, a.leader, 'nadie'))}${row('Ahora', `${GOALS[a.goal]}${c ? `: ${link('criatura', c.id, mythName(c))}` : a.goal === 'brujo' ? `: ${who(sim, a.aim)}` : ''}`)}${a.org ? row('Gremio', orgLink(orgById(sim, a.org))) : ''}${plan(sim, a)}${row('Salen de', settLink(sim, a.from))}${row('Vencidas', `${a.slain} ${a.slain === 1 ? 'criatura' : 'criaturas'}`)}${a.dug ? row('Ruinas exploradas', String(a.dug)) : ''}${a.gold > 0.5 ? row('Botín', `${n1(a.gold)} de oro`) : ''}${row('Integran', a.men.filter((i) => i !== a.leader).map((i) => who(sim, i)).join(', '))}</dl></div>`;
+  const men = a.men.map((i) => sim.person(i)).filter((p): p is Person => !!p && !p.dead), well = men.reduce((n, p) => n + p.hp / maxLife(p), 0) / Math.max(1, men.length), foes = sim.st.creatures.filter((q) => q.hp > 0 && !MYTHS[q.sp].good && Math.max(Math.abs(q.x - a.x), Math.abs(q.y - a.y)) <= 14), at = sim.sett(sim.w.owner[sim.idx(a.x, a.y)]), left = c ? Math.round(Math.hypot(c.x - a.x, c.y - a.y)) : 0;
+  return `<div class="card"><div><b>${ico('aventura')} ${esc(a.name)}</b><span>${a.men.length} ${a.men.length === 1 ? 'persona' : 'personas'}</span></div><dl>${row('Al frente', who(sim, a.leader, 'nadie'))}${row('Ahora', `${GOALS[a.goal]}${c ? `: ${link('criatura', c.id, mythName(c))}` : a.goal === 'brujo' ? `: ${who(sim, a.aim)}` : ''}`)}${a.org ? row('Gremio', orgLink(orgById(sim, a.org))) : ''}${plan(sim, a)}${row('Salen de', settLink(sim, a.from))}${row('Están en', `${at ? `tierras de ${settLink(sim, at.id)}` : BIOMES[sim.w.biome[sim.idx(a.x, a.y)]].name.toLowerCase()}, ${a.x}, ${a.y}`)}${c ? row('Les faltan', `${left} casillas`) : ''}${row('En camino hace', `${sim.tick - a.since} días`)}${row('Salud del grupo', `${Math.round(well * 100)} %`)}${row('Enemigos cerca', foes.length ? foes.slice(0, 4).map((q) => link('criatura', q.id, mythName(q))).join(', ') : 'ninguno a la vista')}${row('Vencidas', `${a.slain} ${a.slain === 1 ? 'criatura' : 'criaturas'}`)}${a.dug ? row('Ruinas exploradas', String(a.dug)) : ''}${a.gold > 0.5 ? row('Botín', `${n1(a.gold)} de oro`) : ''}${row('Integran', a.men.filter((i) => i !== a.leader).map((i) => who(sim, i)).join(', '))}</dl><div class="acts"><button data-act="track" data-n="${a.leader}">${ico('seguir')}Seguir en el mapa</button></div></div>`;
 }
-export function inspect(sim: Sim, s: Pick | { kind: 'reino' | 'religion' | 'cultura' | 'org'; id: number }, tab: TownTab = 'resumen', law: LawUi = newLawUi()): string {
-  if (s.kind === 'persona') { const p = sim.anyone(s.id); return p ? person(sim, p) : '<p>La historia ya olvidó a esta persona.</p>'; }
+export function inspect(sim: Sim, s: Pick | { kind: 'reino' | 'religion' | 'cultura' | 'org'; id: number }, tab: TownTab = 'resumen', law: LawUi = newLawUi(), ptab: PersonTab = 'identidad'): string {
+  if (s.kind === 'persona') { const p = sim.anyone(s.id); return p ? personSheet(sim, p, ptab) : '<p>La historia ya olvidó a esta persona.</p>'; }
   if (s.kind === 'asentamiento') return sim.setts.has(s.id) ? town(sim, s.id, tab, law.area) : '';
   if (s.kind === 'reino') { const k = sim.king(s.id); return k ? kingdom(sim, k, law) : ''; }
   if (s.kind === 'religion') return religion(sim, s.id); if (s.kind === 'cultura') return cultureSheet(sim, s.id);

@@ -94,7 +94,7 @@ export function crest(k: Kingdom, cls = ''): string {
 }
 export const pic = (f: () => HTMLCanvasElement, cls: string) => BLIND ? '' : `<img class="${cls}" src="${url(f())}" alt="">`;
 /** Retrato: la misma figura que camina por el mapa. */
-export function portrait(sim: Sim, p: Person, cls = 'face'): string { const kid = sim.age(p) < (p.sp === 1 ? 14 : 9) && !p.dead; return pic(() => personSprite(p.sp, p.job, p.sex, p.id >> 2, 0, kid, kcol(sim.kingOf(p)?.color ?? 7), !kid && p.job === 'soldado'), cls + (p.dead ? ' gone' : '')); }
+export function portrait(sim: Sim, p: Person, cls = 'face'): string { const kid = sim.age(p) < (p.sp === 1 ? 14 : 9) && !p.dead; return pic(() => personSprite(p.sp, p.job, p.sex, p.look ?? p.id >> 2, 0, kid, kcol(sim.kingOf(p)?.color ?? 7), !kid && p.job === 'soldado'), cls + (p.dead ? ' gone' : '')); }
 export const myth = (id: string, cls = 'face') => pic(() => mythSprite(id, 0), cls);
 export const beast = (sp: number, cls = 'face') => pic(() => animalSprite(sp, 0), cls);
 export function townPic(sim: Sim, s: Settlement, cls = 'face'): string { const col = kcol(sim.king(s.kingdom)?.color ?? 7), seat = sim.king(s.kingdom)?.capital === s.id; return pic(() => buildingSprite(s.dead ? 'casa' : seat ? 'palacio' : s.pop > 120 ? 'ayuntamiento' : 'casa', s.dead ? 1 : Math.max(1, Math.min(3, s.stage)), s.sp, col, 1), cls + (s.dead ? ' gone' : '')); }

@@ -1,3 +1,5 @@
+import { startFight } from '../combat/duel';
+import { injure, psy } from '../entities/body';
 import { give } from '../entities/items';
 import { manual } from '../player/me';
 import { fullName, hurt, relate } from '../entities/life';
@@ -26,7 +28,7 @@ export const typified = (k: Lawful | undefined, id: string): boolean => { const 
 
 type Init = { crime: string; author: number; victim?: number; suspect?: number; accuser?: number; ev?: number; x: number; y: number; ref?: number; loss?: number; note?: string };
 export function openCase(sim: Sim, s: Settlement, k: Kingdom, o: Init): Case {
-  const wit: number[] = []; sim.pgrid.near(o.x, o.y, 3, (q) => { if (wit.length < 4 && !q.dead && q.id !== o.author && q.id !== o.victim && sim.adult(q)) wit.push(q.id); });
+  const au = sim.person(o.author), sly = au?.sk?.sigilo ?? 0, wit: number[] = []; sim.pgrid.near(o.x, o.y, 3, (q) => { if (wit.length < 4 && !q.dead && (!sly || sim.rng.chance(1 - sly / 170)) && q.id !== o.author && q.id !== o.victim && sim.adult(q)) wit.push(q.id); });
   const c: Case = { id: sim.id(), set: s.id, k: k.id, crime: o.crime, t: sim.tick, at: sim.tick, x: o.x, y: o.y, author: o.author, victim: o.victim ?? 0, suspect: o.suspect ?? 0, accuser: o.accuser ?? 0, wit, ev: o.ev ?? 0, tries: 0, stage: o.suspect ? 'juicio' : 'oculto', guard: 0, judge: 0, how: '', yes: 0, no: 0, loss: o.loss ?? 0, pen: [], note: o.note ?? '', fine: 0, ref: o.ref ?? 0, appealed: false };
   sim.st.cases.push(c); return c;
 }
@@ -37,7 +39,7 @@ const hold = (sim: Sim, q: Person, by: Person, days: number) => { dropAll(sim, q
 const caravan = (sim: Sim, p: Person): Person | undefined => { let v: Person | undefined; sim.pgrid.near(p.x, p.y, 14, (q) => { if (q.task?.k === 'comerciar' && q.carryN > 2 && q !== p && !q.army) { v = q; return true; } }); return v; };
 /** Cada delito elige su blanco y tiene efecto real; si no encuentra ocasión, no ocurre. */
 const DEEDS: Record<string, (sim: Sim, p: Person, s: Settlement, k: Kingdom, q: Person) => Omit<Init, 'crime' | 'author'> | null> = {
-  lesiones: (sim, p, _s, _k, q) => { const f = p.rel.find((r) => r.v < -15), v = (f && sim.person(f.id)) || q; if (v.set !== p.set || v.army) return null; hurt(sim, v, 14 + sim.rng.int(16), 'heridas de una pelea', p.id); relate(v, p.id, -30); return { victim: v.id, x: v.x, y: v.y }; },
+  lesiones: (sim, p, _s, _k, q) => { const f = p.rel.find((r) => r.v < -15), v = (f && sim.person(f.id)) || q; if (v.set !== p.set || v.army) return null; if (!v.exp && sim.adult(v) && Math.max(Math.abs(v.x - p.x), Math.abs(v.y - p.y)) < 10) startFight(sim, p, v, 'sangre', 'una agresión'); else { const n = 14 + sim.rng.int(16); hurt(sim, v, n, 'heridas de una pelea', p.id); injure(sim, v, n, 'golpe', 'una agresión'); } relate(v, p.id, -30); return { victim: v.id, x: v.x, y: v.y }; },
   secuestro: (sim, p, _s, _k, q) => { if (cash(q) < 6) return null; const kin = [q.spouse, q.father, q.mother].map((i) => sim.person(i)).find((o) => o && cash(o) > 3); hold(sim, q, p, 25); const n = kin ? transfer(kin, p, Math.min(8, cash(kin) * 0.4)) : 0; relate(q, p.id, -60); sim.bio(q, 'Sufrió un secuestro.'); return { victim: q.id, x: q.x, y: q.y, loss: n }; },
   rapto: (sim, p, _s, _k, q) => { if (q.spouse || q.sex === p.sex || sim.age(q) > 40) return null; hold(sim, q, p, 15); relate(q, p.id, -70); const f = sim.person(q.father) ?? sim.person(q.mother); if (f) relate(f, p.id, -80); sim.bio(q, 'Se la llevaron de su casa por la fuerza y volvió días después.'.replace('la llevaron', q.sex ? 'lo llevaron' : 'la llevaron')); return { victim: q.id, x: q.x, y: q.y }; },
   familiar: (sim, p) => { const q = sim.person(p.spouse); if (!q || q.set !== p.set) return null; hurt(sim, q, 10, 'violencia en el hogar', p.id); relate(q, p.id, -45); q.happy = Math.max(0, q.happy - 20); return { victim: q.id, x: q.x, y: q.y }; },
@@ -69,7 +71,7 @@ export const deterrence = (sim: Sim, s: Settlement, k: Kingdom): number => { con
 export function temptation(sim: Sim, p: Person, s: Settlement, k: Kingdom): void {
   if (manual(sim, p.id)) return;
   const { rng } = sim, need = Math.max(0, (p.hunger - 60) / 50) + s.hungry / 35 + (p.grain < 0.5 && s.stock[R.FOOD] < s.pop * 0.4 ? 0.4 : 0), sad = Math.max(0, (45 - p.happy) / 45), greed = (p.pers[P.AMB] + 100 - p.pers[P.LOY]) / 200, anger = p.pers[P.AGR] / 100, yoke = isSlave(p) ? 0.4 : 0;
-  if (!rng.chance(0.0036 * (0.15 + need * 1.3 + sad * 1.1 + greed * 0.6 + anger * 0.5 + yoke) * (1 - deterrence(sim, s, k)))) return;
+  if (!rng.chance(0.0036 * (1.35 - psy(p, 'honestidad') / 140 + (psy(p, 'codicia') - 50) / 300) * (0.15 + need * 1.3 + sad * 1.1 + greed * 0.6 + anger * 0.5 + yoke) * (1 - deterrence(sim, s, k)))) return;
   const own = s.parcels.length > 0, pious = p.pers[P.PIE] / 100, w: [string, number][] = [
     ['hurto', 3 + need * 9 + greed * 2], ['robo', anger * 2 + need * 2], ['lesiones', anger * 3 + sad * 2], ['vandalismo', sad * 3 + anger], ['familiar', p.spouse ? anger * 1.3 + sad : 0], ['secuestro', greed * anger * 0.7], ['rapto', !p.spouse ? anger * 0.4 : 0], ['incendio', anger * sad * 2 + 0.1],
     ['saqueo', s.hungry > 12 ? need * 4 : 0], ['abigeato', need * 2 + greed * 0.4], ['usurpacion', own ? greed * 1.4 : 0], ['falsedad', own ? greed * 0.5 : 0], ['traicion', p.loyal < 25 ? 0.6 : 0], ['desercion', p.job === 'soldado' ? (60 - p.loyal) / 12 + p.unpaid * 1.5 : 0], ['espionaje', p.civ === 0 ? 0.8 : 0], ['viajeros', anger + need * 1.5], ['moneda', p.job === 'herrero' || p.job === 'artesano' ? greed * 1.5 : 0],

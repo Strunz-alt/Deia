@@ -1,4 +1,6 @@
 import { bonus, wear } from './items';
+import { AT, edge, grip } from './body';
+import { mastery, sk } from './practice';
 import { take } from '../economy/storage';
 import { COSMO, RIPE } from '../culture/cosmos';
 import { hasTech } from '../politics/tech';
@@ -38,6 +40,8 @@ export const ARMS: ArmDef[] = [
   { id: 'chaska', name: 'Maza estrellada', fem: true, dmg: 1.1, reach: 1, slow: 0, cav: 0.1, pierce: 0.5, split: 0.15, cult: 'andina', desc: 'Cabeza de puntas en estrella sobre un mango corto. Abolla y parte.' },
   { id: 'tachi', name: 'Tachi', dmg: 1.34, reach: 1, slow: 0, cav: 0.15, pierce: -0.1, split: 0, cult: 'japon', desc: 'Sable largo y curvo, forjado capa sobre capa. El corte más limpio que existe.' },
   { id: 'yatagan', name: 'Yatagán', dmg: 1.06, reach: 1, slow: -1, cav: 0, pierce: 0.05, split: 0, cult: 'otomana', desc: 'Hoja corta de doble curva, sin guarda: pega primero y vuelve a pegar.' },
+  { id: 'mandoble', name: 'Espada larga', fem: true, dmg: 1.38, reach: 1, slow: 1, two: true, cav: 0.1, pierce: 0.12, split: 0.08, tech: 'acero', desc: 'Hoja de metro y medio a dos manos. Barre y mantiene lejos.' },
+  { id: 'martillo', name: 'Martillo de guerra', dmg: 1.3, reach: 1, slow: 1, two: true, cav: 0.1, pierce: 0.7, split: 0.18, tech: 'acero', desc: 'Pico de un lado y cabeza del otro: la armadura no alcanza.' },
 ];
 export const A = Object.fromEntries(ARMS.map((a, i) => [a.id, i])) as Record<string, number>;
 export const METAL = ['madera', 'hierro', 'acero'];
@@ -60,11 +64,11 @@ export const force = (p: Person): number => 8 + p.skills[S.COMBAT] * 0.5 + (p.we
 export function chooseArm(sim: Sim, p: Person, k: Kingdom | undefined): number {
   const ok = (id: string) => !ARMS[A[id]].tech || hasTech(k, ARMS[A[id]].tech!), c = p.skills[S.COMBAT], n = p.id % 10;
   // Un pueblo que ya maduró pelea con lo suyo: la infantería, la élite y la guardia, o sus tiradores si su arma es de tiro.
-  const cu = sim.culture(p.culture), own = cu && cu.ripe >= RIPE.arma ? A[COSMO[cu.cosmos].arm] : 0;
+  if (p.alt && ARMS[p.alt.arm].reach > 2 && p.unit === 1) return p.arm; const cu = sim.culture(p.culture), own = cu && cu.ripe >= RIPE.arma ? A[COSMO[cu.cosmos].arm] : 0;
   if (own && (ARMS[own].reach > 2 ? p.unit === 1 : (p.army || p.job === 'soldado' || p.job === 'guardia') && p.unit !== 1 && p.unit !== 2 && n < 7)) return own;
   if (p.unit === 1 || (!p.army && (p.sp === 1 || p.job === 'cazador') && ok('arco'))) return ok('ballesta') && p.sp !== 1 && n < 4 ? A.ballesta : A.arco;
   if (p.unit === 2) return ok('lanza_cab') && c > 26 ? A.lanza_cab : A.lanza;
-  if (p.unit === 3) return ok('alabarda') && n < 5 ? A.alabarda : p.sp > 1 ? (n < 8 ? A.hacha : A.maza) : ok('espada') ? A.espada : A.hacha;
+  if (p.unit === 3) return ok('alabarda') && n < 4 ? A.alabarda : p.sp > 1 ? (n < 5 ? A.hacha : n < 8 && ok('martillo') ? A.martillo : A.maza) : n < 6 && ok('mandoble') ? A.mandoble : ok('espada') ? A.espada : A.hacha;
   if (p.job === 'guardia') return n < 4 && ok('maza') ? A.maza : A.lanza;
   if (!p.army && p.job !== 'soldado') return n < 4 ? A.daga : n < 7 ? A.hacha : A.lanza;
   if (ok('pica') && n < 3) return A.pica;
@@ -81,6 +85,7 @@ export function arm(sim: Sim, p: Person, s: Settlement, lvl: 'todo' | 'arma' = '
   else if (p.weapon === 1 && steel && stock[R.WEAPONS] >= 4 && use(R.WEAPONS, 1)) p.weapon = 2;
   if (lvl === 'arma') return;
   if (p.armor < 2) { const plate = steel && (p.unit === 3 || p.rank >= 2 || p.fame > 60); if (plate && use(R.ARMOR, 2)) p.armor = 3; else if (hasTech(k, 'metalurgia') && use(R.ARMOR, 1)) p.armor = 2; else if (!p.armor && stock[R.LEATHER] >= 2 && use(R.LEATHER, 1.5)) p.armor = 1; }
+  if (p.armor >= 2 && !p.helm && (p.unit === 3 || p.rank > 0 || p.fame > 30 || p.job === 'guardia') && use(R.ARMOR, 0.4)) p.helm = 1; if (p.armor >= 2 && !p.limb && (p.unit === 3 || p.rank > 1) && use(R.ARMOR, 0.4)) p.limb = 1; if ((p.wear ?? 0) > 45 && (use(R.INGOTS, 0.15) || use(R.IRON, 0.25))) p.wear = undefined;
   if (ARMS[p.arm].two) p.shield = 0; else if (!p.shield && stock[R.PLANKS] > 6 && use(R.PLANKS, 0.6)) p.shield = 1;
 }
 
@@ -107,15 +112,15 @@ export function blow(sim: Sim, p: Person, f: Person, fp: number, ff: number): { 
   if (f.shield) { hit -= far ? 0.14 : 0.06; if (w.split && sim.rng.chance(w.split)) f.shield = 0; }
   if (cf) dmg *= 1 + w.cav;
   if (cp) dmg *= p.charge ? 1 : p.arm === A.lanza_cab ? 2 : 1.35; if (cp) p.charge = 1;
-  dmg *= 1 - (1 - ARMORS[f.armor].keep) * (1 - w.pierce); if (p.items) { dmg *= 1 + bonus(p, 'atk'); wear(p); } if (f.items) { dmg *= 1 - Math.min(0.4, bonus(f, 'def')); wear(f); }
+  dmg *= 1 - (1 - ARMORS[f.armor].keep) * (1 - w.pierce); if (f.helm) dmg *= 0.95; if (f.limb) dmg *= 0.96; dmg *= 1 + edge(p, far ? AT.PER : AT.FUE) * 0.8; hit += edge(p, far ? AT.PER : AT.DES) * 0.25 - edge(f, AT.DES) * 0.2 + (mastery(p) - p.skills[S.COMBAT] * 0.5) / 400 - (sk(f, 'esquiva') - f.skills[S.COMBAT] * 0.4) / 420; if (p.body) { const g = grip(p); dmg *= g; hit -= (1 - g) * 0.2; } if (p.items) { dmg *= 1 + bonus(p, 'atk'); wear(p); } if (f.items) { dmg *= 1 - Math.min(0.4, bonus(f, 'def')); wear(f); }
   if (fp === 1) dmg *= 0.88; else if (fp === 2) dmg *= cp ? 1.4 : 1.2; else if (fp === 3 && far) dmg *= 1.12; else if (fp === 4 && w.reach === 2) dmg *= 1.25;
   if (ff === 1 && f.shield) dmg *= far ? 0.5 : 0.7; else if (ff === 2) dmg *= 1.1; else if (ff === 3) { if (far) hit -= 0.2; if (cp) dmg *= 1.3; } else if (ff === 4) { if (cp) dmg *= 0.5; if (far) hit += 0.08; }
   return { hit, dmg };
 }
 /** Quien vence se queda con lo mejor del caído. */
 export function loot(p: Person, f: Person): boolean {
-  let got = false; if (f.weapon > p.weapon && p.arm !== A.baston) { p.weapon = f.weapon; if (!p.army || ranged(p) === ranged(f)) p.arm = f.arm; f.weapon = 0; got = true; }
-  if (f.armor > p.armor) { p.armor = f.armor; f.armor = 0; got = true; } if (f.shield && !p.shield && !ARMS[p.arm].two) { p.shield = 1; f.shield = 0; }
+  let got = false; if (f.weapon > p.weapon && p.arm !== A.baston) { p.weapon = f.weapon; p.wear = f.wear; p.ench = f.ench; f.ench = undefined; if (!p.army || ranged(p) === ranged(f)) p.arm = f.arm; f.weapon = 0; got = true; }
+  if (f.helm && !p.helm) { p.helm = 1; f.helm = 0; } if (f.limb && !p.limb) { p.limb = 1; f.limb = 0; } if (f.armor > p.armor) { p.armor = f.armor; f.armor = 0; got = true; } if (f.shield && !p.shield && !ARMS[p.arm].two) { p.shield = 1; f.shield = 0; }
   if (ARMS[p.arm].two) p.shield = 0; return got;
 }
 

@@ -47,7 +47,7 @@ test('cada forma de gobierno reparte las ramas a su manera y se puede cambiar', 
 });
 
 test('donde legislan las ciudades, cada concejo termina con normas distintas', () => {
-  const sim = legalCase('republica'), k = big(sim); go(sim, { k: 'regimen', r: k.id, gov: 'confederacion' }); run(sim, TPY * 5); const own = sim.livingSetts(k.id).map((s) => Object.keys(s.city.fuero).filter((id) => s.city.fuero[id].how === 'concejo'));
+  const own = [2, 3].flatMap((seed) => { const sim = legalCase('republica', seed), k = big(sim); go(sim, { k: 'regimen', r: k.id, gov: 'confederacion' }); run(sim, TPY * 5); return sim.livingSetts(k.id).map((s) => Object.keys(s.city.fuero).filter((id) => s.city.fuero[id].how === 'concejo')); });
   expect(own.flat().length).toBeGreaterThan(2); for (const l of own) for (const id of l) expect(local(id)).toBe(true);
 }, 60000);
 

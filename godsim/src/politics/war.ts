@@ -1,3 +1,6 @@
+import { resolve, woundKind } from '../combat/duel';
+import { armSkill, practice } from '../entities/practice';
+import { AT, disarm, edge, injure } from '../entities/body';
 import { aidStep, holdDays, holdMen, reserve, siegeDay } from './defense';
 import { capacity, fleetAt, reserveShips } from '../sea/ships';
 import { led, manual, say } from '../player/me';
@@ -12,7 +15,7 @@ import { P, R, S, type Army, type Battle, type Kingdom, type Person, type Settle
 import { B, isDeepWater } from '../world/biomes';
 import { leaveRuin, releaseLand } from '../economy/expansion';
 import { campLoad } from '../economy/sources';
-import { A, ARMORS, ARMS, ENGINES, arm, blow, buildEngine, chooseForm, force, loot as strip, ranged } from '../entities/gear';
+import { A, ARMORS, ARMS, ENGINES, arm, blow, buildEngine, chooseForm, loot as strip, ranged } from '../entities/gear';
 import { carryCap, dropAll, laden, load, put, take, unload } from '../economy/storage';
 import { startConvoy } from '../economy/trade';
 import { buildingsOf, burnBuilding } from '../economy/buildings';
@@ -239,7 +242,7 @@ function ambush(sim: Sim, a: Army, gen: Person, own: Settlement, men: Person[]):
 export function soldierStep(sim: Sim, p: Person): void {
   const a = sim.st.armies.find((q) => q.id === p.army); if (!a) { p.army = 0; p.unit = 0; return; }
   const gen = sim.person(a.general), t = sim.sett(a.target), home = sim.sett(a.from) ?? sim.sett(sim.king(a.kingdom)!.capital);
-  p.thirst = Math.min(p.thirst, 40); if (p.magic && p.mana < p.gift) p.mana += 0.35;
+  p.thirst = Math.min(p.thirst, 40); if (p.magic && p.mana < p.gift) p.mana += 0.35 * (1 + edge(p, AT.SAB));
   if (a.state === 'reunion') { if (home && Math.max(Math.abs(p.x - home.x), Math.abs(p.y - home.y)) > 2) { if (!p.path && !goTo(sim, p, home.x, home.y)) { p.army = 0; return; } walk(sim, p); } return; }
   if (a.state !== 'retirada' && fightStep(sim, p, a.kingdom, 9, undefined, a.state === 'asedio' ? t : undefined)) return; p.charge = 0; if (sim.st.creatures.length && fightBeast(sim, p, 4)) return;
   if (gen && gen !== p && a.state !== 'asedio') { const lead = sim.person(superior(sim, a, p.id)); follow(sim, p, lead && lead !== p && !lead.dead ? lead : gen, 1 + (p.id % 3)); return; }
@@ -263,8 +266,7 @@ const formOf = (sim: Sim, p: Person): number => (p.army ? sim.st.armies.find((x)
 export function captains(sim: Sim, p: Person, f: Person, dare = false): void {
   if (!dare && (manual(sim, p.id) || manual(sim, f.id))) return;
   const a = sim.st.armies.find((x) => x.id === p.army), b = sim.st.armies.find((x) => x.id === f.army); if (!a || !b || a.general !== p.id || b.general !== f.id || a.duel || b.duel) return; a.duel = b.duel = 1;
-  if (!dare && p.pers[P.COU] + f.pers[P.COU] < 95) return; const win = sim.rng.chance(force(p) / (force(p) + force(f))), [w, l, wa, la] = win ? [p, f, a, b] : [f, p, b, a]; const dead = sim.rng.chance(0.4);
-  hurt(sim, l, dead ? 999 : l.hp * 0.6, 'un duelo de capitanes', w.id); wa.morale = Math.min(100, wa.morale + 14); la.morale -= dead ? 18 : 10; w.fame += 12;
+  if (!dare && p.pers[P.COU] + f.pers[P.COU] < 95) return; const win = resolve(sim, p, f, true) === p, [w, l, wa, la] = win ? [p, f, a, b] : [f, p, b, a]; const dead = !!l.dead; wa.morale = Math.min(100, wa.morale + 14); la.morale -= dead ? 18 : 10; w.fame += 12;
   sim.bio(w, `Venció a ${fullName(l)} en duelo, delante de las dos huestes.`); sim.log('batalla', `Duelo de capitanes: ${fullName(w)} ${dead ? 'mata' : 'derrota'} a ${fullName(l)} ante las dos huestes.`, 3, { x: p.x, y: p.y, who: [w.id, l.id], k: [wa.kingdom, la.kingdom] });
 }
 
@@ -299,8 +301,9 @@ export function strike(sim: Sim, p: Person, f: Person, mult: number): void {
   if (home && home.walls > 0 && Math.max(Math.abs(f.x - home.x), Math.abs(f.y - home.y)) <= 5) hit *= 0.5;
   if (p.skills[S.COMBAT] < 100 && rng.chance(0.18)) p.skills[S.COMBAT]++;
   if (!rng.chance(hit)) return;
-  const dmg = SPECIES[p.sp].str * bl.dmg * (p.arm === A.daga ? mult : 1) * (1 + p.skills[S.COMBAT] / 120) * (p.unit === 3 ? 1.35 : 1) * (p.traits.includes('fortachón') ? 1.25 : 1) * (hasTech(sim.king(kf), 'acero') ? 0.9 : 1) * rng.float(0.6, 1.25) * mult;
+  const dmg = SPECIES[p.sp].str * bl.dmg * (p.arm === A.daga ? mult : 1) * (1 + p.skills[S.COMBAT] / 120) * (p.unit === 3 ? 1.35 : 1) * (p.traits.includes('fortachón') ? 1.1 : 1) * (hasTech(sim.king(kf), 'acero') ? 0.9 : 1) * rng.float(0.6, 1.25) * mult;
   hurt(sim, f, dmg, archer ? (p.arm === A.ballesta ? 'un virote en batalla' : 'una flecha en batalla') : 'heridas de batalla', p.id);
+  practice(sim, p, armSkill(p.arm), 0.3); if (p.weapon) { p.wear = (p.wear ?? 0) + 0.5 * (2.4 - p.weapon * 0.6); if (p.wear >= 100) disarm(sim, p); } if (!f.dead) injure(sim, f, dmg, woundKind(p), 'una batalla');
   if (f.dead) toll(sim, p, f);
 }
 /** Cuenta una baja: botín, marcador de la guerra, hartazgo y moral. */

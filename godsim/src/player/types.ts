@@ -21,6 +21,7 @@ export interface Avatar {
   /** En piloto automático decide la IA. */ auto: boolean; /** Tarea que se repite hasta nueva orden. */ loop: { a: string; args: Args; again: boolean } | null;
   still: Still | null; cds: Record<string, number>; /** Fervor acumulado al rezar, 0-100. */ fervor: number; /** Gente que lo sigue a pie. */ band: number[];
   ballots: Ballot[]; /** Oficio fijado antes de tomarlo, para devolverlo. */ fix: string; /** Pueblo donde vive y último trato, para avisar cambios. */ heard: number;
+  /** Movimiento de combate pedido, zona a la que apunta, si corre y con quién ya abrió pelea. */ mv?: string; z?: number; run?: boolean; duel?: number;
   /** Salud del último día, para avisar cuando lo hieren. */ hp: number;
   /** Lo que la partida le contó al personaje. `n` crece con cada aviso. */ n: number; log: { n: number; t: number; s: string; ok: boolean }[];
 }
@@ -38,6 +39,7 @@ export type Reach = 'lugar' | 'persona' | 'blanco' | 'animal';
 export interface Action {
   id: string; name: string; icon: string; desc: string; /** Días de espera entre usos. */ cd?: number;
   /** Qué hay que señalar en el mapa, con alcance en casillas (0 sin límite) y radio del efecto. */ aim?: Reach; range?: number; radius?: number; color?: string; ask?: string;
+  /** No interrumpe lo que está haciendo. */ keep?: boolean;
   /** Se repite sola hasta nueva orden. */ loop?: boolean; /** Costo en maná. */ mana?: number;
   /** ¿Corresponde a este personaje? */ show(sim: Sim, p: Person): boolean; /** Por qué ahora no se puede, o ''. */ lock?(sim: Sim, p: Person): string;
   pick?(sim: Sim, p: Person): Opt[]; /** Devuelve qué pasó; si empieza con ✗, no se pudo. */ run(sim: Sim, p: Person, a: Args): string;

@@ -1,3 +1,7 @@
+import { armSkill, mastery, practice, sk } from '../entities/practice';
+import { manual } from '../player/me';
+import { MOVES, crit, guardOf, knock, pauseOf, pop, resistMagic, spend, sta, type MoveDef } from '../combat/duel';
+import { AT, bodyOf, down, edge, gain, grip, has as marked, injure, maxLife, mobility, out, rollZone, under } from '../entities/body';
 import { findPath } from '../ai/path';
 import { ARMORS, ARMS, ranged } from '../entities/gear';
 import { fullName, hurt } from '../entities/life';
@@ -66,21 +70,27 @@ const say = (sim: Sim, c: Creature, text: string, imp: number, s?: Settlement, w
 
 /** Golpe de una criatura sobre alguien. */
 function maul(sim: Sim, c: Creature, p: Person, mult = 1): void {
-  const d = MYTHS[c.sp], { rng } = sim; if (!rng.chance(0.62 - p.skills[S.COMBAT] / 320 - (p.shield ? 0.07 : 0))) return; const n = d.str * rng.float(0.6, 1.3) * ARMORS[p.armor].keep * (1 - Math.min(0.4, bonus(p, 'def'))) * mult * (c.lord ? 1.2 : 1) * (can(c.sp, 'noche') && seasonOf(sim.tick) === 3 ? 1.25 : 1);
+  const d = MYTHS[c.sp], { rng } = sim, t = sim.tick, g = p.fight && (p.fight.until ?? 0) >= t ? p.fight.guard : undefined, helpless = out(sim, p) || down(sim, p); if (p.fight) p.fight.last = t;
+  if (!helpless && !rng.chance(0.62 - p.skills[S.COMBAT] / 320 - (p.shield ? 0.07 : 0) - edge(p, AT.DES) * 0.35 - (sk(p, 'esquiva') - p.skills[S.COMBAT] * 0.4) / 380 + (1 - mobility(p)) * 0.25 - (g === 'esquiva' ? 0.5 : 0))) { practice(sim, p, 'esquiva', 0.4); if (g === 'esquiva' && p.fight) { p.fight.open = t + 4; p.fight.until = 0; } if (manual(sim, p.id)) pop(sim, p.x, p.y, 0, 'nada', 'esquiva'); return; }
+  const block = g === 'bloqueo' || (!helpless && !!p.shield && rng.chance(sk(p, 'defensa') / 260)), z = rollZone(sim); let n = d.str * rng.float(0.6, 1.3) * ARMORS[p.armor].keep * (z === 0 && p.helm ? 0.75 : z > 1 && p.limb ? 0.82 : 1) * (1 - Math.min(0.4, bonus(p, 'def'))) * mult * (c.lord ? 1.2 : 1) * (can(c.sp, 'noche') && seasonOf(t) === 3 ? 1.25 : 1) * (block ? 1 - guardOf(p) * 0.8 : 1) * (under(sim, p, 'amparo') ? 0.6 : 1);
+  if (block) { practice(sim, p, 'defensa', 0.6); spend(p, 5 + n * 0.3); if (p.fight) p.fight.open = t + 4; } if (c.sp === M.dragon) n *= 1 - resistMagic(p) * 0.5;
   if (can(c.sp, 'drena')) c.hp = Math.min(maxHpOf(c), c.hp + n * 1.5); if (can(c.sp, 'contagia') && rng.chance(0.3)) p.bleed = Math.max(p.bleed ?? 0, 12); else if (n > 24 && rng.chance(0.25)) p.bleed = Math.max(p.bleed ?? 0, 6); if (can(c.sp, 'petrifica') && rng.chance(0.35)) p.cd = Math.max(p.cd, 8);
-  hurt(sim, p, n, c.sp === M.dragon ? 'el fuego de un dragón' : `el ataque de ${mythName(c)}`); if (p.dead) { c.kills++; const l = lairOf(sim, c); if (l) l.victims++; if (p.fame > 40) say(sim, c, `${the(c)} mata a ${fullName(p)}.`, 2, sim.sett(p.set), [p.id]); }
+  hurt(sim, p, n, c.sp === M.dragon ? 'el fuego de un dragón' : `el ataque de ${mythName(c)}`); if (manual(sim, p.id)) pop(sim, p.x, p.y, Math.round(n), 'mal', block ? 'bloqueado' : ''); if (p.dead) { c.kills++; const l = lairOf(sim, c); if (l) l.victims++; if (p.fame > 40) say(sim, c, `${the(c)} mata a ${fullName(p)}.`, 2, sim.sett(p.set), [p.id]); return; }
+  const w = injure(sim, p, n, c.sp === M.dragon ? 'quemadura' : can(c.sp, 'fuego') ? 'quemadura' : d.cls === 'humanoide' ? 'golpe' : 'mordida', `el ataque de ${mythName(c)}`, z); if (n > 26 && rng.chance(0.3)) { knock(sim, c, p); bodyOf(p).down = t + 2; }
+  // Sobrevivir a ciertas mordidas cambia para siempre.
+  if (w && w.sev > 25 && sim.adult(p)) { if (c.sp === M.vampiro && rng.chance(0.08)) gain(sim, p, 'vampírico', 'Lo mordió un vampiro y vivió. Desde entonces no soporta el sol.'); else if (c.sp === M.licantropo && rng.chance(0.1)) gain(sim, p, 'licántropo', 'Lo mordió un licántropo y vivió. En invierno ya no es el mismo.'); }
 }
 /** Quien pelea busca una criatura enemiga cerca y la enfrenta. Devuelve true si gastó su día. */
-export function fightBeast(sim: Sim, p: Person, range: number, only = 0, step?: (x: number, y: number) => void): boolean {
+export function fightBeast(sim: Sim, p: Person, range: number, only = 0, step?: (x: number, y: number) => void, mv: MoveDef = MOVES.golpe): boolean {
   let b: Creature | undefined, bd = range + 1; for (const c of sim.st.creatures) { if (c.hp <= 0 || (only ? c.id !== only : MYTHS[c.sp].good)) continue; const d = far(c.x, c.y, p.x, p.y); if (d < bd) { bd = d; b = c; } } if (!b) return false;
   const c = b, a = ARMS[p.arm], d = MYTHS[c.sp], old = p.party > 0 || !!p.army || p.skills[S.COMBAT] >= 24 || p.job === 'soldado';
   if (d.rank >= 4 && !old) return false; // Contra algo así, el vecino común se esconde.
 
   if (p.magic && bd <= 8 && p.mana >= 14) { if (p.cd <= 0) battleCast(sim, p, c, () => false, (n) => wound(sim, c, n * taken(c, 'magia') * (1 + bonus(p, 'arc') / 60), p)); return true; }
   if (bd <= Math.max(1, a.reach)) {
-    if (p.cd > 0) return true; p.cd = Math.max(1, (p.sp === 1 ? 2 : 3) + a.slow); if (bd > 2) sim.fx.push({ k: 'flecha', x: p.x, y: p.y, x2: c.x, y2: c.y }); if (p.skills[S.COMBAT] < 100 && sim.rng.chance(0.2)) p.skills[S.COMBAT]++;
-    if (!sim.rng.chance((0.6 + p.skills[S.COMBAT] / 260) * (d.fly && a.reach < 3 && d.rank > 2 ? 0.45 : 1))) return true;
-    const bone = c.sp === M.esqueleto ? (ranged(p) ? 0.35 : p.arm === 4 ? 1.8 : 1) : 1; wound(sim, c, SPECIES[p.sp].str * (1 + p.weapon * 0.35) * a.dmg * (1 + p.skills[S.COMBAT] / 90) * (1 - d.hide * (1 - a.pierce)) * bone * taken(c, harmOf(p)) * (1 + bonus(p, 'atk')) * (p.party > 0 ? 1.7 * prepOf(sim, p) : 1) * sim.rng.float(0.7, 1.4), p); return true;
+    if (p.cd > 0) return true; p.cd = pauseOf(p); if (bd > 2) sim.fx.push({ k: 'flecha', x: p.x, y: p.y, x2: c.x, y2: c.y }); if (p.skills[S.COMBAT] < 100 && sim.rng.chance(0.2)) p.skills[S.COMBAT]++; practice(sim, p, armSkill(p.arm), 0.35); const mine = manual(sim, p.id), counter = !!p.fight?.open && p.fight.open >= sim.tick; if (mine) spend(p, mv.sta); if (p.fight) { p.fight.open = undefined; p.fight.last = sim.tick; }
+    if (!sim.rng.chance((0.6 + p.skills[S.COMBAT] / 260 + mv.hit + (counter ? 0.25 : 0) + (mastery(p) - p.skills[S.COMBAT] * 0.5) / 330 + edge(p, a.reach > 2 ? AT.PER : AT.DES) * 0.35) * (d.fly && a.reach < 3 && d.rank > 2 ? 0.45 : 1) * (mine && sta(p) < 12 ? 0.6 : 1))) { if (mine) pop(sim, c.x, c.y, 0, 'nada', 'erra'); return true; }
+    const bone = c.sp === M.esqueleto ? (ranged(p) ? 0.35 : p.arm === 4 ? 1.8 : 1) : 1; const big = sim.rng.chance(crit(p)), n = (big ? 1.6 : 1) * mv.dmg * (counter ? 1.3 : 1) * grip(p) * (1 + edge(p, AT.FUE) * 0.8) * (p.ench ? 1.18 : 1) * (under(sim, p, 'vigor') ? 1.3 : 1) * SPECIES[p.sp].str * (1 + p.weapon * 0.35) * a.dmg * (1 + p.skills[S.COMBAT] / 90) * (1 - d.hide * (1 - a.pierce)) * bone * taken(c, harmOf(p)) * (1 + bonus(p, 'atk')) * (p.party > 0 ? 1.7 * prepOf(sim, p) : 1) * sim.rng.float(0.7, 1.4); wound(sim, c, n, p); if (mine) pop(sim, c.x, c.y, Math.round(n), big ? 'critico' : 'bien'); if (marked(p, 'vampírico') || p.ench === 'sangre') p.hp = Math.min(maxLife(p), p.hp + n * 0.15); if (mv.id === 'empujon' && d.rank < 3) { knock(sim, p, c); c.cd = Math.max(c.cd, 4); } else if (mv.id === 'fuerte' && d.rank < 4) c.cd = Math.max(c.cd, 2); return true;
   }
   if (step) step(c.x, c.y); return !!step;
 }
@@ -163,7 +173,7 @@ function goodDay(sim: Sim, c: Creature, day: boolean): void {
   if (c.aim) { const p = sim.person(c.aim); if (!p || p.dead || far(p.x, p.y, c.x, c.y) > 6) c.aim = 0; else { if (d.rank > 2 && far(p.x, p.y, c.x, c.y) <= d.reach && c.cd <= 0) { c.cd = 3; maul(sim, c, p); } else go(sim, c, c.x + Math.sign(c.x - p.x), c.y + Math.sign(c.y - p.y)); return; } }
   if (day) {
     const s = near(sim, c.x, c.y, 12), safe = !!s && has(sim.king(s.kingdom), 'criat_proteg');
-    if (c.sp === M.unicornio) { let n = 0; sim.pgrid.near(c.x, c.y, 5, (p) => { if (n < 3 && !p.dead && (p.sick || p.hp < SPECIES[p.sp].hp * 0.7)) { n++; p.hp = Math.min(SPECIES[p.sp].hp, p.hp + 35); if (p.sick && rng.chance(0.6)) { p.immune.push(p.sick); p.sick = 0; p.sickT = 0; } p.happy = Math.min(100, p.happy + 10); sim.fx.push({ k: 'cura', x: p.x, y: p.y }); } }); }
+    if (c.sp === M.unicornio) { let n = 0; sim.pgrid.near(c.x, c.y, 5, (p) => { if (n < 3 && !p.dead && (p.sick || p.hp < maxLife(p) * 0.7)) { n++; p.hp = Math.min(maxLife(p), p.hp + 35); if (p.sick && rng.chance(0.6)) { p.immune.push(p.sick); p.sick = 0; p.sickT = 0; } p.happy = Math.min(100, p.happy + 10); sim.fx.push({ k: 'cura', x: p.x, y: p.y }); } }); }
     if (c.sp === M.hada) { for (let y = c.y - 3; y <= c.y + 3; y++) for (let x = c.x - 3; x <= c.x + 3; x++) if (inMap(w, x, y)) { const i = sim.idx(x, y); if (w.crop[i] > 1 && w.crop[i] < 90) w.crop[i] += 5; if (w.fert[i] && w.fert[i] < 95 && rng.chance(0.2)) w.fert[i]++; } sim.pgrid.near(c.x, c.y, 4, (p) => { if (p.dead) return; p.happy = Math.min(100, p.happy + 3); if (!p.gift && !sim.adult(p) && rng.chance(0.002)) { p.gift = 45 + rng.int(45); p.traits.push('don arcano'); sim.bio(p, 'Un hada lo miró a los ojos y le dejó un don.'.replace('lo miró', p.sex ? 'lo miró' : 'la miró')); } }); }
     if (c.sp === M.fenix) sim.pgrid.near(c.x, c.y, 7, (p) => { if (!p.dead && p.sick) { p.immune.push(p.sick); p.sick = 0; p.sickT = 0; sim.fx.push({ k: 'cura', x: p.x, y: p.y }); } });
     if (c.sp === M.guardian) for (let n = 0; n < 4; n++) { const x = c.x + rng.range(-3, 3), y = c.y + rng.range(-3, 3); if (inMap(w, x, y)) { const i = sim.idx(x, y); if (walkable(w.biome[i]) && !w.bld[i] && !w.crop[i] && w.trees[i] < 230) { w.trees[i] = Math.min(255, w.trees[i] + 12); sim.touch(i); } } }

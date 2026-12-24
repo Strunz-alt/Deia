@@ -1,3 +1,4 @@
+import { gait } from '../entities/body';
 import { SPECIES } from '../entities/species';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
@@ -39,7 +40,7 @@ export function walk(sim: Sim, p: Person, factor = 1): number {
   if (!p.path) return 1;
   const w = sim.w, d = SPECIES[p.sp], age = sim.age(p);
   const sea = isDeepWater(w.biome[sim.idx(p.x, p.y)]);
-  p.mp += d.speed * factor * (age < d.adult ? 0.8 : age > d.life * 0.8 ? 0.75 : 1) * (p.unit === 2 && p.army ? 1.5 : 1) * (p.traits.includes('ágil') ? 1.15 : 1);
+  p.mp += d.speed * factor * (age < d.adult ? 0.8 : age > d.life * 0.8 ? 0.75 : 1) * (p.unit === 2 && p.army ? 1.5 : 1) * gait(sim, p);
   while (p.pi < p.path.length) {
     const i = p.path[p.pi], c = stepCost(w, i, sea || isDeepWater(w.biome[i]), d.climb);
     if (c >= 99) { p.path = null; p.mp = 0; return -1; }
@@ -53,7 +54,7 @@ export function walk(sim: Sim, p: Person, factor = 1): number {
 export function stepToward(sim: Sim, p: Person, x: number, y: number, factor = 1): boolean {
   const dx = Math.sign(x - p.x), dy = Math.sign(y - p.y); if (!dx && !dy) return true;
   const w = sim.w, d = SPECIES[p.sp], sea = isDeepWater(w.biome[sim.idx(p.x, p.y)]);
-  p.mp = Math.min(6, p.mp + d.speed * factor * (p.unit === 2 && p.army ? 1.5 : 1));
+  p.mp = Math.min(6, p.mp + d.speed * factor * (p.unit === 2 && p.army ? 1.5 : 1) * gait(sim, p));
   for (const [nx, ny] of [[p.x + dx, p.y + dy], [p.x + dx, p.y], [p.x, p.y + dy]]) {
     if ((nx === p.x && ny === p.y) || nx < 0 || ny < 0 || nx >= w.w || ny >= w.h) continue;
     const i = sim.idx(nx, ny), c = stepCost(w, i, sea, d.climb); if (c >= 99) continue;
@@ -75,8 +76,8 @@ export function follow(sim: Sim, p: Person, lead: Person, slack: number): void {
 }
 
 /** Víveres de un grupo en marcha: se come de las provisiones y se bebe en el camino. */
-export function feedGroup(men: Person[], g: { food: number }): boolean {
+export function feedGroup(men: Person[], g: { food: number }, eat = 1): boolean {
   let ok = true;
-  for (const p of men) { p.thirst = 0; if (p.hunger > 55) { if (g.food >= 1) { g.food--; p.hunger = Math.max(0, p.hunger - 60); } else ok = false; } }
+  for (const p of men) { p.thirst = 0; if (p.hunger > 55) { if (g.food >= eat) { g.food -= eat; p.hunger = Math.max(0, p.hunger - 60); } else ok = false; } }
   return ok;
 }

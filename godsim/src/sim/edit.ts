@@ -1,3 +1,8 @@
+import { ATTRS, PSY, PSY_BASE, TRAITS, autoGenes, psy } from '../entities/body';
+import { SKS } from '../entities/practice';
+import { join } from '../orgs/guilds';
+import { living, orgById } from '../orgs/orgs';
+import { maxLife } from '../entities/body';
 import { CURRENT } from '../law/thought';
 import { lawSchool } from '../law/tiers';
 import { SCHOOL, awaken } from '../magic/spells';
@@ -42,21 +47,15 @@ export type EditCommand =
 
 export interface Field { name: string; min: number; max: number; step?: number; get: (sim: Sim, o: never) => number }
 const F = <T,>(name: string, min: number, max: number, get: (o: T) => number, step = 1): Field => ({ name, min, max, step, get: ((_: Sim, o: T) => get(o)) as Field['get'] });
-const hpMax = (p: Person) => SPECIES[p.sp].hp;
+const hpMax = (p: Person) => maxLife(p);
 /** Barras de 0 a 100 de una persona. La salud va en porcentaje de lo que soporta su especie. */
 export const PERSON_BARS: Record<string, Field> = { hp: F<Person>('Salud', 1, 100, (p) => (p.hp / hpMax(p)) * 100), hunger: F<Person>('Hambre', 0, 100, (p) => p.hunger), thirst: F<Person>('Sed', 0, 100, (p) => p.thirst), energy: F<Person>('Energía', 0, 100, (p) => p.energy), happy: F<Person>('Ánimo', 0, 100, (p) => p.happy), loyal: F<Person>('Lealtad al reino', 0, 100, (p) => p.loyal), fame: F<Person>('Fama', 0, 200, (p) => p.fame) };
-export const PERSON_GOODS: Record<string, Field> = { grain: F<Person>('Grano en casa', 0, 9999, (p) => p.grain, 0.1), gold: F<Person>('Oro', 0, 9999, (p) => p.gold, 0.1), due: F<Person>('Impuestos que debe', 0, 9999, (p) => p.due, 0.1), weapon: F<Person>('Arma (0 no, 1 común, 2 acero)', 0, 2, (p) => p.weapon), armor: F<Person>('Armadura (0 no, 1 cuero, 2 malla, 3 placas)', 0, 3, (p) => p.armor), gift: F<Person>('Don arcano', 0, 100, (p) => p.gift), mana: F<Person>('Maná', 0, 100, (p) => p.mana), shield: F<Person>('Escudo (0 no, 1 sí)', 0, 1, (p) => p.shield), tool: F<Person>('Herramienta: usos', 0, 500, (p) => p.tool), cloth: F<Person>('Abrigo: meses', 0, 60, (p) => p.cloth) };
+export const PERSON_GOODS: Record<string, Field> = { grain: F<Person>('Grano en casa', 0, 9999, (p) => p.grain, 0.1), gold: F<Person>('Oro', 0, 9999, (p) => p.gold, 0.1), due: F<Person>('Impuestos que debe', 0, 9999, (p) => p.due, 0.1), weapon: F<Person>('Arma (0 no, 1 común, 2 acero)', 0, 2, (p) => p.weapon), armor: F<Person>('Armadura (0 no, 1 cuero, 2 malla, 3 placas)', 0, 3, (p) => p.armor), gift: F<Person>('Don arcano', 0, 100, (p) => p.gift), mana: F<Person>('Maná', 0, 100, (p) => p.mana), helm: F<Person>('Casco (0 no, 1 sí)', 0, 1, (p) => p.helm ?? 0), limb: F<Person>('Brazales y grebas (0 no, 1 sí)', 0, 1, (p) => p.limb ?? 0), wear: F<Person>('Desgaste del arma', 0, 100, (p) => p.wear ?? 0), shield: F<Person>('Escudo (0 no, 1 sí)', 0, 1, (p) => p.shield), tool: F<Person>('Herramienta: usos', 0, 500, (p) => p.tool), cloth: F<Person>('Abrigo: meses', 0, 60, (p) => p.cloth) };
 export const TOWN_FIELDS: Record<string, Field> = { loyalty: F<Settlement>('Lealtad al reino', 0, 100, (s) => s.loyalty), support: F<Settlement>('Apoyo al concejo', 0, 100, (s) => s.city.support), auto: F<Settlement>('Autonomía', 0, 100, (s) => (s.city.charter >= 0 ? s.city.charter : s.city.auto)) };
 export const TOWN_FUNDS: Record<string, Field> = { chest: F<Settlement>('Arcas: grano', 0, 99999, (s) => s.city.chest), coin: F<Settlement>('Arcas: oro', 0, 99999, (s) => s.city.coin), tithe: F<Settlement>('Grano del templo', 0, 99999, (s) => s.tithe) };
 export const KING_BARS: Record<string, Field> = { legit: F<Kingdom>('Legitimidad', 0, 100, (k) => k.legit), stab: F<Kingdom>('Estabilidad', 0, 100, (k) => k.legal.stab), trust: F<Kingdom>('Confianza judicial', 0, 100, (k) => k.legal.trust), corr: F<Kingdom>('Corrupción', 0, 100, (k) => k.legal.corr), exhaustion: F<Kingdom>('Hartazgo bélico', 0, 100, (k) => k.exhaustion) };
 export const LAND_FIELDS: Record<string, Field> = { fert: { name: 'Fertilidad', min: 0, max: 100, get: ((sim: Sim, i: number) => sim.w.fert[i]) as Field['get'] }, trees: { name: 'Arbolado', min: 0, max: 100, get: ((sim: Sim, i: number) => sim.w.trees[i] / 2.55) as Field['get'] }, grass: { name: 'Pasto', min: 0, max: 100, get: ((sim: Sim, i: number) => sim.w.grass[i] / 2.55) as Field['get'] }, oreN: { name: 'Cantidad del yacimiento', min: 0, max: 255, get: ((sim: Sim, i: number) => sim.w.oreN[i]) as Field['get'] }, fish: { name: 'Peces', min: 0, max: 100, get: ((sim: Sim, i: number) => (sim.w.fish[i] / Math.max(1, fishCap(sim.w.biome[i]))) * 100) as Field['get'] }, berry: { name: 'Frutos', min: 0, max: 100, get: ((sim: Sim, i: number) => (sim.w.berry[i] / Math.max(1, bushCap(sim.w, i))) * 100) as Field['get'] } };
-/** Rasgos con efecto en el juego. `no`: el que desplaza. */
-export const TRAITS: Record<string, { no?: string[]; d: string }> = {
-  genio: { d: 'suma 35 de Erudición al recibirlo' }, 'fortachón': { no: ['enfermizo'], d: 'carga más, pega más fuerte y suma 15 de Combate' }, 'carismático': { d: 'suma 25 de Mando al recibirlo y da legitimidad si gobierna' }, 'ágil': { d: 'camina más rápido' }, longevo: { d: 'vive un cuarto más' }, enfermizo: { no: ['fortachón', 'bendito'], d: 'las enfermedades lo matan más' }, 'estéril': { d: 'no puede tener hijos' },
-  'don arcano': { d: 'puede aprender magia' },
-  loco: { d: 'ataca a quien tenga cerca' },
-  bendito: { no: ['maldito', 'enfermizo'], d: 'no se enferma y vive más' }, maldito: { no: ['bendito', 'inmortal'], d: 'vive menos' }, inmortal: { no: ['maldito'], d: 'no envejece ni muere' },
-};
+export { TRAITS };
 const BONUS: Record<string, [number, number]> = { genio: [3, 35], 'fortachón': [2, 15], 'carismático': [5, 25] };
 export const FIXABLE: Job[] = JOBS.filter((j) => j !== 'gobernante' && j !== 'juez' && j !== 'ninguno');
 export const ORES = [ORE.NONE, ORE.STONE, ORE.IRON, ORE.COAL, ORE.GOLD, ORE.COPPER, ORE.TIN, ORE.CLAY].map((o) => [o, ORE_NAMES[o]] as [number, string]);
@@ -83,13 +82,26 @@ function editCulture(sim: Sim, c: Culture, f: string, v: number | string): void 
   else if (f === 'cosmos' && COSMO[String(v)] && c.cosmos !== v) { c.cosmos = String(v); const s = sim.livingSetts().find((q) => q.culture === c.id); sim.log('cultura', `Una revelación cambia la mirada del ${c.name}, que ahora entiende el mundo a la manera ${COSMO[c.cosmos].adj}.`, 3, s ? { set: s.id } : {}); }
 }
 function changed(sim: Sim, p: Person): void { const t = 'Una voluntad superior cambió su forma de ser.'; if (!p.bio.slice(-3).some((b) => b.s === t)) sim.bio(p, t); }
+/** Por qué no se le puede cambiar la especie, o vacío. La sangre de una familia no se reescribe. */
+export function speciesLock(sim: Sim, p: Person): string { if (!sim.adult(p)) return 'es menor'; if (p.children.length) return 'tiene hijos de su sangre'; if ([p.mother, p.father].some((id) => sim.anyone(id))) return 'se conocen sus padres'; if (p.spouse) return 'está en pareja'; return ''; }
+export const orgLock = (sim: Sim, p: Person): string => (!sim.adult(p) ? 'es menor' : p.army ? 'está en campaña' : p.master ? 'no es libre' : p.party > 0 ? 'está de viaje con su partida' : '');
 function editPerson(sim: Sim, p: Person, f: string, i: number | string | undefined, v: number | string): void {
   const n = num(v, pct);
   if (f === 'pers' || f === 'skills') { const j = Number(i); if (n === null || !Number.isInteger(j) || j < 0 || j >= (f === 'pers' ? PERS : SKILLS).length) return; p[f][j] = n; changed(sim, p); return; }
-  if (f === 'trait') { const t = String(i), d = TRAITS[t]; if (!d) return; const had = p.traits.includes(t); if (t === 'don arcano') { p.gift = Number(v) ? Math.max(p.gift, 60) : 0; if (!Number(v)) p.magic = ''; } if (Number(v) && !had) { p.traits = [...p.traits.filter((q) => !d.no?.includes(q)), t]; const b = BONUS[t]; if (b) p.skills[b[0]] = Math.min(100, p.skills[b[0]] + b[1]); } else if (!Number(v) && had) p.traits = p.traits.filter((q) => q !== t); else return; changed(sim, p); return; }
+  if (f === 'trait') { const t = String(i), d = TRAITS[t]; if (!d) return; const had = p.traits.includes(t); if (t === 'don arcano') { p.gift = Number(v) ? Math.max(p.gift, 60) : 0; if (!Number(v)) p.magic = ''; } if (Number(v) && !had) { p.traits = [...p.traits.filter((q) => !d.no?.includes(q) && !TRAITS[q]?.no?.includes(t)), t]; const b = BONUS[t]; if (b) p.skills[b[0]] = Math.min(100, p.skills[b[0]] + b[1]); } else if (!Number(v) && had) p.traits = p.traits.filter((q) => q !== t); else return; changed(sim, p); return; }
   if (f in PERSON_BARS) { const q = num(v, PERSON_BARS[f]); if (q === null) return; if (f === 'hp') p.hp = Math.max(1, (q / 100) * hpMax(p)); else (p as unknown as Record<string, number>)[f] = q; return; }
-  if (f in PERSON_GOODS) { const q = num(v, PERSON_GOODS[f]); if (q !== null) (p as unknown as Record<string, number>)[f] = ['weapon', 'armor', 'shield'].includes(f) ? Math.round(q) : q; return; }
+  if (f in PERSON_GOODS) { const q = num(v, PERSON_GOODS[f]); if (q !== null) (p as unknown as Record<string, number>)[f] = ['weapon', 'armor', 'shield', 'helm', 'limb'].includes(f) ? Math.round(q) : q; return; }
   switch (f) {
+    case 'gen': { const j = Number(i); if (n === null || !ATTRS[j]) break; p.gen = autoGenes(p); p.gen[j] = Math.max(5, Math.min(95, Math.round(n))); p.hp = Math.min(p.hp, hpMax(p)); changed(sim, p); break; }
+    case 'sk': { const j = String(i); if (n === null || !SKS.some((d) => d.id === j)) break; (p.sk ??= {})[j] = Math.round(n); changed(sim, p); break; }
+    case 'bent': { const j = String(i); if (n === null || PSY_BASE.has(j) || !PSY.some((d) => d.id === j)) break; p.bent = { ...p.bent, [j]: 0 }; p.bent[j] = Math.round(n - psy(p, j)); changed(sim, p); break; }
+    case 'nick': { const t = clean(v); if (t) p.nick = t; else p.nick = undefined; break; }
+    case 'look': { const q = Math.round(Number(v)); if (q >= 0 && q <= 3) p.look = ((p.look ?? p.id >> 2) & ~3) | q; break; }
+    case 'ink': { if (i !== undefined && i !== '') p.ink = p.ink?.filter((_, j) => j !== Number(i)); else { const t = clean(v); if (t && (p.ink?.length ?? 0) < 6) p.ink = [...(p.ink ?? []), t]; } if (!p.ink?.length) p.ink = undefined; break; }
+    case 'bond': { const q = sim.person(Number(i ?? v)); if (!q || q.dead || q.id === p.id) break; const val = i === undefined ? 30 : num(v, { min: -100, max: 100 }); if (val === null) break; for (const [x, y] of [[p, q], [q, p]]) { const r = x.rel.find((z) => z.id === y.id); if (r) r.v = Math.round(val); else x.rel.push({ id: y.id, v: Math.round(val) }); } break; }
+    case 'org': { const id = Math.round(Number(v)), old = orgById(sim, p.adv?.org), to = id ? living(sim, 'aventureros').find((o) => o.id === id) : undefined; if (id && (!to || orgLock(sim, p))) break; if (p.party > 0) break; if (old) { old.men = old.men.filter((q) => q !== p.id); if (old.head === p.id) old.head = 0; } if (p.adv) p.adv.org = 0; if (to) join(sim, to, p); break; }
+    case 'sp': { const q = Math.round(Number(v)); if (!SPECIES[q] || q === p.sp || speciesLock(sim, p)) break; const part = sim.age(p) / SPECIES[p.sp].life; p.sp = q; p.born = sim.tick - Math.round(Math.max(SPECIES[q].adult, part * SPECIES[q].life) * TPY); p.hp = hpMax(p); sim.bio(p, `Una voluntad superior cambió su sangre: ahora es ${SPECIES[q].name}.`); break; }
+    case 'heal': if (p.body) { p.body.w = []; p.body.ko = p.body.down = 0; } p.bleed = 0; p.hp = hpMax(p); break;
     case 'name': case 'fam': { const t = clean(v); if (t) p[f] = t; break; }
     case 'age': { const [lo, hi] = ageRange(sim, p), q = num(v, { min: lo, max: hi }); if (q !== null) p.born = sim.tick - Math.round(q * TPY); break; }
     case 'civ': { const q = Math.round(Number(v)); if (!(q >= 0 && q <= 3)) break; p.master = 0; p.civ = q; break; }

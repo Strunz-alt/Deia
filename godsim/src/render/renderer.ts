@@ -31,7 +31,7 @@ interface Built { key: number; hp: number; t: number; hit: number; seen: number 
 /** Un árbol talado que cae. */
 interface Fall { s: HTMLCanvasElement; x: number; y: number; dir: number; t: number }
 interface Seen { p: Person; q: Pos; x: number; y: number }
-interface Live extends Fx { t: number; life: number }
+interface Live extends Fx { age: number; life: number }
 
 type Img = ImageBitmap | HTMLCanvasElement;
 const BMP = new WeakMap<HTMLCanvasElement, (Img | undefined)[]>(), OFF = typeof OffscreenCanvas !== 'undefined';
@@ -162,7 +162,7 @@ export class Renderer {
     if (!lean) { cx.drawImage(img, x - W / 2, y - H - hop, W, H); return; }
     cx.translate(x, y - hop); cx.rotate(lean); cx.drawImage(img, -W / 2, -H, W, H); cx.rotate(-lean); cx.translate(-x, hop - y);
   }
-  private figure(p: Person, f: number): HTMLCanvasElement { const { sim } = this, kid = sim.age(p) < (p.sp === 1 ? 14 : 9); return personSprite(p.sp, p.job, p.sex, p.id >> 2, f, kid, kcol(sim.kingOf(p)?.color ?? 7), !kid && (!!p.army || p.task?.k === 'defender' || p.job === 'soldado')); }
+  private figure(p: Person, f: number): HTMLCanvasElement { const { sim } = this, kid = sim.age(p) < (p.sp === 1 ? 14 : 9); return personSprite(p.sp, p.job, p.sex, p.look ?? p.id >> 2, f, kid, kcol(sim.kingOf(p)?.color ?? 7), !kid && (!!p.army || p.task?.k === 'defender' || p.job === 'soldado')); }
   private person(p: Person, q: Pos, x: number, y: number, step: number): void {
     const { cx, sim, now } = this, col = kcol(sim.kingOf(p)?.color ?? 7), sea = isDeepWater(sim.w.biome[sim.idx(p.x, p.y)]), still = this.calm || !this.run;
     if (sea) {
@@ -252,12 +252,12 @@ export class Renderer {
 
   private effects(dt: number): void {
     const { cx, sim } = this;
-    for (const f of sim.fx) { if (this.live.length > 260 && f.k === 'flecha') continue; this.live.push({ ...f, t: 0, life: { rayo: 0.5, explosion: 1.1, golpe: 0.6, milagro: 1.4, humo: 1.2, temblor: 1.2, flecha: 0.22, ola: 1.6, roca: 0.7, fuego: 0.45, hielo: 0.4, arcano: 0.35, cura: 0.9 }[f.k] }); if (f.k === 'temblor' || f.k === 'explosion') this.cam.shake = Math.min(6, (f.r ?? 4) * 0.7); } sim.fx.length = 0;
-    this.live = this.live.filter((e) => (e.t += dt) < e.life);
+    for (const f of sim.fx) { if (this.live.length > 260 && f.k === 'flecha') continue; this.live.push({ ...f, age: 0, life: { rayo: 0.5, explosion: 1.1, golpe: 0.6, milagro: 1.4, humo: 1.2, temblor: 1.2, flecha: 0.22, ola: 1.6, roca: 0.7, fuego: 0.45, hielo: 0.4, arcano: 0.35, cura: 0.9, dano: 1.1 }[f.k] }); if (f.k === 'temblor' || f.k === 'explosion') this.cam.shake = Math.min(6, (f.r ?? 4) * 0.7); } sim.fx.length = 0;
+    this.live = this.live.filter((e) => (e.age += dt) < e.life);
     for (const e of this.live) {
-      const f = e.t / e.life, x = e.x * TS + 4, y = e.y * TS + 4, r = (e.r ?? 2) * TS;
+      const f = e.age / e.life, x = e.x * TS + 4, y = e.y * TS + 4, r = (e.r ?? 2) * TS;
       switch (e.k) {
-        case 'rayo': if (f < 0.65) { cx.strokeStyle = f < 0.3 ? '#fffbe0' : '#bcd8ff'; cx.lineWidth = 2; cx.beginPath(); let a = x + (hash2(e.x, 1) - 0.5) * 30, b = y - 130; cx.moveTo(a, b); for (let k = 1; k < 7; k++) { a += (x - a) * 0.3 + (hash2(e.x * 7 + k, Math.floor(e.t * 22)) - 0.5) * 16; b += 130 / 7; cx.lineTo(a, b); } cx.lineTo(x, y); cx.stroke(); } cx.fillStyle = `rgba(255,255,235,${0.5 * (1 - f)})`; cx.beginPath(); cx.arc(x, y, 14 * (1 - f), 0, 7); cx.fill(); break;
+        case 'rayo': if (f < 0.65) { cx.strokeStyle = f < 0.3 ? '#fffbe0' : '#bcd8ff'; cx.lineWidth = 2; cx.beginPath(); let a = x + (hash2(e.x, 1) - 0.5) * 30, b = y - 130; cx.moveTo(a, b); for (let k = 1; k < 7; k++) { a += (x - a) * 0.3 + (hash2(e.x * 7 + k, Math.floor(e.age * 22)) - 0.5) * 16; b += 130 / 7; cx.lineTo(a, b); } cx.lineTo(x, y); cx.stroke(); } cx.fillStyle = `rgba(255,255,235,${0.5 * (1 - f)})`; cx.beginPath(); cx.arc(x, y, 14 * (1 - f), 0, 7); cx.fill(); break;
         case 'explosion': { // Bola de fuego de bocanadas que pasan de blanco a naranja y a humo.
           const n = Math.min(46, 10 + r * 0.45), D = (c: string, X: number, Y: number, s: number, a: number) => { cx.globalAlpha = Math.max(0, a); cx.drawImage(stamp(puff(5, c)), X - s / 2, Y - s / 2, s, s); };
           for (let k = 0; k < n; k++) { const a = k * 2.4, d = Math.sqrt((k + 0.5) / n) * r * Math.min(1, f * 2.6), late = f - d / r * 0.25, c = late < 0.12 ? '#fff3c0' : late < 0.26 ? '#ffc83a' : late < 0.45 ? '#ff7a2e' : '#5c5160'; D(c, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.75 - Math.max(0, f - 0.35) * 26, (5 + r * 0.16) * (0.7 + hash2(k, 2) * 0.6) * (1 + f * 0.5), late > 0.45 ? 1.5 - f * 1.5 : 1); }
@@ -270,6 +270,7 @@ export class Renderer {
           const tx = (e.x2 ?? e.x) * TS + 4, ty = (e.y2 ?? e.y) * TS + 2, up = e.k === 'roca' ? 26 : 4, at = (g: number): [number, number] => [x + (tx - x) * g, y - 4 + (ty - y) * g - Math.sin(g * 3.14) * up], C = { roca: ['#6f6a74', '#a19ba6', '#6f6a74'], fuego: ['#ff7a2e', '#ffd24a', '#c0392b'], hielo: ['#7fd4ff', '#ffffff', '#4aa3e0'], arcano: ['#b06bff', '#f4e2ff', '#6a35c9'] }[e.k];
           if (e.k !== 'roca') for (let n = 1; n < 6; n++) { const [X, Y] = at(Math.max(0, f - n * 0.05)), z = 3 - n * 0.45; cx.globalAlpha = 0.7 - n * 0.11; cx.fillStyle = C[2]; cx.fillRect(X - z / 2, Y - z / 2, z, z); } cx.globalAlpha = 1;
           const [X, Y] = at(f), z = e.k === 'roca' ? 4.4 : 3.4; cx.fillStyle = C[0]; cx.fillRect(X - z / 2, Y - z / 2, z, z); cx.fillStyle = C[1]; cx.fillRect(X - z / 2 + 0.6, Y - z / 2 + 0.6, z * 0.45, z * 0.45); break; }
+        case 'dano': { if (this.cam.z < 1.6) break; const s = e.t || String(e.n ?? ''), big = e.c === 'critico', X = x + (hash2(e.x + (e.n ?? 0), e.y) - 0.5) * 5, Y = y - 9 - f * 9; if (!s) break; cx.globalAlpha = Math.min(1, 2.2 * (1 - f)); cx.font = `700 ${big ? 5.2 : 4}px system-ui, sans-serif`; cx.textAlign = 'center'; cx.lineWidth = 1.3; cx.strokeStyle = 'rgba(20,14,24,.85)'; cx.strokeText(s, X, Y); cx.fillStyle = { mal: '#ff7a66', bien: '#fff2c0', critico: '#ffc83a', nada: '#cfd6e6' }[e.c ?? 'nada']; cx.fillText(s, X, Y); if (e.t && e.n) { cx.font = '700 4px system-ui, sans-serif'; cx.strokeText(String(e.n), X, Y - 5); cx.fillText(String(e.n), X, Y - 5); } cx.textAlign = 'left'; cx.globalAlpha = 1; break; }
         case 'cura': for (let n = 0; n < 6; n++) { const g = (f + n / 6) % 1, X = x + Math.sin(n * 2.4 + f * 5) * 5, Y = y - g * 13; cx.globalAlpha = 1 - f; cx.fillStyle = n % 2 ? '#8df0a0' : '#e8ffe9'; cx.fillRect(X - 0.5, Y - 1.5, 1, 3); cx.fillRect(X - 1.5, Y - 0.5, 3, 1); } cx.globalAlpha = 1; break;
         case 'ola': case 'temblor': cx.strokeStyle = e.k === 'ola' ? `rgba(200,238,250,${1 - f})` : `rgba(90,70,55,${0.7 * (1 - f)})`; cx.lineWidth = e.k === 'ola' ? 5 : 1.5; for (let k = 0; k < 3; k++) { cx.beginPath(); cx.arc(x, y, r * Math.max(0, f - k * 0.16), 0, 7); cx.stroke(); } break;
       }

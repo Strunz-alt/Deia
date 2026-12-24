@@ -1,3 +1,5 @@
+import { sk } from '../entities/practice';
+import { AT, edge } from '../entities/body';
 import { unload } from '../economy/storage';
 import { TPY, roman } from '../core/calendar';
 import { fullName, g, kill } from '../entities/life';
@@ -69,7 +71,7 @@ function subjects(sim: Sim, k: Kingdom): Person[] {
   return out;
 }
 const best = <T,>(arr: T[], f: (x: T) => number): T | undefined => { let b: T | undefined, bs = -1e9; for (const x of arr) { const s = f(x); if (s > bs) { bs = s; b = x; } } return b; };
-export const charisma = (p: Person) => p.skills[S.LEAD] * 1.1 + p.pers[P.AMB] * 0.4 + p.pers[P.SOC] * 0.3 + p.skills[S.LORE] * 0.2 + p.fame * 0.4;
+export const charisma = (p: Person) => p.skills[S.LEAD] * 1.1 + p.pers[P.AMB] * 0.4 + p.pers[P.SOC] * 0.3 + p.skills[S.LORE] * 0.2 + p.fame * 0.4 + edge(p, AT.CAR) * 30 + sk(p, 'persuasion') * 0.1;
 
 export function onRulerDeath(sim: Sim, p: Person, killer?: Person): void {
   for (const k of sim.st.kingdoms) if (!k.dead && k.ruler === p.id) {

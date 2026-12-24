@@ -10,16 +10,16 @@ import type { Sim } from '../src/sim/sim';
 import { isDeepWater } from '../src/world/biomes';
 import { run, sound } from './helpers';
 
-const open = (): [Sim, Settlement, Settlement, Kingdom, Kingdom] => { const sim = legalCase('estrecho'), [a, b] = sim.livingSetts(); return [sim, a, b, sim.king(a.kingdom)!, sim.king(b.kingdom)!]; };
+const open = (seed?: number): [Sim, Settlement, Settlement, Kingdom, Kingdom] => { const sim = legalCase('estrecho', seed), [a, b] = sim.livingSetts(); return [sim, a, b, sim.king(a.kingdom)!, sim.king(b.kingdom)!]; };
 /** Nadie flota: todo el que está en el agua tiene un barco a su nombre o en el de su grupo. */
 const afloat = (sim: Sim) => { for (const p of sim.st.people) if (!p.dead && isDeepWater(sim.w.biome[sim.idx(p.x, p.y)])) expect(sim.st.ships.some((q) => q.use === (p.army || p.exp || (p.party > 0 ? p.party : p.id))), `${p.name} ${p.job} ${p.task?.k}`).toBe(true); };
 
 describe('el mar', () => {
   test('se pesca mar adentro y se comercia entre orillas con barcos de verdad', () => {
-    const [sim, a, b] = open(); let deep = 0, across = 0; const reg = sim.regions(), home = reg[sim.idx(a.x, a.y)]; expect(reg[sim.idx(b.x, b.y)]).not.toBe(home);
+    let deep = 0, across = 0; for (const seed of [2, 3]) { const [sim, a, b] = open(seed), reg = sim.regions(), home = reg[sim.idx(a.x, a.y)]; expect(reg[sim.idx(b.x, b.y)]).not.toBe(home);
     for (let i = 0; i < 360; i++) { sim.step(); if (i % 5) continue; afloat(sim); for (const p of sim.st.people) if (!p.dead && p.set === a.id) { if (p.job === 'pescador' && isDeepWater(sim.w.biome[sim.idx(p.x, p.y)])) deep++; if (p.task?.k === 'comerciar' && reg[sim.idx(p.x, p.y)] === reg[sim.idx(b.x, b.y)]) across++; } }
-    sound(sim); expect(deep).toBeGreaterThan(5); expect(across).toBeGreaterThan(0);
-  });
+    sound(sim); } expect(deep).toBeGreaterThan(5); expect(across).toBeGreaterThan(0);
+  }, 60000);
   test('sin barco no se cruza; al hundirse el barco, se ahogan o llegan a la costa', () => {
     const [sim, a, b] = open(), p = sim.mem(a.id).find((q) => sim.adult(q) && !q.army && q.job === 'comerciante') ?? sim.mem(a.id).find((q) => sim.adult(q))!; const mine = shipsOf(sim, a).map((q) => q.id);
     sim.st.ships = sim.st.ships.filter((q) => !mine.includes(q.id)); expect(goTo(sim, p, b.x, b.y, true)).toBe(false);

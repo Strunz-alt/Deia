@@ -27,7 +27,7 @@ import { carryCap } from '../economy/storage';
 import type { Animal, Building, BuildingType, Culture, Drop, EventType, HistEvent, Kingdom, Person, Religion, Settlement, Ship, State } from './state';
 
 /** Efecto visual efímero: sale de la simulación hacia el render y nunca vuelve a entrar. */
-export interface Fx { k: 'rayo' | 'explosion' | 'golpe' | 'milagro' | 'humo' | 'temblor' | 'flecha' | 'ola' | 'roca' | 'fuego' | 'hielo' | 'arcano' | 'cura'; x: number; y: number; x2?: number; y2?: number; r?: number }
+export interface Fx { k: 'rayo' | 'explosion' | 'golpe' | 'milagro' | 'humo' | 'temblor' | 'flecha' | 'ola' | 'roca' | 'fuego' | 'hielo' | 'arcano' | 'cura' | 'dano'; x: number; y: number; x2?: number; y2?: number; r?: number; /** Cifra de daño o palabra que flota sobre quien la recibe. */ n?: number; c?: 'mal' | 'bien' | 'critico' | 'nada'; t?: string }
 
 /** 2: economía física (nuevos recursos, capas de frutos y peces, obras con materiales). 3: orden jurídico, propiedad y hacienda. 4: gobierno de las ciudades y edición. Ver persistence/migrate.ts. */
 export const VERSION = 12;

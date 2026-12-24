@@ -1,4 +1,5 @@
 import { B } from '../world/biomes';
+import type { Item, Slot } from '../sim/state';
 
 export interface Myth {
   id: string; name: string; plural: string; fem?: boolean; good: boolean; /** Peligro, 1 a 5: decide cuándo aparece, a quién se atreve y cuánta fama da vencerlo. */ rank: number;
@@ -13,7 +14,7 @@ export type Cls = 'terrestre' | 'humanoide' | 'acuática' | 'alada' | 'no muerto
 export type Abil = 'fuego' | 'área' | 'regenera' | 'drena' | 'contagia' | 'petrifica' | 'roba' | 'mar' | 'manda' | 'noche' | 'paga';
 export type Harm = 'corte' | 'punta' | 'golpe' | 'fuego' | 'magia';
 /** Botín posible: nombre, material, valor en oro, peso, probabilidad y para qué sirve si sirve. */
-export interface Drop { n: string; mat: string; val: number; w: number; p: number; fem?: boolean; slot?: 'amuleto' | 'anillo' | 'poción' | 'libro'; eff?: Partial<Record<'atk' | 'def' | 'arc' | 'vida' | 'saber', number>> }
+export interface Drop { n: string; mat: string; val: number; w: number; p: number; fem?: boolean; slot?: Slot; g?: Item['g']; eff?: Partial<Record<'atk' | 'def' | 'arc' | 'vida' | 'saber', number>> }
 const D = (n: string, mat: string, val: number, w: number, p: number, o: Partial<Drop> = {}): Drop => ({ n, mat, val, w, p, ...o });
 /** Criaturas míticas. El orden es el índice `Creature.sp`: agregar siempre al final. */
 export const MYTHS: Myth[] = [

@@ -1,3 +1,4 @@
+import type { PersonTab } from './person';
 import { SEASONS, dateText, seasonOf } from '../core/calendar';
 import { genesis } from '../sim/genesis';
 import type { Sim } from '../sim/sim';
@@ -74,7 +75,7 @@ export class App {
   // ------------------------------------------------------------------ bucle
   // Con un diálogo abierto el tiempo se detiene.
   private frame = (now: number): void => {
-    const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; const { sim, r } = this, rate = this.paused ? 0 : RATE * this.speed;
+    const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; const { sim, r } = this, rate = this.paused ? 0 : this.play.tense ? Math.min(RATE * this.speed, 2.5) : RATE * this.speed;
     if (rate && !this.preview && !$<HTMLDialogElement>('#dlg').open) { this.acc = Math.min(this.acc + dt * rate, 12); this.simulate(dt * rate); }
     sim.flush(); this.input.update(dt);
     if (this.follow) { const p = sim.person(this.follow); if (!p) { if (this.follow !== this.play.id) this.toast('Murió la persona que seguías.'); this.follow = 0; } else { const k = 1 - Math.exp(-dt * 5), c = r.cam; c.x += ((p.x + 0.5) * TS - c.x) * k; c.y += ((p.y + 0.5) * TS + (this.play.on ? this.shade / c.z : 0) - c.y) * k; c.clamp(); } }
@@ -89,6 +90,7 @@ export class App {
    * Reparte los días pendientes entre cuadros. Si un día cuesta mucho, cada cuadro hace sólo la parte
    * que le toca, para que la imagen no se trabe; si ni así alcanza, baja la velocidad real.
    */
+  private ptab: PersonTab = 'identidad'; /** Rumbo de la cruceta táctil. */ private pad: [number, number] = [0, 0];
   private cost = 1; private spent = 0;
   private simulate(days: number): void {
     const { sim } = this, t0 = performance.now(), share = this.acc > 2 ? BUDGET : Math.min(BUDGET, Math.max(4, this.cost * days * 1.3));
@@ -159,13 +161,14 @@ export class App {
   }
   private drawBody(force: boolean): void {
     if (!this.view) return; const b = $('#side-body'), ed = this.target(), on = this.editing && !!ed, eb = $('#edit'); eb.hidden = !ed; eb.setAttribute('aria-pressed', String(on)); if (!force && (this.holding || !!document.activeElement?.matches('#side-body select, #side-body input:not([type=range])') || !!getSelection()?.toString() || b.querySelector('figure:hover'))) return;
-    const h = 'panel' in this.view ? panel(this.sim, this.view.panel, this.ps) : on ? editView(this.sim, ed.what, ed.id) : inspect(this.sim, this.view.target, this.tab, this.law); if (h === this.html) return; this.html = h;
-    const top = b.scrollTop, f = document.activeElement, all = 'button, input, select', i = f && b.contains(f) ? [...b.querySelectorAll<HTMLElement>(all)].indexOf(f as HTMLElement) : -1; const open = new Map([...b.querySelectorAll<HTMLDetailsElement>('details[data-key]')].map((d) => [d.dataset.key, d.open])); b.innerHTML = `<div class="${this.layout(on)}">${h}</div>`; for (const d of b.querySelectorAll<HTMLDetailsElement>('details[data-key]')) d.open = open.get(d.dataset.key) ?? d.open; b.scrollTop = top; if (i >= 0) b.querySelectorAll<HTMLElement>(all)[i]?.focus({ preventScroll: true });
+    const h = 'panel' in this.view ? panel(this.sim, this.view.panel, this.ps) : on ? editView(this.sim, ed.what, ed.id) : inspect(this.sim, this.view.target, this.tab, this.law, this.ptab); if (h === this.html) return; this.html = h;
+    const top = b.scrollTop, f = document.activeElement, all = 'button, input, select', i = f && b.contains(f) ? [...b.querySelectorAll<HTMLElement>(all)].indexOf(f as HTMLElement) : -1; const open = new Map([...b.querySelectorAll<HTMLDetailsElement>('details[data-key]')].map((d) => [d.dataset.key, d.open])); b.innerHTML = `<div class="${this.layout(on)}">${h}</div>`; for (const d of b.querySelectorAll<HTMLDetailsElement>('details[data-key]')) d.open = open.get(d.dataset.key) ?? d.open; b.scrollTop = top; const pt = b.querySelector<HTMLElement>('.ptabs'), pq = pt?.querySelector<HTMLElement>('[aria-pressed=true]'); if (pt && pq) pt.scrollLeft = pq.offsetLeft - pt.offsetLeft - 60; if (i >= 0) b.querySelectorAll<HTMLElement>(all)[i]?.focus({ preventScroll: true });
   }
   private refresh(force: boolean): void {
     const { sim } = this, st = sim.st; $('#wname').textContent = st.name; $('#date').textContent = dateText(sim.tick); $('#season').textContent = `. ${SEASONS[seasonOf(sim.tick)]}`;
     const wars = st.wars.filter((w) => !w.end).length; const cn = ([['Habitantes', 'poblacion', st.people.length], ['Ciudades', 'ciudades', sim.livingSetts().length], ['Reinos', 'reinos', sim.livingKings().length], ['Guerras', 'guerras', wars], ['Animales', 'animal', st.animals.length]] as [string, string, number][]).map(([k, i, v]) => `<div title="${k}">${ico(i)}<dt>${k}</dt><dd>${v}</dd></div>`).join(''); if (cn !== this.cn) $('#counts').innerHTML = this.cn = cn;
     if (this.view && 'panel' in this.view && !$('#controls').contains(document.activeElement) && this.kings !== sim.livingKings().map((k) => k.id).join()) this.drawControls();
+    const mo = this.view && this.editing && this.target() ? 'Edición' : this.play.on ? 'Control' : this.tool ? 'Divino' : 'Normal'; const me = $('#mode'); if (me.textContent !== mo) { me.textContent = mo; me.dataset.m = mo; me.title = { Normal: 'Mirás el mundo; nada cambia hasta que toques un poder.', Control: 'Manejás a una persona con sus propias fuerzas.', 'Edición': 'Cambiás valores a mano, sin pasar por las reglas de la vida.', Divino: 'Tenés un poder en la mano: actúa donde toques.' }[mo]!; }
     this.drawBody(force);
   }
 
@@ -221,6 +224,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       case 'era': this.order({ k: 'era', v: +id }); this.drawBody(true); break; case 'norm': sim.send({ k: 'norma', id, on: b.dataset.n === '1' }); sim.flush(); this.drawBody(true); break;
       case 'tab': this.unfocus(); this.editing = false; this.tab = id as TownTab; this.drawBody(true); $('#side-body').scrollTop = 0; break;
       case 'lui': { const [key, v] = id.split(':'); Object.assign(this.law, { [key]: v }); this.drawBody(true); if (key === 'tab') $('#side-body').scrollTop = 0; break; }
+      case 'ptab': this.unfocus(); this.ptab = id as PersonTab; this.drawBody(true); break; case 'track': { this.follow = +b.dataset.n!; this.show(null); const c = this.r.cam; c.tz = Math.max(c.tz, 2.6); break; }
       case 'edit': this.editing = !this.editing; this.drawBody(true); $('#side-body').scrollTop = 0; break;
       case 'to-laws': this.unfocus(); this.editing = false; this.law.tab = 'leyes'; this.law.mode = 'imponer'; this.drawBody(true); $('#side-body').scrollTop = 0; break;
       case 'ed': this.edit(id, b.dataset.i, +b.dataset.n!); break;
@@ -291,7 +295,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
   private bind(): void {
     const map = $<HTMLCanvasElement>('#map'), bar = $('#bar'), side = $('#side'), mini = $<HTMLCanvasElement>('#mini');
     this.input = new Input(map, {
-      view: () => this.r, armed: () => !!this.tool || this.play.aiming, steer: (x, y) => this.play.steer(x, y), look: (sx, sy) => { this.show({ target: this.r.pick(sx, sy) }, false); }, panned: () => { this.follow = 0; },
+      view: () => this.r, armed: () => !!this.tool || this.play.aiming, steer: (x, y) => this.play.steer(x || this.pad[0], y || this.pad[1]), look: (sx, sy) => { this.show({ target: this.r.pick(sx, sy) }, false); }, panned: () => { this.follow = 0; },
       hover: (sx, sy, on) => { if (this.play.aiming) { this.play.hover(sx, sy, on); return; } if (!on || !this.tool) { this.r.brush = null; return; } const [x, y] = this.r.cam.toTile(sx, sy); this.r.brush = { x, y, r: this.tool.radius ? this.radius : 0, color: this.tool.color }; },
       stroke: (sx, sy, first) => { if (this.play.aiming) { if (first) this.play.fire(sx, sy); } else this.cast(sx, sy, first); }, release: () => this.release(),
       tap: (sx, sy) => { if (this.view && this.play.on) { this.show(null); return; } if (this.play.tap(sx, sy)) return; this.show({ target: this.r.pick(sx, sy) }, false); },
@@ -317,6 +321,8 @@ else if (d.layer) { this.r.layer = d.layer as Layer; if (this.view) this.show(nu
     side.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.type === 'range') { const o = t.parentElement?.querySelector('output'); if (o) o.textContent = t.value; } });
     side.addEventListener('change', (e) => { const t = e.target as HTMLInputElement, d = t.dataset; if (t.type === 'select-one') t.blur(); if (d.post && t.value) this.post(d.post as Post, +d.at!, +t.value, true); else if (d.ed && (t.type === 'text' || t.type === 'select-one' || t.value !== '')) this.edit(d.ed, d.i, t.type === 'text' || t.type === 'select-one' ? t.value : +t.value); });
     side.addEventListener('pointerdown', () => { this.holding = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { this.holding = false; }, 0));
+    const pad = $('#pad'), steer = (e: PointerEvent) => { const r = pad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; this.pad = Math.hypot(x, y) < 0.12 ? [0, 0] : [Math.abs(x) > 0.16 ? Math.sign(x) : 0, Math.abs(y) > 0.16 ? Math.sign(y) : 0]; }, halt = () => { this.pad = [0, 0]; };
+    pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); steer(e); }); pad.addEventListener('pointermove', (e) => { if (e.buttons) steer(e); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, halt);
     const tray = $('#tray'); tray.addEventListener('pointerover', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('.slot'); if (e.pointerType === 'mouse') this.hint(b ?? undefined); }); tray.addEventListener('pointerleave', () => this.hint()); const deck = $('#play'); deck.addEventListener('pointerover', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('.slot'); if (e.pointerType === 'mouse') this.hint(b ?? undefined); }); deck.addEventListener('pointerleave', () => this.hint());
     tray.addEventListener('wheel', (e) => { if (tray.scrollWidth > tray.clientWidth) tray.scrollLeft += e.deltaY + e.deltaX; }, { passive: true });
     new ResizeObserver(() => { this.shade = (bar.offsetHeight - $('#top').offsetHeight) / 2; document.documentElement.style.setProperty('--bar', `${bar.offsetHeight}px`); }).observe(bar);

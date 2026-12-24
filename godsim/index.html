@@ -10,7 +10,7 @@
 <body>
 <canvas id="map" aria-label="Mapa del mundo"></canvas>
 <header id="top">
-  <div id="when"><b id="wname"></b><span><span id="date"></span><span id="season" class="long"></span></span></div>
+  <div id="when"><b id="wname"></b><span><span id="date"></span><span id="season" class="long"></span><em id="mode">Normal</em></span></div>
   <div id="speed" role="group" aria-label="Velocidad"></div>
   <dl id="counts"></dl>
 </header>
@@ -20,6 +20,7 @@
   <div id="hint" hidden><img id="hint-img" alt=""><p><b id="hint-name"></b><span id="hint-text" role="status"></span></p><label id="size" hidden>Radio <input type="range" min="0" max="24"><output></output></label><button data-act="drop" aria-label="Soltar la herramienta" class="x">×</button></div>
   <div id="play" hidden></div><div id="groups" role="group" aria-label="Pestañas"></div><div id="tray" hidden></div>
 </nav>
+<div id="pad" role="img" aria-label="Cruceta para caminar"><i></i><i></i><i></i><i></i></div>
 <div id="feed" aria-live="polite"></div>
 <div id="toast" role="status" hidden></div>
 <div id="busy" hidden><p>Modelando la tierra…</p></div>

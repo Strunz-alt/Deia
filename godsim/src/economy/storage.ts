@@ -1,3 +1,4 @@
+import { AT, edge } from '../entities/body';
 import { SPECIES } from '../entities/species';
 import { blankCivil } from '../law/types';
 import { hasTech } from '../politics/tech';
@@ -44,7 +45,7 @@ export function loseStore(sim: Sim, s: Settlement, b: Building): number {
 // ------------------------------------------------------------------ carga personal
 const BULK = Array.from({ length: NRES }, (_, r) => (r === R.FOOD || r === R.BREAD || r === R.WATER ? 11 : r === R.WOOD || r === R.PLANKS ? 7 : r === R.STONE || r === R.MATS || r === R.CLAY || r === R.IRON || r === R.COAL || r === R.COPPER || r === R.TIN ? 5.5 : r === R.GOLD ? 3 : 6));
 /** Lo máximo que una persona lleva a cuestas, según su fuerza y el bien. */
-export const carryCap = (p: Person, r: number): number => BULK[r] * Math.sqrt(SPECIES[p.sp].str / 10) * (p.traits.includes('fortachón') ? 1.3 : 1);
+export const carryCap = (p: Person, r: number): number => BULK[r] * Math.sqrt(SPECIES[p.sp].str / 10) * (p.traits.includes('fortachón') ? 1.2 : 1) * (1 + edge(p, AT.FUE) * 0.5);
 /** Carretilla de los campamentos: mucho volumen, paso lento. */
 export const CART = 24;
 export function load(p: Person, r: number, n: number): void {

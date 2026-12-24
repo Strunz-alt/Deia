@@ -1,6 +1,10 @@
+import { MOVES, hitPerson, pauseOf } from '../combat/duel';
+import { practice, sk } from '../entities/practice';
+import { AT, edge } from '../entities/body';
+import { maxLife } from '../entities/body';
 import { feedGroup, follow, goTo, stepToward, walk } from '../ai/move';
 import { arm } from '../entities/gear';
-import { fullName, hurt, relate } from '../entities/life';
+import { fullName, relate } from '../entities/life';
 import { SPECIES } from '../entities/species';
 import { take } from '../economy/storage';
 import { setJob } from '../economy/labor';
@@ -64,8 +68,8 @@ export function updateParties(sim: Sim): void {
     if ((sim.tick + a.id) % 5) continue; const men = members(sim, a); a.men = men.map((p) => p.id); if (!men.length) { if (a.fame > 3 && a.goal !== 'descanso') sim.log('muerte', `Nadie volvió de ${a.name.replace('Los', 'los')}.`, 2, { x: a.x, y: a.y, set: a.from }); continue; }
     let lead = sim.person(a.leader); if (!lead || lead.dead || lead.party !== a.id) { lead = men.reduce((x, y) => (y.skills[S.LEAD] > x.skills[S.LEAD] ? y : x)); a.leader = lead.id; }
     let s = sim.sett(a.from); if (!s) { const t = near(sim, lead.x, lead.y, 60); if (!t) { dissolve(sim, a); continue; } a.from = t.id; s = t; for (const p of men) { p.set = t.id; p.home = 0; } }
-    if (a.goal !== 'descanso' && !feedGroup(men, a)) { if (a.goal !== 'volver') home(sim, a); }
-    const weak = men.filter((p) => p.hp > SPECIES[p.sp].hp * 0.45).length < men.length * 0.5;
+    if (a.goal !== 'descanso' && !feedGroup(men, a, 1 - Math.max(...men.map((p) => sk(p, 'supervivencia'))) / 260)) { if (a.goal !== 'volver') home(sim, a); }
+    const weak = men.filter((p) => p.hp > maxLife(p) * 0.45).length < men.length * 0.5;
     if (a.goal === 'descanso' && manual(sim, a.leader)) continue; // Decide quien juega.
     if (a.goal === 'descanso') {
       if (men.length < 2 || sim.king(s.kingdom)?.capital === undefined || men.every((p) => sim.age(p) > SPECIES[p.sp].life * 0.62)) { dissolve(sim, a, ' después de tantos caminos'); continue; }
@@ -92,14 +96,14 @@ function dig(sim: Sim, a: Party, men: Person[], lead: Person): void {
 }
 /** Un día en la vida de quien viaja con una partida. */
 export function partyStep(sim: Sim, p: Person): boolean {
-  const a = partyOf(sim, p); if (!a) { p.party = 0; return false; } if (a.goal === 'descanso') return false; p.thirst = Math.min(p.thirst, 40); p.energy = Math.max(p.energy, 40); if (p.magic && p.mana < p.gift) p.mana += 0.6; if (p.hp < SPECIES[p.sp].hp && a.goal === 'volver') p.hp += 0.3;
+  const a = partyOf(sim, p); if (!a) { p.party = 0; return false; } if (a.goal === 'descanso') return false; p.thirst = Math.min(p.thirst, 40); p.energy = Math.max(p.energy, 40); if (p.magic && p.mana < p.gift) p.mana += 0.6 * (1 + edge(p, AT.SAB)); if (p.hp < maxLife(p) && a.goal === 'volver') p.hp += 0.3;
   const lead = sim.person(a.leader) ?? p, step = (x: number, y: number) => { p.path = null; stepToward(sim, p, x, y, 1.1); };
   if (sim.st.creatures.length && (a.goal !== 'volver' || (sim.tick + p.id) % 2 === 0) && fightBeast(sim, p, 7, 0, step)) return true;
   if (a.goal === 'cazar' && fightBeast(sim, p, 7, a.aim, step)) return true;
   if (a.goal === 'guarida') { const t = lairTarget(sim, a); if (t && fightBeast(sim, p, 9, t, step)) return true; }
-  if (a.goal === 'brujo') { const b = sim.person(a.aim); if (b && !b.dead && far(b.x, b.y, p.x, p.y) < 7) { if (far(b.x, b.y, p.x, p.y) > 1) step(b.x, b.y); else if (p.cd <= 0) { p.cd = 3; hurt(sim, b, SPECIES[p.sp].str * (1 + p.weapon * 0.35) * sim.rng.float(0.7, 1.6), 'el acero de unos aventureros', p.id); if (b.dead) { const kk = contract(sim, a.job); if (kk?.kind === 'brujo' && kk.aim === b.id) win(sim, a, kk); a.fame += 9; a.gold += b.gold + 6; p.fame += 16; for (const q of members(sim, a)) q.fame += 5; sim.log('criatura', `${a.name} dan muerte a ${fullName(b)}, ${mageName(b).toLowerCase() || 'hechicero'}, y sus muertos vuelven a la tierra.`, 3, { x: b.x, y: b.y, who: [p.id, b.id] }); } } return true; } }
+  if (a.goal === 'brujo') { const b = sim.person(a.aim); if (b && !b.dead && far(b.x, b.y, p.x, p.y) < 7) { if (far(b.x, b.y, p.x, p.y) > 1) step(b.x, b.y); else if (p.cd <= 0) { p.cd = pauseOf(p); if (!b.fight) b.fight = { foe: p.id, to: 'muerte', t: sim.tick, last: sim.tick, why: 'una partida' }; hitPerson(sim, p, b, MOVES.golpe); if (b.dead) { const kk = contract(sim, a.job); if (kk?.kind === 'brujo' && kk.aim === b.id) win(sim, a, kk); a.fame += 9; a.gold += b.gold + 6; p.fame += 16; for (const q of members(sim, a)) q.fame += 5; sim.log('criatura', `${a.name} dan muerte a ${fullName(b)}, ${mageName(b).toLowerCase() || 'hechicero'}, y sus muertos vuelven a la tierra.`, 3, { x: b.x, y: b.y, who: [p.id, b.id] }); } } return true; } }
   if (lead !== p) { follow(sim, p, lead, 1 + (p.id % 2)); return true; }
-  if (far(p.x, p.y, a.x, a.y) <= 1) return true; if (!p.path && !goTo(sim, p, a.x, a.y)) { if (a.goal === 'volver') { p.x = a.x; p.y = a.y; } else home(sim, a); return true; } walk(sim, p, 0.95); return true;
+  if (far(p.x, p.y, a.x, a.y) <= 1) return true; if (!p.path && !goTo(sim, p, a.x, a.y)) { if (a.goal === 'volver') { p.x = a.x; p.y = a.y; } else home(sim, a); return true; } practice(sim, p, 'exploracion', 0.015); walk(sim, p, 0.95 + sk(p, 'exploracion') / 500); return true;
 }
 
 /** Hechiceros de sombra que huyeron: levantan muertos y viven lejos. `party` vale -1. */

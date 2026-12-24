@@ -1,4 +1,7 @@
-import { SPECIES } from '../entities/species';
+import { sta } from '../combat/duel';
+import { AURAS, mobility, maxLife, out, woundText } from '../entities/body';
+import { ARMS } from '../entities/gear';
+import { fighting, foeCard } from '../player/fight';
 import type { Pick, Renderer } from '../render/renderer';
 import type { Sim } from '../sim/sim';
 import type { Person } from '../sim/state';
@@ -15,13 +18,16 @@ import { ico, iconUrl, portrait } from './icons';
 import { doing } from './inspector';
 
 export interface PlayHost { sim(): Sim; view(): Renderer; toast(s: string): void; dialog(html: string): void; closeDialog(): void; dialogOpen(): boolean; look(p: Pick): void; follow(id: number): void; changed(): void }
-const SHELF: [Shelf, string][] = [['oficio', 'Oficio'], ['mando', 'Mando'], ['vida', 'Vida']];
+const SHELF: [Shelf, string][] = [['pelea', 'Pelea'], ['oficio', 'Oficio'], ['mando', 'Mando'], ['vida', 'Vida']];
 
 /** Panel de quien juega con una persona: estado, acciones, apuntado, votos y teclado. Sólo lee el mundo y manda órdenes. */
 export class Play {
   private tab: Shelf = 'oficio'; private html = ''; /** Acción que espera un lugar o un blanco. */ private aim: { a: Action; v: string } | null = null; private pick: Action | null = null; private looking = false;
   private heard = 0; private asked = new Set<number>(); private steerKey = ''; private god = false; private gone = 0; private note = { s: '', ok: true };
+  /** ¿Peleaba en el último dibujo? Al empezar una pelea se abre su solapa sola. */ private war = false;
   constructor(private h: PlayHost) {}
+  /** Con una pelea encima el tiempo corre más lento, para poder decidir golpe a golpe. */
+  get tense(): boolean { return this.on && fighting(this.h.sim(), this.me!); }
   get id(): number { return this.h.sim().st.player?.id ?? 0; }
   get me(): Person | undefined { return this.id ? this.h.sim().person(this.id) : undefined; }
   /** ¿Está al mando ahora? En piloto automático o con los poderes a la vista, el mapa responde como siempre. */
@@ -67,7 +73,7 @@ export class Play {
   }
   /** Teclas del personaje. Devuelve true si la usó. */
   key(k: string): boolean {
-    if (!this.me) return false; if (k === 'escape') return this.cancel(); if (!this.on) return false; const s = this.h.sim();
+    if (!this.me) return false; if (k === 'escape') return this.cancel(); if (!this.on) return false; this.draw(false); /* Si acaba de empezar una pelea, los números ya son los de Pelea. */ const s = this.h.sim();
     if (this.pick) { const o = this.pick.pick!(s, this.me!).filter((q) => !q.off)[+k - 1]; if (k >= '1' && k <= '9') { if (o) this.begin(this.pick, o.v); return true; } }
     if (k >= '1' && k <= '9') { const a = this.list()[+k - 1]; if (a) this.use(a.id); return true; }
     if (k === 'q' || k === 'e') { const l = this.shelves(), i = l.indexOf(this.tab); this.tab = l[(i + (k === 'e' ? 1 : l.length - 1)) % l.length]; this.cancel(); return true; } if (k === 'x') { if (ACTION('parar')!.show(s, this.me!)) this.use('parar'); return true; } if (k === 'v') { this.askVote(true); return true; } return false;
@@ -99,16 +105,22 @@ export class Play {
   private busy(p: Person): string { const a = this.h.sim().st.player!, s = this.h.sim(); if (a.auto) return `Piloto automático: ${doing(s, p)}`; if (a.still) { const n = audience(s); return `${STILL[a.still.a].doing}${STILL[a.still.a].crowd ? `, con ${n} ${n === 1 ? 'oyente' : 'oyentes'}` : ''} (${a.still.t} de ${a.still.days} días)`; } if (a.foe) return 'En pelea'; if (a.dx || a.dy || a.goal) return 'En camino'; if (!p.task) return a.loop ? 'Sigue con su tarea' : p.army ? 'En campaña' : 'Espera tus órdenes'; const d = doing(s, p); return d[0].toUpperCase() + d.slice(1); }
   draw(force: boolean): void {
     const el = $('#play'), s = this.h.sim(), p = this.me, a = s.st.player; document.body.classList.toggle('playing', !!p && !this.god); el.hidden = !p; if (!p || !a) { this.html = ''; return; }
-    const d = SPECIES[p.sp], gauge = (i: string, n: string, v: number, c: string, low: boolean) => `<div class="g${low ? ' low' : ''}" title="${n}: ${Math.round(v)}">${ico(i)}<i><b style="width:${Math.max(0, Math.min(100, v)).toFixed(0)}%;background:${c}"></b></i></div>`, wait1 = a.ballots.filter((b) => b.vote === null).length;
-    const gauges = gauge('amistad', 'Salud', (p.hp / d.hp) * 100, '#e8604f', p.hp < d.hp * 0.35) + gauge('pan', 'Saciedad', 100 - Math.min(100, p.hunger), '#d99a4e', p.hunger > 75) + gauge('gota', 'Hidratación', 100 - Math.min(100, p.thirst), '#4aa0e8', p.thirst > 80) + gauge('energia', 'Energía', p.energy, '#f2c867', p.energy < 15) + (p.magic ? gauge('magia', `Maná (${Math.floor(p.mana)} de ${Math.round(p.gift)})`, (p.mana / Math.max(1, p.gift)) * 100, '#a864e0', false) : '') + (p.job === 'sacerdote' ? gauge('predicar', 'Fervor', a.fervor, '#ffe26b', false) : '');
+    const war = this.on && fighting(s, p); if (war !== this.war) { this.war = war; if (war) this.tab = 'pelea'; }
+    const full = maxLife(p), gauge = (i: string, n: string, v: number, c: string, low: boolean) => `<div class="g${low ? ' low' : ''}" title="${n}: ${Math.round(v)}">${ico(i)}<i><b style="width:${Math.max(0, Math.min(100, v)).toFixed(0)}%;background:${c}"></b></i></div>`, wait1 = a.ballots.filter((b) => b.vote === null).length;
+    const gauges = gauge('amistad', 'Salud', (p.hp / full) * 100, '#e8604f', p.hp < full * 0.35) + gauge('guardia', 'Aliento', sta(p), '#7cc48a', sta(p) < 25) + gauge('pan', 'Saciedad', 100 - Math.min(100, p.hunger), '#d99a4e', p.hunger > 75) + gauge('gota', 'Hidratación', 100 - Math.min(100, p.thirst), '#4aa0e8', p.thirst > 80) + gauge('energia', 'Energía', p.energy, '#f2c867', p.energy < 15) + (p.magic ? gauge('magia', `Maná (${Math.floor(p.mana)} de ${Math.round(p.gift)})`, (p.mana / Math.max(1, p.gift)) * 100, '#a864e0', false) : '') + (p.job === 'sacerdote' ? gauge('predicar', 'Fervor', a.fervor, '#ffe26b', false) : '');
     const btn = (k: string, i: string, n: string, on = false) => `<button data-play="${k}" aria-pressed="${on}" aria-label="${n}" title="${n}">${ico(i)}<span>${n}</span></button>`;
     const head = `<div class="who1"><button class="pic" data-play="ficha" aria-label="Ver ficha">${portrait(s, p)}</button><div class="id"><b>${esc(fullName(p))}</b><small>${esc(this.role(p))}</small></div><div class="gs">${gauges}</div><div class="ops">${wait1 ? `<button class="go" data-play="votar">Votar${wait1 > 1 ? ` (${wait1})` : ''}</button>` : ''}${a.auto || this.god ? '' : btn('mirar', 'vista', 'Mirar', this.looking)}${btn('piloto', 'tecnica', a.auto ? 'Retomar' : 'Automático', a.auto)}${btn('dios', 'dones', this.god ? `Volver a ${p.name}` : 'Poderes', this.god)}${btn('salir', 'mudar', 'Soltar')}</div></div>`;
     let body = ''; if (!this.god) {
       const now = this.aim ? `<p class="say ask">${ico(this.aim.a.icon)}<span><b>${esc(this.aim.a.name)}.</b> ${esc(this.aim.a.ask ?? 'Tocá el lugar.')}</span><button data-play="cancelar">Cancelar</button></p>` : this.looking ? `<p class="say ask">${ico('vista')}<span>Tocá lo que quieras conocer.</span><button data-play="cancelar">Cancelar</button></p>` : `<p class="say"><b>${esc(this.busy(p))}.</b><span class="${this.note.ok ? '' : 'warn'}" role="status">${esc(this.note.s)}</span></p>`;
       const sh = a.auto ? [] : this.shelves(); if (sh.length && !sh.includes(this.tab)) this.tab = sh[0]; const l = a.auto ? [] : this.list();
-      body = `${this.pick ? this.menu(this.pick, p) : ''}<div class="row">${now}</div>${a.auto ? '' : `<div class="deck2"><div class="tabs" role="group" aria-label="Acciones">${SHELF.filter(([q]) => sh.includes(q)).map(([q, n]) => `<button data-play="solapa:${q}" aria-pressed="${q === this.tab}">${n}</button>`).join('')}</div><div class="acts2">${l.map((q, i) => this.slot(q, p, i)).join('')}</div></div>`}`;
+      body = `${this.pick ? this.menu(this.pick, p) : ''}${this.duel(p)}<div class="row">${now}</div>${a.auto ? '' : `<div class="deck2"><div class="tabs" role="group" aria-label="Acciones">${SHELF.filter(([q]) => sh.includes(q)).map(([q, n]) => `<button data-play="solapa:${q}" aria-pressed="${q === this.tab}">${n}</button>`).join('')}</div><div class="acts2">${l.map((q, i) => this.slot(q, p, i)).join('')}</div></div>`}`;
     }
     const html = `${head}${body}`; if (html === this.html) return; if (!force && el.querySelector('button:active')) return; const m = el.querySelector('.opts')?.scrollTop ?? 0, sl = el.querySelector('.acts2')?.scrollLeft ?? 0, f = document.activeElement as HTMLElement | null, key = f && el.contains(f) ? f.dataset.play : ''; this.html = html; el.innerHTML = html; el.classList.toggle('brief', this.god); const o = el.querySelector('.opts'); if (o) o.scrollTop = m; const t = el.querySelector('.acts2'); if (t) t.scrollLeft = sl; if (key) el.querySelector<HTMLElement>(`[data-play="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+  }
+  /** Frente a frente: su arma y sus males, y qué está haciendo el rival. */
+  private duel(p: Person): string {
+    const s = this.h.sim(), f = foeCard(s, p), t = s.tick, bad = [out(s, p) ? 'Sin sentido' : (p.body?.down ?? 0) > t ? 'En el suelo' : '', p.bleed ? 'Sangra' : '', mobility(p) < 0.7 ? 'Cojea' : '', ...(p.body?.w ?? []).filter((w) => w.sev > 35 && !w.lost).slice(-2).map(woundText), ...(p.body?.fx ?? []).filter((x) => x.until > t).map((x) => `${AURAS[x.k]} (${x.until - t})`)].filter(Boolean); if (!f && !bad.length) return '';
+    const near = f ? Math.max(Math.abs(f.x - p.x), Math.abs(f.y - p.y)) : 0, arm = ARMS[p.arm], g = p.fight && (p.fight.until ?? 0) >= t ? p.fight.guard : ''; return `<div class="duel"><div><b>${arm.name}${p.shield ? ' y escudo' : ''}${p.wear ? ` <small>al ${Math.round(100 - p.wear)} %</small>` : ''}</b><small>${esc([p.fight?.wind ? 'Preparás un golpe cargado' : g === 'bloqueo' ? 'Te cubrís' : g === 'esquiva' ? 'Listo para esquivar' : '', ...bad].filter(Boolean).join('. ') || 'Sin heridas de cuidado')}</small></div>${f ? `<i>contra</i><div class="foe"><b>${esc(f.name)}</b><div class="g"><i><b style="width:${Math.round(Math.max(0, Math.min(1, f.hp)) * 100)}%;background:#e8604f"></b></i></div><small>${esc([f.guard, near > arm.reach ? `A ${near} casillas: fuera de alcance` : '', f.note].filter(Boolean).join('. '))}</small></div>` : ''}</div>`;
   }
   private slot(a: Action, p: Person, i: number): string {
     const s = this.h.sim(), v = s.st.player!, why = lockOf(s, p, a), w = a.cd ? wait(s, a.id, a.cd) : 0, on = this.aim?.a === a || this.pick === a || v.loop?.a === a.id || v.still?.a === a.id;

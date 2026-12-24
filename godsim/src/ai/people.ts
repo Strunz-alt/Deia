@@ -1,3 +1,5 @@
+import { fightDay } from '../combat/duel';
+import { bodyDay } from '../entities/body';
 import { stands } from '../politics/defense';
 import { fightBeast } from '../myth/creatures';
 import { maxLife } from '../entities/items';
@@ -40,7 +42,7 @@ export function refresh(p: Person, s: Settlement): boolean {
 export function updatePerson(sim: Sim, p: Person): void {
   const { w, rng } = sim, d = SPECIES[p.sp], age = sim.age(p), kid = age < d.adult, i = sim.idx(p.x, p.y);
   if (sim.st.off.length && sim.st.off.includes('hambre')) p.hunger = p.thirst = 0; else { p.hunger += kid ? 0.75 : 1.25; p.thirst += 1.4; } if (p.cd > 0) p.cd--;
-  if (p.hunger > 100) hurt(sim, p, 1.1, 'hambre'); else if (p.hp < (p.items ? maxLife(p) : d.hp) && !p.sick && !p.bleed) p.hp += hasTech(sim.kingOf(p), 'medicina') ? 0.4 : 0.2;
+  if (p.hunger > 100) hurt(sim, p, 1.1, 'hambre'); else if ((sim.tick + p.id) % 4 === 0 && !p.sick && !p.bleed && p.hp < maxLife(p)) p.hp += 4 * (hasTech(sim.kingOf(p), 'medicina') ? 0.4 : 0.2) * (p.traits.length ? (p.traits.includes('regenerativo') ? 3 : p.traits.includes('licántropo') ? 2 : 1) : 1);
   if (p.dead) return;
   if (p.bleed) { p.bleed--; hurt(sim, p, 1.3, 'heridas mal curadas'); if (p.dead) return; } // sangrado, veneno o infección
   if (p.thirst > 130) { hurt(sim, p, 1.2, 'sed'); if (p.dead) return; }
@@ -49,9 +51,11 @@ export function updatePerson(sim: Sim, p: Person): void {
   else if (isDeepWater(b) && !p.path && !p.army && !p.exp && !(p.task?.k === 'trabajar' && p.task.a === W.FISH)) { hurt(sim, p, 12, 'ahogamiento'); if (p.dead) return; escapeWater(sim, p); }
   else if (w.flood[i] && rng.chance(0.03)) { hurt(sim, p, 25, 'ahogamiento'); if (p.dead) return; }
 
+  if (p.body && !bodyDay(sim, p)) { if (p.exp || p.army) p.path = null; return; } if (p.fight && (p.fight.foe ? !sim.person(p.fight.foe) : sim.tick - p.fight.last > 20)) p.fight = undefined;
   if (sim.st.player && playerDay(sim, p)) return;
   if (p.exp) return; // La expedición mueve a sus miembros.
-  if (p.army) { soldierStep(sim, p); return; }
+  if (p.army) { if (p.fight) p.fight = undefined; soldierStep(sim, p); return; }
+  if (p.fight && fightDay(sim, p)) return;
   if (p.party) { if (p.party < 0) { renegadeStep(sim, p); return; } if (partyStep(sim, p)) return; }
   const s = sim.sett(p.set);
   if (!s && p.set) { p.set = 0; p.home = 0; p.job = 'ninguno'; p.task = null; }
