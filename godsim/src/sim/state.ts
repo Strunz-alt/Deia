@@ -1,3 +1,4 @@
+import type { Bent, Goal, OrderKind, Plan } from '../military/tables';
 import type { Harm } from '../myth/bestiary';
 import type { WorldData } from '../world/world';
 import type { Case, City, Debt, Legal, Parcel, Usage, Work } from '../law/types';
@@ -135,7 +136,21 @@ export interface Settlement {
 export type Government = 'tribu' | 'monarquia' | 'republica' | 'oligarquia' | 'imperio' | 'ciudad-estado' | 'confederacion' | 'democracia' | 'teocracia' | 'dictadura';
 export interface Relation { op: number; war: number; truce: number; ally: boolean; trade: boolean; grudge: number; met: number }
 /** Mando de las armas de un reino. `plot`: conjura en marcha, con quienes juraron y qué la mueve; `sure`: no se echa atrás. */
-export interface Mil { gen: number; plot: { head: number; in: number[]; t: number; heat: number; why: string; sure?: boolean } | null; /** Último golpe o conjura descubierta; última paga extraordinaria. */ last: number; relief: number; hist: { t: number; s: string }[] }
+/** Orden en camino o en curso de una unidad: llega el día `due`, si llega. */
+export interface Order { k: OrderKind; x: number; y: number; due: number; /** Se perdió el mensaje. */ lost: boolean }
+/** Unidad militar con vida propia (military/units.ts): 0 centuria, 1 cohorte, 2 legión. Sólo la centuria tiene gente; las demás la suman por `up`. */
+export interface Unit {
+  id: number; kingdom: number; kind: 0 | 1 | 2; up: number; num: number; name: string; role: string; set: number; born: number; dead: number;
+  lead: number; aide: number; sign: number; /** Quien juega eligió a quien manda. */ leadFix: boolean; /** Formación que fijó quien juega; -1 si decide su jefe. */ formFix: number; /** Plana mayor de la legión: explorador, intendente, ingeniero y médico. */ staff: number[]; men: number[]; /** Milicia que se convoca y se disuelve. */ levy: boolean;
+  /** Experiencia, disciplina, cohesión, ánimo, cansancio y orden de la formación, 0 a 100. */ xp: number; disc: number; coh: number; mor: number; fat: number; ord: number; rep: number;
+  trad: string[]; log: { t: number; s: string }[]; fights: number; wins: number; lost: number; fresh: number;
+  /** En campaña: ejército, formación, puesto, hacia dónde mira y órdenes. */ army: number; form: number; x: number; y: number; fx: number; fy: number; cmd: Order | null; next: Order | null; /** Efectivos al empezar el combate. */ n0: number; /** Días sin que llegue otra orden. */ hold: number;
+}
+/** Campamento o puesto militar en el mapa. */
+export interface Camp { id: number; kingdom: number; name: string; x: number; y: number; lvl: number; prog: number; born: number; last: number; dead: number; by: number }
+/** Batalla en curso vista desde un ejército. */
+export interface Bat { t: number; plan: Plan; fix: boolean; /** Lo que cree que tiene enfrente y hacia dónde está. */ foe: number; est: number; x: number; y: number; fx: number; fy: number; last: number; turn: number; n0: number }
+export interface Mil { /** Doctrina, la anterior que todavía pesa, reforma en marcha, prioridad y tipo de ejército. */ doc: string; mix: string; docT: number; reform: { to: string; t: number; until: number; why: string } | null; bent: Bent; sys: string; /** Victorias y derrotas en la memoria del Estado Mayor. */ lore: { t: number; win: boolean; doc: string; foe: number }[]; gen: number; plot: { head: number; in: number[]; t: number; heat: number; why: string; sure?: boolean } | null; /** Último golpe o conjura descubierta; última paga extraordinaria. */ last: number; relief: number; hist: { t: number; s: string }[] }
 export interface Kingdom {
   id: number; name: string; color: number; sp: number; founded: number; dead: number;
   ruler: number; base: string; rulers: { id: number; from: number; to: number }[]; dynasty: string;
@@ -150,8 +165,8 @@ export interface Religion { id: number; name: string; parent: number; born: numb
 
 /** `golpe`: desobedece y marcha sobre su propia capital. */
 export type ArmyState = 'reunion' | 'marcha' | 'asedio' | 'retirada' | 'golpe';
-export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Máquina de asedio que lleva (ENGINES), 0 ninguna. */ engine: number; /** Formación (FORMS). */ form: number; /** Ya hubo duelo de capitanes en este combate. */ duel: number; /** Punto del mapa que le ordenaron ocupar. */ post?: { x: number; y: number }; /** Formación impuesta por quien juega. */ formFix?: number; /** Ciudad propia sitiada que va a socorrer. */ aid?: number }
-export interface Battle { id: number; war: number; x: number; y: number; name: string; start: number; last: number; lossA: number; lossD: number; winner: number; closed: boolean }
+export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Máquina de asedio que lleva (ENGINES), 0 ninguna. */ engine: number; /** Formación (FORMS). */ form: number; /** Ya hubo duelo de capitanes en este combate. */ duel: number; /** Campaña (military/campaign.ts): objetivo y por qué, último informe del enemigo, flechas, vendas, días sin comer, campamento y parte de guerra. */ goal: Goal; why: string; eyes: { id: number; n: number; t: number; x: number; y: number } | null; ammo: number; med: number; dry: number; camp: number; bat: Bat | null; orderly: boolean; log: { t: number; s: string }[]; /** Punto del mapa que le ordenaron ocupar. */ post?: { x: number; y: number }; /** Formación impuesta por quien juega. */ formFix?: number; /** Ciudad propia sitiada que va a socorrer. */ aid?: number }
+export interface Battle { id: number; war: number; x: number; y: number; name: string; start: number; last: number; lossA: number; lossD: number; winner: number; closed: boolean; /** Unidades que pelearon. */ units: number[]; /** Lo que decidió el día. */ acts: { t: number; s: string }[] }
 export interface War { id: number; name: string; a: number[]; d: number[]; start: number; end: number; cause: string; causeKey: string; score: number; lossA: number; lossD: number; battles: number[]; result: string }
 
 export interface Expedition { id: number; from: number; kingdom: number; x: number; y: number; leader: number; men: number[]; food: number; start: number }
@@ -170,6 +185,7 @@ export interface State {
   w: WorldData;
   people: Person[]; graves: Person[]; animals: Animal[]; buildings: Building[];
   settlements: Settlement[]; kingdoms: Kingdom[]; cultures: Culture[]; religions: Religion[];
+  units: Unit[]; camps: Camp[]; /** Batallas mandadas, ganadas y perdidas, y sorpresas sufridas por cada jefe. */ brass: Record<number, number[]>;
   armies: Army[]; battles: Battle[]; wars: War[]; expeditions: Expedition[]; diseases: Disease[];
   storms: Storm[]; droughts: Drought[]; fires: number[]; lava: { i: number; t: number }[];
   events: HistEvent[]; routes: Route[]; drops: Drop[]; creatures: Creature[]; parties: Party[]; ships: Ship[]; fleets: Fleet[]; orgs: Org[]; contracts: Contract[]; lairs: Lair[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];

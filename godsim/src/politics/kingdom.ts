@@ -1,3 +1,4 @@
+import { dissolve, stand } from '../military/units';
 import { boon } from '../culture/works';
 import { sk } from '../entities/practice';
 import { AT, edge } from '../entities/body';
@@ -43,7 +44,7 @@ export function createKingdom(sim: Sim, founder: Person, s: Settlement, gov: Gov
   const k: Kingdom = {
     id: (sim.st.kingdoms.at(-1)?.id ?? 0) + 1, name: GOVS[gov].name(s.name), color, sp: founder.sp, founded: sim.tick, dead: 0, ruler: 0, base: s.name, rulers: [], dynasty: founder.fam, capital: s.id, gov,
     legit: 62, treasury: 0, legal: blankLegal(), culture: s.culture, religion: s.religion, techs: from ? { ...from.techs } : {}, research: '', know: 0, knowTotal: from ? from.knowTotal : 0,
-    rel: {}, overlord: 0, tributeTo: 0, tributeUntil: 0, exhaustion: 0, pop: s.pop, peak: s.pop, army: 0, stats: [], mil: { gen: 0, plot: null, last: 0, relief: 0, hist: [] },
+    rel: {}, overlord: 0, tributeTo: 0, tributeUntil: 0, exhaustion: 0, pop: s.pop, peak: s.pop, army: 0, stats: [], mil: { doc: '', mix: '', docT: 0, reform: null, bent: 'equilibrio', sys: '', lore: [], gen: 0, plot: null, last: 0, relief: 0, hist: [] },
   };
   // Quien se separa conserva las leyes que ya tenía.
   if (from) k.legal.laws = active(from).map((l) => ({ ...l, ex: [...l.ex] }));
@@ -127,7 +128,8 @@ export function kingdomFall(sim: Sim, k: Kingdom, by?: Kingdom): void {
   const yrs = Math.max(1, Math.round((sim.tick - k.founded) / TPY));
   sim.log('caida', `Cae ${k.name} tras ${yrs} años de existencia${by ? `, ${by.gov === 'tribu' || by.gov === 'republica' ? 'absorbida' : 'absorbida'} por ${by.name}` : ''}. En su apogeo reunió ${k.peak} almas.`, 5, { k: by ? [k.id, by.id] : [k.id], set: k.capital });
   for (const o of sim.st.kingdoms) { if (o.overlord === k.id) o.overlord = 0; if (o.tributeTo === k.id) o.tributeTo = 0; }
-  for (const a of sim.st.armies) if (a.kingdom === k.id) { for (const id of a.men) { const p = sim.person(id); if (p) { p.army = 0; p.path = null; } } a.men = []; }
+  for (const a of sim.st.armies) if (a.kingdom === k.id) { for (const id of a.men) { const p = sim.person(id); if (p) { p.army = 0; p.path = null; } } stand(sim, a); a.men = []; }
+  for (const u of sim.st.units) if (u.kingdom === k.id && !u.dead) dissolve(sim, u, `Desaparece con la caída de ${k.name}.`);
   endWarsOf(sim, k);
 }
 

@@ -9,6 +9,8 @@ import { openCase, watch } from '../law/crime';
 import { fact, has } from '../law/legal';
 import type { Sim } from '../sim/sim';
 import { P, S, type Army, type Kingdom, type Mil, type Person, type Settlement } from '../sim/state';
+import { above, unitsMonth } from '../military/units';
+import { reformMonth } from '../military/reform';
 import { civilWar, seize } from './kingdom';
 
 /**
@@ -19,7 +21,7 @@ import { civilWar, seize } from './kingdom';
 export const RANKS = ['soldado', 'sargento', 'capitán', 'comandante de plaza', 'general'];
 export const rankName = (p: Person): string => (p.sex ? RANKS[p.rank] : ['soldado', 'sargenta', 'capitana', 'comandante de plaza', 'general'][p.rank]);
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
-export const blankMil = (): Mil => ({ gen: 0, plot: null, last: 0, relief: 0, hist: [] });
+export const blankMil = (): Mil => ({ doc: '', mix: '', docT: 0, reform: null, bent: 'equilibrio', sys: '', lore: [], gen: 0, plot: null, last: 0, relief: 0, hist: [] });
 const act = (sim: Sim, k: Kingdom, s: string): void => { k.mil.hist.push({ t: sim.tick, s: prose(s) }); if (k.mil.hist.length > 60) k.mil.hist.shift(); };
 
 // ------------------------------------------------------------------ quiénes son
@@ -102,7 +104,7 @@ export function odds(sim: Sim, k: Kingdom, head: Person, sworn: number[]): Odds 
 
 // ------------------------------------------------------------------ vida mensual
 export function militaryMonth(sim: Sim, k: Kingdom): void {
-  const m = k.mil, { rng } = sim; musterRoll(sim, k); const r = sim.person(k.ruler), fac = k.legal.fac.find((f) => f.k === 'militares'); if (!r) { m.plot = null; return; }
+  const m = k.mil, { rng } = sim; musterRoll(sim, k); reformMonth(sim, k); unitsMonth(sim, k); const r = sim.person(k.ruler), fac = k.legal.fac.find((f) => f.k === 'militares'); if (!r) { m.plot = null; return; }
   const off = troops(sim, k).filter((p) => p.rank >= 2), all = off.map((p) => [p, fealty(sim, k, p)] as [Person, number]), mean = all.length ? all.reduce((a, [p, f]) => a + f * p.rank, 0) / all.reduce((a, [p]) => a + p.rank, 0) : 60;
   if (mean < 38 && k.treasury > 8 && sim.tick - m.relief > TPY / 2) bonus(sim, k);
   if (sim.st.off.includes('rebeliones')) { m.plot = null; return; }
@@ -190,6 +192,7 @@ function clash(sim: Sim, k: Kingdom, ruler: Person, head: Person, reb: Person[],
 // ------------------------------------------------------------------ en campaña
 /** Superior inmediato en la marcha: jefe de escuadra (10), de compañía (30) o general. Manda el de más grado. */
 export function superior(sim: Sim, a: Army, id: number): number {
+  if (sim.squad.get(id)?.army === a.id) return above(sim, a, id);
   const n = a.men.indexOf(id), lead = (from: number, to: number) => { let b = a.men[from], bv = -1; for (let i = from; i < Math.min(to, a.men.length); i++) { const p = sim.person(a.men[i]); if (!p) continue; const v = p.id === a.general ? 1e6 : p.rank * 1000 + p.skills[S.LEAD]; if (v > bv) { bv = v; b = p.id; } } return b; };
   const sq = n - (n % 10), s = lead(sq, sq + 10); if (s !== id) return s; const co = n - (n % 30), c = lead(co, co + 30); return c !== id ? c : a.general;
 }

@@ -55,7 +55,7 @@ export function deals(sim: Sim, p: Person, s: Settlement, noise: () => number): 
 /** Convoy de víveres desde la base hasta un ejército en campaña. */
 export function startConvoy(sim: Sim, p: Person, s: Settlement, a: Army): boolean {
   if (s.stock[R.FOOD] < s.pop * 0.5 + CART) return false; const g = sim.person(a.general); if (!g || !goTo(sim, p, g.x, g.y)) return false;
-  load(p, R.FOOD, take(s, R.FOOD, CART)); p.task = mkTask('comerciar', g.x, g.y, 0, a.id); p.task.ph = TR.SUPPLY; return true;
+  load(p, R.FOOD, take(s, R.FOOD, CART)); p.task = mkTask('comerciar', g.x, g.y, 0, a.id); if (s.stock[R.WOOD] > 8) { take(s, R.WOOD, 1); p.task.a = 1; /* Con los víveres va un atado de flechas y trapos. */ } p.task.ph = TR.SUPPLY; return true;
 }
 
 /** Una hueste enemiga cerca del camino se queda con la carga. */
@@ -85,7 +85,7 @@ export function stepTrade(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   }
   if (t.ph === TR.SUPPLY) {
     ration(p); const a = sim.st.armies.find((q) => q.id === t.id), g = a && sim.person(a.general); if (!a || !g || a.state === 'retirada' || !laden(p)) return home();
-    if (Math.max(Math.abs(g.x - p.x), Math.abs(g.y - p.y)) < 5) { for (const [, n] of unload(p)) a.food += n; return home(); }
+    if (Math.max(Math.abs(g.x - p.x), Math.abs(g.y - p.y)) < 5) { for (const [, n] of unload(p)) a.food += n; if (t.a) { a.ammo += 22; a.med += 3; t.a = 0; } return home(); }
     const r = walk(sim, p, 0.85); if (r && !goTo(sim, p, g.x, g.y)) return home(); return;
   }
   const dst = sim.sett(t.id);

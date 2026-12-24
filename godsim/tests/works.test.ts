@@ -85,3 +85,8 @@ test('se funda una colonia, se lleva cultura, se surte y se cambia a la gente', 
 test('todas las culturas y herramientas tienen su dibujo', () => { for (const c of COSMOS) expect(hasIcon(c.icon), c.icon).toBe(true); for (const i of ['barco', 'fundar', 'ampliar', 'nadie', 'abastecer', 'vaciar', 'hijos', 'copiar', 'joven', 'viejo', 'armar', 'entrenar', 'reclutar', 'terminar', 'mejorar', 'reparar', 'estilo', 'camino', 'campo']) expect(hasIcon(i), i).toBe(true); });
 
 test('una partida de la versión 12 toma la arquitectura de la cultura de cada pueblo', () => { const st = JSON.parse(JSON.stringify(fromText(saved).st)) as { version: number; buildings: { arq?: string }[] }; st.version = 12; for (const b of st.buildings) delete b.arq; const n = migrate(st as never); expect(n.version).toBe(VERSION); expect(n.buildings.every((b) => b.arq in COSMO)).toBe(true); });
+
+test('una partida de la versión 13 abre con ejércitos encuadrables y sin cola suelta', () => {
+  const st = JSON.parse(JSON.stringify(fromText(saved).st)) as { version: number; units?: unknown; camps?: unknown; brass?: unknown; kingdoms: { mil: Record<string, unknown> }[] }; st.version = 13; delete st.units; delete st.camps; delete st.brass; for (const k of st.kingdoms) k.mil = { ...k.mil, doc: undefined };
+  const n = migrate(st as never); expect(n.version).toBe(VERSION); expect(n.units).toEqual([]); expect(n.camps).toEqual([]); for (const a of n.armies) { expect(a.log).toEqual([]); expect(a.goal).toBeTruthy(); }
+});

@@ -14,10 +14,12 @@ import { helpHtml, newWorldHtml, randomSeed, readNewWorld, savesHtml, type NewWo
 import { $, esc } from './html';
 import { Input } from './input';
 import { inspect } from './inspector';
+import type { Sheet } from './inspector';
 import type { TownTab } from './town';
 import { editView, editable } from './edit';
 import type { MilOp } from '../politics/command';
 import type { EditTarget, Post } from '../sim/edit';
+import type { ArmsCommand, ArmsOp } from '../military/orders';
 import type { Government, Job, ShipKind } from '../sim/state';
 import { valley } from '../sim/scenario';
 import { Play } from './play';
@@ -28,7 +30,8 @@ import { ico } from './icons';
 import { BUILD, GROUPS, aimAt, aimName, aimSpot, toolById, type Tool } from './tools';
 import { treatyLock, type Treaty } from '../divine/realm';
 
-type Target = Pick | { kind: 'reino' | 'religion' | 'cultura' | 'org'; id: number };
+type Target = Pick | Sheet;
+const LOOSE = new Set(['religion', 'cultura', 'org', 'unidad', 'hueste', 'reino']);
 type View = { panel: PanelId } | { target: Target };
 
 /** Ticks por segundo a ×1. */
@@ -40,7 +43,10 @@ const AUTOSAVE_MS = 30_000, REFRESH_MS = 600, AUTO = 'auto';
 
 /** Une simulación, dibujo e interfaz. Es el único lugar que conoce a los tres. */
 /** Título de la ventana según lo que muestra. */
-const KIND: Record<string, [string, string]> = { persona: ['persona', 'Persona'], asentamiento: ['ciudades', 'Ciudad'], reino: ['reinos', 'Reino'], religion: ['credos', 'Credo'], cultura: ['cultura', 'Cultura'], org: ['aventura', 'Organización'], guarida: ['criatura', 'Guarida'], animal: ['animal', 'Animal'], criatura: ['criaturas', 'Criatura'], edificio: ['casa', 'Edificio'], tile: ['terreno', 'Terreno'] };
+const KIND: Record<string, [string, string]> = { persona: ['persona', 'Persona'], asentamiento: ['ciudades', 'Ciudad'], reino: ['reinos', 'Reino'], religion: ['credos', 'Credo'], cultura: ['cultura', 'Cultura'], org: ['aventura', 'Organización'], unidad: ['guerras', 'Unidad'], hueste: ['guerras', 'Hueste'], guarida: ['criatura', 'Guarida'], animal: ['animal', 'Animal'], criatura: ['criaturas', 'Criatura'], edificio: ['casa', 'Edificio'], tile: ['terreno', 'Terreno'] };
+
+const hostAt = (sim: Sim, id: number) => sim.person(sim.st.armies.find((a) => a.id === id)?.general ?? 0);
+const unitAt = (sim: Sim, id: number) => { const u = sim.units.get(id), a = u && hostAt(sim, u.army); return a ?? (u ? sim.setts.get(u.set) : undefined); };
 
 export class App {
   private sim!: Sim; private r!: Renderer; private input!: Input; private mini = new Minimap($<HTMLCanvasElement>('#mini'));
@@ -144,9 +150,9 @@ export class App {
 
   private show(v: View | null, push = true): void {
     if (v && this.tool) this.drop(); if (v && this.view && push) { this.stack.push(this.view); if (this.stack.length > 40) this.stack.shift(); } if (!v) this.stack = [];
-    this.view = v; this.html = ''; const side = $('#side'); side.hidden = !v; document.body.classList.toggle('sided', !!v); $('#back').hidden = !this.stack.length; $('#spot').hidden = !v || !('target' in v) || v.target.kind === 'religion' || v.target.kind === 'cultura' || v.target.kind === 'org';
+    this.view = v; this.html = ''; const side = $('#side'); side.hidden = !v; document.body.classList.toggle('sided', !!v); $('#back').hidden = !this.stack.length; $('#spot').hidden = !v || !('target' in v) || ['religion', 'cultura', 'org'].includes(v.target.kind);
     const pn = v && 'panel' in v ? PANELS.find((p) => p[0] === v.panel) : null; const tg = v && 'target' in v ? KIND[v.target.kind] : null; $('#side-title').innerHTML = pn ? ico(panelIcon(pn[0])) + pn[1] : tg ? ico(tg[0]) + tg[1] : ''; this.hint();
-    this.r.selected = v && 'target' in v && v.target.kind !== 'reino' && v.target.kind !== 'religion' && v.target.kind !== 'cultura' && v.target.kind !== 'org' ? (v.target as Pick) : null;
+    this.r.selected = v && 'target' in v && !LOOSE.has(v.target.kind) ? (v.target as Pick) : null; this.r.host = v && 'target' in v ? (v.target.kind === 'hueste' ? v.target.id : v.target.kind === 'unidad' ? this.sim.units.get(v.target.id)?.army ?? 0 : 0) : 0;
     this.unfocus(); this.drawControls(); this.drawBody(true); $('#side-body').scrollTop = 0; this.marks();
   }
   private drawControls(): void { this.kings = this.sim.livingKings().map((k) => k.id).join(); $('#controls').innerHTML = this.view && 'panel' in this.view ? controls(this.sim, this.view.panel, this.ps) : ''; }
@@ -197,7 +203,7 @@ export class App {
   // ---------------------------------------------------------------- acciones
   private go(v: string): void {
     const [kind, n] = v.split(':'), id = +n, { sim } = this; this.show({ target: { kind, id } as Target });
-    const s = kind === 'persona' ? sim.person(id) : kind === 'asentamiento' ? sim.setts.get(id) : kind === 'reino' ? sim.setts.get(sim.king(id)?.capital ?? 0) : kind === 'guarida' ? sim.st.lairs.find((l) => l.id === id) : kind === 'criatura' ? sim.st.creatures.find((c) => c.id === id) : undefined; if (s) { this.follow = 0; this.center(s.x, s.y); }
+    const s = kind === 'persona' ? sim.person(id) : kind === 'asentamiento' ? sim.setts.get(id) : kind === 'reino' ? sim.setts.get(sim.king(id)?.capital ?? 0) : kind === 'guarida' ? sim.st.lairs.find((l) => l.id === id) : kind === 'criatura' ? sim.st.creatures.find((c) => c.id === id) : kind === 'hueste' ? hostAt(sim, id) : kind === 'unidad' ? unitAt(sim, id) : kind === 'tile' ? { x: id % sim.w.w, y: (id / sim.w.w) | 0 } : undefined; if (s) { this.follow = 0; this.center(s.x, s.y); }
   }
   private center(x: number, y: number): void { const c = this.r.cam; c.centerTile(x, y, Math.max(c.z, 1.8)); }
 
@@ -220,7 +226,7 @@ export class App {
 case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no = treatyLock(sim, op, sim.king(x), sim.king(y)); if (no) this.toast(no); else { this.order({ k: 'trato', op, a: x, b: y }); this.html = ''; this.drawBody(true); } break; }
       case 'arm': this.setTool(id, +b.dataset.n!); break; case 'drop': this.drop(); break;
       case 'beast': if (t?.kind === 'criatura') this.order({ k: 'bestia', id: t.id, op: id as 'curar' }); break;
-      case 'spot': { const s = this.view && 'target' in this.view ? this.view.target : null; if (!s) break; const q = s.kind === 'persona' ? sim.person(s.id) ?? sim.graves.get(s.id) : s.kind === 'asentamiento' ? sim.setts.get(s.id) : s.kind === 'reino' ? sim.setts.get(sim.king(s.id)?.capital ?? 0) : s.kind === 'criatura' ? sim.st.creatures.find((c) => c.id === s.id) : s.kind === 'guarida' ? sim.st.lairs.find((l) => l.id === s.id) : s.kind === 'org' ? sim.setts.get(sim.st.orgs.find((o) => o.id === s.id)?.set ?? 0) : s.kind === 'animal' ? sim.animals.get(s.id) : s.kind === 'edificio' ? sim.buildings.get(s.id) : s.kind === 'tile' ? { x: s.id % sim.w.w, y: (s.id / sim.w.w) | 0 } : undefined; const sel = this.r.selected; this.show(null); this.r.selected = sel; if (q) { this.follow = 0; this.center(q.x, q.y); } break; }
+      case 'spot': { const s = this.view && 'target' in this.view ? this.view.target : null; if (!s) break; const q = s.kind === 'persona' ? sim.person(s.id) ?? sim.graves.get(s.id) : s.kind === 'asentamiento' ? sim.setts.get(s.id) : s.kind === 'reino' ? sim.setts.get(sim.king(s.id)?.capital ?? 0) : s.kind === 'criatura' ? sim.st.creatures.find((c) => c.id === s.id) : s.kind === 'guarida' ? sim.st.lairs.find((l) => l.id === s.id) : s.kind === 'org' ? sim.setts.get(sim.st.orgs.find((o) => o.id === s.id)?.set ?? 0) : s.kind === 'animal' ? sim.animals.get(s.id) : s.kind === 'edificio' ? sim.buildings.get(s.id) : s.kind === 'tile' ? { x: s.id % sim.w.w, y: (s.id / sim.w.w) | 0 } : s.kind === 'hueste' ? hostAt(sim, s.id) : s.kind === 'unidad' ? unitAt(sim, s.id) : undefined; const sel = this.r.selected; this.show(null); this.r.selected = sel; if (q) { this.follow = 0; this.center(q.x, q.y); } break; }
       case 'era': this.order({ k: 'era', v: +id }); this.drawBody(true); break; case 'norm': sim.send({ k: 'norma', id, on: b.dataset.n === '1' }); sim.flush(); this.drawBody(true); break;
       case 'tab': this.unfocus(); this.editing = false; this.tab = id as TownTab; this.drawBody(true); $('#side-body').scrollTop = 0; break;
       case 'lui': { const [key, v] = id.split(':'); Object.assign(this.law, { [key]: v }); this.drawBody(true); if (key === 'tab') $('#side-body').scrollTop = 0; break; }
@@ -251,6 +257,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       case 'case': void this.busy(() => legalCase(id, Math.floor(Math.random() * 1e6))).then((v) => { if (!v) return; this.use(v); this.closeDialog(); this.setPaused(false); const c = v.livingKings().sort((x, y) => y.pop - x.pop)[0]; this.law = newLawUi(); if (c) this.show({ target: { kind: 'reino', id: c.id } }); void this.autosave(); }); break;
       case 'quota': if (t?.kind === 'asentamiento') { sim.send({ k: 'oficio', s: t.id, job: id as Job, n: +b.dataset.n! }); sim.flush(); this.drawBody(true); } break;
       case 'quota-all': if (t?.kind === 'asentamiento') { for (const j of Object.keys(sim.sett(t.id)?.quota ?? {})) sim.send({ k: 'oficio', s: t.id, job: j as Job, n: -1 }); sim.flush(); this.drawBody(true); } break;
+      case 'tropa': this.troops({ k: 'tropa', op: b.dataset.op as ArmsOp, id: +id, n: b.dataset.n === undefined ? undefined : +b.dataset.n, v: b.dataset.v }); break;
       case 'army': { const set = +b.dataset.n!; sim.send({ k: 'ejercito', id: +id, op: set ? 'objetivo' : 'retirar', set }); sim.flush(); this.drawBody(true); break; }
       case 'valley': void this.busy(() => valley(+id, { seed: Math.floor(Math.random() * 1e6) })).then((v) => { if (!v) return; this.use(v); this.closeDialog(); this.setPaused(false); const c = v.livingSetts()[0]; if (c) this.show({ target: { kind: 'asentamiento', id: c.id } }); void this.autosave(); }); break;
       case 'save-new': void this.busy(() => store.save(sim, 'm' + Date.now())).then(() => this.openSaves()); break;
@@ -263,6 +270,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
   }
 
   /** Manda una edición del panel y vuelve a leer el valor que quedó. */
+  private troops(c: ArmsCommand): void { this.order(c, ''); this.unfocus(); this.html = ''; this.drawBody(true); }
   private edit(f: string, i: string | undefined, v: number | string): void { const t = this.target(); if (!t) return; this.sim.send({ k: 'editar', what: t.what, id: t.id, f, i, v }); this.sim.flush(); this.html = ''; this.drawBody(true); }
   private post(post: Post, at: number, id: number, on: boolean): void { this.sim.send({ k: 'cargo', post, at, id, on }); this.sim.flush(); this.html = ''; this.drawBody(true); }
 
@@ -320,7 +328,7 @@ else if (d.layer) { this.r.layer = d.layer as Layer; if (this.view) this.show(nu
     };
     $('#controls').addEventListener('input', field);
     side.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.type === 'range') { const o = t.parentElement?.querySelector('output'); if (o) o.textContent = t.value; } });
-    side.addEventListener('change', (e) => { const t = e.target as HTMLInputElement, d = t.dataset; if (t.type === 'select-one') t.blur(); if (d.post && t.value) this.post(d.post as Post, +d.at!, +t.value, true); else if (d.ed && (t.type === 'text' || t.type === 'select-one' || t.value !== '')) this.edit(d.ed, d.i, t.type === 'text' || t.type === 'select-one' ? t.value : +t.value); });
+    side.addEventListener('change', (e) => { const t = e.target as HTMLInputElement, d = t.dataset; if (t.type === 'select-one') t.blur(); if (d.tropa) this.troops({ k: 'tropa', op: d.tropa as ArmsOp, id: +d.id!, ...(d.by === 'n' ? { n: +t.value } : { v: t.value }) }); else if (d.post && t.value) this.post(d.post as Post, +d.at!, +t.value, true); else if (d.ed && (t.type === 'text' || t.type === 'select-one' || t.value !== '')) this.edit(d.ed, d.i, t.type === 'text' || t.type === 'select-one' ? t.value : +t.value); });
     side.addEventListener('pointerdown', () => { this.holding = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { this.holding = false; }, 0));
     const pad = $('#pad'), steer = (e: PointerEvent) => { const r = pad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; this.pad = Math.hypot(x, y) < 0.12 ? [0, 0] : [Math.abs(x) > 0.16 ? Math.sign(x) : 0, Math.abs(y) > 0.16 ? Math.sign(y) : 0]; }, halt = () => { this.pad = [0, 0]; };
     pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); steer(e); }); pad.addEventListener('pointermove', (e) => { if (e.buttons) steer(e); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, halt);

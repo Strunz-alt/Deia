@@ -2,6 +2,7 @@ import { bonus, wear } from './items';
 import { AT, edge, grip } from './body';
 import { mastery, sk } from './practice';
 import { take } from '../economy/storage';
+import { formFx } from '../military/battle';
 import { COSMO, RIPE } from '../culture/cosmos';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
@@ -96,6 +97,12 @@ export const FORMS = [
   { id: 'cuna', name: 'Cuña', desc: 'Pega un 20 % más y recibe un 10 % más. La caballería la aprovecha el doble.' },
   { id: 'abierto', name: 'Orden abierto', desc: 'Las flechas aciertan un 35 % menos y los tiradores propios pegan un 12 % más. Los jinetes la destrozan.' },
   { id: 'erizo', name: 'Erizo de picas', desc: 'Los jinetes enemigos pegan la mitad y los piqueros un 25 % más. Es blanco fácil para las flechas.' },
+  { id: 'columna', name: 'Columna', desc: 'La más rápida para marchar. Sorprendida así, pega un 15 % menos y recibe un 15 % más.' },
+  { id: 'cuadro', name: 'Cuadro', desc: 'Mira hacia los cuatro lados: no tiene flancos y los jinetes le hacen casi la mitad de daño.' },
+  { id: 'falange', name: 'Falange', desc: 'De frente recibe un 40 % menos. De costado o en suelo quebrado se deshace y no puede girar.' },
+  { id: 'testudo', name: 'Testudo', desc: 'Escudos por todos lados: las flechas casi no entran. Avanza muy lento y pega poco.' },
+  { id: 'escalon', name: 'Orden escalonado', desc: 'Filas corridas hacia un costado: el flanco sufre la mitad.' },
+  { id: 'hostigar', name: 'Hostigamiento', desc: 'Sueltos, tirando y corriéndose. Los jinetes la castigan.' },
 ];
 export function chooseForm(sim: Sim, a: Army, gen: Person, men: Person[]): number {
   const know = gen.skills[S.LEAD] * 0.6 + gen.skills[S.COMBAT] * 0.3 + (hasTech(sim.king(a.kingdom), 'estrategia') ? 25 : 0); if (know < 16) return 0;
@@ -107,14 +114,16 @@ export function chooseForm(sim: Sim, a: Army, gen: Person, men: Person[]): numbe
 }
 
 /** Todo lo que cambia un golpe: arma, armadura, escudo, carga y formación. `fp` y `ff` son las formaciones de quien pega y de quien recibe. */
-export function blow(sim: Sim, p: Person, f: Person, fp: number, ff: number): { hit: number; dmg: number } {
+export function blow(sim: Sim, p: Person, f: Person, fp: number, ff: number, op = 1, of = 1): { hit: number; dmg: number } {
   const w = ARMS[p.arm], far = w.reach > 2, cp = cavalry(p), cf = cavalry(f); let hit = 0, dmg = (1 + p.weapon * 0.35) * w.dmg * (1 + Math.min(0.15, p.kills * 0.01));
   if (f.shield) { hit -= far ? 0.14 : 0.06; if (w.split && sim.rng.chance(w.split)) f.shield = 0; }
   if (cf) dmg *= 1 + w.cav;
   if (cp) dmg *= p.charge ? 1 : p.arm === A.lanza_cab ? 2 : 1.35; if (cp) p.charge = 1;
   dmg *= 1 - (1 - ARMORS[f.armor].keep) * (1 - w.pierce); if (f.helm) dmg *= 0.95; if (f.limb) dmg *= 0.96; dmg *= 1 + edge(p, far ? AT.PER : AT.FUE) * 0.8; hit += edge(p, far ? AT.PER : AT.DES) * 0.25 - edge(f, AT.DES) * 0.2 + (mastery(p) - p.skills[S.COMBAT] * 0.5) / 400 - (sk(f, 'esquiva') - f.skills[S.COMBAT] * 0.4) / 420; if (p.body) { const g = grip(p); dmg *= g; hit -= (1 - g) * 0.2; } if (p.items) { dmg *= 1 + bonus(p, 'atk'); wear(p); } if (f.items) { dmg *= 1 - Math.min(0.4, bonus(f, 'def')); wear(f); }
-  if (fp === 1) dmg *= 0.88; else if (fp === 2) dmg *= cp ? 1.4 : 1.2; else if (fp === 3 && far) dmg *= 1.12; else if (fp === 4 && w.reach === 2) dmg *= 1.25;
-  if (ff === 1 && f.shield) dmg *= far ? 0.5 : 0.7; else if (ff === 2) dmg *= 1.1; else if (ff === 3) { if (far) hit -= 0.2; if (cp) dmg *= 1.3; } else if (ff === 4) { if (cp) dmg *= 0.5; if (far) hit += 0.08; }
+  // Una formación rinde según el orden que conserva: `op` la de quien pega, `of` la de quien recibe.
+  const mix = (v: number, o: number) => 1 + (v - 1) * o; if (fp === 1) dmg *= 0.88; else if (fp === 2) dmg *= mix(cp ? 1.4 : 1.2, op); else if (fp === 3 && far) dmg *= 1.12; else if (fp === 4 && w.reach === 2) dmg *= mix(1.25, op);
+  if (ff === 1 && f.shield) dmg *= mix(far ? 0.5 : 0.7, of); else if (ff === 2) dmg *= 1.1; else if (ff === 3) { if (far) hit -= 0.2; if (cp) dmg *= 1.3; } else if (ff === 4) { if (cp) dmg *= mix(0.5, of); if (far) hit += 0.08; }
+  if (fp > 4 || ff > 4) { const m = formFx(fp, ff, w.reach, cp, !!f.shield, op, of); hit += m.hit; dmg *= m.dmg; }
   return { hit, dmg };
 }
 /** Quien vence se queda con lo mejor del caído. */

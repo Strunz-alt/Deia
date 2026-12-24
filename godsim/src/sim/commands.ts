@@ -15,6 +15,7 @@ import { spawnAnimal } from '../ai/animals';
 import { createPerson, fullName, infect, startEpidemic } from '../entities/life';
 import { familyName } from '../entities/names';
 import { SPECIES } from '../entities/species';
+import { armsCommand, type ArmsCommand } from '../military/orders';
 import { orderArmy } from '../politics/war';
 import { destroyBuilding } from '../economy/buildings';
 import { ASSIGNABLE, assignJobs } from '../economy/labor';
@@ -62,6 +63,7 @@ export type Command =
   | { k: 'competencia'; r: number; b: Branch; seat: Seat } | { k: 'codigo'; r: number; b: Branch } | { k: 'principio'; r: number; id: string; on: boolean } | { k: 'costumbre'; s: number; id: string; v: number }
   /** Guardar una ley en la constitución o sacarla; aplacar una revuelta; encenderla por un motivo. */ | { k: 'rango'; r: number; id: string; on: boolean } | { k: 'calmar'; s: number; id: string } | { k: 'agitar'; s: number; cause: string } /** Reforzar la defensa de una ciudad, o de todas las de un reino. */ | { k: 'defensa'; s: number; r: number; on: boolean } /** Fundar un gremio; publicar un encargo contra una guarida o una criatura. */ | { k: 'gremio'; s: number } | { k: 'encargo'; s: number; aim: number } /** Encargar un barco al astillero; mandar o llamar una flota. */ | { k: 'barco'; s: number; kind: ShipKind } | { k: 'flota'; s: number; op: 'bloqueo' | 'monstruo' | 'volver'; aim: number }
   | { k: 'guerra'; a: number; b: number } | { k: 'paz'; a: number; b: number }
+  /** Organización militar, mandos, campaña y batalla (military/orders.ts). */ | ArmsCommand
   | EditCommand | RealmCommand | WorkCommand | PlayerCommand;
 
 export function disc(sim: Sim, x: number, y: number, r: number, fn: (i: number, d: number, x: number, y: number) => void): void {
@@ -121,6 +123,7 @@ export function runCommand(sim: Sim, c: Command): void {
       const s = sim.sett(c.s); if (!s || !ASSIGNABLE.includes(c.job)) return; if (c.n < 0) delete s.quota[c.job]; else s.quota[c.job] = Math.min(s.adults, Math.round(c.n));
       assignJobs(sim, s, sim.mem(s.id).filter((p) => !p.dead && sim.adult(p))); break;
     }
+    case 'tropa': armsCommand(sim, c); break;
     case 'ejercito': { const a = sim.st.armies.find((q) => q.id === c.id); if (a) orderArmy(sim, a, c.op, c.set); break; }
     case 'ley': {
       const k = sim.king(c.r), d = LAW[c.law]; if (!k || k.dead || !d) break; const o = { p: c.p, ex: c.ex, by: k.ruler, auth: 'voluntad divina', why: 'una voluntad que nadie discute' };

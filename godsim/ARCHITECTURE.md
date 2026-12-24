@@ -25,6 +25,7 @@ interfaz ──Command──▶ Sim.step() ──▶ State ──(sólo lectura)
 | `economy` | edificios, oficios, producción, comercio, expansión |
 | `law` | leyes, instituciones, bandos, reformas, justicia, propiedad, deudas, impuestos y provincias |
 | `politics` | técnica, reinos, diplomacia, guerra, religión y cultura |
+| `military` | unidades, mandos, doctrinas, batalla, campaña, reformas y órdenes de la tropa |
 | `magic` | escuelas de magia, conjuros en combate y vida arcana de la ciudad (`spells`) |
 | `myth` | bestiario, comportamiento de las criaturas, guaridas y partidas de aventureros |
 | `orgs` | organizaciones con vida propia: gremios, encargos y escuelas filosóficas |
@@ -118,6 +119,26 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - Un golpe se decide contando a quién sigue cada soldado (`sides`): el que duda sigue a su superior. `odds` da el pronóstico y `launch` lo ejecuta con esa misma cuenta.
 - Todos los meses los mandos desleales pueden conspirar; la conjura crece, puede descubrirse o estallar.
 
+## Organización militar (`src/military/`)
+
+`politics/war.ts` sigue llevando la guerra (movilizar, sitiar, golpear, saquear) y `politics/command.ts` el escalafón y los golpes. `military/` decide cómo se organiza y pelea la tropa.
+
+| Archivo | Qué decide |
+|---|---|
+| `tables.ts` | nombres de cada escalón por cultura, clases de tropa, doctrinas, planes, órdenes y objetivos. Archivo hoja: no importa nada de la simulación |
+| `units.ts` | crear, completar, juntar y disolver unidades; quién manda cada una y por qué ascendió; reparto en campaña (`deploy`) |
+| `leaders.ts` | aptitudes militares y carácter, calculados de la persona; prestigio (`st.brass`), rivalidades y desobediencia |
+| `battle.ts` | plan del general, mensajeros, formación, frente y flancos, ánimo, quiebre, relevo, retirada, prisioneros |
+| `campaign.ts` | objetivo, exploración, víveres, campamentos, caminos, puentes, motines, mercenarios, hambre de la plaza |
+| `reform.ts` | qué doctrina puede adoptar un reino, cuánto tarda y qué derrotas lo empujan |
+| `orders.ts` | orden `tropa`: lo que manda el jugador, más partir y unir huestes |
+
+- **Tres escalas**: `strategy` elige el objetivo; `battleDay` corre una vez por día y por hueste y decide por unidad; `soldierStep` mueve a cada soldado hasta su lugar (`place`) y lo deja pelear hasta donde permite la orden (`leash`). El golpe sigue siendo `strike`: no hay otro combate.
+- **Órdenes**: `order` calcula la demora por distancia, terreno y desobediencia; el mensajero puede morir. Mientras no llega, la unidad cumple la anterior.
+- **Unidades**: `st.units` guarda el árbol (`up`), la historia y las tradiciones. `sim.units` y `sim.squad` son índices que se rehacen, no se guardan.
+- **Interfaz**: `ui/legion.ts` dibuja panel y fichas. Las fichas son las `Sheet` `unidad` y `hueste`.
+- **Pruebas**: `tests/arena.ts` enfrenta dos huestes elegidas en un mapa sin sorpresas; `tests/legion.test.ts` tiene los quince casos pedidos.
+
 ## Armas y combate
 
 `entities/gear.ts` define armas (`ARMS`), armaduras (`ARMORS`), formaciones (`FORMS`) y máquinas (`ENGINES`). `blow` resuelve un golpe entre dos personas y es el único lugar donde se cruzan arma, armadura, escudo y formación. `person.weapon` sigue siendo la calidad del metal; `person.arm`, el tipo de arma. `politics/war.ts` decide a quién se golpea y desde qué distancia.
@@ -187,7 +208,7 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 
 ## Ficha de una persona y modos
 
-`ui/person.ts` arma doce solapas que sólo leen el estado. `ui/edit.ts` y `sim/edit.ts` cubren los mismos campos en modo edición, con los límites y los motivos de rechazo del lado del motor (`speciesLock`, `orgLock`, `postLock`). La etiqueta junto a la fecha dice en qué modo se está: **Normal** (mirar), **Control** (jugar con alguien), **Edición** (cambiar valores a mano) o **Divino** (un poder en la mano). En pantallas táctiles, jugar muestra una cruceta para caminar.
+`ui/person.ts` arma trece solapas que sólo leen el estado. `ui/edit.ts` y `sim/edit.ts` cubren los mismos campos en modo edición, con los límites y los motivos de rechazo del lado del motor (`speciesLock`, `orgLock`, `postLock`). La etiqueta junto a la fecha dice en qué modo se está: **Normal** (mirar), **Control** (jugar con alguien), **Edición** (cambiar valores a mano) o **Divino** (un poder en la mano). En pantallas táctiles, jugar muestra una cruceta para caminar.
 
 ## Edición del jugador
 
@@ -203,6 +224,7 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 - Medido en Chromium sin GPU, mapa 192×144, año 225 y 1.650 habitantes: 57 cuadros por segundo a ×1, 35 a ×10 y 22 a ×30.
 - Valle de prueba, costo de un año simulado: unos 0,2 s con 100 habitantes, 0,4 con 500, 1 con 2.000 y 5 con 10.000. Con 10.000 y sin GPU el navegador dibuja entre 17 y 24 cuadros por segundo a ×1.
 - Imperio de 10.000 habitantes con leyes, juicios e impuestos: unos 118 ms por día simulado en Node y alrededor de 30 cuadros por segundo a ×1 en Chromium sin GPU.
+- Con 569 soldados en dos huestes dentro de ese imperio, el día pasa de unos 120 a unos 127 ms.
 - `Sim.advance(ms)` reparte un día entre varios cuadros sin cambiar el resultado (lo verifica `tests/determinism.test.ts`). Guardar o dar una orden completa antes el día a medias.
 - El dibujo de personas usa sellos ya pintados y filas en vez de ordenar; con más de 1.500 habitantes dibuja hasta 4 figuras por casilla.
 

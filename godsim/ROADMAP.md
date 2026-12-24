@@ -40,9 +40,10 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **34. Escuelas filosóficas como organizaciones**: maestros, discípulos, obras, polémicas y protectores. Pesan en los votos, llevan proyectos de ley, pueden cambiar el régimen, ser perseguidas y revivir desde sus libros.
 - [x] **35. Fantasía, etapas 1 a 7**: 14 criaturas nuevas con resistencias, hambre y cría; guaridas con historia, tesoro y jefe; gremios con rangos, cuentas, rivalidades y quiebra; encargos pagados con oro real; expediciones con plan e imprevistos; objetos con calidad, efecto, historia, venta, robo y herencia.
 - [x] Arte y animación nuevos: figuras con contorno y sombrero de oficio, techos con el color del reino, árboles con volumen, acantilados y olas; caminata a saltos, embestidas, destellos de golpe, caídas, talas, rebotes de obra, banderas, fuego, nubes y tornado.
-- [x] Combate individual: atributos, heridas por zona, práctica, movimientos, equipo; ficha de doce solapas, editor completo y panel de pelea
+- [x] Combate individual: atributos, heridas por zona, práctica, movimientos, equipo; ficha de trece solapas, editor completo y panel de pelea
 - [x] Construir a mano: cualquier edificio en cualquier pueblo, terminado o como obra, con nivel y estilo; mejorar, reparar, terminar, cambiar estilo, caminos y campos. Sección Ciudades: fundar, mover fronteras, tierra de nadie, llevar cultura, surtir, vaciar, nacimientos y barcos. En Personas: rejuvenecer, envejecer, armar, adiestrar, reclutar y duplicar.
 - [x] Arquitectura de las 14 culturas y 28 edificios propios con efecto real, que cada pueblo levanta según su cultura.
+- [x] **Expansión militar**: legiones, cohortes, centurias y escuadras permanentes, con nombres propios de cada una de las 14 culturas, mandos, historial y tradiciones; 20 clases de tropa, 9 doctrinas que se reforman, 11 formaciones con lugar para cada soldado, 9 planes de batalla, órdenes que llevan mensajeros y pueden perderse; objetivos de campaña, exploración con errores, víveres, vendas y flechas, campamentos, caminos y puentes, motines, mercenarios, generales prisioneros y retirada en orden. Panel Ejércitos y fichas de hueste y de unidad desde donde se manda.
 
 ## Límites del orden jurídico
 
@@ -103,10 +104,20 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 ## Límites del combate y la ficha
 
 - El cuerpo a cuerpo se decide por días del mundo, no por cuadros: con una pelea encima el juego baja a dos días y medio por segundo para poder elegir cada golpe.
-- Las batallas entre ejércitos siguen sumando fuerzas; sólo los capitanes se baten uno a uno. Las formaciones y órdenes llegan con la expansión militar.
 - El aspecto editable es el que el dibujo sabe mostrar: piel y cabello. Altura, peso y ojos se leen en la ficha, no se ven en el mapa.
 - Cada cultura tiene su lengua sólo de nombre: hablarla o no todavía no cambia nada.
 - La especie se cambia sólo si la persona no tiene familia conocida.
+
+## Límites de la expansión militar
+
+- Todos los soldados se simulan uno por uno, estén o no a la vista. Agregar las unidades lejanas haría que la historia dependiera de dónde mira la cámara. Se ahorra decidiendo por unidad y no por soldado, y mirando alrededor día por medio lejos del combate.
+- Cada soldado del mapa representa a unos cinco: una centuria llena tiene 24 y una legión, 216.
+- Faltan espías, informantes y sabotaje: van con el espionaje de la etapa 10. Hoy se explora con patrullas y oficiales, y se corta la comida al enemigo.
+- El agua sólo cuenta en el desierto. Los caballos, las armaduras y los repuestos no son una carga aparte del convoy.
+- No hay trincheras ni campos de prisioneros: la unidad cercada se rinde y la dejan ir; el general capturado se rescata con oro o vuelve sin grado.
+- Emboscar no es una orden suelta: sale de la doctrina, el monte y lo que el otro no supo ver.
+- Un golpe de Estado se gana o se pierde en días; todavía no abre una guerra civil larga con el ejército partido entre dos gobiernos.
+- Un campamento se vuelve pueblo sólo si termina la guerra con la hueste ahí, a 18 casillas o más de cualquier otro.
 
 ## Plan único de las expansiones grandes
 
@@ -130,13 +141,13 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
 | Derecho | amplio: corrientes, principios, códigos, costumbres, precedentes; faltan juristas con obra y el origen histórico de los conceptos | `law/` |
 | Combate individual y editor de personas | hecho: cuerpo, heridas, práctica, duelos, ficha y editor | `entities/body`, `combat/`, `ui/person` |
 | Noticias | parcial: crónica de sucesos y avisos; sin medios, versiones ni causas | `sim.log`, `ui/panels` |
-| Ejércitos | parcial: escalafón, cuatro tipos de tropa y batallas agregadas; sin formaciones, órdenes ni doctrinas | `politics/war`, `politics/command` |
+| Ejércitos | hecho: unidades, mandos, doctrinas, formaciones, órdenes, campaña y reformas; sin espionaje | `military/`, `politics/war`, `politics/command` |
 
 ### Orden
 
 1. [x] **Combate individual, control directo, progresión y ficha completa** (fantasía 8 a 12).
    1b. [x] **Construir a mano y poderes de PowerBox**: sección de la barra para levantar cualquier edificio en un pueblo; **arquitectura propia de cada cultura**, que cada pueblo usa según la suya.
-   1c. [ ] **Expansión militar**: legiones, cohortes y centurias con identidad e historia; generales con carácter; doctrinas, formaciones, órdenes que se demoran o se pierden; logística, moral, campamentos y reformas; panel militar completo.
+   1c. [x] **Expansión militar**: legiones, cohortes y centurias con identidad e historia; generales con carácter; doctrinas, formaciones, órdenes que se demoran o se pierden; logística, moral, campamentos y reformas; panel militar completo.
 2. [ ] **Acontecimientos con causa y memoria, noticias y crónicas**: un solo motor de acontecimientos (causas, consecuencias, implicados, quién lo sabe); medios con alcance, credibilidad y censura; rumores y versiones; periódico, avisos configurables y crónicas de procesos largos. Cada hecho guarda qué lo produjo; las personas recuerdan, tienen metas y cambian. Es la base de lo que sigue.
 3. [ ] **Familias, linajes, clases** y movilidad social.
 4. [ ] **Pensamiento jurídico histórico**: juristas y escuelas de derecho como organizaciones con obras y discípulos; conceptos que nacen de casos repetidos; tradiciones antiguas, medievales y modernas; proyectos de codificación con resistencia; jurisdicciones superpuestas; historia jurídica por civilización.

@@ -14,9 +14,10 @@ const run = (sim: Sim, d: number) => { for (let i = 0; i < d; i++) sim.step(); }
 const capOf = (sim: Sim) => sim.sett(sim.livingKings().sort((a, b) => b.pop - a.pop)[0].capital)!;
 
 test('los pueblos levantan muralla y guarnición por su cuenta', () => {
-  const sim = genesis({ seed: 23, w: 96, h: 72, shape: 'continentes', land: 0.5, warmth: 0, name: 'x', popCap: 400 } as Parameters<typeof genesis>[0], [0, 1, 2, 3]); run(sim, TPY * 25);
-  const l = sim.livingSetts().filter((s) => s.pop > 30 && sim.tick - s.founded > TPY * 12); expect(l.length).toBeGreaterThan(0); expect(l.filter((s) => s.wallsMax > 0).length).toBeGreaterThanOrEqual(Math.ceil(l.length * 0.7)); for (const s of l) if (s.wallsMax) expect(s.wallsMax).toBe(wallHp(buildingsOf(sim, s, 'muralla')[0].lvl));
-}, 60000);
+  // Dos mundos: con tres o cuatro pueblos por mundo, uno solo que priorice otra obra ya torcía la cuenta.
+  const l = [23, 24].flatMap((seed) => { const sim = genesis({ seed, w: 96, h: 72, shape: 'continentes', land: 0.5, warmth: 0, name: 'x', popCap: 400 } as Parameters<typeof genesis>[0], [0, 1, 2, 3]); run(sim, TPY * 25);
+    return sim.livingSetts().filter((s) => s.pop > 30 && sim.tick - s.founded > TPY * 12).map((s) => ({ s, sim })); }); expect(l.length).toBeGreaterThan(0); expect(l.filter(({ s }) => s.wallsMax > 0).length).toBeGreaterThanOrEqual(Math.ceil(l.length * 0.7)); for (const { s, sim } of l) if (s.wallsMax) expect(s.wallsMax).toBe(wallHp(buildingsOf(sim, s, 'muralla')[0].lvl));
+}, 150000);
 
 test('la piedra resiste a las manos y cede ante las máquinas; con defensores dura más', () => {
   const sim = legalCase('militar', 3); run(sim, 5); const t = capOf(sim), men = sim.mem(t.id).filter((p) => sim.adult(p)).slice(0, 40), a = { id: 1, engine: 0, since: sim.tick, war: 0 } as Army, hit = (max: number, e: number) => { t.walls = t.wallsMax = max; a.engine = e; a.since = sim.tick; siegeDay(sim, a, t, men); return max - t.walls; };

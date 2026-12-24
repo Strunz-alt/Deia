@@ -98,5 +98,11 @@ export function migrate(st: State): State {
     for (const b of st.buildings) { const c = st.settlements.find((s) => s.id === b.set)?.culture; b.arq ??= st.cultures.find((q) => q.id === c)?.cosmos ?? ''; }
     st.version = 13;
   }
+  if (st.version === 13) {
+    // La versión 14 trae unidades permanentes, doctrinas y campañas. Los soldados se encuadran solos en el primer mes.
+    st.units ??= []; st.camps ??= []; st.brass ??= {}; for (const k of st.kingdoms) k.mil = { ...blankMil(), ...k.mil }; for (const b of st.battles) { b.units ??= []; b.acts ??= []; }
+    st.armies = st.armies.map((a) => ({ ...a, goal: a.aid ? 'socorro' as const : 'asalto' as const, why: 'así salieron de casa', eyes: null, ammo: a.men.length * 2, med: 6, dry: 0, camp: 0, bat: null, orderly: false, log: [] }));
+    st.version = 14;
+  }
   return st;
 }

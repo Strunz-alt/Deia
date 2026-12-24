@@ -116,6 +116,7 @@ export class Renderer {
     if (z > 0.6) { const n = new Map<number, number>(); for (const q of st.ships) if (inV(q.x, q.y) && !(q.use && q.out && sim.afloat(q.use))) { const at = q.y * w.w + q.x, m = n.get(at) ?? 0; n.set(at, m + 1); if (m > 5) continue; const col = kcol(sim.king(sim.setts.get(q.set)?.kingdom ?? 0)?.color ?? 7), px = q.x * TS + 4 + ((m % 3) - 1) * 8, py = q.y * TS + 6 + (m > 2 ? 7 : 0); items.push({ y: py, f: () => { const b = this.calm ? 0 : Math.sin(now / 700 + q.id); this.sprite(hull(q.kind, col, 0), px, py + b * 0.5, q.id & 1 ? 1 : -1, 1, 0, 1, false, 0); } }); } }
     if (z > 0.5) for (const l of st.lairs) if (inV(l.x, l.y)) { const spr = lairSprite(l.kind, l.state === 'habitada'), px = l.x * TS + 4, py = l.y * TS + 8, big = l.kind === 'fosa' ? 1.7 : 1.5; items.push({ y: l.kind === 'fosa' ? py - 14 : py - 2, f: () => { if (l.kind !== 'fosa') { cx.fillStyle = 'rgba(20,14,34,.25)'; cx.beginPath(); cx.ellipse(px, py, 11, 2.6, 0, 0, 7); cx.fill(); } this.sprite(spr, px, py, 1, big, 0, 1, false, 0); if (l.lord) { cx.fillStyle = '#ffd447'; cx.fillRect(px - 3, py - spr.height * unit(spr) * big - 3, 6, 1.4); for (const o of [-3, -0.6, 1.8]) cx.fillRect(px + o, py - spr.height * unit(spr) * big - 4.6, 1.2, 1.8); } } }); }
     if (z > 0.8) { for (const d of st.drops) if (inV(d.x, d.y)) items.push({ y: d.y * TS + 6, f: () => dropPile(cx, d, TS) }); for (const r of st.ruins) if (r.x > x0 - 12 && r.x < x1 + 12 && r.y > y0 - 12 && r.y < y1 + 12) for (const i of r.at) this.rubble(i, items); }
+    if (z > 0.5) this.camps(inV, items);
     for (const v of this.avis) if (v.a.hp <= 0 && this.bodies.length < 90) this.bodies.push({ s: v.s, x: v.x, y: v.y, face: v.q.face, t: 0, sc: v.sc });
     for (const v of this.vis) if (v.p.dead && this.bodies.length < 90 && !isDeepWater(w.biome[sim.idx(v.p.x, v.p.y)])) this.bodies.push({ s: this.figure(v.p, 0), x: v.x, y: v.y, face: v.q.face, t: 0, sc: 1 });
     this.rich = this.vis.length + this.avis.length < 260; this.avis.length = 0; this.chopped.clear();
@@ -149,7 +150,7 @@ export class Renderer {
     if (this.frame % 240 === 0) { for (const [id, b] of this.built) if (this.frame - b.seen > 600) this.built.delete(id); for (const m of [this.pos, this.apos, this.mpos]) for (const [id, q] of m) if (this.frame - q.seen > 120) m.delete(id); }
 
     this.fires(inV, now); this.effects(dt); if (this.weather) { this.storms(now, dt); for (const f of this.sky) f(); this.sky.length = 0; }
-    this.selection(now); if (this.mark) this.drawMark(now); if (this.bonds) this.drawBonds(now); if (this.brush) this.drawBrush(); if (this.from) this.drawFrom(now);
+    this.selection(now); if (z > 0.3) this.hosts(now); if (this.mark) this.drawMark(now); if (this.bonds) this.drawBonds(now); if (this.brush) this.drawBrush(); if (this.from) this.drawFrom(now);
     cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (this.night) this.darkness(X, Y); if (this.labels) this.names();
   }
@@ -304,6 +305,30 @@ export class Renderer {
     else if (s.kind === 'edificio') { const b = sim.buildings.get(s.id); if (b) cx.strokeRect(b.x * TS - 3.5, b.y * TS - 10, 15, 19.5); }
     else if (s.kind === 'asentamiento') { const t = sim.sett(s.id); if (t) { cx.setLineDash([4, 4]); cx.beginPath(); cx.arc(t.x * TS + 4, t.y * TS + 4, t.radius * TS, 0, 7); cx.stroke(); cx.setLineDash([]); } }
     else cx.strokeRect((s.id % sim.w.w) * TS, ((s.id / sim.w.w) | 0) * TS, TS, TS);
+  }
+  /** Hueste elegida en la interfaz. */ host = 0;
+  /** Campamentos militares: foso, empalizada y torres, según cuánto se haya levantado. */
+  private camps(inV: (x: number, y: number) => boolean, items: { y: number; f: () => void }[]): void {
+    const { cx, sim } = this; for (const c of sim.st.camps) {
+      if (c.dead || !inV(c.x, c.y)) continue; const X = c.x * TS + 4, Y = c.y * TS + 4, r = 17, col = kcol(sim.king(c.kingdom)?.color ?? 7);
+      if (c.lvl) items.push({ y: Y - r * 0.7 - 2, f: () => { cx.strokeStyle = 'rgba(74,54,38,.55)'; cx.lineWidth = 2.6; cx.beginPath(); cx.ellipse(X, Y, r + 2.5, (r + 2.5) * 0.72, 0, 0, 7); cx.stroke(); } });
+      const tent = (dx: number, dy: number) => items.push({ y: Y + dy + 3, f: () => { const x = X + dx, y = Y + dy; cx.fillStyle = 'rgba(20,14,34,.25)'; cx.fillRect(x - 4, y + 2.4, 8, 1.2); cx.fillStyle = '#d8c7a0'; cx.beginPath(); cx.moveTo(x - 4, y + 3); cx.lineTo(x, y - 3); cx.lineTo(x + 4, y + 3); cx.fill(); cx.fillStyle = '#a8926a'; cx.beginPath(); cx.moveTo(x, y - 3); cx.lineTo(x + 4, y + 3); cx.lineTo(x + 0.8, y + 3); cx.fill(); cx.fillStyle = col; cx.fillRect(x - 0.5, y - 4.6, 1, 2); } });
+      tent(-7, -3); tent(7, -3); if (c.lvl) { tent(-7, 6); tent(7, 6); }
+      if (c.lvl > 1) for (let k = 0; k < 36; k++) { const a = (k / 36) * 6.283, x = X + Math.cos(a) * r, y = Y + Math.sin(a) * r * 0.72; if (Math.abs(Math.cos(a)) < 0.12 && Math.sin(a) > 0) continue; const tower = c.lvl > 2 && k % 9 === 4; items.push({ y: y + 1, f: () => { if (tower) { cx.fillStyle = '#4b3424'; cx.fillRect(x - 2, y - 9, 4, 10); cx.fillStyle = '#8a6240'; cx.fillRect(x - 2.6, y - 10.4, 5.2, 2.6); cx.fillStyle = '#b98a58'; cx.fillRect(x - 2.6, y - 10.4, 5.2, 0.8); } else { cx.fillStyle = k & 1 ? '#7a5636' : '#8d6641'; cx.fillRect(x - 1.1, y - 4.6, 2.2, 5.6); cx.fillStyle = '#c29763'; cx.fillRect(x - 0.6, y - 5.6, 1.2, 1.2); } } }); }
+    }
+  }
+  /** Estandarte de cada hueste con cuántos son, y su marcha si es la elegida. */
+  private hosts(now: number): void {
+    const { cx, sim } = this, z = Math.max(0.75, 1.5 / this.cam.z), f = this.calm ? 0 : Math.sin(now / 260) * 0.8; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    for (const a of sim.st.armies) {
+      const g = sim.person(a.general); if (!g) continue; const q = this.pos.get(g.id), x = (q?.x ?? g.x) * TS + 4, y = (q?.y ?? g.y) * TS - 6, col = kcol(sim.king(a.kingdom)?.color ?? 7), on = a.id === this.host;
+      if (on) {
+        const t = a.post && a.state === 'marcha' ? a.post : sim.sett(a.state === 'retirada' ? a.from : a.target); if (t) { cx.strokeStyle = '#1c1030'; for (const [c, w] of [['#1c1030', 3.6], ['#ffd24a', 1.8]] as [string, number][]) { cx.strokeStyle = c; cx.lineWidth = w * z; cx.setLineDash([6 * z, 4 * z]); cx.lineDashOffset = this.calm ? 0 : -now / 60; cx.beginPath(); cx.moveTo(x, y + 12); cx.lineTo(t.x * TS + 4, t.y * TS + 4); cx.stroke(); } cx.setLineDash([]); }
+        for (const u of sim.st.units) if (u.army === a.id && !u.kind && u.cmd) { const ux = u.x * TS + 4, uy = u.y * TS + 4, L = 12 * z; cx.strokeStyle = u.cmd.k === 'huir' ? '#ff5a48' : '#fff7da'; cx.lineWidth = 1.6 * z; cx.beginPath(); cx.moveTo(ux, uy); cx.lineTo(ux + u.fx * L, uy + u.fy * L); cx.stroke(); cx.beginPath(); cx.moveTo(ux + u.fx * L - (u.fx * 4 - u.fy * 3) * z, uy + u.fy * L - (u.fy * 4 + u.fx * 3) * z); cx.lineTo(ux + u.fx * L, uy + u.fy * L); cx.lineTo(ux + u.fx * L - (u.fx * 4 + u.fy * 3) * z, uy + u.fy * L - (u.fy * 4 - u.fx * 3) * z); cx.stroke(); }
+      }
+      const w = 13 * z, h = 9 * z, top = y - 20 * z; cx.fillStyle = '#1c1030'; cx.fillRect(x - 0.9 * z, top - z, 1.8 * z, 20 * z); cx.beginPath(); cx.moveTo(x, top - z); cx.lineTo(x + w + z, top - z + f * z); cx.lineTo(x + w - 2 * z, top + h / 2 + f * z); cx.lineTo(x + w + z, top + h + z + f * z); cx.lineTo(x, top + h + z); cx.fill(); cx.fillStyle = col; cx.beginPath(); cx.moveTo(x + z * 0.6, top); cx.lineTo(x + w - z * 0.6, top + f * z); cx.lineTo(x + w - 3 * z, top + h / 2 + f * z); cx.lineTo(x + w - z * 0.6, top + h + f * z); cx.lineTo(x + z * 0.6, top + h); cx.fill();
+      cx.font = `800 ${7 * z}px "Alegreya Sans", sans-serif`; cx.lineWidth = 1.8 * z; cx.strokeStyle = 'rgba(28,16,48,.9)'; cx.strokeText(String(a.men.length), x + w * 0.42, top + h / 2 + 0.4 * z); cx.fillStyle = '#fff'; cx.fillText(String(a.men.length), x + w * 0.42, top + h / 2 + 0.4 * z);
+    }
   }
   /** Guerras, alianzas y vasallajes, de capital a capital. */
   private drawBonds(now: number): void {

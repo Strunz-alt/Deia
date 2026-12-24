@@ -1,11 +1,11 @@
-import { ARMS, ENGINES, FORMS } from '../entities/gear';
+import { ARMS, FORMS } from '../entities/gear';
 import { yearOf } from '../core/calendar';
-import { fullName } from '../entities/life';
-import { distrust, fealty, fealtyParts, garrison, general, milLock, odds, rankName, superior, troops, type MilOp } from '../politics/command';
-import { UNITS, armyRank } from '../politics/war';
+import { distrust, fealty, fealtyParts, garrison, general, milLock, odds, rankName, troops, type MilOp } from '../politics/command';
 import type { Sim } from '../sim/sim';
 import type { Army, Kingdom, Person } from '../sim/state';
-import { bar, esc, link, row, sec } from './html';
+import { GOALS } from '../military/tables';
+import { hostLink, staffRoom, unitLink } from './legion';
+import { bar, esc, row, sec } from './html';
 import { settLink, who } from './inspector';
 
 const STATE: Record<Army['state'], string> = { reunion: 'se reúne', marcha: 'marcha', asedio: 'sitia', retirada: 'vuelve a casa', golpe: 'desobedece y marcha' };
@@ -15,10 +15,9 @@ const armsOf = (men: Person[]): string => { const n = new Map<string, number>();
 export function armies(sim: Sim, k: Kingdom, from = 0): string {
   const L = sim.st.armies.filter((a) => a.kingdom === k.id && (!from || a.from === from)); if (!L.length) return '';
   return sec('En campaña', L.map((a) => {
-    const men = a.men.map((id) => sim.person(id)).filter((p) => !!p && !p.dead).map((p) => p!), units = UNITS.map((u, i) => [u, men.filter((p) => p.unit === i).length] as const).filter(([, n]) => n), squads = Array.from({ length: Math.ceil(men.length / 10) }, (_, i) => men.slice(i * 10, i * 10 + 10)), arms = men.filter((p) => p.weapon).length, g = sim.person(a.general);
-    const foes = sim.livingSetts().filter((s) => sim.atWar(s.kingdom, k.id)).sort((x, y) => (g ? Math.hypot(x.x - g.x, x.y - g.y) - Math.hypot(y.x - g.x, y.y - g.y) : 0)).slice(0, 4), lead = (q: Person[]) => { const h = q.find((p) => q.every((o) => o === p || superior(sim, a, o.id) === p.id)) ?? q[0]; return `${link('persona', h.id, fullName(h))}, ${h.rank ? rankName(h) : 'jefe de escuadra'}${h.id === a.general ? '' : `, a las órdenes de ${who(sim, superior(sim, a, h.id))}`}`; };
-    return `<div class="card"><div><b>${armyRank(men.length)} de ${settLink(sim, a.from)}</b><span>${men.length} de ${a.size0}</span></div><dl>${row('Manda', who(sim, a.general, 'nadie'))}${row('Orden', `${STATE[a.state]}${a.state === 'retirada' ? '' : a.state === 'golpe' ? ` sobre ${settLink(sim, a.target)}` : ` hacia ${settLink(sim, a.target)}`}`)}${row('Tropas', units.map(([u, n]) => `${u.toLowerCase()} ${n}`).join(', '))}${row('Pertrechos', `${arms} con arma, ${men.filter((p) => p.armor).length} con armadura, ${men.filter((p) => p.shield).length} con escudo`)}${row('Armas', armsOf(men))}${row('Formación', `${FORMS[a.form].name}. ${FORMS[a.form].desc}`)}${a.engine ? row('Máquinas', `${ENGINES[a.engine].name}. ${ENGINES[a.engine].desc}`) : ''}${row('Víveres', `${Math.floor(a.food)}, unos ${Math.round((a.food / Math.max(1, men.length)) * 48)} días`)}</dl>${bar('Moral', Math.max(0, a.morale), 100, a.morale < 35)}
-    <details data-key="esc-${a.id}"><summary>Escuadras (${squads.length})</summary>${squads.map((q, i) => row(`${i + 1}.ª, ${q.length}`, lead(q))).join('')}</details>
+    const g = sim.person(a.general), men = a.men.map((id) => sim.person(id)).filter((p): p is Person => !!p && !p.dead), U = sim.st.units.filter((u) => u.army === a.id && !u.kind && !u.dead);
+    const foes = sim.livingSetts().filter((s) => sim.atWar(s.kingdom, k.id)).sort((x, y) => (g ? Math.hypot(x.x - g.x, x.y - g.y) - Math.hypot(y.x - g.x, y.y - g.y) : 0)).slice(0, 4);
+    return `<div class="card"><div><b>${hostLink(sim, a)}</b><span>${men.length} de ${a.size0}</span></div><dl>${row('Manda', who(sim, a.general, 'nadie'))}${row('Orden', `${STATE[a.state]}${a.state === 'retirada' ? '' : a.state === 'golpe' ? ` sobre ${settLink(sim, a.target)}` : ` hacia ${settLink(sim, a.target)}`}`)}${row('Objetivo', GOALS[a.goal][0])}${row('Unidades', U.map((u) => `${unitLink(u)} ${u.men.length}`).join(', ') || 'todavía se están formando')}${row('Armas', armsOf(men))}${row('Formación', FORMS[a.form].name)}</dl>${bar('Moral', Math.max(0, a.morale), 100, a.morale < 35)}
     ${a.state === 'retirada' ? '' : a.state === 'golpe' ? '<p class="warn">Ya no obedece órdenes del reino.</p>' : `<div class="acts"><button data-act="army" data-id="${a.id}" data-n="0">Ordenar retirada</button>${foes.filter((s) => s.id !== a.target).map((s) => `<button data-act="army" data-id="${a.id}" data-n="${s.id}">Atacar ${esc(s.name)}</button>`).join('')}</div>`}</div>`;
   }).join(''));
 }
@@ -38,6 +37,7 @@ export function chain(sim: Sim, k: Kingdom): string {
   return `<dl>${row('Mando supremo', who(sim, k.ruler, 'nadie'))}${row('General', g ? who(sim, g.id) : all.length < 6 ? 'no hace falta con tan poca tropa' : 'vacante')}${row('Tropa', `${all.length} de carrera en ${sim.livingSetts(k.id).filter((s) => garrison(sim, k, s).length).length || 'ninguna'} ${sim.livingSetts(k.id).filter((s) => garrison(sim, k, s).length).length === 1 ? 'plaza' : 'plazas'}`)}${row('Los mandos se dan', d > 0.45 ? 'por confianza: el gobierno se siente débil' : d > 0.15 ? 'por mérito, con un ojo en la lealtad' : 'por mérito')}${owed ? row('Sin cobrar', `${owed} hace más de dos meses`) : ''}</dl>${off.length ? bar('Lealtad de los mandos', mean, 100, mean < 35) : ''}
   ${head && wo ? sec('Conjura en marcha', `<p>${who(sim, head.id)}, ${rankName(head)}, prepara un golpe${r ? ` contra ${who(sim, r.id)}` : ''}. El motivo: ${o!.why}. El gobierno no lo sabe.</p>${bar('Fuerza que tendría', wo.share * 100)}<dl>${row('Comprometidos', o!.in.map((id) => who(sim, id)).join(', ') || 'nadie todavía')}${row('Desde', `año ${yearOf(o!.t)}`)}</dl><div class="acts">${milLock(sim, k, 'golpe', head) ? '' : btn('golpe', 'Que actúe ya', head.id)}${btn('desbaratar', 'Desbaratarla')}</div>`) : ''}
   ${armies(sim, k)}
+  ${staffRoom(sim, k)}
   ${sec('Cadena de mando', all.length ? (g ? node(g, 0) : '') + roots.filter((p) => p.rank).map((p) => node(p, 0)).join('') + (loose.length ? `<p><span class="mute">Responden directo ${g ? 'al general' : 'al gobierno'}: </span>${loose.slice(0, 12).map((p) => who(sim, p.id)).join(', ')}${loose.length > 12 ? ` y ${loose.length - 12} más` : ''}</p>` : '') : mute('El reino no tiene soldados de carrera. Se fijan en la pestaña Trabajo de cada ciudad.'))}
   ${milLock(sim, k, 'paga') ? '' : `<div class="acts">${btn('paga', 'Dar una paga extraordinaria')}</div>`}
   ${sec('Hechos de armas y de cuartel', k.mil.hist.length ? `<ol class="bio">${[...k.mil.hist].reverse().slice(0, 40).map((h) => `<li><time>${yearOf(h.t)}</time>${esc(h.s)}</li>`).join('')}</ol>` : mute('Nada registrado todavía.'))}`;

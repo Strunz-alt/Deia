@@ -16,6 +16,7 @@ import { BUILDINGS, HOUSE_CAP, buildingName, maxHp, supplied, working } from '..
 import { PH, WORK_NAMES } from '../economy/jobs';
 import { stateOf } from '../economy/status';
 import { armies } from './army';
+import { hostSheet, unitSheet } from './legion';
 import { town, type TownTab } from './town';
 import { fullName } from '../entities/life';
 import { ANIMALS, SPECIES } from '../entities/species';
@@ -91,11 +92,14 @@ export function partyCard(sim: Sim, a: Party | undefined): string {
   const men = a.men.map((i) => sim.person(i)).filter((p): p is Person => !!p && !p.dead), well = men.reduce((n, p) => n + p.hp / maxLife(p), 0) / Math.max(1, men.length), foes = sim.st.creatures.filter((q) => q.hp > 0 && !MYTHS[q.sp].good && Math.max(Math.abs(q.x - a.x), Math.abs(q.y - a.y)) <= 14), at = sim.sett(sim.w.owner[sim.idx(a.x, a.y)]), left = c ? Math.round(Math.hypot(c.x - a.x, c.y - a.y)) : 0;
   return `<div class="card"><div><b>${ico('aventura')} ${esc(a.name)}</b><span>${a.men.length} ${a.men.length === 1 ? 'persona' : 'personas'}</span></div><dl>${row('Al frente', who(sim, a.leader, 'nadie'))}${row('Ahora', `${GOALS[a.goal]}${c ? `: ${link('criatura', c.id, mythName(c))}` : a.goal === 'brujo' ? `: ${who(sim, a.aim)}` : ''}`)}${a.org ? row('Gremio', orgLink(orgById(sim, a.org))) : ''}${plan(sim, a)}${row('Salen de', settLink(sim, a.from))}${row('Están en', `${at ? `tierras de ${settLink(sim, at.id)}` : BIOMES[sim.w.biome[sim.idx(a.x, a.y)]].name.toLowerCase()}, ${a.x}, ${a.y}`)}${c ? row('Les faltan', `${left} casillas`) : ''}${row('En camino hace', `${sim.tick - a.since} días`)}${row('Salud del grupo', `${Math.round(well * 100)} %`)}${row('Enemigos cerca', foes.length ? foes.slice(0, 4).map((q) => link('criatura', q.id, mythName(q))).join(', ') : 'ninguno a la vista')}${row('Vencidas', `${a.slain} ${a.slain === 1 ? 'criatura' : 'criaturas'}`)}${a.dug ? row('Ruinas exploradas', String(a.dug)) : ''}${a.gold > 0.5 ? row('Botín', `${n1(a.gold)} de oro`) : ''}${row('Integran', a.men.filter((i) => i !== a.leader).map((i) => who(sim, i)).join(', '))}</dl><div class="acts"><button data-act="track" data-n="${a.leader}">${ico('seguir')}Seguir en el mapa</button></div></div>`;
 }
-export function inspect(sim: Sim, s: Pick | { kind: 'reino' | 'religion' | 'cultura' | 'org'; id: number }, tab: TownTab = 'resumen', law: LawUi = newLawUi(), ptab: PersonTab = 'identidad'): string {
+/** Fichas de cosas que no están en un punto del mapa. */
+export type Sheet = { kind: 'reino' | 'religion' | 'cultura' | 'org' | 'unidad' | 'hueste'; id: number };
+export function inspect(sim: Sim, s: Pick | Sheet, tab: TownTab = 'resumen', law: LawUi = newLawUi(), ptab: PersonTab = 'identidad'): string {
   if (s.kind === 'persona') { const p = sim.anyone(s.id); return p ? personSheet(sim, p, ptab) : '<p>La historia ya olvidó a esta persona.</p>'; }
   if (s.kind === 'asentamiento') return sim.setts.has(s.id) ? town(sim, s.id, tab, law.area) : '';
   if (s.kind === 'reino') { const k = sim.king(s.id); return k ? kingdom(sim, k, law) : ''; }
   if (s.kind === 'religion') return religion(sim, s.id); if (s.kind === 'cultura') return cultureSheet(sim, s.id);
+  if (s.kind === 'unidad') return unitSheet(sim, s.id); if (s.kind === 'hueste') return hostSheet(sim, s.id);
   if (s.kind === 'org') return orgSheet(sim, s.id); if (s.kind === 'guarida') return lairSheet(sim, s.id);
   if (s.kind === 'criatura') {
     const c = sim.st.creatures.find((q) => q.id === s.id); if (!c) return '<p>La criatura ya no está en este mundo.</p>'; const d = MYTHS[c.sp], t = c.goal === 'ataque' ? sim.sett(c.aim) : undefined, b = c.boss ? sim.person(c.boss) : undefined, hunters = sim.st.parties.filter((q) => q.goal === 'cazar' && q.aim === c.id), op = (o: string, n: string, i: string) => `<button data-act="beast" data-id="${o}">${ico(i)}${n}</button>`;
