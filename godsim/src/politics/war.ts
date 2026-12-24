@@ -1,3 +1,4 @@
+import { bereave, ordeal, remember } from '../mind/memory';
 import { knows } from '../juris/concepts';
 import { resolve, woundKind } from '../combat/duel';
 import { armSkill, practice } from '../entities/practice';
@@ -370,6 +371,7 @@ function closeBattle(sim: Sim, b: Battle): void {
   const aHere = sim.st.armies.some((a) => w.a.includes(a.kingdom) && a.state !== 'retirada' && near(sim, a, b)), dHere = sim.st.armies.some((a) => w.d.includes(a.kingdom) && a.state !== 'retirada' && near(sim, a, b)) || sim.st.settlements.some((s) => !s.dead && w.d.includes(s.kingdom) && Math.hypot(s.x - b.x, s.y - b.y) < 12);
   const aWins = aHere !== dHere ? aHere : b.lossA < b.lossD; b.winner = aWins ? A.id : D.id; w.score += (aWins ? 1 : -1) * Math.min(10, 2 + tot * 0.3);
   if (tot >= 4) sim.log('batalla', `${b.name}: vence ${aWins ? A.name : D.name}. Caen ${b.lossA} por ${A.name} y ${b.lossD} por ${D.name}.`, tot > 25 ? 4 : 3, { x: b.x, y: b.y, k: [A.id, D.id], num: [A.id, b.lossA, D.id, b.lossD], th: `g${w.id}` });
+  if (tot >= 3) for (const a of sim.st.armies) { const side = w.a.includes(a.kingdom), on = side || w.d.includes(a.kingdom), g = sim.person(a.general); if (!on || !g || Math.hypot(g.x - b.x, g.y - b.y) > 20) continue; const won = side === aWins; ordeal(sim, a.men.map((id) => sim.person(id)).filter((p): p is Person => !!p), won ? 'victoria' : 'derrota', { k: side ? D : A, s: b.name, f: tot > 25 ? 1.4 : tot > 10 ? 1.15 : 0.9 }); }
   aftermath(sim, b, (k) => (w.a.includes(k) ? aWins : w.d.includes(k) ? !aWins : undefined)); lesson(sim, b, aWins ? A : D, aWins ? D : A);
 }
 /** Correría: se llevan lo que pueden de los campos y se vuelven antes de que los corran. */
@@ -387,19 +389,20 @@ function loot(sim: Sim, s: Settlement, a: Army): void {
 }
 function conquer(sim: Sim, a: Army, s: Settlement, gen: Person, w: War): void {
   const win = sim.king(a.kingdom)!, old = sim.king(s.kingdom)!, { rng } = sim, sideA = w.a.includes(win.id);
-  s.capProg = 0; w.score += (sideA ? 1 : -1) * 22; gen.fame += 14; sim.bio(gen, `Tomó ${s.name} para ${win.name}.`);
+  s.capProg = 0; w.score += (sideA ? 1 : -1) * 22; gen.fame += 14; sim.bio(gen, `Tomó ${s.name} para ${win.name}.`); ordeal(sim, a.men.map((id) => sim.person(id)).filter((p): p is Person => !!p), 'toma', { set: s }); remember(sim, gen, 'ascenso', { s: `tomó ${s.name} al mando de una hueste` });
   const food = s.stock[R.FOOD] * 0.4, gold = s.stock[R.GOLD] * 0.5; s.stock[R.FOOD] -= food; a.food += food; s.stock[R.GOLD] -= gold; spoils(win, a.men.map((id) => sim.person(id)).filter((p): p is Person => !!p), gold);
   a.morale = Math.min(100, a.morale + 14); relOf(old, win.id).grudge += 26; old.legit = clamp(old.legit - 9); win.legit = clamp(win.legit + 5); old.exhaustion += 12;
   const pop = sim.mem(s.id).filter((p) => !p.dead), cruel = gen.pers[P.AGR] > 72;
   const refuge = sim.livingSetts(old.id).filter((q) => q !== s).sort((x, y) => Math.hypot(x.x - s.x, x.y - s.y) - Math.hypot(y.x - s.x, y.y - s.y))[0];
-  let slain = 0, fled = 0;
+  let slain = 0, fled = 0; const lost: Person[] = []; for (const p of pop) if (!p.army) remember(sim, p, 'conquista', { k: win, set: s });
   for (const p of pop) {
     if (p.army) { p.set = refuge?.id ?? 0; p.home = 0; continue; }
     if (p.id === old.ruler && rng.chance(0.4)) { kill(sim, p, 'ejecución', gen.id); slain++; continue; }
-    if (rng.chance((cruel ? 0.22 : 0.05) * (1 - knows(win, 'guerra_justa') * 0.5))) { kill(sim, p, 'saqueo'); slain++; }
+    if (rng.chance((cruel ? 0.22 : 0.05) * (1 - knows(win, 'guerra_justa') * 0.5))) { kill(sim, p, 'saqueo'); lost.push(p); slain++; }
     else if (refuge && rng.chance(0.3)) { p.set = refuge.id; p.home = 0; p.path = null; p.job = 'ninguno'; p.task = { k: 'migrar', x: refuge.x, y: refuge.y, ph: 0, t: 0, id: refuge.id, a: 0, b: 0 }; sim.bio(p, `Huyó de ${s.name}, tomada por ${win.name}.`); fled++; }
     else { p.loyal = Math.max(5, p.loyal - 30); p.happy = Math.max(5, p.happy - 25); if (rng.chance(0.4)) sim.bio(p, `Vivió la caída de ${s.name} en manos de ${win.name}.`); }
   }
+  for (const p of lost) if (p.dead) bereave(sim, p, undefined, win);
   if (cruel && rng.chance(0.35)) {
     for (const p of sim.mem(s.id)) if (!p.dead && p.set === s.id) { p.set = 0; p.home = 0; }
     s.dead = sim.tick; loot(sim, s, a); leaveRuin(sim, s); releaseLand(sim, s);

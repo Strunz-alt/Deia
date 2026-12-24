@@ -1,3 +1,4 @@
+import { remember } from '../mind/memory';
 import { manual } from '../player/me';
 import { TPY } from '../core/calendar';
 import { capacity, fleetAt, reserveShips } from '../sea/ships';
@@ -170,15 +171,18 @@ export function startMigration(sim: Sim, p: Person, s: Settlement): void {
     const crowd = (q: Settlement) => Math.max(0, q.pop - cityComfort(sim, q)), sc = Math.min(40, t.stock[0] / Math.max(1, t.pop) * 25) + (t.housing > t.pop ? 14 : -20) - Math.max(0, t.pop - 80) * 0.05 - Math.min(60, crowd(t) * 0.3) + Math.min(30, crowd(s) * 0.2) - d * 0.7 + (t.sp === p.sp ? 14 : -34) + (t.culture === p.culture ? 6 : 0) + (t.kingdom === s.kingdom ? 5 : 0) + door + gate;
     if (sc > bs) { bs = sc; best = t; }
   }
-  if (!best) return;
-  const group = [p, sim.person(p.spouse), ...p.children.map((c) => sim.person(c)).filter((c) => c && !sim.adult(c))].filter((q): q is Person => !!q && !q.dead && q.set === s.id && !q.army && !q.exp);
-  if (group.some((q) => sim.king(s.kingdom)?.ruler === q.id) || !goTo(sim, p, best.x, best.y)) return;
+  if (best) relocate(sim, p, s, best, `Emigró de ${s.name} a ${best.name}${s.hungry > 40 ? ' huyendo del hambre' : ' en busca de una vida mejor'}.`);
+}
+/** Se muda a otra ciudad con la gente que depende de esta persona. Devuelve false si no pudo salir. */
+export function relocate(sim: Sim, p: Person, s: Settlement, best: Settlement, text: string, alone = false): boolean {
+  const group = alone ? [p] : [p, sim.person(p.spouse), ...p.children.map((c) => sim.person(c)).filter((c) => c && !sim.adult(c))].filter((q): q is Person => !!q && !q.dead && q.set === s.id && !q.army && !q.exp);
+  if (group.some((q) => sim.king(s.kingdom)?.ruler === q.id) || !goTo(sim, p, best.x, best.y)) return false;
   for (const q of group) {
     dropAll(sim, q); if (best.kingdom !== s.kingdom && !q.master) q.civ = has(sim.king(best.kingdom), 'ciud_universal') ? 1 : 0; if (q.office) q.office = ''; q.due = 0; q.owe = []; q.set = best.id; q.home = 0; q.path = null; q.job = 'ninguno'; q.happy = Math.max(q.happy, 45);
     q.task = { k: 'migrar', x: best.x, y: best.y, ph: 0, t: 0, id: best.id, a: 0, b: 0 };
-    sim.bio(q, `Emigró de ${s.name} a ${best.name}${s.hungry > 40 ? ' huyendo del hambre' : ' en busca de una vida mejor'}.`);
-    s.left++;
+    sim.bio(q, text); remember(sim, q, 'partida', { set: s, s: s.hungry > 40 ? 'huyendo del hambre' : '' }); s.left++;
   }
+  return true;
 }
 
 /** Comportamiento de quien no pertenece a ningún asentamiento: unirse a los suyos o fundar. */

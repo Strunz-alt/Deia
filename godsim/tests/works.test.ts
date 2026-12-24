@@ -69,7 +69,7 @@ test('las obras culturales aportan lo que dicen', () => {
 test('se amplían fronteras, se crea tierra de nadie y al morir el pueblo no queda suelo tomado', () => {
   const [sim, s] = open(), w = sim.w; let x = s.x; while (x < w.w - 3 && w.owner[sim.idx(x, s.y)] === s.id) x++; const far = Math.min(w.w - 3, x + 5); for (let a = x - 2; a <= far; a++) send(sim, { k: 'lindes', s: s.id, x: a, y: s.y, r: 2 });
   expect(w.owner[sim.idx(far, s.y)]).toBe(s.id); expect(s.reach).toBeGreaterThanOrEqual(far - s.x); const n = s.y > 20 ? s.y - s.radius + 1 : s.y + s.radius - 1; send(sim, { k: 'lindes', s: 0, x: s.x, y: n, r: 1 }); expect(w.owner[sim.idx(s.x, n)]).toBe(NOMAN); claimLand(sim, s); expect(w.owner[sim.idx(s.x, n)]).toBe(NOMAN);
-  run(sim, 60); expect(toText(fromText(toText(sim)))).toBe(toText(sim)); for (const p of sim.mem(s.id).slice()) p.hp = -999, p.dead = sim.tick; run(sim, 40); expect(s.dead).toBeGreaterThan(0); expect(w.owner.includes(s.id)).toBe(false);
+  run(sim, 60); expect(toText(fromText(toText(sim)))).toBe(toText(sim)); for (const p of sim.mem(s.id).slice()) p.hp = -999, p.dead = sim.tick; run(sim, 11); /* Quien nació ese mismo día. */ for (const p of sim.mem(s.id).slice()) p.dead ||= sim.tick; run(sim, 40); expect(s.dead).toBeGreaterThan(0); expect(w.owner.includes(s.id)).toBe(false);
 });
 
 test('se funda una colonia, se lleva cultura, se surte y se cambia a la gente', () => {

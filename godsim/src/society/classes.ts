@@ -1,3 +1,4 @@
+import { heirloom, remember } from '../mind/memory';
 import { TPY } from '../core/calendar';
 import { elder } from '../economy/jobs';
 import { SPECIES } from '../entities/species';
@@ -56,8 +57,9 @@ export function stratumOf(sim: Sim, k: Kingdom, p: Person, land: boolean, rich: 
 }
 /** Al llegar a la adultez queda registrado de dónde partió y hereda, atenuados, los grandes afectos y rencores de sus padres. */
 export function comeOfAge(sim: Sim, p: Person): void {
-  const up = parentsOf(sim, p); p.orig = (up.find((q) => q.fam === p.fam && q.cls >= 0) ?? up.find((q) => q.cls >= 0))?.cls ?? -1; let n = 0;
-  for (const q of up) for (const r of q.rel) { if (Math.abs(r.v) < 45 || n > 4 || r.id === p.id) continue; const o = sim.person(r.id); if (!o || up.includes(o) || o.mother === q.id || o.father === q.id) continue; relate(p, r.id, r.v * 0.45); n++; if (r.v <= -60) sim.bio(p, `Creció oyendo que ${fullName(o)} era enemigo de su familia.`.replace('enemigo', o.sex ? 'enemigo' : 'enemiga')); }
+  const up = parentsOf(sim, p); p.orig = (up.find((q) => q.fam === p.fam && q.cls >= 0) ?? up.find((q) => q.cls >= 0))?.cls ?? -1; let n = 0; heirloom(sim, p);
+  // Los afectos de los padres sólo llegan si vivieron lo bastante para mostrarlos.
+  for (const q of up) if (!q.dead || q.dead - p.born > 5 * TPY) for (const r of q.rel) { if (Math.abs(r.v) < 45 || n > 4 || r.id === p.id) continue; const o = sim.person(r.id); if (!o || up.includes(o) || o.mother === q.id || o.father === q.id) continue; relate(p, r.id, r.v * 0.45); n++; if (r.v <= -60) sim.bio(p, `Creció oyendo que ${fullName(o)} era enemigo de su familia.`.replace('enemigo', o.sex ? 'enemigo' : 'enemiga')); }
 }
 const why = (sim: Sim, p: Person, a: number, b: number): string => {
   const A = STRATA[a].id, Z = STRATA[b].id; if (A === 'esclavos') return 'recuperó la libertad'; if (Z === 'esclavos') return 'perdió la libertad'; if (Z === 'nobles') return 'le reconocieron un rango'; if (A === 'nobles') return 'perdió su rango'; if (Z === 'terratenientes') return landOf(sim, p) > 5 ? 'reunió mucha tierra' : 'hizo fortuna'; if (A === 'terratenientes') return 'perdió su fortuna'; if (A === 'forasteros') return 'obtuvo la ciudadanía'; if (Z === 'dependientes') return landOf(sim, p) ? 'se llenó de deudas' : 'quedó sin tierra propia'; if (A === 'dependientes' && Z === 'campesinos') return 'consiguió tierra o saldó sus deudas';
@@ -70,7 +72,7 @@ export function socialYear(sim: Sim, k: Kingdom): void {
   const money = all.map((p) => wealth(sim, p)).sort((a, b) => a - b), rich = Math.max(45, money[Math.floor(money.length * 0.5)] * 6, money[Math.floor(money.length * 0.97)] ?? 0), owned = new Set(setts.filter((s) => s.parcels.some((q) => q.o > 0)).map((s) => s.id)); let up = 0, same = 0, down = 0;
   for (const p of all) {
     const b = stratumOf(sim, k, p, owned.has(p.set), rich, debts), a = p.cls; c.cls[b]++; p.cls = b;
-    if (a >= 0 && a !== b) { const d = tierOf(b) - tierOf(a); if (d) { if (d > 0) c.rose++; else c.fell++; p.happy = clamp(p.happy + (d > 0 ? 5 : -7)); p.loyal = clamp(p.loyal + (d > 0 ? 3 : -5)); if (Math.abs(d) >= 2 || b === CLS.nobles || a === CLS.nobles || p.house) { const w = why(sim, p, a, b); c.moves.push({ t: sim.tick, p: p.id, a, b, why: w }); if (c.moves.length > 40) c.moves.shift(); if (Math.abs(d) >= 2 && p.bio.length < 50) sim.bio(p, `${d > 0 ? 'Subió' : 'Cayó'} de estrato: de ${called(sim, k, a).toLowerCase()} a ${called(sim, k, b).toLowerCase()}; ${w}.`); } } }
+    if (a >= 0 && a !== b) { const d = tierOf(b) - tierOf(a); if (d) { if (d > 0) c.rose++; else c.fell++; p.happy = clamp(p.happy + (d > 0 ? 5 : -7)); p.loyal = clamp(p.loyal + (d > 0 ? 3 : -5)); if (Math.abs(d) >= 2 || b === CLS.nobles || a === CLS.nobles || p.house) { const w = why(sim, p, a, b); if (Math.abs(d) >= 2) remember(sim, p, d > 0 ? 'ascenso' : 'humillacion', { s: `${d > 0 ? 'subió' : 'cayó'} de ${STRATA[a].name.toLowerCase()} a ${STRATA[b].name.toLowerCase()} porque ${w}` }); c.moves.push({ t: sim.tick, p: p.id, a, b, why: w }); if (c.moves.length > 40) c.moves.shift(); if (Math.abs(d) >= 2 && p.bio.length < 50) sim.bio(p, `${d > 0 ? 'Subió' : 'Cayó'} de estrato: de ${called(sim, k, a).toLowerCase()} a ${called(sim, k, b).toLowerCase()}; ${w}.`); } } }
     if (p.orig >= 0 && sim.age(p) > SPECIES[p.sp].adult + 5 && sim.age(p) < SPECIES[p.sp].life * 0.65) { const d = tierOf(b) - tierOf(p.orig); if (d > 0) up++; else if (d < 0) down++; else same++; }
   }
   const n = up + same + down; c.up = n ? up / n : 0; c.down = n ? down / n : 0; c.n = n; c.hist.push([Math.floor(sim.tick / TPY), Math.round(c.up * 1000) / 10, Math.round(c.down * 1000) / 10, Math.round(k.legal.gini * 1000) / 10]); if (c.hist.length > 300) c.hist.shift();

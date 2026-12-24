@@ -1,3 +1,4 @@
+import { remember } from '../mind/memory';
 import { knows } from '../juris/concepts';
 import { arm } from '../entities/gear';
 import { TPY, monthOf } from '../core/calendar';
@@ -82,7 +83,7 @@ export function assess(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): v
   }
   // Grandes deudores del fisco: si la ley lo permite, responden con su tierra; si no, con trabajo.
   for (const p of adults) if (p.due > 6 && p.due > cash(p) * 1.5) {
-    if (hasIn(sim, s, 'confisc_estatal') && (sim.landed.get(p.id) ?? 0) > 0) { const q = s.parcels.find((o) => o.o === p.id); if (q) { q.o = -1; q.by = `ejecución fiscal a ${fullName(p)}`; q.t = sim.tick; p.due = Math.max(0, p.due - 12); sim.bio(p, 'El Estado se quedó con su tierra por impuestos impagos.'); p.loyal = Math.max(0, p.loyal - 15); } }
+    if (hasIn(sim, s, 'confisc_estatal') && (sim.landed.get(p.id) ?? 0) > 0) { const q = s.parcels.find((o) => o.o === p.id); if (q) { q.o = -1; q.by = `ejecución fiscal a ${fullName(p)}`; q.t = sim.tick; p.due = Math.max(0, p.due - 12); sim.bio(p, 'El Estado se quedó con su tierra por impuestos impagos.'); remember(sim, p, 'despojo', { k: sim.kingOf(p), s: 'su tierra por impuestos' }); p.loyal = Math.max(0, p.loyal - 15); } }
     else if (p.due > 9) { p.corvee += Math.round((p.due - 5) * 6); p.due = 5; }
   }
 }

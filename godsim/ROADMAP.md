@@ -149,6 +149,14 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - La línea de defensa mira a la hueste más cercana: contra dos ataques a la vez por lados opuestos, cubre uno solo.
 - Con la regla de guerra y paz activa, una guerra igual termina si uno de los reinos deja de existir.
 
+## Límites de la memoria personal
+
+- Se recuerda sólo lo que la simulación registra con un tipo de recuerdo (34); una charla común o un mal día no dejan huella.
+- Los relatos pierden peso al pasar de boca en boca, pero no se deforman: nadie recuerda mal un hecho.
+- Cada persona tiene una sola meta a la vez. Las de oficio, cargo, fortuna y sabiduría cambian a qué se dedica o cuánto lo eligen; no hay planes de varios pasos.
+- La venganza se resuelve en duelo, con una denuncia o por la justicia: no hay sicarios, venenos ni conjuras.
+- La tradición de una ciudad guarda ocho hechos. La memoria colectiva con fiestas, monumentos y arqueología es la etapa 11.
+
 ## Plan único de las expansiones grandes
 
 Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jurídico se pisan entre sí (memoria personal, conocimiento, comercio, medioambiente e historia aparecen en varios). Se construyen en este orden, una sola vez cada cosa, sobre lo que ya existe.
@@ -157,7 +165,7 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
 
 | Tema | Estado | Dónde está |
 |---|---|---|
-| Personas, vínculos, biografía | parcial: carácter y biografía sí; memoria de hechos y metas propias no | `entities/life`, `ai/people` |
+| Personas, vínculos, biografía | parcial: carácter y biografía sí; memoria de hechos y metas propias también; falta que las conversaciones comunes dejen huella | `entities/life`, `ai/people`, `mind/` |
 | Familias y herencia | hecho: casas, linajes, alianzas, pretendientes y sucesiones disputadas | `society/`, `entities/life`, `law/family`, `ui/society` |
 | Clases sociales | hecho: clase propia y de origen, movilidad entre generaciones y tensión | `society/classes`, `law/factions` |
 | Religión y cultura | parcial: credos, cismas y cosmovisiones; sin clero organizado ni mezcla gradual | `politics/beliefs`, `culture/` |
@@ -181,7 +189,7 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
    1d. [x] **Maquinaria de guerra**: murallas con puertas para la gente del reino y daño por tramo; ariete, catapulta, trabuquete y torre de asedio con dotación propia; los sitiados les tiran primero, montan balistas, hacen salidas y tapan brechas.
    1e. [x] **Interfaz negra y roja** (antes blanca y dorada) con los sprites del jugador.
 2. [x] **Acontecimientos con causa, noticias y crónicas**: un solo registro de hechos con causas comprobadas, consecuencias, hilo, secreto y nivel; nueve clases de medios con público, crédito, caja y posición; rumores, propaganda y censura; portada, línea temporal, crónicas de procesos largos, libro y avisos configurables.
-   2b. [ ] **Memoria personal**: que cada persona recuerde hechos, tenga metas propias y cambie por lo que vivió.
+   2b. [x] **Memoria personal**: hasta doce recuerdos por persona con peso, emoción y culpable; se gastan, se funden, se cuentan a los hijos y se pierden con quien los llevaba; cambian el carácter, el ánimo, la lealtad y el valor. Trece metas propias, con venganza, denuncia y perdón. Cada ciudad guarda su tradición y las memorias escritas.
 3. [x] **Familias, linajes, clases** y movilidad social: casas con jefatura, fortuna, prestigio, alianzas y enemistades que se heredan; pretendientes, crisis de sucesión y cambios de dinastía; pleitos por herencias; diez clases medidas cada año, con ascensos, caídas y tensión entre ellas; árbol familiar y órdenes para intervenir.
    3b. [x] **Ciudades abiertas y adornos urbanos**: manzanas con calle a los cuatro costados y 42 adornos, tres por cultura, que el pueblo paga con sus materiales o que se ponen a mano.
 4. [x] **Pensamiento jurídico histórico**: el derecho sale de doce fuentes con autoridad propia; 23 conceptos nacen de problemas repetidos; juristas y escuelas con discípulos, obras, debates y cátedras; libros que se copian, traducen, prohíben, pierden y recuperan; fueros superpuestos y su unificación; códigos con resistencia; 16 tradiciones históricas como espejo y no como etapas; solapa «Historia jurídica» por reino y vida intelectual por persona.

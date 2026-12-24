@@ -1,3 +1,4 @@
+import { remember as recall } from '../mind/memory';
 import type { Sim } from '../sim/sim';
 import type { Kingdom, Person } from '../sim/state';
 import { LAW } from './catalog';
@@ -10,7 +11,7 @@ import { landOf } from './property';
 /** Consecuencias inmediatas de una ley sobre la condición de las personas. Lo demás ocurre con el tiempo. */
 export const folk = (sim: Sim, k: Kingdom): Person[] => { const out: Person[] = []; for (const s of sim.livingSetts(k.id)) for (const p of sim.mem(s.id)) if (!p.dead) out.push(p); return out; };
 
-export function free(sim: Sim, p: Person, how: string, civ = 3): void { if (!p.master) return; p.master = 0; p.civ = civ; p.loyal = Math.min(100, p.loyal + 25); p.happy = Math.min(100, p.happy + 25); sim.bio(p, how); }
+export function free(sim: Sim, p: Person, how: string, civ = 3): void { if (!p.master) return; p.master = 0; recall(sim, p, 'libertad'); p.civ = civ; p.loyal = Math.min(100, p.loyal + 25); p.happy = Math.min(100, p.happy + 25); sim.bio(p, how); }
 function freeAll(sim: Sim, k: Kingdom, civ: number, why: string): void {
   let n = 0; for (const p of folk(sim, k)) if (p.master) { free(sim, p, why, civ); n++; } if (!n) return;
   const e = sim.log('ley', `Abolición en ${k.name}: ${n} ${n === 1 ? 'persona recupera' : 'personas recuperan'} la libertad.`, n > 10 ? 4 : 3, { k: [k.id], set: k.capital }); fact(sim, k, 'gobierno', e.s);

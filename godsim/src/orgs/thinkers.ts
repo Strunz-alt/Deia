@@ -1,3 +1,4 @@
+import { remember } from '../mind/memory';
 import { TPY } from '../core/calendar';
 import { fullName, relate } from '../entities/life';
 import { propose } from '../law/reform';
@@ -55,7 +56,7 @@ export function creedMonth(sim: Sim, o: Org): void {
   for (const s of towns) {
     if (!hasBuilding(sim, s, 'academia')) { s.school = 0; chron(sim, o, `Pierde su academia en ${s.name}.`); continue; }
     const free = sim.mem(s.id).filter((p) => !p.dead && sim.adult(p) && !p.master && !p.creed), n = o.men.filter((id) => sim.person(id)?.set === s.id).length; if (n >= Math.max(3, s.adults * 0.12) || !free.length || !rng.chance(0.25 + o.rep / 220)) continue;
-    const fit = THOUGHT[o.idea].fit, q = free.reduce((a, b) => (fit(b) + b.pers[P.CUR] + b.skills[S.LORE] * 0.8 > fit(a) + a.pers[P.CUR] + a.skills[S.LORE] * 0.8 ? b : a)); enrol(o, q); if (q.skills[S.LORE] < 70) q.skills[S.LORE] += 2; relate(q, head.id, 12); if (q.bio.length < 45) sim.bio(q, `Entró como ${q.sex ? 'discípulo' : 'discípula'} en la ${o.name}.`);
+    const fit = THOUGHT[o.idea].fit, q = free.reduce((a, b) => (fit(b) + b.pers[P.CUR] + b.skills[S.LORE] * 0.8 > fit(a) + a.pers[P.CUR] + a.skills[S.LORE] * 0.8 ? b : a)); enrol(o, q); if (q.skills[S.LORE] < 70) q.skills[S.LORE] += 2; relate(q, head.id, 12); if (q !== head) remember(sim, q, 'maestro', { a: head, s: 'filosofía' }); if (q.bio.length < 45) sim.bio(q, `Entró como ${q.sex ? 'discípulo' : 'discípula'} en la ${o.name}.`);
   }
   if (head.skills[S.LORE] > 45 && o.works.length < 6 && rng.chance(0.012 + (o.gold > 4 ? 0.012 : 0))) { const t = TITLES[o.idea][o.works.length % TITLES[o.idea].length] + (o.works.length >= TITLES[o.idea].length ? `, libro ${o.works.length}` : ''); o.works.push({ t, s: CREEDS[o.idea].says, by: head.id, y: sim.tick }); head.fame += 12; o.rep = Math.min(100, o.rep + 6); chron(sim, o, `${fullName(head)} escribe «${t}».`); sim.bio(head, `Escribió «${t}».`); sim.log('cultura', `${fullName(head)} escribe «${t}», que circula entre las academias.`, 2, { who: [head.id], set: head.set }); }
   // Un discípulo que vive donde enseña otra escuela la desafía. Gana quien sabe más y tiene más prestigio, y la ciudad cambia de maestros.

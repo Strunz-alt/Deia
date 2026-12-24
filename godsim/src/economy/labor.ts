@@ -1,3 +1,4 @@
+import { calling } from '../mind/goals';
 import { standing } from '../politics/defense';
 import { cradle } from '../culture/ancient';
 import { magicOn } from '../magic/spells';
@@ -105,13 +106,13 @@ export function assignJobs(sim: Sim, s: Settlement, adults: Person[]): void {
   for (const job of ASSIGNABLE) {
     const have = now.get(job) ?? [], goal = j[job] ?? 0; s.jobs[job] = goal + (set.get(job) ?? 0); const extra = have.length - goal;
     // Un excedente chico se tolera: evita que la gente cambie de oficio todos los meses.
-    if (extra > 0 && (goal === 0 || s.quota[job] !== undefined || extra > goal * 0.2)) { have.sort((a, b) => sk(a, job) - sk(b, job) || a.id - b.id); idle.push(...have.splice(0, extra)); }
+    if (extra > 0 && (goal === 0 || s.quota[job] !== undefined || extra > goal * 0.2)) { have.sort((a, b) => sk(a, job) + calling(a, job) - sk(b, job) - calling(b, job) || a.id - b.id); idle.push(...have.splice(0, extra)); }
   }
   const auto: Job[] = fy < 0.2 ? ['agricultor', 'pescador', 'pastor', 'cazador', 'albañil', 'leñador', 'médico', 'funcionario', 'guardia', 'soldado', 'minero', 'herrero', 'cocinero', 'carpintero', 'artesano', 'investigador', 'comerciante', 'sacerdote', 'jurista', 'filósofo', 'hechicero', 'aventurero'] : ['albañil', 'leñador', 'agricultor', 'médico', 'funcionario', 'herrero', 'pastor', 'pescador', 'guardia', 'minero', 'carpintero', 'cocinero', 'artesano', 'investigador', 'soldado', 'cazador', 'comerciante', 'sacerdote', 'jurista', 'filósofo', 'hechicero', 'aventurero'];
   for (const job of [...auto.filter((q) => s.quota[q] !== undefined), ...auto.filter((q) => s.quota[q] === undefined)]) {
     const lack = (j[job] ?? 0) - (now.get(job)?.length ?? 0); if (lack <= 0 || !idle.length) continue;
     const pe = JOB_PERS[job], war = job === 'soldado' || job === 'guardia', sc = new Map<number, number>();
-    for (const p of idle) sc.set(p.id, sk(p, job) + (pe !== undefined ? p.pers[pe] * 0.6 : 0) + (p.job === job ? 25 : 0) - (war ? (p.sex ? 0 : 14) + (sim.age(p) / SPECIES[p.sp].life) * 60 + (p.hp < 60 ? 60 : 0) : 0) + (mayHold(k, p, job) ? 0 : -1e6) + (job === 'funcionario' ? p.pers[P.LOY] * 0.3 + (exam ? p.skills[S.LORE] * 1.5 : 0) : 0) + (born && cradle(sim, p) === job ? 45 : 0));
+    for (const p of idle) sc.set(p.id, sk(p, job) + (pe !== undefined ? p.pers[pe] * 0.6 : 0) + (p.job === job ? 25 : 0) + (p.goal ? calling(p, job) : 0) - (war ? (p.sex ? 0 : 14) + (sim.age(p) / SPECIES[p.sp].life) * 60 + (p.hp < 60 ? 60 : 0) : 0) + (mayHold(k, p, job) ? 0 : -1e6) + (job === 'funcionario' ? p.pers[P.LOY] * 0.3 + (exam ? p.skills[S.LORE] * 1.5 : 0) : 0) + (born && cradle(sim, p) === job ? 45 : 0));
     idle.sort((a, b) => sc.get(b.id)! - sc.get(a.id)! || a.id - b.id); for (const p of idle.splice(0, Math.min(lack, idle.reduce((n, q) => n + (mayHold(k, q, job) ? 1 : 0), 0)))) setJob(sim, p, job);
   }
   // Sin necesidad real no se inventan puestos: quedan disponibles y hacen tareas sueltas.

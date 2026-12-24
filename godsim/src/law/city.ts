@@ -1,3 +1,5 @@
+import { remember } from '../mind/memory';
+import { campaign } from '../mind/goals';
 import { boon } from '../culture/works';
 import { clash, ordinancesMonth } from './ranks';
 import { councilVotes, holdMotion, swayOf } from '../player/ballots';
@@ -105,7 +107,7 @@ function tidy(sim: Sim, s: Settlement, k: Kingdom): void {
 export const seats = (pop: number): number => (pop < 40 ? 3 : pop < 120 ? 5 : pop < 400 ? 7 : pop < 1200 ? 9 : 13);
 /** Quién puede ocupar un cargo municipal hoy. */
 export const mayServe = (sim: Sim, s: Settlement, p: Person | undefined): p is Person => !!p && !p.dead && p.set === s.id && !p.master && !p.army && !p.exp && p.jail <= sim.tick && p.forced <= sim.tick && sim.adult(p) && p.id !== sim.king(s.kingdom)?.ruler;
-const lead = (p: Person) => p.skills[S.LEAD] * 1.4 + p.fame * 0.4 + p.pers[P.AMB] * 0.3 + p.pers[P.SOC] * 0.2 - p.record * 12;
+const lead = (p: Person) => p.skills[S.LEAD] * 1.4 + p.fame * 0.4 + p.pers[P.AMB] * 0.3 + p.pers[P.SOC] * 0.2 - p.record * 12 + campaign(p);
 export const clerkFit = (p: Person) => p.skills[S.TRADE] + p.skills[S.LORE] * 0.7 + p.pers[P.LOY] * 0.6 - p.record * 25 - p.loot * 3;
 export const chiefFit = (p: Person) => p.skills[S.COMBAT] + p.skills[S.LEAD] * 0.5 + p.pers[P.COU] * 0.5 - p.record * 25 + (p.job === 'guardia' ? 20 : 0);
 const top = (l: Person[], f: (p: Person) => number, n: number): Person[] => l.map((p) => [f(p), p] as [number, Person]).sort((a, b) => b[0] - a[0] || a[1].id - b[1].id).slice(0, n).map((e) => e[1]);
@@ -119,7 +121,7 @@ function election(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void {
   const list = top(can, (p) => lead(p) + (c.council.includes(p.id) ? (c.support - 45) * 0.8 : 0), n + 3), votes = ballot(sim, k, list, v), order = list.map((p, i) => [votes[i], p] as [number, Person]).sort((a, b) => b[0] - a[0] || a[1].id - b[1].id), was = c.council;
   c.council = order.slice(0, Math.min(n, can.length)).map((e) => e[1].id); c.voted = sim.tick; c.term = sim.tick + TPY * 3; c.support = clamp(c.support * 0.5 + 30); c.clerk = c.chief = 0;
   const first = order[0]; note(sim, s, `Votan ${v.length} vecinos y eligen un concejo de ${c.council.length}. La lista más votada es la de ${fullName(first[1])}, con ${first[0]}.`);
-  for (const id of c.council) if (!was.includes(id)) { const p = sim.person(id)!; p.fame += 2; if (p.bio.length < 45) sim.bio(p, `Ingresó en el concejo de ${s.name}.`); }
+  for (const id of c.council) if (!was.includes(id)) { const p = sim.person(id)!; p.fame += 2; remember(sim, p, 'ascenso', { s: `entró en el concejo de ${s.name}` }); if (p.bio.length < 45) sim.bio(p, `Ingresó en el concejo de ${s.name}.`); }
   if (mayorBy(sim, s) !== 'corona') s.mayor = 0;
 }
 function chooseMayor(sim: Sim, s: Settlement, k: Kingdom, adults: Person[], out = 0): void {

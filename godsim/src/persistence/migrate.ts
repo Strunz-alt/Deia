@@ -128,5 +128,10 @@ export function migrate(st: State): State {
     for (const s of st.settlements) s.deco ??= []; st.houses ??= []; for (const p of [...st.people, ...st.graves]) { p.house ??= 0; p.cls ??= -1; p.orig ??= -1; } for (const k of st.kingdoms) { k.house ??= 0; k.claims ??= []; k.soc ??= blankSocial(); }
     st.version = 18;
   }
+  if (st.version === 18) {
+    // La versión 19 trae recuerdos y metas. Nadie recuerda lo que no quedó registrado: la memoria empieza vacía y se llena viviendo.
+    for (const s of st.settlements) s.lore ??= []; for (const p of [...st.people, ...st.graves]) { p.mem ??= []; p.goal ??= null; p.aims ??= []; }
+    st.version = 19;
+  }
   return st;
 }

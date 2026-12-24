@@ -1,3 +1,4 @@
+import { remember } from '../mind/memory';
 import { tierOf } from '../society/classes';
 import { courtly } from '../society/houses';
 import { openCase } from './crime';
@@ -72,7 +73,7 @@ export function familyMonth(sim: Sim, p: Person, s: Settlement): void {
     if (p.id < q.id && hasIn(sim, s, 'divorcio') && (p.rel.find((r) => r.id === q.id)?.v ?? 0) < -25 && rng.chance(0.15)) { divorce(sim, p, q); return; }
     if (!p.sex && !p.children.length && sim.age(p) > 28 && hasIn(sim, s, 'adopcion') && rng.chance(0.04)) {
       const kid = sim.mem(s.id).find((c) => !c.dead && !sim.adult(c) && !c.master && !sim.person(c.mother) && !sim.person(c.father) && !c.traits.includes('adoptado'));
-      if (kid) { kid.traits.push('adoptado'); p.children.push(kid.id); q.children.push(kid.id); kid.home = p.home; kid.tutor = 0; if (p.civ === 2) kid.civ = 2; kid.house = q.house || p.house || kid.house; sim.bio(kid, `Fue adoptado por ${fullName(p)} y ${fullName(q)}.`.replace('adoptado', kid.sex ? 'adoptado' : 'adoptada')); sim.bio(p, `Adoptó a ${fullName(kid)}.`); }
+      if (kid) { kid.traits.push('adoptado'); p.children.push(kid.id); q.children.push(kid.id); kid.home = p.home; kid.tutor = 0; if (p.civ === 2) kid.civ = 2; kid.house = q.house || p.house || kid.house; sim.bio(kid, `Fue adoptado por ${fullName(p)} y ${fullName(q)}.`.replace('adoptado', kid.sex ? 'adoptado' : 'adoptada')); sim.bio(p, `Adoptó a ${fullName(kid)}.`); remember(sim, kid, 'favor', { a: p, s: 'una casa y un apellido', f: 1.6 }); remember(sim, p, 'hijo', { b: kid }); }
     }
   }
   // La despensa de casa alimenta a la familia.
@@ -84,7 +85,7 @@ export function familyMonth(sim: Sim, p: Person, s: Settlement): void {
     else if (m && rng.chance((m.pers[3] + (m.rel.find((r) => r.id === p.id)?.v ?? 0) * 0.5) / 22000)) loosen(sim, p, `${fullName(m)} le dio la libertad.`);
   }
 }
-function loosen(sim: Sim, p: Person, how: string): void { p.master = 0; p.civ = 3; p.loyal = Math.min(100, p.loyal + 20); sim.bio(p, how); }
+function loosen(sim: Sim, p: Person, how: string): void { const m = sim.person(p.master); p.master = 0; if (m) relate(p, m.id, 40); remember(sim, p, 'libertad', { a: m }); p.civ = 3; p.loyal = Math.min(100, p.loyal + 20); sim.bio(p, how); }
 /** Condición de quien nace. */
 export function bornStatus(sim: Sim, c: Person, ma: Person, pa: Person, k: Kingdom): void {
   if (ma.master && has(k, 'esclav_hered')) { c.master = ma.master; c.civ = 0; return; }

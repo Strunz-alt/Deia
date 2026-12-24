@@ -1,3 +1,4 @@
+import { remember } from '../mind/memory';
 import { mend } from '../siege/walls';
 import { practice, sk } from '../entities/practice';
 import { AT, edge, grip, injure, needsCare, treat } from '../entities/body';
@@ -278,7 +279,7 @@ function yieldWork(sim: Sim, p: Person, t: Task, s: Settlement): 'mas' | 'suelo'
     }
     case W.HEAL: {
       const q = sim.person(t.id); learn(sim, p, S.LORE, 5); if (!q || q.dead || Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) > 3) return 'fin';
-      const med = sk(p, 'medicina'); if (q.body || q.bleed) treat(sim, p, q, med * (hasBuilding(sim, s, 'hospital') ? 1.4 : 1)); practice(sim, p, 'medicina', 0.8); const f = (0.2 + p.skills[S.LORE] / 280 + med / 400) * (hasTech(k, 'medicina') ? 1.4 : 0.8) * (hasBuilding(sim, s, 'hospital') ? 1.6 : 1); q.hp = Math.min(maxLife(q), q.hp + 20 * (1 + f)); if (q.sick && rng.chance(f)) { q.immune.push(q.sick); if (q.immune.length > 8) q.immune.shift(); q.sick = 0; sim.bio(q, `Un médico de ${s.name} le salvó la vida.`); p.fame = Math.min(40, p.fame + 1); } return 'fin';
+      const med = sk(p, 'medicina'); if (q.body || q.bleed) treat(sim, p, q, med * (hasBuilding(sim, s, 'hospital') ? 1.4 : 1)); practice(sim, p, 'medicina', 0.8); const f = (0.2 + p.skills[S.LORE] / 280 + med / 400) * (hasTech(k, 'medicina') ? 1.4 : 0.8) * (hasBuilding(sim, s, 'hospital') ? 1.6 : 1); q.hp = Math.min(maxLife(q), q.hp + 20 * (1 + f)); if (q.sick && rng.chance(f)) { q.immune.push(q.sick); if (q.immune.length > 8) q.immune.shift(); q.sick = 0; sim.bio(q, `Un médico de ${s.name} le salvó la vida.`); remember(sim, q, 'favor', { a: p, s: 'los cuidados que le salvaron la vida', f: 1.2 }); p.fame = Math.min(40, p.fame + 1); } return 'fin';
     }
     case W.TAX: if (k) collect(sim, p, s, k); learn(sim, p, S.LORE, 4); return 'fin';
     case W.INQUIRE: { const c = sim.docket(s.id).find((q) => q.id === t.id); if (c && k) probe(sim, c, s, k, p); learn(sim, p, S.LORE, 6); return 'fin'; }

@@ -1,3 +1,4 @@
+import { remember } from '../mind/memory';
 import { claim, claimsYear, crisis, enthrone, royalMatch } from '../society/dynasty';
 import { socialYear } from '../society/classes';
 import { inherit } from '../juris/mind';
@@ -67,7 +68,7 @@ export function crown(sim: Sim, k: Kingdom, p: Person, how: string): void {
   const how2 = p.sex ? how : how.replace('reconocido', 'reconocida').replace('elegido', 'elegida').replace('impuesto', 'impuesta').replace('designado', 'designada').replace('aclamado', 'aclamada');
   sim.log('coronacion', `${fullName(p)} ${how2} y gobierna ${k.name} como ${p.title}.`, k.rulers.length === 1 ? 2 : 3, { who: [p.id], k: [k.id], set: k.capital });
   if (k.rulers.length > 1 && !how2.includes('mandato')) fact(sim, k, 'gobierno', `${fullName(p)} ${how2} y gobierna como ${p.title}.`);
-  sim.bio(p, `Llegó al gobierno de ${k.name} como ${p.title}.`);
+  sim.bio(p, `Llegó al gobierno de ${k.name} como ${p.title}.`); remember(sim, p, 'ascenso', { s: `llegó al gobierno de ${k.name}`, f: 1.7 });
 }
 
 /** Todos los adultos vivos de un reino. */
@@ -185,7 +186,7 @@ export function coup(sim: Sim, k: Kingdom, ruler: Person, plot: Person, fac: Fac
 /** Toma del poder consumada: cae quien gobernaba, cambia el régimen según el bando y asume quien encabezó. */
 export function seize(sim: Sim, k: Kingdom, ruler: Person, plot: Person, fac: FactionKind, deadly: boolean, tale: string, src = 0): void {
   const e = sim.log('rebelion', `${tale}${deadly ? '. Quien gobernaba muere en el asalto' : ''}.`, 5, { who: [plot.id, ruler.id], k: [k.id], set: k.capital, ...(src ? { th: `c${plot.id}`, why: [src] } : {}) }); fact(sim, k, 'revuelta', e.s);
-  sim.bio(ruler, `Fue derrocado del gobierno de ${k.name}.`.replace('derrocado', g(ruler, 'derrocado', 'derrocada')));
+  sim.bio(ruler, `Fue derrocado del gobierno de ${k.name}.`.replace('derrocado', g(ruler, 'derrocado', 'derrocada'))); remember(sim, ruler, 'traicion', { a: plot, k, s: `le quitó el gobierno de ${k.name}` });
   const gov = regimeOf(k, fac, plot), was = k.gov; ruler.title = ''; if (gov !== was) setGov(sim, k, gov, gov === 'dictadura' ? 'las armas toman el gobierno' : gov === 'teocracia' ? 'el sacerdocio toma el gobierno' : 'unas pocas familias toman el gobierno');
   crown(sim, k, plot, 'toma el poder por la fuerza'); k.legit = 42; for (const f of k.legal.fac) f.plot = 0;
   if (deadly) kill(sim, ruler, 'asesinato', plot.id); else if (sim.rng.chance(0.5)) banish(sim, ruler, k, `Partió al destierro tras perder el gobierno de ${k.name}.`);

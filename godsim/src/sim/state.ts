@@ -24,6 +24,11 @@ export interface Task { k: TaskKind; x: number; y: number; /** fase */ ph: numbe
 
 export interface Rel { id: number; v: number }
 export interface BioEntry { t: number; s: string }
+/** Un recuerdo (mind/memory.ts): qué pasó, cuándo, cuánto pesa y qué hace sentir; quién lo hizo, a quién, qué reino y dónde; cuántas veces; quién lo vivió, y quién se lo contó si no fue esta persona. `g` cuenta las bocas por las que pasó. Guarda los nombres para sobrevivir a los registros. */
+export interface Memory { k: import('../mind/memory').MemKind; t: number; w: number; e: number; a: number; an: string; b: number; bn: string; kg: number; set: number; pl: string; n: number; s: string; o: number; on: string; by: number; via: string; g: number }
+/** Lo que alguien persigue (mind/goals.ts) y lo que persiguió antes. */
+export interface Drive { k: import('../mind/goals').GoalKind; t: number; a: number; an: string; n: number; why: string }
+export interface Aim { k: import('../mind/goals').GoalKind; t: number; e: number; ok: boolean; s: string; how: string }
 
 export interface Person {
   id: number; name: string; fam: string; sp: number; /** 0 mujer, 1 varón */ sex: 0 | 1; born: number;
@@ -58,6 +63,7 @@ export interface Person {
   // ---- Trabajo (law/labour.ts) ----
   // ---- Familia y estrato (society/) ----
   /** Casa a la que pertenece por sangre. */ house: number; /** Estrato social de hoy y estrato de sus padres cuando llegó a la adultez; -1 si no se sabe. */ cls: number; orig: number;
+  /** Lo que recuerda, lo que busca y lo que buscó. */ mem: Memory[]; goal: Drive | null; aims: Aim[];
   /** Cansancio, 0-100. */ tire: number; /** Grano que debe a la despensa por lo que comió fiado; negativo si la despensa le debe jornales. */ tab: number;
 }
 
@@ -120,6 +126,7 @@ export interface Settlement {
   jobs: Record<string, number>; water: number; dead: number; conquered: number; hungry: number;
   /** Último tick con enemigos cerca. */ alarm: number;
   /** Adornos de calles y plazas (culture/ornaments.ts): dónde, cuál y desde cuándo. */ deco: { i: number; o: string; t: number }[];
+  /** Tradición: lo que el pueblo entero vivió o alguien dejó escrito, y se sigue contando. */ lore: Memory[];
   capProg: number; capBy: number; lastExp: number; origin: number; prod: number[]; cons: number[]; plague: number; left: number; /** Hasta dónde llega el territorio si se amplió a mano más allá de su radio. */ reach?: number;
   /** Alcalde, etapa de desarrollo y cupos de oficio fijados por el jugador. */
   mayor: number; stage: number; quota: Partial<Record<Job, number>>;

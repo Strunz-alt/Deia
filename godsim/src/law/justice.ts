@@ -1,3 +1,4 @@
+import { appease, remember } from '../mind/memory';
 import { chron, houseOf } from '../society/houses';
 import { knows } from '../juris/concepts';
 import { forumBar } from '../juris/mind';
@@ -67,7 +68,7 @@ export function probe(sim: Sim, c: Case, s: Settlement, k: Kingdom, g: Person): 
   if (CRIMES[c.crime].sev >= 5 && !guards(sim, s).length && rng.chance(0.4)) flee(sim, c, who, k);
 }
 function flee(sim: Sim, c: Case, p: Person, k: Kingdom): void { banish(sim, p, k, `Huyó de la justicia de ${k.name}.`); close(sim, c, 'impune', 'el acusado huyó antes del juicio'); }
-export function banish(sim: Sim, p: Person, k: Kingdom, text: string): void { dropAll(sim, p); p.exiled = k.id; p.set = 0; p.home = 0; p.job = 'ninguno'; p.office = ''; p.task = null; p.path = null; p.jail = p.forced = 0; sim.bio(p, text); }
+export function banish(sim: Sim, p: Person, k: Kingdom, text: string): void { dropAll(sim, p); p.exiled = k.id; p.set = 0; p.home = 0; p.job = 'ninguno'; p.office = ''; p.task = null; p.path = null; p.jail = p.forced = 0; sim.bio(p, text); remember(sim, p, 'destierro', { k, set: undefined }); }
 
 // ------------------------------------------------------------------ jueces
 const PRIEST = (k: Kingdom) => has(k, 'jueces_sacer');
@@ -113,6 +114,9 @@ export function sentence(sim: Sim, c: Case, j: Person, k: Kingdom, forced?: { gu
   if (!guilty) { close(sim, c, 'cerrado', again ? 'absuelto en apelación' : 'absuelto'); if (!real) { lg.trust = Math.min(100, lg.trust + 0.3); if (again) amends(s, k, p); } else lg.trust = Math.max(0, lg.trust - 0.4); p.loyal = Math.min(100, p.loyal + 3); return; }
   if (!again && !c.appealed && d.sev >= 4 && hasIn(sim, s, 'apelacion') && (cash(p) > 1 || citizen(p)) && rng.chance(0.55)) { c.appealed = true; c.stage = 'apelacion'; c.at = sim.tick; c.judge = 0; return; }
   if (!real) { lg.trust = Math.max(0, lg.trust - (has(k, 'resp_estado') ? 0.5 : 1.2) * (1 - knows(k, 'responsabilidad') * 0.5)); amends(s, k, p); if (has(k, 'resp_judicial') && rng.chance(0.3)) openCase(sim, s, k, { crime: 'corrupcion', author: j.id, victim: p.id, x: s.x, y: s.y, ev: 24, note: 'por condenar a un inocente' }); }
+  remember(sim, p, real ? 'condena' : 'injusticia', { a: j, s: d.name.toLowerCase(), k: real ? undefined : k, f: 0.6 + d.sev * 0.06 });
+  // Quien sufrió el delito ya tiene a quién culpar, sea o no quien lo hizo.
+  const hurtOne = sim.person(c.victim), wound = hurtOne?.mem.find((m) => m.k === 'agravio' && !m.a); if (hurtOne && wound && hurtOne !== p) { wound.a = p.id; wound.an = fullName(p); relate(hurtOne, p.id, -25); }
   punish(sim, c, s, k, p);
 }
 /** Peso de lo ya fallado en casos iguales: si se condenó más de siete veces de cada diez, condenar cuesta menos, y al revés. */
@@ -127,11 +131,11 @@ function punish(sim: Sim, c: Case, s: Settlement, k: Kingdom, p: Person): void {
   if (c.crime === 'usurpacion' || c.crime === 'falsedad') { const q = s.parcels.find((o) => o.b === c.ref && o.o === p.id); if (q) { q.o = c.victim && sim.person(c.victim) ? c.victim : 0; q.by = 'restitución judicial'; pen.push('restitución'); } }
   if (c.loss > 0.3 && (L('indemnizacion') || d.sev < 3)) { const n = v ? transfer(p, v, c.loss) : transferToState(s, p, c.loss); if (n > 0.1) pen.push('indemnización'); c.fine += n; }
   const fit = holds(k, 'proporcion') || knows(k, 'culpa') >= 0.5, strict = high && L('rigor_nobles'), heavy = d.sev >= (strict ? 6 : 8), mid = d.sev >= 4; let done = false;
-  if (L('composicion') && !L('tarifa_rango') && !(L('wergeld') && c.crime === 'homicidio') && v && d.cat === 'personas' && cash(p) > d.sev * 1.2) { c.fine += transfer(p, v, d.sev * 1.5); relate(v, p.id, 25); pen.push('composición'); done = true; }
+  if (L('composicion') && !L('tarifa_rango') && !(L('wergeld') && c.crime === 'homicidio') && v && d.cat === 'personas' && cash(p) > d.sev * 1.2) { c.fine += transfer(p, v, d.sev * 1.5); relate(v, p.id, 25); appease(v, p.id); pen.push('composición'); done = true; }
   if (strict && d.sev >= 5 && p.civ === 2) { p.civ = 1; pen.push('pérdida del rango'); }
   if (!done && c.crime === 'homicidio' && L('wergeld') && v) {
     let left = 14; for (const q of [p, ...sim.mem(s.id).filter((o) => o !== p && !o.dead && o.fam === p.fam && sim.adult(o))]) { if (left <= 0.1) break; left -= transfer(q, v, Math.min(left, cash(q) * 0.6)); } c.fine += 14 - left;
-    if (left < 8) { for (const q of sim.mem(s.id)) if (q.fam === v.fam && !q.dead) { const r = q.rel.find((o) => o.id === p.id); if (r && r.v < -10) r.v = -10; } pen.push('precio de sangre'); done = true; } else { pen.push('la familia no pudo pagar el precio de sangre', 'exilio'); famous(sim, c, s, k, p); banish(sim, p, k, `Salió de ${k.name}: su familia no pudo pagar el precio de sangre.`); close(sim, c, 'cerrado'); if (p.id === k.ruler) { k.ruler = 0; p.title = ''; succession(sim, k, p); } return; }
+    if (left < 8) { for (const q of sim.mem(s.id)) if (q.fam === v.fam && !q.dead) { const r = q.rel.find((o) => o.id === p.id); if (r && r.v < -10) r.v = -10; appease(q, p.id); } pen.push('precio de sangre'); done = true; } else { pen.push('la familia no pudo pagar el precio de sangre', 'exilio'); famous(sim, c, s, k, p); banish(sim, p, k, `Salió de ${k.name}: su familia no pudo pagar el precio de sangre.`); close(sim, c, 'cerrado'); if (p.id === k.ruler) { k.ruler = 0; p.title = ''; succession(sim, k, p); } return; }
   }
   // Tarifa según el rango: con plata si la víctima vale menos ante la ley, con el cuerpo si es igual o más.
   if (!done && L('tarifa_rango') && v && d.cat === 'personas' && (c.crime === 'homicidio' || c.crime === 'lesiones')) {
@@ -166,8 +170,8 @@ function settleCivil(sim: Sim, c: Case, s: Settlement, k: Kingdom, won: boolean,
   // Embargo: primero bienes, después tierra y casa; por último, la persona o la quiebra.
   let got = transfer(p, a, d.sum); d.sum -= got; for (const q of s.parcels) if (d.sum > 0.5 && q.o === p.id) { q.o = a.id; q.by = `embargo a ${fullName(p)}`; q.t = sim.tick; d.sum -= 12; got += 12; c.pen.push('embargo de tierra'); }
   if (d.sum > 0.5 && housesOf(sim, p)) { const b = sim.ofType(s, 'casa').find((q) => q.own === p.id); if (b) { b.own = a.id; d.sum -= 10; c.pen.push('embargo de la casa'); } }
-  d.sum = Math.max(0, d.sum); if (d.sum <= 0.5) { d.sum = 0; return; } sim.bio(p, 'No pudo pagar sus deudas y perdió lo que tenía.');
-  if (hasIn(sim, s, 'quiebra')) { d.sum = 0; c.pen.push('quiebra'); } else if (has(k, 'esclav_deudas') && knows(k, 'obligacion') < 0.5 && !p.fame && p.id !== k.ruler && !p.master) { p.master = a.id; p.civ = 0; p.office = ''; d.sum = 0; c.pen.push('servidumbre por deudas'); sim.bio(p, `Quedó en servidumbre de ${fullName(a)} por deudas.`); } else { p.forced = Math.max(p.forced, L2(sim, s) ? sim.tick + TPY : 0); d.missed = 0; }
+  d.sum = Math.max(0, d.sum); if (d.sum <= 0.5) { d.sum = 0; return; } sim.bio(p, 'No pudo pagar sus deudas y perdió lo que tenía.'); remember(sim, p, 'despojo', { a, s: 'todo lo que tenía' });
+  if (hasIn(sim, s, 'quiebra')) { d.sum = 0; c.pen.push('quiebra'); } else if (has(k, 'esclav_deudas') && knows(k, 'obligacion') < 0.5 && !p.fame && p.id !== k.ruler && !p.master) { p.master = a.id; p.civ = 0; p.office = ''; d.sum = 0; remember(sim, p, 'cautiverio', { a }); c.pen.push('servidumbre por deudas'); sim.bio(p, `Quedó en servidumbre de ${fullName(a)} por deudas.`); } else { p.forced = Math.max(p.forced, L2(sim, s) ? sim.tick + TPY : 0); d.missed = 0; }
 }
 const L2 = (sim: Sim, s: Settlement) => hasIn(sim, s, 'trabajos_forz');
 

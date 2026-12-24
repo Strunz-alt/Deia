@@ -1,3 +1,4 @@
+import { remember } from '../mind/memory';
 import { glean } from '../culture/ancient';
 import { monthOf } from '../core/calendar';
 import { fullName, relate } from '../entities/life';
@@ -56,7 +57,7 @@ function redistribute(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): vo
 /** Quien debe y no tiene con qué vende su tierra al vecino con más recursos. Así se concentra la riqueza. */
 function landMarket(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void {
   const rich = adults.filter((p) => !isSlave(p) && cash(p) > 22).sort((a, b) => cash(b) - cash(a) || a.id - b.id); if (!rich.length) return; let n = 2;
-  for (const q of s.parcels) { if (!n || q.o <= 0) continue; const a = sim.person(q.o); if (!a || cash(a) > 1 || (a.due < 2 && s.hungry < 20)) continue; const b = rich.find((r) => r !== a && cash(r) > 16); if (!b) return; const paid = transfer(b, a, 12); levy(sim, s, k, a, paid); q.o = b.id; q.t = sim.tick; q.by = `compra a ${fullName(a)}`; sim.bio(a, `Vendió su tierra a ${fullName(b)} para pagar lo que debía.`); n--; }
+  for (const q of s.parcels) { if (!n || q.o <= 0) continue; const a = sim.person(q.o); if (!a || cash(a) > 1 || (a.due < 2 && s.hungry < 20)) continue; const b = rich.find((r) => r !== a && cash(r) > 16); if (!b) return; const paid = transfer(b, a, 12); levy(sim, s, k, a, paid); q.o = b.id; q.t = sim.tick; q.by = `compra a ${fullName(a)}`; sim.bio(a, `Vendió su tierra a ${fullName(b)} para pagar lo que debía.`); remember(sim, a, 'despojo', { a: b, s: 'su tierra' }); n--; }
 }
 /** Impuesto sobre transacciones: lo paga quien recibe. */
 export function levy(sim: Sim, s: Settlement, k: Kingdom, p: Person, n: number): void { const t = n * rateIn(sim, s, 't_transac'); if (t > 0) { const got = transferToState(s, p, t); k.legal.fy.due += t; k.legal.fy.paid.t_transac = (k.legal.fy.paid.t_transac ?? 0) + got; } }

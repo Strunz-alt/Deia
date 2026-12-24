@@ -30,6 +30,7 @@ interfaz ──Command──▶ Sim.step() ──▶ State ──(sólo lectura)
 | `magic` | escuelas de magia, conjuros en combate y vida arcana de la ciudad (`spells`) |
 | `myth` | bestiario, comportamiento de las criaturas, guaridas y partidas de aventureros |
 | `society` | parentesco, casas, sucesión y clases |
+| `mind` | recuerdos, metas propias, tradición de cada ciudad y sus órdenes |
 | `orgs` | organizaciones con vida propia: gremios, encargos y escuelas filosóficas |
 | `sea` | barcos, flotas y bloqueos |
 | `culture` | cosmovisiones, armas y leyes propias de cada pueblo |
@@ -222,6 +223,16 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - **`orders.ts`** son las órdenes del jugador (`k: 'casa'`). `ui/society.ts` dibuja árbol, casas, clases y sucesión.
 - Los objetos con campos opcionales que cambian (`body`, `fight`) se crean y se cargan con todas sus claves en el mismo orden (`bodyShape`, `fightOf`): si no, guardar y seguir da un texto distinto a seguir sin guardar.
 
+## Memoria y metas (`src/mind/`)
+
+- **`memory.ts`** guarda en `Person.mem` hasta `CAP` recuerdos (`Memory`): qué pasó, cuándo, cuánto pesa (`w`), qué se siente (`e`), quién tiene la culpa (`a`), a quién le pasó (`b`) y de quién es (`o`). Con `g > 0` es un relato que contó `via`. Los nombres se copian en el recuerdo para que sobrevivan al olvido de los registros.
+- Un hecho se anota con `remember(sim, p, tipo, …)` o, si le toca a muchos, con `ordeal`. Quien lo llama es el sistema donde ocurre el hecho; la memoria no los busca. La tabla `MEM` dice cuánto pesa cada tipo, cómo se cuenta y qué rasgos tuerce (`Person.bent`).
+- Una vez por año `fadeYear` gasta los recuerdos, sostiene rencores y gratitudes y permite perdonar. Una vez por mes `hearth` hace que los padres cuenten lo suyo. Nada se hereda al nacer: si nadie lo cuenta, se pierde.
+- `Settlement.lore` es la tradición: lo que muchos comparten entra en `loreYear`, las memorias escritas en `memoirs`, y `heirloom` se las enseña a quien llega a la adultez.
+- **`goals.ts`** elige una meta (`Person.goal`) según carácter y recuerdos, la sigue cada mes y la cierra en `Person.aims`. Una venganza cumplida deja un hecho en la crónica con la muerte original como causa.
+- **`orders.ts`** son las órdenes del jugador (`k: 'mente'`). `ui/mind.ts` dibuja la solapa Memoria y la tradición de la ciudad.
+- Para un tipo de recuerdo nuevo: agregarlo a `MemKind` y a `MEM`, y llamar a `remember` donde ocurre. Usar siempre `blankMemory`: el orden de las claves importa al guardar.
+
 ## Magia, criaturas y partidas
 
 - `magic/spells.ts`: `awaken` da una escuela a alguien con don, `battleCast` lanza en combate gastando maná y `magicMonth` corre la vida arcana de cada ciudad.
@@ -274,7 +285,7 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 
 ## Ficha de una persona y modos
 
-`ui/person.ts` arma trece solapas que sólo leen el estado. `ui/edit.ts` y `sim/edit.ts` cubren los mismos campos en modo edición, con los límites y los motivos de rechazo del lado del motor (`speciesLock`, `orgLock`, `postLock`). La etiqueta junto a la fecha dice en qué modo se está: **Normal** (mirar), **Control** (jugar con alguien), **Edición** (cambiar valores a mano) o **Divino** (un poder en la mano). En pantallas táctiles, jugar muestra una cruceta para caminar.
+`ui/person.ts` arma catorce solapas que sólo leen el estado. `ui/edit.ts` y `sim/edit.ts` cubren los mismos campos en modo edición, con los límites y los motivos de rechazo del lado del motor (`speciesLock`, `orgLock`, `postLock`). La etiqueta junto a la fecha dice en qué modo se está: **Normal** (mirar), **Control** (jugar con alguien), **Edición** (cambiar valores a mano) o **Divino** (un poder en la mano). En pantallas táctiles, jugar muestra una cruceta para caminar.
 
 ## Edición del jugador
 
@@ -290,6 +301,7 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 - Medido en Chromium sin GPU, mapa 192×144, año 225 y 1.650 habitantes: 57 cuadros por segundo a ×1, 35 a ×10 y 22 a ×30.
 - Valle de prueba, costo de un año simulado: unos 0,2 s con 100 habitantes, 0,4 con 500, 1 con 2.000 y 5 con 10.000. Con 10.000 y sin GPU el navegador dibuja entre 17 y 24 cuadros por segundo a ×1.
 - Imperio de 10.000 habitantes con leyes, juicios e impuestos: unos 118 ms por día simulado en Node y alrededor de 30 cuadros por segundo a ×1 en Chromium sin GPU.
+- La memoria y las metas suman entre 3 y 8 % al día en ese imperio y unos 2,5 MB al guardado.
 - Con 569 soldados en dos huestes dentro de ese imperio, el día pasa de unos 120 a unos 127 ms.
 - `Sim.advance(ms)` reparte un día entre varios cuadros sin cambiar el resultado (lo verifica `tests/determinism.test.ts`). Guardar o dar una orden completa antes el día a medias.
 - El dibujo de personas usa sellos ya pintados y filas en vez de ordenar; con más de 1.500 habitantes dibuja hasta 4 figuras por casilla.

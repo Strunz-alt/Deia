@@ -16,8 +16,8 @@ const ed = (sim: Sim, p: Person, f: string, v: number | string, i?: number | str
 const adult = (sim: Sim, f: (p: Person) => boolean = () => true): Person => sim.st.people.find((p) => sim.adult(p) && !p.army && !p.party && !p.master && f(p))!;
 
 describe('ficha y editor', () => {
-  it('las trece solapas se escriben para cualquiera, vivo, chico o muerto, sin huecos', () => {
-    const sim = legalCase('republica', 4); run(sim, 200); const a = adult(sim); injure(sim, a, 40, 'corte', 'un lobo'); const l = [a, ...sim.st.people.slice(0, 25), ...sim.st.graves.slice(-5)]; expect(PTABS).toHaveLength(13);
+  it('las catorce solapas se escriben para cualquiera, vivo, chico o muerto, sin huecos', () => {
+    const sim = legalCase('republica', 4); run(sim, 200); const a = adult(sim); injure(sim, a, 40, 'corte', 'un lobo'); const l = [a, ...sim.st.people.slice(0, 25), ...sim.st.graves.slice(-5)]; expect(PTABS).toHaveLength(14);
     const before = toText(sim); for (const p of l) for (const [t] of PTABS) { const h = personSheet(sim, p, t); expect(h, `${t} de ${p.name}`).not.toMatch(/undefined|NaN|\[object|null/); expect(h.length).toBeGreaterThan(900); } expect(toText(sim)).toBe(before);
   }, 60000);
   it('cada edición cambia lo que dice, respeta límites y sobrevive al guardado', () => {

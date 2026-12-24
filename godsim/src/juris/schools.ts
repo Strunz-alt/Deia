@@ -1,3 +1,4 @@
+import { remember as recall } from '../mind/memory';
 import { TPY } from '../core/calendar';
 import { hasBuilding } from '../economy/buildings';
 import { fullName, relate } from '../entities/life';
@@ -49,7 +50,7 @@ export function benchMonth(sim: Sim, s: Settlement, k: Kingdom): void {
   if (!head) return; scholar(head);
   if (!o) { const same = living(sim, 'derecho').find((q) => q.idea === s.juris && folk(sim, q).some((p) => p.set === s.id)); if (same) { s.bench = same.id; chron(sim, same, `Gana la cátedra de ${s.name}.`); } else if (s.juris && !schoolOf(sim, head) && head.skills[S.LORE] > 32 && k.legal.mind.con.length && rng.chance(0.03 + head.fame / 1500)) { head.jur!.cur = s.juris; found(sim, s, head); } }
   o = orgById(sim, s.bench); if (o && !o.dead) {
-    const mine = o.men.filter((id) => sim.person(id)?.set === s.id).length, free = all.filter((p) => !p.jur?.org); if (free.length && mine < 3 + s.pop * 0.03 && rng.chance(0.16 + o.rep / 400)) { const m = folk(sim, o).filter((p) => p.set === s.id).sort((a, b) => lore(b) - lore(a))[0], p = free.reduce((a, b) => (CURRENT[o!.idea].fit(b) + lore(b) > CURRENT[o!.idea].fit(a) + lore(a) ? b : a)); enter(sim, o, p, m?.id ?? o.head); if (p.skills[S.LORE] < 75) p.skills[S.LORE] += 3; if (m) { relate(p, m.id, 14); sim.bio(p, `Estudió derecho con ${fullName(m)} en la ${o.name}.`); } o.gold += 0.05; o.inc += 0.05; }
+    const mine = o.men.filter((id) => sim.person(id)?.set === s.id).length, free = all.filter((p) => !p.jur?.org); if (free.length && mine < 3 + s.pop * 0.03 && rng.chance(0.16 + o.rep / 400)) { const m = folk(sim, o).filter((p) => p.set === s.id).sort((a, b) => lore(b) - lore(a))[0], p = free.reduce((a, b) => (CURRENT[o!.idea].fit(b) + lore(b) > CURRENT[o!.idea].fit(a) + lore(a) ? b : a)); enter(sim, o, p, m?.id ?? o.head); if (p.skills[S.LORE] < 75) p.skills[S.LORE] += 3; if (m) { relate(p, m.id, 14); recall(sim, p, 'maestro', { a: m, s: 'derecho' }); sim.bio(p, `Estudió derecho con ${fullName(m)} en la ${o.name}.`); } o.gold += 0.05; o.inc += 0.05; }
   }
   if (hasTech(k, 'escritura') && shelf(sim, s)) { const p = jur[rng.int(Math.min(4, jur.length))], j = scholar(p); if (p.skills[S.LORE] > 34 && sim.tick - j.last > TPY * 2 && rng.chance(0.012 + p.skills[S.LORE] / 6000 + (o?.patron ? 0.008 : 0))) { j.last = sim.tick; write(sim, k, s, p); } }
 }

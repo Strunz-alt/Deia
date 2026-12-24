@@ -1,3 +1,4 @@
+import { loreYear, memoirs } from '../mind/memory';
 import { ornamentMonth } from '../culture/ornaments';
 import { wallsMonth } from '../siege/walls';
 import { lastOf } from '../news/events';
@@ -42,7 +43,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
   const adults = m.filter((p) => sim.adult(p)), month = monthOf(sim.tick);
   s.pop = m.length; s.adults = adults.length; s.peak = Math.max(s.peak, s.pop);
   s.radius = Math.max(s.radius, Math.min(60, Math.round(4.5 + Math.sqrt(s.pop) * 0.85)));
-  if (month % 3 === 0) claimLand(sim, s);
+  if (month % 3 === 0) claimLand(sim, s); if (month === 4) { loreYear(sim, s, m); for (const p of adults) if (p.skills[3] >= 42) memoirs(sim, p, s); }
   s.water = nearestFresh(sim.w, s.x, s.y, 18);
   const starving = m.reduce((a, p) => a + (p.hunger > 85 ? 1 : 0), 0) / m.length * 100, thirsty = m.reduce((a, p) => a + (p.thirst > 105 ? 1 : 0), 0) / m.length;
   s.hungry = s.hungry * 0.7 + starving * 0.3;

@@ -50,7 +50,7 @@ test('la mano, las mudanzas, las bodas y la prédica', () => {
   send(sim, { k: 'mover', ids: [p.id], beasts: [beast.id], x: t.x, y: t.y }); expect(Math.hypot(p.x - t.x, p.y - t.y)).toBeLessThan(9); expect(Math.hypot(beast.x - t.x, beast.y - t.y)).toBeLessThan(9); expect(p.set).toBe(s.id);
   send(sim, { k: 'mudar', id: p.id, s: t.id }); expect(p.set).toBe(t.id); expect(sim.mem(t.id)).toContain(p); expect(sim.mem(s.id)).not.toContain(p);
   const m = free.find((q) => q !== p && !q.spouse && q.sex), f = m && sim.mem(s.id).find((q) => q.sp === m.sp && sim.adult(q) && !q.spouse && !q.sex && !q.army && !q.exp && (!q.mother || q.mother !== m.mother) && (!q.father || q.father !== m.father) && q.id !== m.mother && m.id !== q.father); if (m && f) { expect(wedLock(sim, m, f)).toBe(''); send(sim, { k: 'casar', a: m.id, b: f.id }); expect(m.spouse).toBe(f.id); expect(f.spouse).toBe(m.id); }
-  const r = sim.st.religions.find((q) => !q.dead) ?? foundReligion(sim, free.find((q) => q !== p)!, s); send(sim, { k: 'predicar', rel: r.id, s: t.id }); const L = sim.mem(t.id).filter((q) => !q.dead); expect(L.filter((q) => q.religion === r.id).length / L.length).toBeGreaterThan(0.5); run(sim, 90); sound(sim);
+  const r = sim.st.religions.find((q) => !q.dead) ?? foundReligion(sim, free.find((q) => q !== p)!, s); send(sim, { k: 'predicar', rel: r.id, s: t.id }, { k: 'predicar', rel: r.id, s: s.id }); const L = [...sim.mem(t.id), ...sim.mem(s.id)].filter((q) => !q.dead); expect(L.filter((q) => q.religion === r.id).length / L.length).toBeGreaterThan(0.5); run(sim, 90); sound(sim);
 });
 
 test('una regla apagada deja de regir y las órdenes propias siguen valiendo', () => {

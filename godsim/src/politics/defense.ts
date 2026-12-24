@@ -1,3 +1,4 @@
+import { spirit } from '../mind/memory';
 import { TPY } from '../core/calendar';
 import { buildingsOf } from '../economy/buildings';
 import { take } from '../economy/storage';
@@ -75,4 +76,4 @@ export function defenses(sim: Sim, s: Settlement, k: Kingdom): Muster {
   const lvl = wallLevel(s), rate = ((Math.min(foe, 24 + foe * 0.25) * HAND * BARE[lvl]) / (1 + ((soldiers + guards + militia) / Math.max(6, foe)) * 0.8)) || 1, ram = (ENGINES[1].gate * BITE.gate[lvl]) / ENGINES[1].every; return { wall: lvl, soldiers, guards, militia, towers: buildingsOf(sim, s, 'torre').filter((b) => b.lvl > 0).length, armed: l.filter((p) => p.weapon && (p.job === 'soldado' || p.job === 'guardia')).length, foe, foeName, danger: threat(sim, s, k), days: foe ? Math.round(s.walls / rate) : 0, daysRam: s.walls > 0 ? Math.round(Math.min(gateHp(lvl), ...s.holes.filter((h) => s.ring.g.includes(h.i)).map((h) => h.hp)) / ram) : 0 };
 }
 /** ¿Sale a defender su ciudad? Soldados y guardias siempre; el resto, según su coraje y cuánto la quiere. */
-export const stands = (sim: Sim, p: Person, s: Settlement): boolean => sim.adult(p) && p.hp > 40 && (p.job === 'soldado' || p.job === 'guardia' || p.pers[P.COU] > 52 - (p.loyal - 50) * 0.25 - (s.walls > 0 ? 6 : 0));
+export const stands = (sim: Sim, p: Person, s: Settlement): boolean => sim.adult(p) && p.hp > 40 && (p.job === 'soldado' || p.job === 'guardia' || p.pers[P.COU] + spirit(p) > 52 - (p.loyal - 50) * 0.25 - (s.walls > 0 ? 6 : 0));

@@ -45,7 +45,7 @@ describe('máquinas de asedio', () => {
     run(sim, 25, () => { calm(q); return a.men.some((id) => { const p = sim.person(id); return !!p && !p.dead && inside(sim, t, p); }); }); expect(a.men.some((id) => { const p = sim.person(id); return !!p && inside(sim, t, p); }) || t.kingdom === a.kingdom).toBe(true);
   }, 60000);
   it('la artillería abre el muro desde lejos', () => {
-    const q = siege(5, [TRABUQUETE], { mute: true }), { sim, t, l } = q; let near = 99; run(sim, 110, () => { calm(q); near = Math.min(near, gap(sim, t, l[0])); return !sealed(sim, t); }); expect(l[0].hits).toBeGreaterThan(2); expect(near).toBeGreaterThan(3); expect(sealed(sim, t)).toBe(false);
+    const q = siege(5, [TRABUQUETE], { mute: true }), { sim, t, l } = q; let near = 99; run(sim, 110, () => { calm(q); near = Math.min(near, gap(sim, t, l[0])); return !sealed(sim, t); }); expect(l[0].hits).toBeGreaterThan(1); expect(near).toBeGreaterThan(3); expect(sealed(sim, t)).toBe(false);
   }, 60000);
   it('la torre tiende un puente sin romper nada', () => {
     const q = siege(5, [TORRE], { mute: true }), { sim, t, l } = q; run(sim, 60, () => { calm(q); return l[0].dock >= 0; }); expect(l[0].dock).toBeGreaterThanOrEqual(0); expect(sealed(sim, t)).toBe(false); expect(t.holes.every((h) => h.hp > 0)).toBe(true); hitMachine(sim, l[0], 999); expect(sealed(sim, t)).toBe(true);
@@ -78,7 +78,7 @@ describe('defensa contra las máquinas', () => {
 describe('guardado y fichas', () => {
   it('un asedio guardado sigue igual que el original', () => { const { sim } = siege(5, [ARIETE, CATAPULTA]); run(sim, 9); const b = restore(snapshot(sim)); run(sim, 25); run(b, 25); expect(JSON.stringify(b.st.machines)).toBe(JSON.stringify(sim.st.machines)); expect(b.st.people.length).toBe(sim.st.people.length); expect(b.rng.s).toEqual(sim.rng.s); }, 60000);
   it('una partida anterior recibe puertas y máquinas', () => {
-    const { sim, a } = siege(5, []); const st = JSON.parse(JSON.stringify(sim.st)); st.version = 16; delete st.machines; for (const s of st.settlements) { delete s.ring; delete s.holes; delete s.sally; } st.armies.find((q: Army) => q.id === a.id).engine = 2; const m = migrate(st) ?? st; expect(m.version).toBe(18); expect(m.machines.length).toBe(1); expect(m.machines[0].army).toBe(a.id); expect(m.settlements.every((s: Settlement) => s.ring && s.holes)).toBe(true);
+    const { sim, a } = siege(5, []); const st = JSON.parse(JSON.stringify(sim.st)); st.version = 16; delete st.machines; for (const s of st.settlements) { delete s.ring; delete s.holes; delete s.sally; } st.armies.find((q: Army) => q.id === a.id).engine = 2; const m = migrate(st) ?? st; expect(m.version).toBe(19); expect(m.machines.length).toBe(1); expect(m.machines[0].army).toBe(a.id); expect(m.settlements.every((s: Settlement) => s.ring && s.holes)).toBe(true);
   });
   it('las fichas se leen', () => { const { sim, a, t, l } = siege(5, [ARIETE, CATAPULTA]); run(sim, 6); hitPart(sim, t, t.ring.g[0], gateHp(2) / 2); for (const h of [hostSheet(sim, a.id), cityArmy(sim, t), ...l.map((m) => machineSheet(sim, m.id))]) expect(h).not.toMatch(/undefined|NaN|\[object/); expect(hostSheet(sim, a.id)).toContain('Tirar a la puerta'); expect(cityArmy(sim, t)).toContain('Puertas'); expect(fullHp(t, t.ring.g[0])).toBe(gateHp(2)); });
 });

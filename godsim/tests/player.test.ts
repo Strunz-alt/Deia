@@ -36,7 +36,7 @@ describe('jugar con un personaje', () => {
     if (job === 'agricultor') sim.livingSetts()[0].fields.forEach((i) => { sim.w.crop[i] = 220; });
     const p = as(sim, job); expect(sim.st.player!.id).toBe(p.id); const list = actionsFor(sim, p).filter((a) => shelf(a) === 'oficio' && !a.aim); expect(list.length).toBeGreaterThan(0);
     let ok = 0; const why: string[] = []; for (const a of list) {
-      const lock = lockOf(sim, p, a); if (lock) { why.push(`${a.id}: ${lock}`); continue; } const o = a.pick?.(sim, p); if (o && !o.some((q) => !q.off)) { why.push(`${a.id}: sin opciones (${o.map((q) => q.off).join(", ")})`); continue; }
+      if (!a.show(sim, p)) { why.push(`${a.id}: ya no corresponde`); continue; } const lock = lockOf(sim, p, a); if (lock) { why.push(`${a.id}: ${lock}`); continue; } const o = a.pick?.(sim, p); if (o && !o.some((q) => !q.off)) { why.push(`${a.id}: sin opciones (${o.map((q) => q.off).join(", ")})`); continue; }
       const n = sim.st.player!.n; go(sim, { k: 'actuar', a: a.id, v: o?.find((q) => !q.off)?.v }); expect(sim.st.player!.n, `${a.id}: ${p.dead ? 'murió' : ''} ${p.army} ${p.party} ${p.job} ${p.jail > sim.tick} ${p.held > sim.tick}`).toBeGreaterThan(n); if (last(sim).ok) { ok++; run(sim, 25); heal(p); } else why.push(`${a.id}: ${last(sim).s}`);
     } expect(ok, why.join('\n')).toBeGreaterThan(0); sound(sim);
   }, 60000);

@@ -1,3 +1,4 @@
+import { remember } from '../mind/memory';
 import { MOVES, type MoveDef, type MoveId } from './moves';
 import { goTo, stepToward, walk } from '../ai/move';
 import { AT, ZONES, Z, attrBase, bodyOf, down, edge, grip, has, injure, maxLife, mobility, offhand, out, psy, rollZone, treat, under, wits, burden, disarm } from '../entities/body';
@@ -123,7 +124,7 @@ function aid(sim: Sim, p: Person, f: Person): void {
 /** Cierra una pelea y deja su huella en los dos. */
 export function endFight(sim: Sim, w: Person, l: Person, how: 'vencido' | 'rendido' | 'huido' | 'muerto' | 'separados'): void {
   const why = w.fight?.why ?? l.fight?.why ?? ''; if (w.fight?.foe === l.id) w.fight = undefined; if (l.fight?.foe === w.id) l.fight = undefined; w.path = l.path = null; if (how === 'separados') { relate(w, l.id, -8); relate(l, w.id, -8); return; }
-  bodyOf(w).won = (w.body!.won ?? 0) + 1; if (l.dead) { if (l.fight) l.fight = undefined; return; } const b = bodyOf(l); b.lost = (b.lost ?? 0) + 1; if (how === 'huido') b.fled = (b.fled ?? 0) + 1; w.fame += 0.6 + l.fame * 0.03; relate(l, w.id, how === 'rendido' ? -8 : -14); if (w.bio.length < 60) { const T = { vencido: `Dejó sin sentido a ${fullName(l)}`, rendido: `Hizo rendirse a ${fullName(l)}`, huido: `Puso en fuga a ${fullName(l)}`, muerto: '' }[how]; if (T && (w.fame > 12 || l.fame > 12 || manual(sim, w.id) || manual(sim, l.id))) { sim.bio(w, `${T}${why ? ` (${why})` : ''}.`); sim.bio(l, `Perdió una pelea contra ${fullName(w)}.`); } }
+  bodyOf(w).won = (w.body!.won ?? 0) + 1; if (l.dead) { if (l.fight) l.fight = undefined; return; } if (how !== 'huido' || l.hp < 60) { remember(sim, l, 'golpe', { a: w }); remember(sim, w, 'triunfo', { a: l }); } const b = bodyOf(l); b.lost = (b.lost ?? 0) + 1; if (how === 'huido') b.fled = (b.fled ?? 0) + 1; w.fame += 0.6 + l.fame * 0.03; relate(l, w.id, how === 'rendido' ? -8 : -14); if (w.bio.length < 60) { const T = { vencido: `Dejó sin sentido a ${fullName(l)}`, rendido: `Hizo rendirse a ${fullName(l)}`, huido: `Puso en fuga a ${fullName(l)}`, muerto: '' }[how]; if (T && (w.fame > 12 || l.fame > 12 || manual(sim, w.id) || manual(sim, l.id))) { sim.bio(w, `${T}${why ? ` (${why})` : ''}.`); sim.bio(l, `Perdió una pelea contra ${fullName(w)}.`); } }
 }
 export function swap(p: Person): boolean { const s = p.alt; if (!s) return false; p.alt = { arm: p.arm, weapon: p.weapon, wear: p.wear, ench: p.ench }; p.arm = s.arm; p.weapon = s.weapon; p.wear = s.wear; p.ench = s.ench; if (ARMS[p.arm].two) p.shield = 0; return true; }
 /** Duelo formal resuelto de corrido, con las mismas reglas. Lo usan los capitanes y la prueba por combate. */

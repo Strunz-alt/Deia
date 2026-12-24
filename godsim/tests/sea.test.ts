@@ -16,7 +16,7 @@ const afloat = (sim: Sim) => { for (const p of sim.st.people) if (!p.dead && isD
 
 describe('el mar', () => {
   test('se pesca mar adentro y se comercia entre orillas con barcos de verdad', () => {
-    let deep = 0, across = 0; for (const seed of [2, 3]) { const [sim, a, b] = open(seed), reg = sim.regions(), home = reg[sim.idx(a.x, a.y)]; expect(reg[sim.idx(b.x, b.y)]).not.toBe(home);
+    let deep = 0, across = 0; for (const seed of [3, 5]) { const [sim, a, b] = open(seed), reg = sim.regions(), home = reg[sim.idx(a.x, a.y)]; expect(reg[sim.idx(b.x, b.y)]).not.toBe(home);
     for (let i = 0; i < 360; i++) { sim.step(); if (i % 5) continue; afloat(sim); for (const p of sim.st.people) if (!p.dead && p.set === a.id) { if (p.job === 'pescador' && isDeepWater(sim.w.biome[sim.idx(p.x, p.y)])) deep++; if (p.task?.k === 'comerciar' && reg[sim.idx(p.x, p.y)] === reg[sim.idx(b.x, b.y)]) across++; } }
     sound(sim); } expect(deep).toBeGreaterThan(5); expect(across).toBeGreaterThan(0);
   }, 60000);

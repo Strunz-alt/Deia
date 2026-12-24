@@ -97,6 +97,6 @@ test('todo se guarda, se carga igual y se dibuja sin datos rotos', () => {
 }, 60000);
 
 test('el taller al límite estalla en huelga y la liga legisla ciudad por ciudad', () => {
-  const a = legalCase('laboral'), s = a.livingSetts()[0]; run(a, TPY * 2); expect(s.work.strikes).toBeGreaterThan(0);
+  const a = legalCase('laboral'), s = a.livingSetts()[0]; for (let i = 0; i < 48 && !s.work.strikes; i++) run(a, 10); /* La huelga es un riesgo mensual, no una fecha. */ expect(s.work.strikes).toBeGreaterThan(0);
   const b = legalCase('liga'), k = big(b); expect(new Set(b.livingSetts(k.id).map((q) => q.juris)).size).toBe(3); run(b, TPY * 3); expect(b.livingSetts().filter((q) => Object.values(q.city.fuero).some((f) => f.how === 'concejo')).length).toBeGreaterThan(1);
 }, 90000);

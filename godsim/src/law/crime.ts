@@ -1,3 +1,4 @@
+import { remember } from '../mind/memory';
 import { startFight } from '../combat/duel';
 import { injure, psy } from '../entities/body';
 import { give } from '../entities/items';
@@ -30,7 +31,8 @@ type Init = { crime: string; author: number; victim?: number; suspect?: number; 
 export function openCase(sim: Sim, s: Settlement, k: Kingdom, o: Init): Case {
   const au = sim.person(o.author), sly = au?.sk?.sigilo ?? 0, wit: number[] = []; sim.pgrid.near(o.x, o.y, 3, (q) => { if (wit.length < 4 && !q.dead && (!sly || sim.rng.chance(1 - sly / 170)) && q.id !== o.author && q.id !== o.victim && sim.adult(q)) wit.push(q.id); });
   const c: Case = { id: sim.id(), set: s.id, k: k.id, crime: o.crime, t: sim.tick, at: sim.tick, x: o.x, y: o.y, author: o.author, victim: o.victim ?? 0, suspect: o.suspect ?? 0, accuser: o.accuser ?? 0, wit, ev: o.ev ?? 0, tries: 0, stage: o.suspect ? 'juicio' : 'oculto', guard: 0, judge: 0, how: '', yes: 0, no: 0, loss: o.loss ?? 0, pen: [], note: o.note ?? '', fine: 0, ref: o.ref ?? 0, appealed: false, ...(o.fact ? { fact: o.fact } : {}) };
-  sim.st.cases.push(c); return c;
+  sim.st.cases.push(c); const v = c.victim && c.victim !== c.author ? sim.person(c.victim) : undefined, d = CRIMES[c.crime]; // Quien lo sufre lo recuerda; si vio la cara, recuerda también quién.
+  if (v && !v.dead && (d.cat === 'personas' || d.cat === 'bienes') && (c.crime !== 'lesiones' || !v.fight)) remember(sim, v, 'agravio', { a: c.crime === 'secuestro' || c.crime === 'rapto' || c.crime === 'lesiones' ? au : undefined, s: d.name.toLowerCase(), f: 0.55 + d.sev * 0.07 }); return c;
 }
 
 // ------------------------------------------------------------------ tentación

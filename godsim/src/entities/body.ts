@@ -1,3 +1,4 @@
+import { remember } from '../mind/memory';
 import { AT } from './attrs';
 import { practiceMonth } from './practice';
 import { SPECIES } from './species';
@@ -151,7 +152,7 @@ export function bodyMonth(sim: Sim, p: Person, s: Settlement): void {
   practiceMonth(sim, p, s, !!(hasBuilding(sim, s, 'cuartel') || hasBuilding(sim, s, 'esc_militar'))); const b = p.body;
   if (p.kills >= 8) gain(sim, p, 'intimidante', 'Su nombre alcanza para que otros bajen la mirada.'); if (b) { if ((b.won ?? 0) >= 6 && p.pers[P.COU] > 45) gain(sim, p, 'valiente', 'Tantas peleas ganadas le quitaron el miedo.'); if ((b.fled ?? 0) >= 4 && p.pers[P.COU] < 55) gain(sim, p, 'cobarde', 'Huyó tantas veces que ya nadie espera que se plante.'); }
   if ((p.sk?.medicina ?? 0) >= 70) gain(sim, p, 'sanador', 'Dicen que sus manos cierran lo que tocan.');
-  if (p.gold > 2 && psy(p, 'generosidad') > 68) for (const r of p.rel) if (r.v > 35) { const o = sim.person(r.id); if (o && !o.dead && o.set === p.set && o.grain < 1 && o.gold < 0.2 && o.hunger > 45) { p.gold -= 0.5; o.gold += 0.5; r.v = Math.min(100, r.v + 1); const back = o.rel.find((z) => z.id === p.id); if (back) back.v = Math.min(100, back.v + 8); break; } }
+  if (p.gold > 2 && psy(p, 'generosidad') > 68) for (const r of p.rel) if (r.v > 35) { const o = sim.person(r.id); if (o && !o.dead && o.set === p.set && o.grain < 1 && o.gold < 0.2 && o.hunger > 45) { p.gold -= 0.5; o.gold += 0.5; remember(sim, o, 'favor', { a: p, s: 'ayuda cuando no tenía qué comer', f: s.hungry > 20 ? 1.3 : 1 }); r.v = Math.min(100, r.v + 1); const back = o.rel.find((z) => z.id === p.id); if (back) back.v = Math.min(100, back.v + 8); break; } }
 }
 /** Peso que lleva encima frente a lo que soporta: las piezas de metal cansan y frenan. */
 export const loadOf = (p: Person): number => [0, 6, 13, 22][p.armor] + (p.shield ? 4 : 0) + (p.helm ? 2 : 0) + (p.limb ? 3 : 0) + (p.weapon ? 2.5 : 1) + (p.alt ? 2 : 0) + (p.items?.reduce((n, i) => n + i.w, 0) ?? 0) + p.gold * 0.02 + (p.carry >= 0 ? p.carryN * 1.2 : 0);

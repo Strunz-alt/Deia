@@ -34,6 +34,7 @@ import { PANELS, panelIcon, controls, newPanelState, panel, type PanelId } from 
 import { tabsHtml, trayHtml } from './bar';
 import { ico } from './icons';
 import { BUILD, GROUPS, aimAt, aimName, aimSpot, toolById, type Tool } from './tools';
+import { mindLock, type MindCommand, type MindOp } from '../mind/orders';
 import { houseLock, type HouseCommand, type HouseOp } from '../society/orders';
 import { treatyLock, type Treaty } from '../divine/realm';
 
@@ -288,6 +289,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       case 'case': void this.busy(() => legalCase(id, Math.floor(Math.random() * 1e6))).then((v) => { if (!v) return; this.use(v); this.closeDialog(); this.setPaused(false); const c = v.livingKings().sort((x, y) => y.pop - x.pop)[0]; this.law = newLawUi(); if (c) this.show({ target: { kind: 'reino', id: c.id } }); void this.autosave(); }); break;
       case 'quota': if (t?.kind === 'asentamiento') { sim.send({ k: 'oficio', s: t.id, job: id as Job, n: +b.dataset.n! }); sim.flush(); this.drawBody(true); } break;
       case 'quota-all': if (t?.kind === 'asentamiento') { for (const j of Object.keys(sim.sett(t.id)?.quota ?? {})) sim.send({ k: 'oficio', s: t.id, job: j as Job, n: -1 }); sim.flush(); this.drawBody(true); } break;
+      case 'mente': this.mind({ k: 'mente', op: b.dataset.op as MindOp, id: +id, n: b.dataset.n === undefined ? undefined : +b.dataset.n }); break;
       case 'casa': this.lineage({ k: 'casa', op: b.dataset.op as HouseOp, id: +id, n: b.dataset.n === undefined ? undefined : +b.dataset.n }); break;
       case 'tropa': this.troops({ k: 'tropa', op: b.dataset.op as ArmsOp, id: +id, n: b.dataset.n === undefined ? undefined : +b.dataset.n, v: b.dataset.v }); break;
       case 'army': { const set = +b.dataset.n!; sim.send({ k: 'ejercito', id: +id, op: set ? 'objetivo' : 'retirar', set }); sim.flush(); this.drawBody(true); break; }
@@ -302,6 +304,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
   }
 
   /** Manda una edición del panel y vuelve a leer el valor que quedó. */
+  private mind(c: MindCommand): void { const no = mindLock(this.sim, c); if (no) { this.toast(no); return; } this.order(c, ''); this.unfocus(); this.html = ''; this.drawBody(true); }
   private lineage(c: HouseCommand): void { const no = houseLock(this.sim, c); if (no) { this.toast(no); return; } this.order(c, ''); this.unfocus(); this.html = ''; this.drawBody(true); }
   private troops(c: ArmsCommand): void { this.order(c, ''); this.unfocus(); this.html = ''; this.drawBody(true); }
   private edit(f: string, i: string | undefined, v: number | string): void { const t = this.target(); if (!t) return; this.sim.send({ k: 'editar', what: t.what, id: t.id, f, i, v }); this.sim.flush(); this.html = ''; this.drawBody(true); }
@@ -361,7 +364,7 @@ else if (d.layer) { this.r.layer = d.layer as Layer; if (this.view) this.show(nu
     };
     $('#controls').addEventListener('input', field);
     side.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.type === 'range') { const o = t.parentElement?.querySelector('output'); if (o) o.textContent = t.value; } });
-    side.addEventListener('change', (e) => { const t = e.target as HTMLInputElement, d = t.dataset; if (t.type === 'select-one') t.blur(); if (d.press) { this.quiet({ k: 'prensa', op: 'ojos', id: +t.value }); this.drawBody(true); } else if (d.casa) { if (t.value) this.lineage({ k: 'casa', op: d.casa as HouseOp, id: +d.id!, ...(d.casa === 'nombre' ? { v: t.value } : { n: +t.value }) }); } else if (d.tropa) this.troops({ k: 'tropa', op: d.tropa as ArmsOp, id: +d.id!, ...(d.by === 'n' ? { n: +t.value } : { v: t.value }) }); else if (d.post && t.value) this.post(d.post as Post, +d.at!, +t.value, true); else if (d.ed && t.type === 'color') this.edit(d.ed, d.i, t.value); else if (d.ed && (t.type === 'text' || t.type === 'select-one' || t.value !== '')) this.edit(d.ed, d.i, t.type === 'text' || t.type === 'select-one' ? t.value : +t.value); });
+    side.addEventListener('change', (e) => { const t = e.target as HTMLInputElement, d = t.dataset; if (t.type === 'select-one') t.blur(); if (d.press) { this.quiet({ k: 'prensa', op: 'ojos', id: +t.value }); this.drawBody(true); } else if (d.mente) { const [op, v] = d.mente.split(':'), id = +d.id!; if (t.value) this.mind(op === 'meta' ? { k: 'mente', op, id, v: t.value } : op === 'venganza' ? { k: 'mente', op: 'meta', id, v: op, n: +t.value } : { k: 'mente', op: op as MindOp, id, n: +t.value, ...(v ? { v } : {}) }); } else if (d.casa) { if (t.value) this.lineage({ k: 'casa', op: d.casa as HouseOp, id: +d.id!, ...(d.casa === 'nombre' ? { v: t.value } : { n: +t.value }) }); } else if (d.tropa) this.troops({ k: 'tropa', op: d.tropa as ArmsOp, id: +d.id!, ...(d.by === 'n' ? { n: +t.value } : { v: t.value }) }); else if (d.post && t.value) this.post(d.post as Post, +d.at!, +t.value, true); else if (d.ed && t.type === 'color') this.edit(d.ed, d.i, t.value); else if (d.ed && (t.type === 'text' || t.type === 'select-one' || t.value !== '')) this.edit(d.ed, d.i, t.type === 'text' || t.type === 'select-one' ? t.value : +t.value); });
     side.addEventListener('pointerdown', () => { this.holding = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { this.holding = false; }, 0));
     const pad = $('#pad'), steer = (e: PointerEvent) => { const r = pad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; this.pad = Math.hypot(x, y) < 0.12 ? [0, 0] : [Math.abs(x) > 0.16 ? Math.sign(x) : 0, Math.abs(y) > 0.16 ? Math.sign(y) : 0]; }, halt = () => { this.pad = [0, 0]; };
     pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); steer(e); }); pad.addEventListener('pointermove', (e) => { if (e.buttons) steer(e); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, halt);
