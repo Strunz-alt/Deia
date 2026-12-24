@@ -49,7 +49,7 @@ export function foundReligion(sim: Sim, prophet: Person, s: Settlement, parent?:
   const r: Religion = { id: (sim.st.religions.at(-1)?.id ?? 0) + 1, name: `${pre} ${nm}`, parent: parent?.id ?? 0, born: sim.tick, dead: 0, founder: prophet.id, gods, virtue, taboo: rng.pick(['cazar', 'sincretismo', 'ninguno']), rite: rng.pick(RITES), festival: rng.int(12), myth, color: sim.st.religions.length, followers: 1, peak: 1 };
   sim.st.religions.push(r); prophet.fame += 32; convert(sim, prophet, r.id); prophet.job = 'sacerdote'; if (!prophet.title) prophet.title = prophet.sex ? 'Profeta' : 'Profetisa'; sim.bio(prophet, `Fundó ${r.name}.`);
   const m = sim.mem(s.id); for (const p of m) if (!p.dead && (parent ? p.religion === parent.id : !p.religion) && rng.chance(parent ? 0.4 : 0.35)) convert(sim, p, r.id);
-  sim.log('religion', parent ? `Cisma en ${parent.name}: ${fullName(prophet)} funda ${r.name} en ${s.name}.` : `${fullName(prophet)} predica en ${s.name} y funda ${r.name}.`, parent ? 4 : 3, { set: s.id, who: [prophet.id] });
+  sim.log('religion', parent ? `Cisma en ${parent.name}: ${fullName(prophet)} funda ${r.name} en ${s.name}.` : `${fullName(prophet)} predica en ${s.name} y funda ${r.name}.`, parent ? 4 : 3, { set: s.id, who: [prophet.id], th: `f${parent?.id ?? r.id}` });
   return r;
 }
 const lower = (t: string) => t[0].toLowerCase() + t.slice(1);
@@ -60,7 +60,7 @@ export function beliefsYear(sim: Sim): void {
   for (const p of st.people) if (p.religion) count.set(p.religion, (count.get(p.religion) ?? 0) + 1);
   for (const r of st.religions) {
     if (r.dead) continue; r.followers = count.get(r.id) ?? 0; r.peak = Math.max(r.peak, r.followers);
-    if (!r.followers) { r.dead = sim.tick; sim.log('religion', `${r.name} pierde a su último fiel.`, r.peak > 60 ? 4 : 2); }
+    if (!r.followers) { r.dead = sim.tick; sim.log('religion', `${r.name} pierde a su último fiel.`, r.peak > 60 ? 4 : 2, { th: `f${r.id}` }); }
   }
   for (const s of sim.livingSetts()) {
     const m = sim.mem(s.id).filter((p) => !p.dead); if (m.length < 14) continue;

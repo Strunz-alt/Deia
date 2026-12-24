@@ -8,12 +8,14 @@ import { prose } from '../history/prose';
 import { yearOf } from '../core/calendar';
 import { fullName } from '../entities/life';
 import { ANIMALS, SPECIES } from '../entities/species';
-import { EVENT_NAMES, chapters, type Filter } from '../history/chronicle';
+import { chapters } from '../history/chronicle';
+import { newNewsUi, newsControls, newsPanel, type NewsUi } from './news';
+import { eyeOf, knows, matches } from '../news/index';
 import { techCost } from '../politics/kingdom';
 import { TECHS, available, type TechBranch } from '../politics/tech';
 import { kcol, rcol } from '../render/palette';
 import type { Sim } from '../sim/sim';
-import { ERAS, NORMS } from '../divine/realm';
+import { ERAS, HANDS, NORMS, handsRule } from '../divine/realm';
 import { GOVS } from '../politics/kingdom';
 import { foodDays } from './town';
 import { beast, crest, ico, portrait, townPic } from './icons';
@@ -23,30 +25,31 @@ import { armiesPanel } from './legion';
 
 const mute = (t: string) => `<p class="mute">${t}</p>`;
 export type PanelId = 'reinos' | 'ciudades' | 'guerras' | 'personas' | 'cronica' | 'tecnica' | 'datos' | 'credos' | 'culturas' | 'normas' | 'criaturas' | 'gremios' | 'ejercitos';
-export const PANELS: [PanelId, string, string][] = [['cronica', 'Crónica', 'La historia del mundo, contada por siglos.'], ['reinos', 'Reinos', 'Todos los reinos, vivos y desaparecidos.'], ['ciudades', 'Ciudades', 'Todas las ciudades y cómo están.'], ['guerras', 'Diplomacia', 'Guerras, alianzas, vasallajes y qué piensa cada reino de los demás.'], ['ejercitos', 'Ejércitos', 'Huestes en campaña, unidades, generales y doctrinas de cada reino.'], ['personas', 'Gente', 'Buscar gente célebre, rica o longeva.'], ['tecnica', 'Técnica', 'Qué sabe cada reino y qué investiga.'], ['credos', 'Credos', 'Religiones vivas y olvidadas.'], ['culturas', 'Culturas', 'Cómo entiende el mundo cada pueblo, con sus armas y sus leyes.'], ['criaturas', 'Bestiario', 'Criaturas míticas, guaridas, partidas y hechiceros.'], ['gremios', 'Gremios', 'Gremios de aventureros, encargos y escuelas filosóficas.'], ['datos', 'Datos', 'Población, muertes y fauna.'], ['normas', 'Reglas', 'Edades del clima y reglas del mundo que se pueden apagar.']];
+export const PANELS: [PanelId, string, string][] = [['cronica', 'Crónica', 'Noticias, rumores, crónicas y toda la historia del mundo.'], ['reinos', 'Reinos', 'Todos los reinos, vivos y desaparecidos.'], ['ciudades', 'Ciudades', 'Todas las ciudades y cómo están.'], ['guerras', 'Diplomacia', 'Guerras, alianzas, vasallajes y qué piensa cada reino de los demás.'], ['ejercitos', 'Ejércitos', 'Huestes en campaña, unidades, generales y doctrinas de cada reino.'], ['personas', 'Gente', 'Buscar gente célebre, rica o longeva.'], ['tecnica', 'Técnica', 'Qué sabe cada reino y qué investiga.'], ['credos', 'Credos', 'Religiones vivas y olvidadas.'], ['culturas', 'Culturas', 'Cómo entiende el mundo cada pueblo, con sus armas y sus leyes.'], ['criaturas', 'Bestiario', 'Criaturas míticas, guaridas, partidas y hechiceros.'], ['gremios', 'Gremios', 'Gremios de aventureros, encargos y escuelas filosóficas.'], ['datos', 'Datos', 'Población, muertes y fauna.'], ['normas', 'Reglas', 'Edades del clima y reglas del mundo que se pueden apagar.']];
 export const panelIcon = (p: PanelId): string => (p === 'personas' ? 'poblacion' : p === 'culturas' ? 'cultura' : p === 'gremios' ? 'aventura' : p === 'ejercitos' ? 'espada' : p);
-export interface PanelState { filter: Filter; people: { text: string; sort: 'fama' | 'edad' | 'poder' | 'muertos' }; tech: number; limit: number }
-export const newPanelState = (): PanelState => ({ filter: { minImp: 3, type: '', text: '', kingdom: 0 }, people: { text: '', sort: 'fama' }, tech: 0, limit: 160 });
+export interface PanelState { news: NewsUi; people: { text: string; sort: 'fama' | 'edad' | 'poder' | 'muertos' }; tech: number; limit: number }
+export const newPanelState = (): PanelState => ({ news: newNewsUi(), people: { text: '', sort: 'fama' }, tech: 0, limit: 160 });
 const opt = (v: string | number, t: string, cur: string | number) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${esc(t)}</option>`;
 
 /** Controles fijos de cada panel (no se redibujan, para no perder el foco al escribir). */
 export function controls(sim: Sim, id: PanelId, s: PanelState): string {
   const kings = (cur: number, all: string) => `${all ? opt(0, all, cur) : ''}${sim.livingKings().sort((a, b) => b.pop - a.pop).map((k) => opt(k.id, k.name, cur)).join('')}`;
-  if (id === 'cronica') return `<input id="f-text" type="search" placeholder="Buscar en la historia" value="${esc(s.filter.text)}" aria-label="Buscar"><select id="f-imp" aria-label="Importancia">${opt(4, 'Sólo grandes hechos', s.filter.minImp)}${opt(3, 'Hechos importantes', s.filter.minImp)}${opt(1, 'Todo', s.filter.minImp)}</select><select id="f-type" aria-label="Tipo">${opt('', 'Todos los temas', s.filter.type)}${Object.entries(EVENT_NAMES).map(([k, v]) => opt(k, v, s.filter.type)).join('')}</select><select id="f-king" aria-label="Reino">${kings(s.filter.kingdom, 'Todos los reinos')}</select>`;
+  if (id === 'cronica') return newsControls(sim, s.news);
   if (id === 'personas') return `<input id="p-text" type="search" placeholder="Nombre, oficio o asentamiento" value="${esc(s.people.text)}" aria-label="Buscar personas"><select id="p-sort" aria-label="Orden">${opt('fama', 'Más célebres', s.people.sort)}${opt('edad', 'Más longevas', s.people.sort)}${opt('poder', 'Más ricas', s.people.sort)}${opt('muertos', 'Difuntas ilustres', s.people.sort)}</select>`;
   if (id === 'tecnica') return `<select id="t-king" aria-label="Reino">${kings(s.tech, '')}</select>`;
   return '';
 }
 
+/** El libro de historia, por siglos, con los mismos filtros que el resto de la crónica. */
+function bookOf(sim: Sim, u: NewsUi): string {
+  const eye = eyeOf(sim), ch = chapters(sim, (e) => matches(sim, u.q, e) && knows(sim, eye, e)); if (!ch.length) return sim.st.events.length ? '<p class="mute">Ningún hecho coincide con esos filtros.</p>' : '<p class="mute">La historia todavía no empezó. Colocá un pueblo en el mapa y dejá correr el tiempo.</p>';
+  let left = u.limit * 3, html = ''; for (const c of ch) { if (left <= 0) break; html += `<article class="book"><h2>${c.title}</h2>${c.intro ? `<p class="intro">${esc(c.intro)}</p>` : ''}`; let dec = -1; for (const e of [...c.events].reverse()) { if (left-- <= 0) break; const y = yearOf(e.t), d = Math.floor((y - 1) / 10); if (d !== dec) { dec = d; html += `<h3>Años ${d * 10 + 1} a ${d * 10 + 10}</h3>`; } html += `<p class="ev i${e.imp}"><time>${y}</time><button class="lk" data-ev="${e.id}">${esc(e.s)}</button></p>`; } html += '</article>'; }
+  return html + (left <= 0 ? '<button class="wide" data-act="nw" data-id="limit">Leer más atrás</button>' : '');
+}
 export function panel(sim: Sim, id: PanelId, s: PanelState): string {
   const st = sim.st;
   switch (id) {
-    case 'cronica': {
-      const ch = chapters(sim, s.filter); if (!ch.length) return st.events.length ? '<p class="mute">Ningún hecho coincide con esos filtros.</p>' : '<p class="mute">La historia todavía no empezó. Colocá un pueblo en el mapa y dejá correr el tiempo.</p>';
-      let left = s.limit, html = '';
-      for (const c of ch) { if (left <= 0) break; html += `<article class="book"><h2>${c.title}</h2>${c.intro ? `<p class="intro">${esc(c.intro)}</p>` : ''}`; let dec = -1; for (const e of [...c.events].reverse()) { if (left-- <= 0) break; const y = yearOf(e.t), d = Math.floor((y - 1) / 10); if (d !== dec) { dec = d; html += `<h3>Años ${d * 10 + 1} a ${d * 10 + 10}</h3>`; } html += `<p class="ev i${e.imp}"><time>${y}</time>${e.x >= 0 ? `<button class="lk" data-ev="${e.id}">${esc(e.s)}</button>` : esc(e.s)}</p>`; } html += '</article>'; }
-      return html + (left <= 0 ? '<button class="wide" data-act="more">Leer más atrás</button>' : '');
-    }
+    case 'cronica': return newsPanel(sim, s.news, () => bookOf(sim, s.news));
     case 'reinos': {
       const L = sim.livingKings().sort((a, b) => b.pop - a.pop), D = st.kingdoms.filter((k) => k.dead).sort((a, b) => b.peak - a.peak).slice(0, 30), max = Math.max(1, ...L.map((k) => k.pop)); if (!st.kingdoms.length) return '<p class="mute">Todavía no hay reinos.</p>';
       return sec(`Reinos vivos (${L.length})`, `<div class="deck">${L.map((k) => { const r = sim.person(k.ruler), war = sim.st.wars.some((w) => !w.end && (w.a.includes(k.id) || w.d.includes(k.id))); return `<article class="realm" style="--k:${kcol(k.color)}"><div class="top">${crest(k)}<div>${link('reino', k.id, k.name)}<small>${GOVS[k.gov].label}${k.overlord ? `, vasallo de ${esc(sim.king(k.overlord)?.name)}` : ''}</small></div>${r ? portrait(sim, r, 'face sm') : ''}</div><i class="mini"><b style="width:${(k.pop / max) * 100}%"></b></i><p class="facts"><span title="Habitantes">${ico('poblacion')}${k.pop}</span><span title="Ciudades">${ico('ciudades')}${sim.livingSetts(k.id).length}</span><span title="Saberes">${ico('tecnica')}${Object.keys(k.techs).length}</span><span title="Oro del tesoro">${ico('oro')}${Math.round(k.treasury)}</span>${war ? `<span class="warn" title="En guerra">${ico('guerras')}en guerra</span>` : ''}</p><small>${r ? `${esc(r.title)} ${link('persona', r.id, fullName(r))}` : 'Sin gobernante'}</small></article>`; }).join('')}</div>`) + sec('Reinos desaparecidos', D.map((k) => `<div class="kv"><dt>${yearOf(k.founded)}–${yearOf(k.dead)}</dt><dd>${kingLink(k)} <span class="mute">máx. ${k.peak}</span></dd></div>`).join(''));
@@ -81,7 +84,7 @@ export function panel(sim: Sim, id: PanelId, s: PanelState): string {
     case 'normas': {
       const near = ERAS.reduce((a, b) => (Math.abs(b[1] - st.climateGoal) < Math.abs(a[1] - st.climateGoal) ? b : a));
       return sec('Edad del mundo', `<p>El clima global está ${Math.abs(st.climate).toFixed(1).replace('.', ',')} °C ${st.climate < 0 ? 'por debajo' : 'por encima'} de su origen. La tierra cambia de a poco.</p><div class="eras">${ERAS.map((e) => `<button data-act="era" data-id="${e[1]}" aria-pressed="${e === near}">${ico(e[1] < 0 ? 'frio' : e[1] ? 'calor' : 'natural', 'big')}<b>${e[0]}</b><small>${e[2]}</small></button>`).join('')}</div>`)
-        + sec('Reglas del mundo', `<div class="deck">${Object.entries(NORMS).map(([n, [t, d]]) => { const on = !st.off.includes(n); return `<button class="rule" role="switch" aria-checked="${on}" data-act="norm" data-id="${n}" data-n="${on ? 0 : 1}"><span><b>${t}</b><small>${d}</small></span><i></i></button>`; }).join('')}</div><p class="mute">Tus poderes funcionan igual aunque la regla esté apagada.</p>`);
+        + sec('Reglas del mundo', `<div class="deck">${((on) => `<button class="rule" role="switch" aria-checked="${on}" data-act="norm" data-id="${HANDS}" data-n="${on ? 1 : 0}"><span><b>${handsRule()[0]}</b><small>${handsRule()[1]}</small></span><i></i></button>`)(st.off.includes(HANDS))}${Object.entries(NORMS).map(([n, [t, d]]) => { const mine = n === 'guerras' && st.off.includes(HANDS), on = !mine && !st.off.includes(n); return `<button class="rule" role="switch" ${mine ? 'disabled' : ''} aria-checked="${on}" data-act="norm" data-id="${n}" data-n="${on ? 0 : 1}"><span><b>${t}</b><small>${mine ? 'Las declarás vos, por la regla de arriba.' : d}</small></span><i></i></button>`; }).join('')}</div><p class="mute">Tus poderes funcionan igual aunque la regla esté apagada.</p>`);
     }
     case 'tecnica': {
       const k = sim.king(s.tech) && !sim.king(s.tech)!.dead ? sim.king(s.tech)! : sim.livingKings().sort((a, b) => b.pop - a.pop)[0]; if (!k) return '<p class="mute">Sin reinos no hay investigación.</p>'; s.tech = k.id;

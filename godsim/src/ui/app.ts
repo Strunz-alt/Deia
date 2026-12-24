@@ -1,3 +1,9 @@
+import { CATS, catOf, levelOf, secret } from '../news/events';
+import { eyeOf, knows } from '../news/index';
+import { headline } from '../news/story';
+import type { NewsTab } from './news';
+import type { HistEvent } from '../sim/state';
+import { yearOf } from '../core/calendar';
 import type { PersonTab } from './person';
 import { SEASONS, dateText, seasonOf } from '../core/calendar';
 import { genesis } from '../sim/genesis';
@@ -31,7 +37,7 @@ import { BUILD, GROUPS, aimAt, aimName, aimSpot, toolById, type Tool } from './t
 import { treatyLock, type Treaty } from '../divine/realm';
 
 type Target = Pick | Sheet;
-const LOOSE = new Set(['religion', 'cultura', 'org', 'unidad', 'hueste', 'reino']);
+const LOOSE = new Set(['hecho', 'medio', 'religion', 'cultura', 'org', 'unidad', 'hueste', 'reino']);
 type View = { panel: PanelId } | { target: Target };
 
 /** Ticks por segundo a ×1. */
@@ -43,7 +49,7 @@ const AUTOSAVE_MS = 30_000, REFRESH_MS = 600, AUTO = 'auto';
 
 /** Une simulación, dibujo e interfaz. Es el único lugar que conoce a los tres. */
 /** Título de la ventana según lo que muestra. */
-const KIND: Record<string, [string, string]> = { persona: ['persona', 'Persona'], asentamiento: ['ciudades', 'Ciudad'], reino: ['reinos', 'Reino'], religion: ['credos', 'Credo'], cultura: ['cultura', 'Cultura'], org: ['aventura', 'Organización'], unidad: ['guerras', 'Unidad'], hueste: ['guerras', 'Hueste'], guarida: ['criatura', 'Guarida'], animal: ['animal', 'Animal'], criatura: ['criaturas', 'Criatura'], edificio: ['casa', 'Edificio'], tile: ['terreno', 'Terreno'] };
+const KIND: Record<string, [string, string]> = { persona: ['persona', 'Persona'], asentamiento: ['ciudades', 'Ciudad'], reino: ['reinos', 'Reino'], religion: ['credos', 'Credo'], cultura: ['cultura', 'Cultura'], org: ['aventura', 'Organización'], unidad: ['guerras', 'Unidad'], hecho: ['cronica', 'Crónica'], medio: ['cronica', 'Medio'], hueste: ['guerras', 'Hueste'], guarida: ['criatura', 'Guarida'], animal: ['animal', 'Animal'], criatura: ['criaturas', 'Criatura'], edificio: ['casa', 'Edificio'], tile: ['terreno', 'Terreno'] };
 
 const hostAt = (sim: Sim, id: number) => sim.person(sim.st.armies.find((a) => a.id === id)?.general ?? 0);
 const unitAt = (sim: Sim, id: number) => { const u = sim.units.get(id), a = u && hostAt(sim, u.army); return a ?? (u ? sim.setts.get(u.set) : undefined); };
@@ -73,7 +79,7 @@ export class App {
   private use(sim: Sim, preview = false): void {
     const old = this.r as Renderer | undefined; this.preview = preview; this.sim = sim; this.r = new Renderer($<HTMLCanvasElement>('#map'), sim);
     if (old) { this.r.layer = old.layer; this.r.night = old.night; this.r.labels = old.labels; this.r.weather = old.weather; this.r.bonds = old.bonds; }
-    this.mini.reset(); this.acc = 0; this.follow = 0; this.stack = []; this.show(null); this.seen = sim.st.events.length; $('#feed').textContent = ''; this.savedAt = performance.now();
+    this.mini.reset(); this.acc = 0; this.follow = 0; this.stack = []; this.show(null); this.seen = sim.st.events.length; this.seenNews = sim.st.press.news.length; this.pending = []; this.missed = 0; $('#feed').textContent = ''; this.savedAt = performance.now();
     const s = sim.livingSetts().sort((a, b) => b.pop - a.pop)[0] ?? sim.st.people[0]; if (s) this.r.cam.centerTile(s.x, s.y, innerWidth < 700 ? 2.2 : 3); else this.r.cam.centerTile(sim.w.w / 2, sim.w.h / 2, this.r.cam.minZ * 1.3);
     this.play.reset(); this.refresh(true);
   }
@@ -87,7 +93,7 @@ export class App {
     if (this.follow) { const p = sim.person(this.follow); if (!p) { if (this.follow !== this.play.id) this.toast('Murió la persona que seguías.'); this.follow = 0; } else { const k = 1 - Math.exp(-dt * 5), c = r.cam; c.x += ((p.x + 0.5) * TS - c.x) * k; c.y += ((p.y + 0.5) * TS + (this.play.on ? this.shade / c.z : 0) - c.y) * k; c.clamp(); } }
     this.play.frame(); r.draw(dt, now, rate); this.mini.draw(r, now);
     if (now > this.nextUi) { this.nextUi = now + REFRESH_MS; this.refresh(false); this.play.tick(); }
-    if (now > this.nextFeed) this.pumpFeed(now);
+    this.pumpFeed(now);
     if (now - this.savedAt > AUTOSAVE_MS) void this.autosave();
     requestAnimationFrame(this.frame);
   };
@@ -150,7 +156,7 @@ export class App {
 
   private show(v: View | null, push = true): void {
     if (v && this.tool) this.drop(); if (v && this.view && push) { this.stack.push(this.view); if (this.stack.length > 40) this.stack.shift(); } if (!v) this.stack = [];
-    this.view = v; this.html = ''; const side = $('#side'); side.hidden = !v; document.body.classList.toggle('sided', !!v); $('#back').hidden = !this.stack.length; $('#spot').hidden = !v || !('target' in v) || ['religion', 'cultura', 'org'].includes(v.target.kind);
+    this.view = v; this.html = ''; const side = $('#side'); side.hidden = !v; document.body.classList.toggle('sided', !!v); $('#back').hidden = !this.stack.length; $('#spot').hidden = !v || !('target' in v) || ['religion', 'cultura', 'org', 'hecho', 'medio'].includes(v.target.kind);
     const pn = v && 'panel' in v ? PANELS.find((p) => p[0] === v.panel) : null; const tg = v && 'target' in v ? KIND[v.target.kind] : null; $('#side-title').innerHTML = pn ? ico(panelIcon(pn[0])) + pn[1] : tg ? ico(tg[0]) + tg[1] : ''; this.hint();
     this.r.selected = v && 'target' in v && !LOOSE.has(v.target.kind) ? (v.target as Pick) : null; this.r.host = v && 'target' in v ? (v.target.kind === 'hueste' ? v.target.id : v.target.kind === 'unidad' ? this.sim.units.get(v.target.id)?.army ?? 0 : 0) : 0;
     this.unfocus(); this.drawControls(); this.drawBody(true); $('#side-body').scrollTop = 0; this.marks();
@@ -162,7 +168,7 @@ export class App {
   private target(): { what: EditTarget; id: number } | null { const t = this.view && 'target' in this.view ? this.view.target : null, what = t && editable(this.sim, t); return t && what ? { what, id: t.id } : null; }
   /** Las fichas usan dos columnas; lo que se lee de corrido va en una sola. */
   private layout(on: boolean): string {
-    const v = this.view!; if ('panel' in v) return v.panel === 'datos' || v.panel === 'tecnica' || v.panel === 'credos' || v.panel === 'culturas' ? 'cols' : v.panel === 'cronica' ? 'read' : ''; const k = v.target.kind;
+    const v = this.view!; if ('panel' in v) return v.panel === 'datos' || v.panel === 'tecnica' || v.panel === 'credos' || v.panel === 'culturas' ? 'cols' : v.panel === 'cronica' ? (this.ps.news.tab === 'libro' ? 'read' : 'press') : ''; const k = v.target.kind;
     if (on) return 'cols'; if (k === 'persona' || k === 'cultura') return 'cols'; if (k === 'reino') return this.law.tab === 'resumen' || this.law.tab === 'gobierno' || this.law.tab === 'tributos' ? 'cols' : 'read'; if (k === 'asentamiento') return this.tab === 'trabajo' || this.tab === 'instituciones' || this.tab === 'jerarquia' || this.tab === 'ejercito' ? 'read' : 'cols'; return 'read';
   }
   private drawBody(force: boolean): void {
@@ -178,10 +184,28 @@ export class App {
     this.drawBody(force);
   }
 
+  /** Avisos: de a uno, el más importante primero; lo menor se junta en un contador que abre la crónica. */
+  private seenNews = 0; private pending: HistEvent[] = []; private missed = 0;
   private pumpFeed(now: number): void {
-    const ev = this.sim.st.events; if (this.seen > ev.length) this.seen = ev.length; if (this.seen === ev.length) return;
-    const fresh = ev.slice(this.seen).filter((e) => e.imp >= (this.speed >= 10 ? 4 : 3)); this.seen = ev.length; if (!fresh.length) return; this.nextFeed = now + 900;
-    const e = fresh.reduce((a, b) => (b.imp > a.imp ? b : a)), f = $('#feed'), d = document.createElement('button'); d.className = `note i${e.imp}`; d.dataset.ev = String(e.id); d.innerHTML = `<time>Año ${Math.floor(e.t / 120) + 1}</time>${esc(e.s)}`; f.append(d); while (f.children.length > 3) f.firstElementChild!.remove(); setTimeout(() => d.remove(), 9000);
+    const { sim } = this, ev = sim.st.events, nw = sim.st.press.news, cf = sim.st.press.note, eye = eyeOf(sim); if (this.seen === ev.length && this.seenNews === nw.length && (!this.pending.length || now < this.nextFeed)) return; if (this.seen > ev.length) this.seen = ev.length; if (this.seenNews > nw.length) this.seenNews = nw.length;
+    const fresh = ev.slice(this.seen).filter((e) => knows(sim, eye, e) && !secret(e)), late = eye && this.seenNews < nw.length ? nw.slice(this.seenNews).map((n) => ev.find((e) => e.id === n.ev)).filter((e): e is HistEvent => !!e && !e.k.includes(eye) && !this.pending.includes(e) && knows(sim, eye, e)) : []; this.seen = ev.length; this.seenNews = nw.length;
+    const min = Math.min(4, Math.max(cf.min, this.speed >= 30 ? 4 : this.speed >= 10 ? 3 : 1)); for (const e of [...fresh, ...new Set(late)]) { if (e.rd) continue; const lv = levelOf(e); if (lv === 4 && cf.stop && !this.paused) this.setPaused(true); if (cf.on && lv >= min && !cf.off.includes(catOf(e))) this.pending.push(e); else if (lv > 1) this.missed++; }
+    if (this.pending.length > 6) { this.pending.sort((a, b) => levelOf(b) - levelOf(a)); this.missed += this.pending.length - 6; this.pending.length = 6; }
+    const f = $('#feed'); let more = f.querySelector<HTMLElement>('.rest'); if (cf.on && this.missed && !more) { more = document.createElement('button'); more.className = 'note rest'; more.dataset.act = 'nw'; more.dataset.id = 'open'; f.append(more); } if (more) { if (!cf.on || !this.missed) more.remove(); else { const t = `${this.missed} ${this.missed === 1 ? 'noticia más' : 'noticias más'}`; if (more.textContent !== t) more.textContent = t; } }
+    if (!this.pending.length || now < this.nextFeed) return; const e = this.pending.reduce((a, b) => (levelOf(b) > levelOf(a) ? b : a)), lv = levelOf(e); this.pending.splice(this.pending.indexOf(e), 1); this.nextFeed = now + cf.gap * 1000;
+    const d = document.createElement('button'); d.className = `note l${lv} c-${catOf(e)}`; d.dataset.ev = String(e.id); d.innerHTML = `${lv === 4 ? '<em>Edición extraordinaria</em>' : ''}<time>Año ${yearOf(e.t)}</time>${ico(CATS[catOf(e)][1])}${lv > 2 ? `<b>${esc(headline(sim, e))}</b><span>${esc(e.s)}</span>` : esc(e.s)}`; f.insertBefore(d, more?.isConnected ? more : null); const l = [...f.querySelectorAll('.note:not(.rest)')]; if (l.length > 3) l[0].remove(); setTimeout(() => d.remove(), lv === 4 ? 16000 : 9000);
+  }
+  /** Leer, guardar o ajustar la crónica: una orden que no cambia el mundo ni dispara avisos. */
+  private quiet(c: Parameters<Sim['send']>[0]): void { this.sim.send(c); this.sim.flush(); this.html = ''; }
+  private openEvent(id: number): void { this.quiet({ k: 'prensa', op: 'leer', id }); this.show({ target: { kind: 'hecho', id } }); }
+  private press(v: string): void {
+    const [a, x, y] = v.split(':'), u = this.ps.news; const redo = () => { this.unfocus(); this.drawControls(); this.drawBody(true); };
+    switch (a) {
+      case 'open': this.missed = 0; $('#feed .rest')?.remove(); this.stack = []; this.view = null; u.tab = 'portada'; this.show({ panel: 'cronica' }); break; case 'tab': u.tab = x as NewsTab; u.limit = 40; redo(); $('#side-body').scrollTop = 0; break; case 'more': u.more = !u.more; redo(); break; case 'limit': u.limit += 60; this.drawBody(true); break; case 'span': u.span = +x as 12; this.drawBody(true); break;
+      case 'fav': if (x) { this.quiet({ k: 'prensa', op: 'guardar', id: +x }); this.drawBody(true); } else { u.q.fav = !u.q.fav; redo(); } break; case 'seen': this.quiet({ k: 'prensa', op: 'visto', id: 0 }); this.missed = 0; this.drawBody(true); break; case 'eye': this.quiet({ k: 'prensa', op: 'ojos', id: +x }); this.drawBody(true); break;
+      case 'note': this.quiet(x === 'off' ? { k: 'aviso', f: 'off', v: y } : { k: 'aviso', f: x as 'min', v: +y }); this.drawBody(true); break; case 'gag': this.order({ k: 'prensa', op: 'callar', id: +x }); this.html = ''; this.drawBody(true); break;
+      case 'laws': this.law.tab = 'leyes'; this.go(`reino:${x}`); break; case 'gov': this.law.tab = 'gobierno'; this.go(`reino:${x}`); break; case 'court': this.law.tab = 'justicia'; this.go(`reino:${x}`); break; case 'eco': this.tab = 'economia'; this.go(`asentamiento:${x}`); break;
+    }
   }
   private toastT = 0;
   private toast(s: string): void { const t = $('#toast'); t.textContent = s; t.hidden = false; clearTimeout(this.toastT); this.toastT = window.setTimeout(() => (t.hidden = true), 3800); }
@@ -227,6 +251,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       case 'arm': this.setTool(id, +b.dataset.n!); break; case 'drop': this.drop(); break;
       case 'beast': if (t?.kind === 'criatura') this.order({ k: 'bestia', id: t.id, op: id as 'curar' }); break;
       case 'spot': { const s = this.view && 'target' in this.view ? this.view.target : null; if (!s) break; const q = s.kind === 'persona' ? sim.person(s.id) ?? sim.graves.get(s.id) : s.kind === 'asentamiento' ? sim.setts.get(s.id) : s.kind === 'reino' ? sim.setts.get(sim.king(s.id)?.capital ?? 0) : s.kind === 'criatura' ? sim.st.creatures.find((c) => c.id === s.id) : s.kind === 'guarida' ? sim.st.lairs.find((l) => l.id === s.id) : s.kind === 'org' ? sim.setts.get(sim.st.orgs.find((o) => o.id === s.id)?.set ?? 0) : s.kind === 'animal' ? sim.animals.get(s.id) : s.kind === 'edificio' ? sim.buildings.get(s.id) : s.kind === 'tile' ? { x: s.id % sim.w.w, y: (s.id / sim.w.w) | 0 } : s.kind === 'hueste' ? hostAt(sim, s.id) : s.kind === 'unidad' ? unitAt(sim, s.id) : undefined; const sel = this.r.selected; this.show(null); this.r.selected = sel; if (q) { this.follow = 0; this.center(q.x, q.y); } break; }
+      case 'nw': this.press(id); break;
       case 'era': this.order({ k: 'era', v: +id }); this.drawBody(true); break; case 'norm': sim.send({ k: 'norma', id, on: b.dataset.n === '1' }); sim.flush(); this.drawBody(true); break;
       case 'tab': this.unfocus(); this.editing = false; this.tab = id as TownTab; this.drawBody(true); $('#side-body').scrollTop = 0; break;
       case 'lui': { const [key, v] = id.split(':'); Object.assign(this.law, { [key]: v }); this.drawBody(true); if (key === 'tab') $('#side-body').scrollTop = 0; break; }
@@ -315,20 +340,20 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
     document.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!b) return; const d = b.dataset;
       if (d.build) { const [k, v] = d.build.split(':'); if (k === 'cat') BUILD.cat = v; else if (k === 'done') BUILD.done = v === '1'; else BUILD.lvl = +v; const t = $('#tray'); t.innerHTML = trayHtml('construir'); this.marks(); return; }
-      if (d.play) { if (d.play.startsWith('tomar')) this.setPaused(false); this.play.click(d.play); } else if (d.go) this.go(d.go); else if (d.ev) { const v = this.sim.st.events.find((q) => q.id === +d.ev!); if (v && v.x >= 0) { this.show(null); this.follow = 0; this.center(v.x, v.y); this.toast(v.s); } if (b.classList.contains('note')) b.remove(); }
+      if (d.play) { if (d.play.startsWith('tomar')) this.setPaused(false); this.play.click(d.play); } else if (d.go) this.go(d.go); else if (d.ev) { this.openEvent(+d.ev); if (b.classList.contains('note')) b.remove(); } else if (d.see) { const v = this.sim.st.events.find((q) => q.id === +d.see!); if (v && v.x >= 0) { this.show(null); this.follow = 0; this.center(v.x, v.y); this.toast(v.s); } }
       else if (d.act) this.act(b); else if (d.speed) { this.speed = +d.speed; this.setPaused(false); } else if (d.group !== undefined) this.setGroup(d.group); else if (d.tool) this.setTool(d.tool);
       else if (d.panel) { const cur = this.view && 'panel' in this.view && this.view.panel === d.panel; this.stack = []; this.view = null; this.show(cur ? null : { panel: d.panel as PanelId }); }
 else if (d.layer) { this.r.layer = d.layer as Layer; if (this.view) this.show(null); this.marks(); const l = LAYERS.find((q) => q.id === d.layer); if (l) this.toast(l.desc); }
       else if (d.toggle) { const k = d.toggle as 'labels' | 'night' | 'weather' | 'bonds'; this.r[k] = !this.r[k]; this.marks(); }
     });
     const field = (e: Event) => {
-      const t = e.target as HTMLInputElement, f = this.ps.filter, p = this.ps.people; this.ps.limit = 160;
-      if (t.id === 'f-text') f.text = t.value; else if (t.id === 'f-imp') f.minImp = +t.value; else if (t.id === 'f-type') f.type = t.value as typeof f.type; else if (t.id === 'f-king') f.kingdom = +t.value; else if (t.id === 'p-text') p.text = t.value; else if (t.id === 'p-sort') p.sort = t.value as typeof p.sort; else if (t.id === 't-king') this.ps.tech = +t.value; else return;
+      const t = e.target as HTMLInputElement, f = this.ps.news.q, p = this.ps.people; this.ps.limit = 160; this.ps.news.limit = 40;
+      if (t.id === 'n-text') f.text = t.value; else if (t.id === 'n-cat') f.cat = t.value as typeof f.cat; else if (t.id === 'n-min') f.min = +t.value; else if (t.id === 'n-k') f.k = +t.value; else if (t.id === 'n-set') f.set = +t.value; else if (t.id === 'n-who') f.who = +t.value; else if (t.id === 'n-org') f.org = +t.value; else if (t.id === 'n-from') f.from = +t.value; else if (t.id === 'n-to') f.to = +t.value; else if (t.id === 'p-text') p.text = t.value; else if (t.id === 'p-sort') p.sort = t.value as typeof p.sort; else if (t.id === 't-king') this.ps.tech = +t.value; else return;
       this.drawBody(true); $('#side-body').scrollTop = 0;
     };
     $('#controls').addEventListener('input', field);
     side.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.type === 'range') { const o = t.parentElement?.querySelector('output'); if (o) o.textContent = t.value; } });
-    side.addEventListener('change', (e) => { const t = e.target as HTMLInputElement, d = t.dataset; if (t.type === 'select-one') t.blur(); if (d.tropa) this.troops({ k: 'tropa', op: d.tropa as ArmsOp, id: +d.id!, ...(d.by === 'n' ? { n: +t.value } : { v: t.value }) }); else if (d.post && t.value) this.post(d.post as Post, +d.at!, +t.value, true); else if (d.ed && (t.type === 'text' || t.type === 'select-one' || t.value !== '')) this.edit(d.ed, d.i, t.type === 'text' || t.type === 'select-one' ? t.value : +t.value); });
+    side.addEventListener('change', (e) => { const t = e.target as HTMLInputElement, d = t.dataset; if (t.type === 'select-one') t.blur(); if (d.press) { this.quiet({ k: 'prensa', op: 'ojos', id: +t.value }); this.drawBody(true); } else if (d.tropa) this.troops({ k: 'tropa', op: d.tropa as ArmsOp, id: +d.id!, ...(d.by === 'n' ? { n: +t.value } : { v: t.value }) }); else if (d.post && t.value) this.post(d.post as Post, +d.at!, +t.value, true); else if (d.ed && (t.type === 'text' || t.type === 'select-one' || t.value !== '')) this.edit(d.ed, d.i, t.type === 'text' || t.type === 'select-one' ? t.value : +t.value); });
     side.addEventListener('pointerdown', () => { this.holding = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { this.holding = false; }, 0));
     const pad = $('#pad'), steer = (e: PointerEvent) => { const r = pad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; this.pad = Math.hypot(x, y) < 0.12 ? [0, 0] : [Math.abs(x) > 0.16 ? Math.sign(x) : 0, Math.abs(y) > 0.16 ? Math.sign(y) : 0]; }, halt = () => { this.pad = [0, 0]; };
     pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); steer(e); }); pad.addEventListener('pointermove', (e) => { if (e.buttons) steer(e); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, halt);

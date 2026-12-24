@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest';
 import { TPY } from '../src/core/calendar';
-import { NORMS, townLock, treatyLock, wedLock, type RealmCommand } from '../src/divine/realm';
+import { HANDS, NORMS, townLock, treatyLock, wedLock, type RealmCommand } from '../src/divine/realm';
 import { migrate } from '../src/persistence/migrate';
 import { fromText, toText } from '../src/persistence/serialize';
 import { foundReligion } from '../src/politics/beliefs';
-import { relOf } from '../src/politics/diplomacy';
+import { makePeace, relOf } from '../src/politics/diplomacy';
+import { startWar } from '../src/politics/war';
 import type { Command } from '../src/sim/commands';
 import { VERSION, type Sim } from '../src/sim/sim';
 import type { Kingdom } from '../src/sim/state';
@@ -79,4 +80,15 @@ test('cada casillero de la barra da una orden o explica por qué no puede', () =
     expect(seen.has(t.id), t.id).toBe(false); seen.add(t.id); if (t.grab) continue; if (t.begin) expect(t.begin(sim, s.x, s.y)).toBe('');
     const c = t.steps ? t.run!(sim, t.steps.map((q, i) => q.aim === 'lugar' ? ids.lugar[0] : ids[q.aim][q.aim === t.steps![0].aim ? i : 0])) : t.cast!(sim, s.x, s.y, t.radius, { kind: 'persona', id: p.id }); expect(typeof c === 'string' ? c.length > 5 : !!c.k, t.id).toBe(true);
   }
+});
+
+test('con la guerra y la paz en tus manos, nadie las decide por su cuenta', () => {
+  const [sim, [a, b]] = open(), rule = (on: boolean): Command => ({ k: 'norma', id: HANDS, on }); for (const w of sim.st.wars) if (!w.end) makePeace(sim, w); send(sim, rule(false)); const n = sim.st.wars.length;
+  for (const k of sim.livingKings()) { for (const o of sim.livingKings()) if (o !== k) { const r = relOf(k, o.id); r.met ||= 1; r.op = -100; r.truce = 0; } }
+  run(sim, TPY * 3); expect(sim.st.wars.length).toBe(n); expect(startWar(sim, a, b, 'territorio')).toBeNull();
+  // La guerra que abre quien juega no la cierra el cansancio, y nadie se suma solo.
+  send(sim, pact('guerra', a, b)); const w = sim.st.wars.at(-1)!; expect(w.a.length + w.d.length).toBe(2); a.exhaustion = b.exhaustion = 140; w.start -= TPY * 9; for (let i = 0; i < 24; i++) { run(sim, 10); if (w.end) { expect(a.dead || b.dead).toBeTruthy(); return; } } expect(a.exhaustion).toBeLessThanOrEqual(82);
+  const y = fromText(toText(sim)); expect(y.st.off).toContain(HANDS); send(sim, pact('paz', a, b)); expect(w.end).toBeGreaterThan(0);
+  // Al apagarla, vuelven a decidir ellos.
+  send(sim, rule(true)); expect(sim.st.off).not.toContain(HANDS); const r = relOf(a, b.id), q = relOf(b, a.id); r.truce = q.truce = 0; expect(startWar(sim, a, b, 'territorio')).not.toBeNull(); a.exhaustion = b.exhaustion = 140; for (let i = 0; i < 8; i++) run(sim, 10); expect(sim.st.wars.at(-1)!.end).toBeGreaterThan(0); sound(sim);
 });

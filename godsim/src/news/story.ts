@@ -1,0 +1,62 @@
+import { dateText, yearOf } from '../core/calendar';
+import { fullName } from '../entities/life';
+import { prose } from '../history/prose';
+import type { Sim } from '../sim/sim';
+import type { HistEvent, Medium, News } from '../sim/state';
+import { catOf, levelOf, maybe, mix, nameIn, secret } from './events';
+import { causesOf, heirsOf, index } from './index';
+import { guess } from './quotes';
+
+/** Convierte un hecho registrado y el medio que lo cuenta en un texto. Es una función de lo guardado: no agrega nada que no haya pasado. */
+export const STYLES: Record<string, string> = { breve: 'Breve', desarrollada: 'Noticia', cronica_guerra: 'Crónica de guerra', informe: 'Informe político', comunicado: 'Comunicado oficial', editorial: 'Editorial', cronica_judicial: 'Crónica judicial', reportaje: 'Reportaje', biografia: 'Biografía', anuncio: 'Anuncio público', rumor: 'Rumor' };
+export interface Story { title: string; sub: string; body: string[]; /** Algo que nadie probó, con su rótulo. */ tag: string; cons: string[]; next: string[] }
+const lo = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s), up = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+/** Titulares: {k0} reinos, {p0} personas, {s} lugar, {1} lo que capturó la expresión. */
+const HEAD: [string, RegExp, string[]][] = [
+  ['guerra', /^Estalla la (.+?)\. La causa/, ['{k0} y {k1}, en guerra', 'Se rompe la paz: empieza la {1}', '{k0} marcha contra {k1}']],
+  ['guerra', /conquista (.+?), que era de/, ['Cae {s}', '{k0} se queda con {s}', '{s} cambia de bandera']],
+  ['guerra', /^(.+?) reúne (\d+) combatientes/, ['{k0} llama a las armas', '{2} combatientes salen de {s}', '{k0} pone en marcha a su ejército']],
+  ['guerra', /empieza a reformar su ejército/, ['{k0} cambia su manera de pelear', 'Reforma en los cuarteles de {k0}']],
+  ['batalla', /^(.+?) resiste: (la muralla|la línea)/, ['{s} resiste', '{s} no se entrega', 'No pasan: {s} aguanta']], ['batalla', /pone sitio a (.+?)( y|\.)/, ['{s}, sitiada', '{k0} rodea {s}', 'Nadie entra ni sale de {s}']], ['batalla', /^La hueste de (.+?) (se retira|huye|vuelve)/, ['La hueste de {1} se vuelve', 'Regresan los de {1}', 'Termina la marcha de {1}']], ['batalla', /^(Emboscada.+?):/, ['{1}']], ['batalla', /abre las puertas/, ['{s} se rinde por hambre', '{s} abre las puertas']], ['batalla', /^Correría/, ['Campos quemados en {s}', 'Correría sobre {s}']],
+  ['tratado', /^Termina la (.+?) tras (.+?)\. /, ['Terminó la {1}', 'Paz después de {2}', 'Callan las armas: se acabó la {1}']], ['tratado', /por primera vez/, ['{k0} y {k1} se conocen', 'Primer encuentro entre {k0} y {k1}']],
+  ['coronacion', /gobierna (.+?) como (.+?)\./, ['{p0} gobierna {1}', '{1} tiene nuevo mando: {p0}', 'Asume {p0}']], ['coronacion', /se extingue sin herederos/, ['Una casa sin herederos', 'Trono vacío en {k0}']], ['coronacion', /renueva su mandato/, ['{p0} sigue al mando', '{k0} renueva su confianza']],
+  ['rebelion', /^Golpe (militar|de Estado)/, ['Golpe en {k0}: cae {p1}', '{p0} toma el poder por la fuerza', 'Las armas deciden en {k0}']], ['rebelion', /^Fracasa/, ['Fracasa el golpe contra {p1}', '{p1} resiste', 'Se frustra la toma del poder en {k0}']], ['rebelion', /^Se descubre una conjura/, ['Descubren una conjura en {k0}', 'Conspiraban contra {p0}']], ['rebelion', /desobedece a/, ['Un general se da vuelta en {k0}', '{p0} marcha contra su propio gobierno']], ['rebelion', /^Estalla una revuelta/, ['{s} sale a la calle', 'Revuelta en {s}', 'La gente de {s} dice basta']], ['rebelion', /^Triunfa la revuelta/, ['Ganó la calle en {s}', 'La revuelta de {s} se impone']], ['rebelion', /asalta el poder y la tropa/, ['Sangre en {s}: la tropa frena a la multitud', 'La revuelta de {s} termina en muertes']], ['rebelion', /^Termina la revuelta/, ['Vuelve la calma a {s}', 'Se apaga la revuelta de {s}']], ['rebelion', /se alza contra/, ['{s} se levanta contra {k0}', 'Rebelión en {s}']], ['rebelion', /^Guerra civil/, ['Guerra civil en {k0}', '{k0} se parte en dos']], ['rebelion', /releva a/, ['{p0} aparta a {p1}', 'Cambio de mando en {k0}']],
+  ['rebelion', /empieza a conjurar/, ['{p0} conspira contra {p1}', 'Una conjura crece en {k0}']], ['cultura', /(?:termina|inaugura su gran obra): una? (.+?), como manda/, ['{s} estrena {1}', 'Obra terminada en {s}: {1}']],
+  ['asesinato', /./, ['Matan a {p1} en {s}', 'Crimen en {s}: murió {p1}']], ['muerte', /^Muere (.+?) a los (\d+) años/, ['Murió {1}', 'Adiós a {1}', '{1}: el final a los {2} años']], ['muerte', /^Nace (.+?), hij/, ['Nació {1}', '{k0} festeja un nacimiento']],
+  ['ley', /sanciona: (.+?)( \(.+?\))?\./, ['Nueva ley en {k0}: {1}', '{k0} aprueba «{1}»', 'Ya rige: {1}']], ['ley', /reforma: (.+?), de (.+?) a (.+?)\./, ['{1}: pasa de {2} a {3}', '{k0} cambia «{1}»']], ['ley', /deroga: (.+?)(, |\.)/, ['{k0} deja sin efecto «{1}»', 'Se terminó: {1}']], ['ley', /^Crisis fiscal/, ['{k0} no llega a pagar los sueldos', 'El tesoro de {k0}, en rojo']], ['ley', /hace callar a «(.+?)»/, ['Callan a «{1}»', 'Censura en {k0}']],
+  ['justicia', /se condena a (.+?) por (.+?):/, ['Condena por {2} en {s}', '{1}, culpable de {2}', 'El tribunal de {s} dictó sentencia']],
+  ['economia', /^El hambre/, ['Hambre en {s}', 'Los graneros de {s} están vacíos']], ['economia', /^Falta el agua/, ['{s} se queda sin agua']], ['economia', /^La guerra corta/, ['{s}, aislada por la guerra', 'No llegan caravanas a {s}']], ['economia', /^Huelga/, ['Paran los oficios de {s}', 'Huelga en {s}']], ['economia', /se convierte en (.+?)\./, ['{s} crece: ya es {1}', '{s}, desde hoy {1}']], ['economia', /decae/, ['{s} pierde importancia', 'Malos años para {s}']],
+  ['epidemia', /^Estalla (.+?) en/, ['Una enfermedad golpea a {s}', 'Alarma en {s}: aparece {1}']], ['epidemia', /llega a/, ['La enfermedad ya está en {s}', 'Primeros enfermos en {s}']], ['epidemia', /^Se extingue (.+?): (\d+)/, ['Se terminó {1}', 'Último enfermo curado: {1} deja {2} muertes']],
+  ['religion', /funda (.+?)( en |\.)/, ['Nace una fe: {1}', '{p0} reúne a sus primeros fieles']], ['religion', /^Cisma/, ['Los creyentes se dividen en {s}', 'Cisma: {p0} rompe con los suyos']], ['religion', /adopta (.+?) como culto oficial/, ['{k0} ya tiene culto oficial', '{1}, religión de Estado']],
+  ['tecnologia', /domina (.+?) gracias a (.+?)\./, ['{k0} aprende {1}', '{2} descubre {1}']], ['fundacion', /./, ['Nace {s}', 'Un pueblo nuevo: {s}']], ['caida', /arrasa/, ['{s} ya no existe', '{k0} arrasa {s}']], ['caida', /^Cae (.+?) tras (\d+)/, ['Cae {1}', 'El final de {1}', '{2} años y un final: cae {1}']], ['criatura', /limpian (.+?)( y|\.)/, ['Limpiaron {1}', 'Una guarida menos']], ['catastrofe', /sequía/, ['Seca y polvo: no llueve', 'La tierra se agrieta']],
+];
+const fill = (sim: Sim, e: HistEvent, t: string, m: RegExpExecArray): string | null => { let bad = false; const s = t.replace(/\{(\w)(\d?)\}/g, (_x, a: string, n: string) => { if (a === 's' && !n) { if (e.set) return nameIn(sim, e, 's', e.set); bad = true; return ''; } if (a === 'k' || a === 'p') { const id = (a === 'k' ? e.k : e.who)[+n]; if (id) return nameIn(sim, e, a, id); bad = true; return ''; } const v = m[+a]; if (v) return v; bad = true; return ''; }); return bad ? null : s; };
+/** Primera frase, cortada donde termina una idea. */
+const first = (s: string): string => { const h = s.split(/(?<=[^.])\. |\.$/)[0].trim(), i = h.indexOf(': '), t = i > 45 ? h.slice(0, i) : h; if (t.length <= 78) return t; const c = t.slice(0, 78).lastIndexOf(','); if (c > 44) return t.slice(0, c); const w = t.slice(0, 74); return w.slice(0, w.lastIndexOf(' ')) + '…'; };
+
+export function headline(sim: Sim, e: HistEvent, seed = e.id): string {
+  if (e.num) { const [a, x, b, y] = e.num, name = first(e.s), win = /vence (.+?)\. /.exec(e.s)?.[1] ?? nameIn(sim, e, 'k', x <= y ? a : b), l = [`${win} gana la ${lo(name)}`, `${name}: vence ${win}`, `Victoria de ${win}`]; return prose(up(l[Math.floor(mix(seed, 1) * l.length)])); }
+  for (const [t, re, l] of HEAD) if (t === e.type) { const m = re.exec(e.s); if (!m) continue; const o = Math.floor(mix(seed, 1) * l.length); for (let i = 0; i < l.length; i++) { const s = fill(sim, e, l[(o + i) % l.length], m); if (s) return prose(up(s)).replace(/: (El|La) (?=[a-z])/g, (q) => q.toLowerCase()); } } return up(first(e.s));
+}
+const OPEN: Record<string, string[]> = { breve: ['', 'En pocas palabras: '], desarrollada: ['', 'Según pudo saber este medio, ', 'Así ocurrió: '], cronica_guerra: ['', 'Desde el frente: ', 'Lo cuentan quienes volvieron: '], informe: ['', 'El hecho político del momento: '], comunicado: ['Se hace saber: ', 'Por orden de la autoridad se comunica: '], anuncio: ['¡Atención! ', 'Oigan todos: ', 'Que se sepa en la plaza: '], cronica_judicial: ['En el tribunal: ', ''], reportaje: ['La historia viene de lejos. ', 'Para entenderlo hay que mirar atrás. '], editorial: ['', 'Conviene decirlo claro. '], biografia: ['', 'Una vida que termina. '], rumor: ['Se dice en los mercados: ', 'De boca en boca: ', 'Nadie lo firma, pero circula: '] };
+const join = (o: string, s: string) => (/[,:] $/.test(o) && /^(Estalla|Cae|Muere|Nace|Termina|Comienza|Fracasa|Triunfa|Se|Hay|El|La|Los|Las|Un|Una|En) /.test(s) ? o + lo(s) : o + s);
+
+/** El texto completo de una noticia. */
+export function story(sim: Sim, n: News, e: HistEvent, m: Medium): Story {
+  const ix = index(sim), hid = secret(e) || (!!n.ver && n.ver.k === 'rumor'), body: string[] = [], pick = (l: string[], k: number) => l[Math.floor(mix(n.id, e.id, k) * l.length)], known = (q: HistEvent) => !secret(q) && q.t <= n.t;
+  const title = n.ver ? (n.ver.k === 'rumor' ? prose(first(n.ver.s)) : n.ver.k === 'oficial' ? 'El gobierno pide calma' : m.lean > 0 ? 'Todo está bajo control' : 'El gobierno tiembla') : headline(sim, e, n.id), core = n.ver ? n.ver.s : e.s; body.push(join(pick(OPEN[n.sty] ?? [''], 2), prose(core)));
+  const sub = n.ver ? (n.ver.k === 'rumor' ? 'Versión sin confirmar' : 'Versión oficial') : `${dateText(e.t)}${e.set ? `, ${nameIn(sim, e, 's', e.set)}` : ''}`;
+  if (!n.ver) {
+    if (e.num) { const [a, x, b, y] = e.num, X = a === m.k || !e.num.includes(m.k) ? Math.round(x * n.f) : x, Y = b === m.k ? Math.round(y * n.f) : y; if (n.f !== 1) body[0] = join(pick(OPEN[n.sty] ?? [''], 2), prose(`${e.s.split('. Caen')[0]}.`)); if (n.f !== 1 || n.sty !== 'breve') body.push(prose(`Las cuentas de este medio: ${X} ${X === 1 ? 'baja' : 'bajas'} de ${nameIn(sim, e, 'k', a)} y ${Y} de ${nameIn(sim, e, 'k', b)}.`)); }
+    if (n.sty !== 'breve' && n.sty !== 'anuncio') {
+      const c = causesOf(sim, e).filter(known)[0], l = e.th ? (ix.th.get(e.th) ?? []).filter((q) => q.id < e.id && q !== c && known(q)) : []; if (c) body.push(`Lo que lo provocó, en el año ${yearOf(c.t)}: ${c.s}`); if (n.sty === 'reportaje' && l.length > 1) body.push(`Los pasos anteriores: ${l.slice(-3).map((q) => `año ${yearOf(q.t)}, ${lo(headline(sim, q))}`).join('; ')}.`);
+      if (n.sty === 'biografia') { const p = sim.anyone(e.who[0]), b = p?.bio.slice(1, -1).filter((q) => !/^Murió/.test(q.s)).slice(0, 4); if (b?.length) body.push(`Su vida: ${b.map((q) => `${lo(q.s.replace(/\.$/, ''))} (año ${yearOf(q.t)})`).join('; ')}.`); }
+      if (e.say && (e.k.includes(m.k) || m.cred > 55)) body.push(prose(`${e.say.n} declaró: «${e.say.s}»`));
+    }
+    if (n.sty === 'editorial') { const k = sim.king(m.k), r = k && sim.person(k.ruler), who = r ? fullName(r) : 'quien gobierna'; body.push(m.lean > 0 ? pick([`Opinión: en tiempos así se agradece que mande ${who}.`, `Opinión: quien critique, que muestre cómo lo haría mejor que ${who}.`], 4) : pick([`Opinión: esto lleva la marca de ${who}, y habrá que recordarlo.`, `Opinión: ${who} debe una explicación, no un desfile.`], 4)); }
+  }
+  return { title, sub, body, tag: hid ? 'Rumor' : n.ver ? 'Versión oficial' : n.sty === 'editorial' ? 'Opinión' : '', cons: heirsOf(sim, e).filter((q) => !secret(q)).slice(0, 6).map((q) => q.s), next: n.ver ? [] : maybe(e) };
+}
+/** Distancia entre lo publicado y lo ocurrido. Sólo se muestra a quien puede verlo todo. */
+export function truthOf(n: News, e: HistEvent, m: Medium): string { if (n.ver) return n.ver.ok ? 'El rumor se acerca a la verdad.' : `No fue así. ${e.s}`; const own = e.num ? (e.num[2] === m.k ? e.num[3] : e.num[1]) : 0, d = Math.round(own * n.f) - own; if (d < 0) return `Achica las bajas propias: fueron ${own}.`; if (d > 0) return `Cuenta más bajas de las que hubo: fueron ${own}.`; return e.truth ?? ''; }
+export { guess, catOf, levelOf };

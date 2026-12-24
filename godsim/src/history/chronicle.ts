@@ -4,12 +4,11 @@ import type { EventType, HistEvent } from '../sim/state';
 
 export const EVENT_NAMES: Record<EventType, string> = { fundacion: 'Fundaciones', reino: 'Reinos', coronacion: 'Coronaciones', guerra: 'Guerras', batalla: 'Batallas', tratado: 'Tratados', asesinato: 'Asesinatos', rebelion: 'Rebeliones', tecnologia: 'Descubrimientos', epidemia: 'Epidemias', catastrofe: 'Catástrofes', migracion: 'Migraciones', caida: 'Caídas', extincion: 'Extinciones', religion: 'Religión', cultura: 'Culturas', muerte: 'Muertes y nacimientos', economia: 'Obras y comercio', milagro: 'Milagros', ley: 'Leyes y gobierno', justicia: 'Justicia', magia: 'Magia', criatura: 'Criaturas y aventuras' };
 export interface Chapter { century: number; title: string; intro: string; events: HistEvent[] }
-export interface Filter { minImp: number; type: EventType | ''; text: string; kingdom: number }
 
 /** Arma el libro de historia: un capítulo por siglo, con una introducción calculada sobre los datos reales. */
-export function chapters(sim: Sim, f: Filter): Chapter[] {
-  const st = sim.st, by = new Map<number, HistEvent[]>(), q = f.text.trim().toLowerCase();
-  for (const e of st.events) { if (e.imp < f.minImp || (f.type && e.type !== f.type) || (f.kingdom && !e.k.includes(f.kingdom)) || (q && !e.s.toLowerCase().includes(q))) continue; const c = Math.floor((yearOf(e.t) - 1) / 100) + 1; let l = by.get(c); if (!l) by.set(c, (l = [])); l.push(e); }
+export function chapters(sim: Sim, ok: (e: HistEvent) => boolean): Chapter[] {
+  const st = sim.st, by = new Map<number, HistEvent[]>();
+  for (const e of st.events) { if (!ok(e)) continue; const c = Math.floor((yearOf(e.t) - 1) / 100) + 1; let l = by.get(c); if (!l) by.set(c, (l = [])); l.push(e); }
   return [...by.entries()].sort((a, b) => b[0] - a[0]).map(([c, events]) => ({ century: c, title: `Siglo ${roman(c)}`, intro: intro(sim, c), events }));
 }
 function intro(sim: Sim, c: number): string {

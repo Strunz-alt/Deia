@@ -24,6 +24,10 @@ export const NORMS: Record<string, [string, string]> = {
   hambre: ['Hambre y sed', 'La gente necesita comer y beber.'], vejez: ['Vejez', 'La edad mata.'], magia: ['Magia', 'Nacen personas con don y los hechiceros lanzan conjuros.'], criaturas: ['Criaturas fantásticas', 'Aparecen seres míticos, buenos y malos.'],
   pestes: ['Epidemias', 'Las ciudades sucias enferman.'], desastres: ['Clima cambiante', 'Sequías, tormentas y cambios de era espontáneos.'],
 };
+/** Regla que se activa al revés: con ella, sólo quien juega abre y cierra guerras. Se guarda junto a las demás en `off`. */
+export const HANDS = 'pactos';
+const HANDS_TEXT: [string, string] = ['Guerra y paz sólo por tu mano', 'Ningún reino declara la guerra ni firma la paz por su cuenta. Una guerra que abras sigue hasta que vos la cierres.'];
+export const handsRule = (): [string, string] => HANDS_TEXT;
 export const ERAS: [string, number, string][] = [['Edad glacial', -9, 'Los hielos avanzan.'], ['Edad fría', -4, 'Inviernos largos.'], ['Edad templada', 0, 'El clima con el que nació el mundo.'], ['Edad cálida', 4, 'Retroceden los hielos.'], ['Edad del sol', 9, 'El calor seca la tierra.']];
 export type RealmCommand =
   | { k: 'trato'; op: Treaty; a: number; b: number }
@@ -122,7 +126,7 @@ export function preach(sim: Sim, rel: number, si: number): void {
   const r = sim.religion(rel), s = sim.sett(si); if (!r || !s) return; let n = 0; for (const p of sim.mem(s.id)) if (!p.dead && p.religion !== rel && sim.rng.chance(0.75)) { convert(sim, p, rel); n++; } if (!n) return; r.dead = 0;
   sim.fx.push({ k: 'milagro', x: s.x, y: s.y, r: 6 }); sim.log('religion', `Una revelación recorre ${s.name}: ${n} ${n === 1 ? 'persona abraza' : 'personas abrazan'} ${r.name}.`, 4, { set: s.id });
 }
-export function norm(sim: Sim, id: string, on: boolean): void { if (!NORMS[id]) return; sim.st.off = sim.st.off.filter((q) => q !== id); if (!on) sim.st.off.push(id); }
+export function norm(sim: Sim, id: string, on: boolean): void { if (!NORMS[id] && id !== HANDS) return; sim.st.off = sim.st.off.filter((q) => q !== id); if (!on) sim.st.off.push(id); }
 export function era(sim: Sim, v: number): void {
   const e = ERAS.find((q) => q[1] === v); if (!e) return; const st = sim.st; st.climateGoal = v; st.climate += (v - st.climate) * 0.5; sim.log('catastrofe', `Comienza la ${e[0].toLowerCase()}. ${e[2]}`, 4);
 }

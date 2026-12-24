@@ -44,6 +44,9 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] Construir a mano: cualquier edificio en cualquier pueblo, terminado o como obra, con nivel y estilo; mejorar, reparar, terminar, cambiar estilo, caminos y campos. Sección Ciudades: fundar, mover fronteras, tierra de nadie, llevar cultura, surtir, vaciar, nacimientos y barcos. En Personas: rejuvenecer, envejecer, armar, adiestrar, reclutar y duplicar.
 - [x] Arquitectura de las 14 culturas y 28 edificios propios con efecto real, que cada pueblo levanta según su cultura.
 - [x] **Expansión militar**: legiones, cohortes, centurias y escuadras permanentes, con nombres propios de cada una de las 14 culturas, mandos, historial y tradiciones; 20 clases de tropa, 9 doctrinas que se reforman, 11 formaciones con lugar para cada soldado, 9 planes de batalla, órdenes que llevan mensajeros y pueden perderse; objetivos de campaña, exploración con errores, víveres, vendas y flechas, campamentos, caminos y puentes, motines, mercenarios, generales prisioneros y retirada en orden. Panel Ejércitos y fichas de hueste y de unidad desde donde se manda.
+- [x] **Noticias, rumores y crónicas**: panel de la crónica con nueve secciones, ficha de cada hecho y de cada medio, y la opción de leer sólo lo que se sabe en un reino.
+- [x] **Guerra y paz sólo por tu mano**: regla del mundo. Con ella ningún reino declara la guerra, se suma a una ni firma la paz por su cuenta.
+- [x] **Repeler un ataque**: los defensores forman una línea entre el enemigo y las casas y mantienen su puesto; se ocupa una plaza cuando la muralla cayó y adentro se es tres veces más que los que resisten. Una hueste que puede tomar la ciudad ya no se va.
 
 ## Límites del orden jurídico
 
@@ -119,6 +122,16 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - Un golpe de Estado se gana o se pierde en días; todavía no abre una guerra civil larga con el ejército partido entre dos gobiernos.
 - Un campamento se vuelve pueblo sólo si termina la guerra con la hueste ahí, a 18 casillas o más de cualquier otro.
 
+## Límites de las noticias
+
+- Leyendo como dios, el texto del hecho es el registro puro: los secretos y las versiones falsas se marcan aparte.
+- Las conjeturas sobre lo que podría pasar son generales, según el tipo de hecho; no predicen el mundo.
+- Las declaraciones se arman por cargo y carácter. Si la persona ya murió, la ficha dice que es una reconstrucción.
+- Que una organización aparezca en un hecho se reconoce por su nombre en el texto.
+- La prensa pesa poco en la legitimidad y nada en las decisiones de cada persona.
+- La línea de defensa mira a la hueste más cercana: contra dos ataques a la vez por lados opuestos, cubre uno solo.
+- Con la regla de guerra y paz activa, una guerra igual termina si uno de los reinos deja de existir.
+
 ## Plan único de las expansiones grandes
 
 Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jurídico se pisan entre sí (memoria personal, conocimiento, comercio, medioambiente e historia aparecen en varios). Se construyen en este orden, una sola vez cada cosa, sobre lo que ya existe.
@@ -136,11 +149,11 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
 | Regiones y fronteras | parcial: dueño de cada casilla; sin regiones con nombre ni zonas en disputa | `world/`, `politics/kingdom` |
 | Rutas | parcial: caminos por uso y comercio físico; no se guardan ni se ven como rutas | `economy/trade`, `ai/move` |
 | Organizaciones | base hecha: gremios y escuelas comparten estructura | `orgs/orgs` |
-| Causalidad y espionaje | falta | |
+| Causalidad y espionaje | parcial: cada hecho guarda sus causas comprobadas; el espionaje falta | `news/events` |
 | Finanzas | parcial: deudas e inflación; sin bancos ni deuda pública negociable | `law/credit`, `law/policy` |
 | Derecho | amplio: corrientes, principios, códigos, costumbres, precedentes; faltan juristas con obra y el origen histórico de los conceptos | `law/` |
 | Combate individual y editor de personas | hecho: cuerpo, heridas, práctica, duelos, ficha y editor | `entities/body`, `combat/`, `ui/person` |
-| Noticias | parcial: crónica de sucesos y avisos; sin medios, versiones ni causas | `sim.log`, `ui/panels` |
+| Noticias | hecho: hechos con causa e hilo, medios, rumores, versiones, censura, crónicas y avisos | `news/`, `ui/news` |
 | Ejércitos | hecho: unidades, mandos, doctrinas, formaciones, órdenes, campaña y reformas; sin espionaje | `military/`, `politics/war`, `politics/command` |
 
 ### Orden
@@ -148,7 +161,8 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
 1. [x] **Combate individual, control directo, progresión y ficha completa** (fantasía 8 a 12).
    1b. [x] **Construir a mano y poderes de PowerBox**: sección de la barra para levantar cualquier edificio en un pueblo; **arquitectura propia de cada cultura**, que cada pueblo usa según la suya.
    1c. [x] **Expansión militar**: legiones, cohortes y centurias con identidad e historia; generales con carácter; doctrinas, formaciones, órdenes que se demoran o se pierden; logística, moral, campamentos y reformas; panel militar completo.
-2. [ ] **Acontecimientos con causa y memoria, noticias y crónicas**: un solo motor de acontecimientos (causas, consecuencias, implicados, quién lo sabe); medios con alcance, credibilidad y censura; rumores y versiones; periódico, avisos configurables y crónicas de procesos largos. Cada hecho guarda qué lo produjo; las personas recuerdan, tienen metas y cambian. Es la base de lo que sigue.
+2. [x] **Acontecimientos con causa, noticias y crónicas**: un solo registro de hechos con causas comprobadas, consecuencias, hilo, secreto y nivel; nueve clases de medios con público, crédito, caja y posición; rumores, propaganda y censura; portada, línea temporal, crónicas de procesos largos, libro y avisos configurables.
+   2b. [ ] **Memoria personal**: que cada persona recuerde hechos, tenga metas propias y cambie por lo que vivió.
 3. [ ] **Familias, linajes, clases** y movilidad social.
 4. [ ] **Pensamiento jurídico histórico**: juristas y escuelas de derecho como organizaciones con obras y discípulos; conceptos que nacen de casos repetidos; tradiciones antiguas, medievales y modernas; proyectos de codificación con resistencia; jurisdicciones superpuestas; historia jurídica por civilización.
 5. [ ] **Conocimiento, educación, ideologías y religión**: saber que vive en personas y libros, se copia, se censura y se pierde.

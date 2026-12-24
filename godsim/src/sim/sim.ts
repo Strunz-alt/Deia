@@ -1,3 +1,5 @@
+import { enrich, type Extra } from '../news/events';
+import { blankPress, pressMonth } from '../news/press';
 import { lairMonth } from '../myth/lairs';
 import { orgMonth } from '../orgs/orgs';
 import { fleetsDay, navyMonth } from '../sea/fleets';
@@ -30,7 +32,7 @@ import type { Animal, Building, BuildingType, Culture, Drop, EventType, HistEven
 export interface Fx { k: 'rayo' | 'explosion' | 'golpe' | 'milagro' | 'humo' | 'temblor' | 'flecha' | 'ola' | 'roca' | 'fuego' | 'hielo' | 'arcano' | 'cura' | 'dano'; x: number; y: number; x2?: number; y2?: number; r?: number; /** Cifra de daño o palabra que flota sobre quien la recibe. */ n?: number; c?: 'mal' | 'bien' | 'critico' | 'nada'; t?: string }
 
 /** 2: economía física (nuevos recursos, capas de frutos y peces, obras con materiales). 3: orden jurídico, propiedad y hacienda. 4: gobierno de las ciudades y edición. Ver persistence/migrate.ts. */
-export const VERSION = 14;
+export const VERSION = 15;
 const NONE: Building[] = [], NO_CASES: Case[] = [];
 
 export class Sim {
@@ -93,7 +95,7 @@ export class Sim {
       version: VERSION, opts: { seed: opts.seed, w: opts.w, h: opts.h, shape: opts.shape, land: opts.land, warmth: opts.warmth }, name: opts.name ?? 'Mundo sin nombre',
       tick: 0, rng: hashSeed('godsim:' + opts.seed), nextId: 1, popCap: opts.popCap ?? 2200, w,
       people: [], graves: [], animals: [], buildings: [], settlements: [], kingdoms: [], cultures: [], religions: [],
-      units: [], camps: [], brass: {}, armies: [], battles: [], wars: [], expeditions: [], diseases: [], storms: [], droughts: [], fires: [], lava: [], events: [], routes: [], drops: [], ruins: [], cases: [], debts: [],
+      units: [], camps: [], brass: {}, armies: [], battles: [], wars: [], expeditions: [], diseases: [], storms: [], droughts: [], fires: [], lava: [], press: blankPress(), events: [], routes: [], drops: [], ruins: [], cases: [], debts: [],
       climate: 0, climateGoal: 0, off: [], creatures: [], parties: [], orgs: [], contracts: [], lairs: [], ships: [], fleets: [], wildlife: ANIMALS.map(() => 0), extinct: ANIMALS.map(() => 0), stats: [],
       counters: { births: 0, deaths: 0, byCause: {} }, player: null,
     };
@@ -134,10 +136,10 @@ export class Sim {
   invalidateRegions(): void { this.regionCache = null; }
 
   // ---------------------------------------------------------------- historia
-  log(type: EventType, s: string, imp: number, o: { x?: number; y?: number; who?: number[]; k?: number[]; set?: number } = {}): HistEvent {
+  log(type: EventType, s: string, imp: number, o: Extra = {}): HistEvent {
     const st = o.set ? this.setts.get(o.set) : undefined;
     const e: HistEvent = { id: this.id(), t: this.st.tick, type, s: prose(s), imp, x: o.x ?? st?.x ?? -1, y: o.y ?? st?.y ?? -1, who: o.who ?? [], k: o.k ?? (st ? [st.kingdom] : []), set: o.set ?? 0 };
-    this.st.events.push(e);
+    enrich(this, e, o); this.st.events.push(e);
     return e;
   }
   bio(p: Person, s: string): void { p.bio.push({ t: this.st.tick, s: prose(s) }); if (p.bio.length > 60) p.bio.splice(8, 1); }
@@ -240,7 +242,7 @@ export class Sim {
       if ((st.tick + k.id) % 10 === 0) { kingdomMonth(this, k); if (!k.dead) navyMonth(this, k); }
       if (!k.dead && (st.tick + k.id * 7) % TPY === 0) kingdomYear(this, k);
     }
-    if (st.tick % 10 === 5) warMonth(this); if (st.tick % 10 === 3) { mythMonth(this); lairMonth(this); orgMonth(this); }
+    if (st.tick % 10 === 5) warMonth(this); if (st.tick % 10 === 7) pressMonth(this); if (st.tick % 10 === 3) { mythMonth(this); lairMonth(this); orgMonth(this); }
     if (st.tick % TPY === 0) this.yearEnd();
     this.rot(); this.bury();
     st.rng = this.rng.s;
@@ -275,6 +277,6 @@ export class Sim {
       let drop = st.graves.length - MAX_GRAVES + 500;
       st.graves = st.graves.filter((p) => { if (drop > 0 && p.fame < 20 && st.tick - p.dead > 60 * TPY) { drop--; this.graves.delete(p.id); return false; } return true; });
     }
-    if (st.events.length > MAX_EVENTS) { let drop = st.events.length - MAX_EVENTS + 500; st.events = st.events.filter((e) => !(drop > 0 && e.imp <= 2 && drop--)); }
+    if (st.events.length > MAX_EVENTS) { let drop = st.events.length - MAX_EVENTS + 500; st.events = st.events.filter((e) => !(drop > 0 && e.imp <= 2 && !e.fav && drop--)); const live = new Set(st.events.map((e) => e.id)); st.press.news = st.press.news.filter((n) => live.has(n.ev)); }
   }
 }

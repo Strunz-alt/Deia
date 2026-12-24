@@ -1,3 +1,4 @@
+import { nameAny, reveal } from '../news/events';
 import { resolve } from '../combat/duel';
 import { lawSchool } from './tiers';
 import { force } from '../entities/gear';
@@ -147,7 +148,7 @@ function punish(sim: Sim, c: Case, s: Settlement, k: Kingdom, p: Person): void {
   if (p.office && d.sev >= 5) { p.office = ''; p.job = 'ninguno'; pen.push('pérdida del cargo'); }
   sim.bio(p, `Fue ${p.sex ? 'condenado' : 'condenada'} por ${d.name.toLowerCase()}: ${pen.join(', ')}.`); famous(sim, c, s, k, p); close(sim, c, 'cerrado');
 }
-function famous(sim: Sim, c: Case, s: Settlement, k: Kingdom, p: Person): void { const d = CRIMES[c.crime]; if (d.sev < 8 && p.fame < 40 && !(d.sev >= 6 && s.pop < 400)) return; const e = sim.log('justicia', `En ${s.name} se condena a ${fullName(p)} por ${d.name.toLowerCase()}: ${c.pen.join(', ') || 'exilio'}.`, d.sev >= 9 && (p.fame > 40 || c.crime === 'rebelion') ? 3 : 1, { set: s.id, k: [k.id], who: [p.id, c.judge].filter(Boolean) }); fact(sim, k, 'juicio', e.s); }
+function famous(sim: Sim, c: Case, s: Settlement, k: Kingdom, p: Person): void { const d = CRIMES[c.crime]; if (d.sev < 8 && p.fame < 40 && !(d.sev >= 6 && s.pop < 400)) return; const e = sim.log('justicia', `En ${s.name} se condena a ${fullName(p)} por ${d.name.toLowerCase()}: ${c.pen.join(', ') || 'exilio'}.`, d.sev >= 9 && (p.fame > 40 || c.crime === 'rebelion') ? 3 : 1, { set: s.id, k: [k.id], who: [p.id, c.judge].filter(Boolean), ...(c.fact && c.author === p.id ? { th: `a${c.victim}`, why: [c.fact] } : c.fact ? { th: `a${c.victim}`, truth: `La condena es un error: el crimen fue de ${nameAny(sim, c.author)}.` } : {}) }); if (c.fact && c.author === p.id) reveal(sim, c.fact); fact(sim, k, 'juicio', e.s); }
 /** Los bienes y títulos pasan al Estado. */
 export function seize(sim: Sim, s: Settlement, p: Person): number { let n = transferToState(s, p, 1e6); for (const q of s.parcels) if (q.o === p.id) { q.o = -1; q.by = `confiscada a ${fullName(p)}`; q.t = sim.tick; n += 12; } for (const b of sim.ofType(s, 'casa')) if (b.own === p.id) b.own = 0; return n; }
 

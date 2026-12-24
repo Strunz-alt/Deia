@@ -1,3 +1,4 @@
+import { reveal } from '../news/events';
 import { manual } from '../player/me';
 import { force } from '../entities/gear';
 import { prose } from '../history/prose';
@@ -115,9 +116,10 @@ export function militaryMonth(sim: Sim, k: Kingdom): void {
   if (bad && rng.chance(0.03 + r.skills[S.LORE] / 1500 + distrust(sim, k) * 0.05)) { dismiss(sim, k, bad[0]); return; }
   if (m.last && sim.tick - m.last < TPY * 2) return;
   const min = off.some((p) => p.rank >= 3) ? 3 : 2, c = all.filter(([p]) => !manual(sim, p.id) && (p.rank >= min || p.pers[P.AMB] > 75)).map(([p, f]) => [p, 31 - f + (p.pers[P.AMB] - 55) * 0.3 + p.rank] as [Person, number]).sort((a, b) => b[1] - a[1] || a[0].id - b[0].id)[0];
-  if (c && c[1] > 4 && rng.chance(Math.min(0.2, 0.01 + c[1] * 0.006) * (has(k, 'limite_const') ? 0.6 : 1))) m.plot = { head: c[0].id, in: [], t: sim.tick, heat: 10, why: motive(sim, k, c[0]) };
+  if (c && c[1] > 4 && rng.chance(Math.min(0.2, 0.01 + c[1] * 0.006) * (has(k, 'limite_const') ? 0.6 : 1))) m.plot = { head: c[0].id, in: [], t: sim.tick, heat: 10, why: motive(sim, k, c[0]), ev: brew(sim, k, r, c[0]) };
 }
 /** El motivo que más le pesa. */
+export const brew = (sim: Sim, k: Kingdom, r: Person, p: Person): number => sim.log('rebelion', `${fullName(p)}, ${rankName(p)}, empieza a conjurar contra ${r.title || 'quien gobierna'} ${fullName(r)}. Lo mueve ${motive(sim, k, p)}.`, 3, { k: [k.id], who: [p.id, r.id], set: p.set, th: `c${p.id}`, hid: true }).id;
 export function motive(sim: Sim, k: Kingdom, p: Person): string {
   const parts = fealtyParts(sim, k, p), of = (s: string) => parts.find(([t]) => t.startsWith(s))?.[1] ?? 0, l: [number, string][] = [[-of('Meses'), 'la tropa no cobra'], [-of('Trato'), 'un agravio personal con quien gobierna'], [-of('Ambición') * 1.2, 'la ambición de mandar'], [-of('Legitimidad'), 'un gobierno que ya nadie respeta'], [-of('Cansancio') * 1.3, 'una guerra que no termina'], [Math.max(0, 28 - p.loyal) * 0.55, 'el desencanto con el reino']]; return l.sort((a, b) => b[0] - a[0])[0][1];
 }
@@ -143,8 +145,8 @@ function conspire(sim: Sim, k: Kingdom, ruler: Person): void {
 export function exposed(sim: Sim, k: Kingdom, ruler: Person, by?: Person): void {
   const o = k.mil.plot!, head = sim.person(o.head)!; if (by) { by.loyal = clamp(by.loyal + 8); relate(by, ruler.id, 20); relate(head, by.id, -60); }
   if (odds(sim, k, head, o.in).share > 0.42 && head.pers[P.COU] > 35) { launch(sim, k, ruler, head); return; }
-  const e = sim.log('rebelion', `Se descubre una conjura militar contra ${ruler.title || 'quien gobierna'} ${fullName(ruler)}${by ? `: la denuncia ${fullName(by)}, ${rankName(by)}` : ''}. La encabezaba ${fullName(head)}, ${rankName(head)}. El motivo: ${o.why}.`, 3, { k: [k.id], who: [ruler.id, head.id], set: head.set }); fact(sim, k, 'revuelta', e.s); act(sim, k, e.s); punish(sim, k, ruler, [head, ...o.in.map((id) => sim.person(id)).filter((p): p is Person => !!p)], 58);
-  if (by && by.rankFix >= 0 && by.rank < 3) by.fame += 12; k.mil.plot = null; k.mil.last = sim.tick;
+  const e = sim.log('rebelion', `Se descubre una conjura militar contra ${ruler.title || 'quien gobierna'} ${fullName(ruler)}${by ? `: la denuncia ${fullName(by)}, ${rankName(by)}` : ''}. La encabezaba ${fullName(head)}, ${rankName(head)}. El motivo: ${o.why}.`, 3, { k: [k.id], who: [ruler.id, head.id], set: head.set, th: `c${head.id}`, why: [o.ev ?? 0] }); fact(sim, k, 'revuelta', e.s); act(sim, k, e.s); punish(sim, k, ruler, [head, ...o.in.map((id) => sim.person(id)).filter((p): p is Person => !!p)], 58);
+  reveal(sim, o.ev ?? 0); if (by && by.rankFix >= 0 && by.rank < 3) by.fame += 12; k.mil.plot = null; k.mil.last = sim.tick;
 }
 function punish(sim: Sim, k: Kingdom, ruler: Person, l: Person[], ev: number): void { l.forEach((p, i) => { if (p.dead) return; setRank(sim, k, p, 0, 'por conspirar'); p.rankFix = -1; relate(p, ruler.id, -25); const s = sim.sett(p.set); if (s && i < 6) openCase(sim, s, k, { crime: 'rebelion', author: p.id, suspect: p.id, victim: ruler.id, ev: ev - i * 5, x: p.x, y: p.y, note: i ? 'participó en una conjura militar' : 'encabezó una conjura militar' }); }); }
 
@@ -160,7 +162,7 @@ function turn(sim: Sim, k: Kingdom, ruler: Person, head: Person, a: Army, cap: S
   const men = a.men.map((id) => sim.person(id)).filter((p): p is Person => !!p && !p.dead), m = sides(sim, k, head, k.mil.plot!.in, men), go = men.filter((p) => p !== ruler && (m.get(p.id) ?? 0) >= 0);
   if (go.length < 4) { act(sim, k, `La tropa no sigue a ${fullName(head)}: la columna continúa la campaña.`); k.mil.plot!.sure = false; return; } const ids = new Set(go.map((p) => p.id)); for (const p of men) if (!ids.has(p.id)) { p.army = 0; p.unit = 0; p.path = null; p.task = null; }
   for (const h of sim.st.animals) if (h.rider && a.men.includes(h.rider) && !ids.has(h.rider)) h.rider = 0; a.men = go.map((p) => p.id); a.state = 'golpe'; a.since = sim.tick; a.target = cap.id; for (const p of go) p.path = null; k.legit = clamp(k.legit - 6);
-  const e = sim.log('rebelion', `${fullName(head)} desobedece a ${ruler.title || ''} ${fullName(ruler)} y marcha sobre ${cap.name} con ${go.length} combatientes.${men.length > go.length ? ` ${men.length - go.length} se niegan a seguirlo.`.replace('seguirlo', head.sex ? 'seguirlo' : 'seguirla') : ''}`.replace('  ', ' '), 4, { k: [k.id], who: [head.id, ruler.id], x: head.x, y: head.y }); fact(sim, k, 'revuelta', e.s); act(sim, k, e.s);
+  const e = sim.log('rebelion', `${fullName(head)} desobedece a ${ruler.title || ''} ${fullName(ruler)} y marcha sobre ${cap.name} con ${go.length} combatientes.${men.length > go.length ? ` ${men.length - go.length} se niegan a seguirlo.`.replace('seguirlo', head.sex ? 'seguirlo' : 'seguirla') : ''}`.replace('  ', ' '), 4, { k: [k.id], who: [head.id, ruler.id], x: head.x, y: head.y, th: `c${head.id}`, why: [k.mil.plot!.ev ?? 0] }); reveal(sim, k.mil.plot!.ev ?? 0); fact(sim, k, 'revuelta', e.s); act(sim, k, e.s);
 }
 /** El ejército alzado llegó a la capital. */
 export function arrive(sim: Sim, k: Kingdom, a: Army): void {
@@ -174,15 +176,15 @@ function provincial(sim: Sim, k: Kingdom, ruler: Person, head: Person, w: Odds):
 }
 /** Combate de verdad entre quienes se alzan y quienes defienden. Lo que quede en pie decide. */
 function clash(sim: Sim, k: Kingdom, ruler: Person, head: Person, reb: Person[], def: Person[], at: Settlement, D0: number): void {
-  const { rng } = sim, sworn = k.mil.plot?.in ?? [], why = k.mil.plot?.why ?? motive(sim, k, head), was = rankName(head), base = Math.max(0, D0 - def.reduce((a, p) => a + force(p), 0)); let fell = 0; k.mil.plot = null; k.mil.last = k.legal.lastPlot = sim.tick;
+  const { rng } = sim, src = k.mil.plot?.ev ?? 0, sworn = k.mil.plot?.in ?? [], why = k.mil.plot?.why ?? motive(sim, k, head), was = rankName(head), base = Math.max(0, D0 - def.reduce((a, p) => a + force(p), 0)); let fell = 0; k.mil.plot = null; k.mil.last = k.legal.lastPlot = sim.tick;
   for (let i = 0; i < Math.min(160, Math.max(reb.length, def.length)) && def.length && reb.length; i++) { const p = reb[i % reb.length], q = def[i % def.length]; if (p.dead || q.dead) continue; const [x, y] = rng.chance(force(p) / (force(p) + force(q))) ? [p, q] : [q, p]; if (rng.chance(0.3)) { hurt(sim, y, 26 + rng.int(48), 'un golpe militar', x.id); if (y.dead) fell++; } }
   const sum = (l: Person[]) => l.reduce((a, p) => a + (p.dead || p.hp < 15 ? 0 : force(p)), 0), A = sum(reb), D = sum(def) + base, win = !head.dead && !ruler.dead && rng.chance(Math.max(0.04, Math.min(0.96, 0.5 + (A / Math.max(1, A + D) - 0.5) * 1.7))), cnt = `${reb.length} contra ${def.length}, ${fell} ${fell === 1 ? 'muerto' : 'muertos'}`;
-  if (ruler.dead || k.dead || k.ruler !== ruler.id) return;
+  reveal(sim, src); if (ruler.dead || k.dead || k.ruler !== ruler.id) return;
   if (!win) {
-    const e = sim.log('rebelion', `Fracasa el golpe de ${fullName(head)}, ${was}, contra ${ruler.title || ''} ${fullName(ruler)} en ${at.name}: ${cnt}. El motivo: ${why}.`.replace('  ', ' '), 4, { who: [head.id, ruler.id], k: [k.id], set: at.id }); fact(sim, k, 'revuelta', e.s); act(sim, k, e.s); punish(sim, k, ruler, [head, ...reb.filter((p) => p !== head && sworn.includes(p.id))], 86); for (const p of def) if (!p.dead) { p.loyal = clamp(p.loyal + 5); relate(p, ruler.id, 10); } k.legit = clamp(k.legit + 5); return;
+    const e = sim.log('rebelion', `Fracasa el golpe de ${fullName(head)}, ${was}, contra ${ruler.title || ''} ${fullName(ruler)} en ${at.name}: ${cnt}. El motivo: ${why}.`.replace('  ', ' '), 4, { who: [head.id, ruler.id], k: [k.id], set: at.id, th: `c${head.id}`, why: [src] }); fact(sim, k, 'revuelta', e.s); act(sim, k, e.s); punish(sim, k, ruler, [head, ...reb.filter((p) => p !== head && sworn.includes(p.id))], 86); for (const p of def) if (!p.dead) { p.loyal = clamp(p.loyal + 5); relate(p, ruler.id, 10); } k.legit = clamp(k.legit + 5); return;
   }
   const loyal = sim.livingSetts(k.id).filter((s) => s.id !== k.capital).map((s) => placeHead(garrison(sim, k, s))).filter((p): p is Person => !!p && p !== head && !sworn.includes(p.id) && fealty(sim, k, p) > 58).sort((a, b) => b.pers[P.COU] - a.pers[P.COU])[0], tale = `Golpe militar en ${k.name}: ${fullName(head)}, ${was}, derroca a ${ruler.title || ''} ${fullName(ruler)} (${cnt}). El motivo: ${why}`.replace('  ', ' ');
-  if (at.id !== k.capital) k.legit = clamp(k.legit - 8); setRank(sim, k, head, 0, 'al tomar el gobierno'); head.rankFix = 0; seize(sim, k, ruler, head, 'militares', rng.chance(0.4), tale); act(sim, k, `${tale}.`);
+  if (at.id !== k.capital) k.legit = clamp(k.legit - 8); setRank(sim, k, head, 0, 'al tomar el gobierno'); head.rankFix = 0; seize(sim, k, ruler, head, 'militares', rng.chance(0.4), tale, src); act(sim, k, `${tale}.`);
   if (head.set !== k.capital) { head.set = k.capital; head.home = 0; } for (const p of reb) if (!p.dead && p !== head) { p.loyal = clamp(p.loyal + (sworn.includes(p.id) ? 28 : 16)); relate(p, head.id, sworn.includes(p.id) ? 35 : 14); p.unpaid = 0; } for (const p of def) if (!p.dead) { p.loyal = clamp(p.loyal - 18); relate(p, head.id, -25); if (p.rank >= 2 && !p.rankFix) setRank(sim, k, p, 0, 'por defender al gobierno caído'); }
   // El nuevo gobierno reparte los mandos entre los suyos.
   const heir = reb.filter((p) => !p.dead && p !== head && p.job === 'soldado').sort((a, b) => +sworn.includes(b.id) - +sworn.includes(a.id) || b.rank - a.rank || b.skills[S.LEAD] - a.skills[S.LEAD])[0], g = general(sim, k); if (heir) { if (g && g !== heir) { g.rankFix = 0; setRank(sim, k, g, 0, 'por orden del nuevo gobierno'); } setRank(sim, k, heir, 4); }
@@ -212,7 +214,7 @@ export function milLock(sim: Sim, k: Kingdom, op: MilOp, p?: Person): string {
 }
 export function military(sim: Sim, k: Kingdom, op: MilOp, id = 0): void {
   const p = sim.person(id), r = sim.person(k.ruler); if (milLock(sim, k, op, p) || !r) return;
-  if (op === 'paga') { bonus(sim, k); return; } if (op === 'desbaratar') { const o = k.mil.plot!, h = sim.person(o.head); if (h) { const l = [h, ...o.in.map((q) => sim.person(q)).filter((q): q is Person => !!q)]; const e = sim.log('rebelion', `Cae la conjura de ${fullName(h)} antes de empezar.`, 3, { k: [k.id], who: [h.id], set: h.set }); fact(sim, k, 'revuelta', e.s); act(sim, k, e.s); punish(sim, k, r, l, 58); } const a = sim.st.armies.find((q) => q.kingdom === k.id && q.state === 'golpe'); if (a) { a.state = 'retirada'; a.since = sim.tick; } k.mil.plot = null; k.mil.last = sim.tick; return; }
+  if (op === 'paga') { bonus(sim, k); return; } if (op === 'desbaratar') { const o = k.mil.plot!, h = sim.person(o.head); if (h) { const l = [h, ...o.in.map((q) => sim.person(q)).filter((q): q is Person => !!q)]; const e = sim.log('rebelion', `Cae la conjura de ${fullName(h)} antes de empezar.`, 3, { k: [k.id], who: [h.id], set: h.set, th: `c${h.id}`, why: [k.mil.plot?.ev ?? 0] }); fact(sim, k, 'revuelta', e.s); act(sim, k, e.s); punish(sim, k, r, l, 58); } const a = sim.st.armies.find((q) => q.kingdom === k.id && q.state === 'golpe'); if (a) { a.state = 'retirada'; a.since = sim.tick; } k.mil.plot = null; k.mil.last = sim.tick; return; }
   if (op === 'golpe') { if (k.mil.plot?.head !== p!.id) k.mil.plot = null; launch(sim, k, r, p!); if (k.mil.plot) (k.mil.plot as NonNullable<Mil['plot']>).sure = true; return; }
   if (op === 'ascender') { const s = p!.rank + 1; if (s === 3) for (const q of troops(sim, k)) if (q.set === p!.set && q.rank === 3) { q.rankFix = 0; setRank(sim, k, q, 2); } setRank(sim, k, p!, s, 'por una voluntad superior'); p!.rankFix = 1; } else { setRank(sim, k, p!, p!.rank - 1, 'por una voluntad superior'); p!.rankFix = p!.rank ? 1 : -1; } musterRoll(sim, k);
 }

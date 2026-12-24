@@ -1,3 +1,4 @@
+import { blankPress } from '../news/press';
 import { wallHp } from '../politics/defense';
 import { blankGear } from '../entities/gear';
 import { blankEconomy } from '../economy/storage';
@@ -103,6 +104,11 @@ export function migrate(st: State): State {
     st.units ??= []; st.camps ??= []; st.brass ??= {}; for (const k of st.kingdoms) k.mil = { ...blankMil(), ...k.mil }; for (const b of st.battles) { b.units ??= []; b.acts ??= []; }
     st.armies = st.armies.map((a) => ({ ...a, goal: a.aid ? 'socorro' as const : 'asalto' as const, why: 'así salieron de casa', eyes: null, ammo: a.men.length * 2, med: 6, dry: 0, camp: 0, bat: null, orderly: false, log: [] }));
     st.version = 14;
+  }
+  if (st.version === 14) {
+    // La versión 15 trae medios y noticias. Los hechos viejos quedan sin causas: no se inventan.
+    st.press ??= blankPress(); st.press.read = st.tick;
+    st.version = 15;
   }
   return st;
 }

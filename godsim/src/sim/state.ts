@@ -150,7 +150,7 @@ export interface Unit {
 export interface Camp { id: number; kingdom: number; name: string; x: number; y: number; lvl: number; prog: number; born: number; last: number; dead: number; by: number }
 /** Batalla en curso vista desde un ejército. */
 export interface Bat { t: number; plan: Plan; fix: boolean; /** Lo que cree que tiene enfrente y hacia dónde está. */ foe: number; est: number; x: number; y: number; fx: number; fy: number; last: number; turn: number; n0: number }
-export interface Mil { /** Doctrina, la anterior que todavía pesa, reforma en marcha, prioridad y tipo de ejército. */ doc: string; mix: string; docT: number; reform: { to: string; t: number; until: number; why: string } | null; bent: Bent; sys: string; /** Victorias y derrotas en la memoria del Estado Mayor. */ lore: { t: number; win: boolean; doc: string; foe: number }[]; gen: number; plot: { head: number; in: number[]; t: number; heat: number; why: string; sure?: boolean } | null; /** Último golpe o conjura descubierta; última paga extraordinaria. */ last: number; relief: number; hist: { t: number; s: string }[] }
+export interface Mil { /** Doctrina, la anterior que todavía pesa, reforma en marcha, prioridad y tipo de ejército. */ doc: string; mix: string; docT: number; reform: { to: string; t: number; until: number; why: string } | null; bent: Bent; sys: string; /** Victorias y derrotas en la memoria del Estado Mayor. */ lore: { t: number; win: boolean; doc: string; foe: number }[]; gen: number; plot: { head: number; in: number[]; t: number; heat: number; why: string; sure?: boolean; /** Hecho secreto que la abrió. */ ev?: number } | null; /** Último golpe o conjura descubierta; última paga extraordinaria. */ last: number; relief: number; hist: { t: number; s: string }[] }
 export interface Kingdom {
   id: number; name: string; color: number; sp: number; founded: number; dead: number;
   ruler: number; base: string; rulers: { id: number; from: number; to: number }[]; dynasty: string;
@@ -175,7 +175,17 @@ export interface Storm { id: number; kind: 'lluvia' | 'tormenta' | 'tornado' | '
 export interface Drought { x: number; y: number; r: number; until: number }
 
 export type EventType = 'fundacion' | 'reino' | 'coronacion' | 'guerra' | 'batalla' | 'tratado' | 'asesinato' | 'rebelion' | 'tecnologia' | 'epidemia' | 'catastrofe' | 'migracion' | 'caida' | 'extincion' | 'religion' | 'cultura' | 'muerte' | 'economia' | 'milagro' | 'ley' | 'justicia' | 'magia' | 'criatura';
-export interface HistEvent { id: number; t: number; type: EventType; s: string; imp: number; x: number; y: number; who: number[]; k: number[]; set: number }
+export interface HistEvent {
+  id: number; t: number; type: EventType; s: string; imp: number; x: number; y: number; who: number[]; k: number[]; set: number;
+  /** Lo que sigue lo completa news/events.ts. `th`: proceso; `why`: causas comprobadas; `pub`: -1 secreto, o el día en que se supo; `nm`: nombres de entonces; `rd`, `fav`: leída y guardada por quien juega. */
+  num?: number[]; th?: string; why?: number[]; pub?: number; truth?: string; nm?: Record<string, string>; lvl?: number; say?: { who: number; n: string; s: string }; rd?: number; fav?: number;
+}
+export type MediumKind = 'pregon' | 'boletin' | 'cronica' | 'parte' | 'hoja' | 'gaceta' | 'cronista' | 'periodico' | 'informantes';
+/** Medio de información. `lean`: de qué lado está, -100 (contra quien gobierna) a 100 (su voz); `far`: reinos adonde llega; `gag`: hasta cuándo lo censuran. */
+export interface Medium { id: number; name: string; kind: MediumKind; set: number; k: number; own: number; ownT: 'corona' | 'concejo' | 'credo' | 'persona'; ownN: string; cash: number; cred: number; lean: number; aud: number; far: number[]; gag: number; born: number; dead: number; last: number; issues: number; wrong: number }
+/** Una publicación: qué hecho cuenta, quién y cómo. `ver`: versión distinta de los hechos; `f`: cuánto deforma las cifras de su bando. */
+export interface News { id: number; ev: number; med: number; t: number; sty: string; f: number; ver?: { k: 'oficial' | 'rumor' | 'propaganda'; s: string; ok: boolean } }
+export interface Press { media: Medium[]; news: News[]; /** Desde cuándo quien juega no abre la crónica. */ read: number; note: { on: boolean; min: number; off: string[]; gap: number; /** Pausar el juego ante lo extraordinario. */ stop: boolean }; /** Qué se deja ver: -1 según el modo de juego, 0 todo, o el reino por cuyos ojos se mira. */ eye: number }
 
 export interface Route { a: number; b: number; n: number; last: number }
 
@@ -188,7 +198,7 @@ export interface State {
   units: Unit[]; camps: Camp[]; /** Batallas mandadas, ganadas y perdidas, y sorpresas sufridas por cada jefe. */ brass: Record<number, number[]>;
   armies: Army[]; battles: Battle[]; wars: War[]; expeditions: Expedition[]; diseases: Disease[];
   storms: Storm[]; droughts: Drought[]; fires: number[]; lava: { i: number; t: number }[];
-  events: HistEvent[]; routes: Route[]; drops: Drop[]; creatures: Creature[]; parties: Party[]; ships: Ship[]; fleets: Fleet[]; orgs: Org[]; contracts: Contract[]; lairs: Lair[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
+  press: Press; events: HistEvent[]; routes: Route[]; drops: Drop[]; creatures: Creature[]; parties: Party[]; ships: Ship[]; fleets: Fleet[]; orgs: Org[]; contracts: Contract[]; lairs: Lair[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
   /** Anomalía climática global (°C) y su objetivo de largo plazo. */
   climate: number; climateGoal: number; /** Reglas del mundo que el jugador apagó (divine/realm.ts, NORMS). */ off: string[];
   wildlife: number[]; extinct: number[];

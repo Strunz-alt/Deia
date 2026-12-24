@@ -13,6 +13,6 @@ test('el mundo inicial ubica a los tres pueblos separados y es reproducible', ()
 test('cada grupo fundador abre un solo pueblo y la crónica lo cuenta', () => {
   const s = genesis(opts, [0, 1, 3]); run(s, 120 * 3);
   expect(s.livingKings().length).toBe(3); expect(s.st.kingdoms.length).toBe(3);
-  const ch = chapters(s, { minImp: 1, type: '', text: '', kingdom: 0 }); expect(ch).toHaveLength(1); expect(ch[0].intro).toContain('habitantes');
-  expect(chapters(s, { minImp: 1, type: 'fundacion', text: '', kingdom: 0 })[0].events.length).toBeGreaterThanOrEqual(3);
+  const ch = chapters(s, () => true); expect(ch).toHaveLength(1); expect(ch[0].intro).toContain('habitantes');
+  expect(chapters(s, (e) => e.type === 'fundacion')[0].events.length).toBeGreaterThanOrEqual(3);
 });

@@ -1,3 +1,4 @@
+import { lastOf } from '../news/events';
 import { partyMonth } from '../myth/parties';
 import { guildBirth } from '../orgs/guilds';
 import { yardMonth } from '../sea/ships';
@@ -52,7 +53,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
   const own = sim.king(s.kingdom); if (own) { schoolMonth(sim, s, own, adults); guildBirth(sim, s); customs(sim, s, own, adults); heritageMonth(sim, s, own, m); jurisMonth(sim, s, adults); usageMonth(sim, s, own); green(sim, s, own); magicMonth(sim, s, own, adults); partyMonth(sim, s, own); yardMonth(sim, s, own); }
   assignJobs(sim, s, adults); civicMonth(sim, s, adults); if (month % 3 === 1) payWages(sim, s, adults);
   epidemics(sim, s, m); updateCrises(sim, s, thirsty); updateStage(sim, s);
-  if (month === 0) { if (s.left >= 10) sim.log('migracion', `${s.left} habitantes abandonan ${s.name}${s.hungry > 25 ? ' empujados por el hambre' : ''}.`, 2, { set: s.id }); s.left = 0; }
+  if (month === 0) { if (s.left >= 10) sim.log('migracion', `${s.left} habitantes abandonan ${s.name}${s.hungry > 25 ? ' empujados por el hambre' : ''}.`, 2, { set: s.id, why: s.hungry > 25 ? [lastOf(sim, TPY * 2, (e) => e.type === 'economia' && e.set === s.id && e.s.startsWith('El hambre'))] : [] }); s.left = 0; }
   settlementPolitics(sim, s, m);
   if (!s.dead) tryExpand(sim, s);
 }
@@ -65,9 +66,9 @@ function epidemics(sim: Sim, s: Settlement, m: Person[]): void {
     const d = sim.st.diseases.find((q) => q.id === s.plague);
     if (!d || !m.some((p) => p.sick === s.plague)) {
       s.plague = 0;
-      if (d && !d.end && !sim.st.people.some((p) => p.sick === d.id)) { d.end = sim.tick; sim.log('epidemia', `Se extingue ${plague(d.name)}: ${d.deaths} muertes entre ${d.cases} enfermos.`, d.deaths > 20 ? 4 : 2, { set: s.id }); }
+      if (d && !d.end && !sim.st.people.some((p) => p.sick === d.id)) { d.end = sim.tick; sim.log('epidemia', `Se extingue ${plague(d.name)}: ${d.deaths} muertes entre ${d.cases} enfermos.`, d.deaths > 20 ? 4 : 2, { set: s.id, th: `p${d.id}` }); }
     }
-  } else { const sick = m.find((p) => p.sick); if (sick) { s.plague = sick.sick; const d = sim.st.diseases.find((q) => q.id === sick.sick); if (d) sim.log('epidemia', `${plague(d.name, true)} llega a ${s.name}.`, 2, { set: s.id }); } }
+  } else { const sick = m.find((p) => p.sick); if (sick) { s.plague = sick.sick; const d = sim.st.diseases.find((q) => q.id === sick.sick); if (d) sim.log('epidemia', `${plague(d.name, true)} llega a ${s.name}.`, 2, { set: s.id, th: `p${d.id}` }); } }
 }
 
 /** Desgaste de los edificios, anegamiento de depósitos y casas vacías que se vienen abajo. */

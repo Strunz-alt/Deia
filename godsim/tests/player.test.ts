@@ -58,7 +58,7 @@ describe('jugar con un personaje', () => {
     go(sim, { k: 'votar', b: b.id, v: -1 }); expect(sim.st.player!.ballots).toHaveLength(0); expect(c.stage).not.toBe('juicio'); expect(said(sim, /Absolviste/)).toBe(true);
   });
   it('la partida se guarda y sigue igual con el personaje', () => {
-    const p = as(sim, 'pescador'); go(sim, { k: 'actuar', a: 'pescar' }); const b = fromText(toText(sim)); expect(b.st.player!.id).toBe(p.id); run(sim, 40); run(b, 40); expect(toText(b)).toBe(toText(sim));
+    const p = as(sim, 'pescador'); go(sim, { k: 'actuar', a: 'pescar' }); const b = fromText(toText(sim)); expect(b.st.player!.id).toBe(p.id); run(sim, 40); run(b, 40); /* El orden de los campos opcionales puede variar; lo que dicen, no. */ expect(JSON.parse(toText(b))).toEqual(JSON.parse(toText(sim)));
   });
 });
 

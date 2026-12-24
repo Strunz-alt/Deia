@@ -93,5 +93,5 @@ export function makePeace(sim: Sim, w: War): void {
   for (const id of [...w.a, ...w.d]) { const k = sim.king(id); if (k) k.exhaustion *= 0.4; }
   for (const b of sim.st.battles) if (b.war === w.id) b.closed = true;
   sim.refreshWars();
-  sim.log('tratado', `Termina la ${w.name} tras ${dur} y ${w.lossA + w.lossD} caídos. ${w.result}`, 4, { k: [...w.a, ...w.d], set: win.capital });
+  sim.log('tratado', `Termina la ${w.name} tras ${dur} y ${w.lossA + w.lossD} caídos. ${w.result}`, 4, { k: [...w.a, ...w.d], set: win.capital, th: `g${w.id}` });
 }

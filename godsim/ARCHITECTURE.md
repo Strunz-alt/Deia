@@ -26,6 +26,7 @@ interfaz ──Command──▶ Sim.step() ──▶ State ──(sólo lectura)
 | `law` | leyes, instituciones, bandos, reformas, justicia, propiedad, deudas, impuestos y provincias |
 | `politics` | técnica, reinos, diplomacia, guerra, religión y cultura |
 | `military` | unidades, mandos, doctrinas, batalla, campaña, reformas y órdenes de la tropa |
+| `news` | hechos con causa, medios, versiones, redacción y avisos |
 | `magic` | escuelas de magia, conjuros en combate y vida arcana de la ciudad (`spells`) |
 | `myth` | bestiario, comportamiento de las criaturas, guaridas y partidas de aventureros |
 | `orgs` | organizaciones con vida propia: gremios, encargos y escuelas filosóficas |
@@ -139,6 +140,28 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - **Interfaz**: `ui/legion.ts` dibuja panel y fichas. Las fichas son las `Sheet` `unidad` y `hueste`.
 - **Pruebas**: `tests/arena.ts` enfrenta dos huestes elegidas en un mapa sin sorpresas; `tests/legion.test.ts` tiene los quince casos pedidos.
 
+### Defensa de una plaza (`politics/line.ts`)
+
+- `post` da a cada defensor su lugar en la línea, calculado una vez por día a partir del enemigo más cercano. No se guarda: sale igual después de cargar la partida.
+- `grip` es la única regla de ocupación: `dentro`, `disputa` o `afuera`. La usan el avance de la conquista, las correrías y la retirada.
+- `retreat` devuelve `false` cuando la hueste no se va porque la ciudad está abierta (`open`). Las órdenes del jugador llegan sin motivo y siempre se cumplen.
+- `taking` protege una ocupación en marcha: no la cortan el cansancio ni una paz mensual.
+
+## Noticias (`src/news/`)
+
+| Archivo | Qué decide |
+|---|---|
+| `events.ts` | categoría, nivel, hilo, causas, secreto y nombres de cada hecho. `sim.log` pasa todo por `enrich` |
+| `quotes.ts` | declaraciones por cargo y carácter, y reconstrucciones |
+| `press.ts` | medios: fundación, cierre, público, crédito, caja, censura, rumores y propaganda. Corre una vez por mes |
+| `index.ts` | índice en memoria, búsqueda, cadenas de causas, crónicas y resúmenes. No se guarda |
+| `story.ts` | titulares y texto de cada nota, y qué hay de cierto |
+| `orders.ts` | órdenes `prensa` y `aviso` |
+
+- Una causa sólo se anota donde el código sabe que un hecho produjo otro (`why`), o por una lista corta de pares seguros. Si no, la ficha dice que no hay causa comprobada.
+- La nota guarda qué hecho cuenta, quién la publica, en qué estilo y con qué versión; el texto se redacta al leerla.
+- El azar de la redacción sale de `mix`, no de `sim.rng`: leer no cambia el mundo.
+
 ## Armas y combate
 
 `entities/gear.ts` define armas (`ARMS`), armaduras (`ARMORS`), formaciones (`FORMS`) y máquinas (`ENGINES`). `blow` resuelve un golpe entre dos personas y es el único lugar donde se cruzan arma, armadura, escudo y formación. `person.weapon` sigue siendo la calidad del metal; `person.arm`, el tipo de arma. `politics/war.ts` decide a quién se golpea y desde qué distancia.
@@ -185,7 +208,7 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - Cada orden tiene su función `…Lock`, que devuelve por qué no se puede o `''`. La barra, las fichas y la propia orden usan la misma.
 - `divine/works.ts` levanta edificios con el mismo `place` y `finishBuilding` que usa el consejo: lo puesto a mano no es distinto de lo construido. «Como obra» abre una obra con su costo y la levantan los vecinos.
 - `Settlement.reach` guarda hasta dónde se amplió a mano una ciudad, para soltar todo su suelo si muere. `NOMAN` (65535) en la capa de dueños es tierra que nadie reclama; no es el id de ningún pueblo, así que siempre se consulta con `sim.sett`.
-- `State.off` guarda las reglas apagadas. Sólo frenan lo que el mundo hace solo: una guerra declarada por el jugador empieza igual.
+- `State.off` guarda las reglas apagadas. Sólo frenan lo que el mundo hace solo: una guerra declarada por el jugador empieza igual. `pactos` es al revés: figura en la lista cuando está activa, y frena guerras, adhesiones y paces que no ordene el jugador.
 
 ## Interfaz
 

@@ -179,8 +179,8 @@ export function coup(sim: Sim, k: Kingdom, ruler: Person, plot: Person, fac: Fac
   seize(sim, k, ruler, plot, fac, sim.rng.chance(0.55), `Golpe de Estado en ${k.name}: ${fullName(plot)} derroca a ${ruler.title} ${fullName(ruler)}`);
 }
 /** Toma del poder consumada: cae quien gobernaba, cambia el régimen según el bando y asume quien encabezó. */
-export function seize(sim: Sim, k: Kingdom, ruler: Person, plot: Person, fac: FactionKind, deadly: boolean, tale: string): void {
-  const e = sim.log('rebelion', `${tale}${deadly ? '. Quien gobernaba muere en el asalto' : ''}.`, 5, { who: [plot.id, ruler.id], k: [k.id], set: k.capital }); fact(sim, k, 'revuelta', e.s);
+export function seize(sim: Sim, k: Kingdom, ruler: Person, plot: Person, fac: FactionKind, deadly: boolean, tale: string, src = 0): void {
+  const e = sim.log('rebelion', `${tale}${deadly ? '. Quien gobernaba muere en el asalto' : ''}.`, 5, { who: [plot.id, ruler.id], k: [k.id], set: k.capital, ...(src ? { th: `c${plot.id}`, why: [src] } : {}) }); fact(sim, k, 'revuelta', e.s);
   sim.bio(ruler, `Fue derrocado del gobierno de ${k.name}.`.replace('derrocado', g(ruler, 'derrocado', 'derrocada')));
   const gov = regimeOf(k, fac, plot), was = k.gov; ruler.title = ''; if (gov !== was) setGov(sim, k, gov, gov === 'dictadura' ? 'las armas toman el gobierno' : gov === 'teocracia' ? 'el sacerdocio toma el gobierno' : 'unas pocas familias toman el gobierno');
   crown(sim, k, plot, 'toma el poder por la fuerza'); k.legit = 42; for (const f of k.legal.fac) f.plot = 0;
@@ -212,7 +212,7 @@ export function techCost(sim: Sim, k: Kingdom, id: string): number {
 const c0 = (k: Kingdom): boolean => (k.legal.fac.find((f) => f.k === 'sacerdotes')?.infl ?? 0) > 0.28 && has(k, 'del_sacros');
 export function kingdomYear(sim: Sim, k: Kingdom): void {
   const setts = sim.livingSetts(k.id), { rng } = sim, ruler = sim.person(k.ruler); if (!setts.length || !ruler) return;
-  const cap = sim.sett(k.capital); if (cap) { k.culture = cap.culture; if (cap.religion && k.religion !== cap.religion && rng.chance(0.2)) { const r = sim.religion(cap.religion); k.religion = cap.religion; if (r) sim.log('religion', `${k.name} adopta ${r.name} como culto oficial.`, 3, { k: [k.id], set: cap.id }); } }
+  const cap = sim.sett(k.capital); if (cap) { k.culture = cap.culture; if (cap.religion && k.religion !== cap.religion && rng.chance(0.2)) { const r = sim.religion(cap.religion); k.religion = cap.religion; if (r) sim.log('religion', `${k.name} adopta ${r.name} como culto oficial.`, 3, { k: [k.id], set: cap.id, th: `f${r.id}` }); } }
   legalYear(sim, k);
   // Evolución institucional.
   const species = new Set(setts.map((s) => s.sp)).size, val = sim.culture(k.culture)?.values ?? [];

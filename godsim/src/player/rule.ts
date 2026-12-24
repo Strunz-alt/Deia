@@ -66,7 +66,7 @@ function deals(sim: Sim, p: Person): Opt[] {
 function deal(sim: Sim, p: Person, v: string): string {
   const [op, id] = v.split('|'), [d, cause] = op.split(':') as [Deal, string], k = sim.kingOf(p)!, b = sim.king(+id); if (!b || b.dead || b === k) return no('Ese reino ya no existe.'); if (deals(sim, p).find((o) => o.v === v)?.off !== '') return no('Eso ya no se puede.');
   meetKingdoms(sim, k, b); const r = relOf(k, b.id), q = relOf(b, k.id), log = (s: string, i = 3) => { const e = sim.log('tratado', s, i, { k: [k.id, b.id], set: k.capital, who: [p.id] }); for (const x of [k, b]) fact(sim, x, 'gobierno', e.s); }, ok = d === 'regalo' || d === 'romper' || d === 'guerra' || wants(sim, k, b, d) + sim.rng.float(-9, 9) > 0;
-  if (d === 'guerra') { const w = startWar(sim, k, b, cause); return w ? `Empieza la ${w.name}.` : no('No se pudo declarar la guerra.'); }
+  if (d === 'guerra') { const w = startWar(sim, k, b, cause, true); return w ? `Empieza la ${w.name}.` : no('No se pudo declarar la guerra.'); }
   if (!ok) { r.op = Math.max(-100, r.op - 2); q.op = Math.max(-100, q.op - (d === 'tributo' ? 18 : 3)); if (d === 'tributo') q.grudge += 6; return no(`${b.name} dice que no.`); }
   if (d === 'paz') { const w = sim.st.wars.find((x) => !x.end && ((x.a.includes(k.id) && x.d.includes(b.id)) || (x.d.includes(k.id) && x.a.includes(b.id)))); if (!w) return no('Ya no están en guerra.'); makePeace(sim, w); return `Se firma la paz con ${b.name}.`; }
   if (d === 'romper') { r.ally = q.ally = r.trade = q.trade = false; r.op = Math.min(r.op, 0); q.op = Math.min(q.op, -10); q.grudge += 8; log(`${k.name} rompe sus acuerdos con ${b.name}.`); return `Rompiste los acuerdos con ${b.name}.`; }

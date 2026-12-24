@@ -26,10 +26,10 @@ const LAW_OF: Record<CrimeCat, string> = { personas: 'del_personas', bienes: 'de
 /** ¿Lo que hizo es delito acá? La costumbre castiga por sí sola el homicidio, el hurto y la conspiración. */
 export const typified = (k: Lawful | undefined, id: string): boolean => { const d = CRIMES[id]; return d.cat === 'civil' || id === 'homicidio' || id === 'hurto' || id === 'rebelion' || has(k, id === 'cultos' ? 'cultos_prohib' : id === 'ritos' ? 'deberes_rel' : LAW_OF[d.cat]); };
 
-type Init = { crime: string; author: number; victim?: number; suspect?: number; accuser?: number; ev?: number; x: number; y: number; ref?: number; loss?: number; note?: string };
+type Init = { crime: string; author: number; victim?: number; suspect?: number; accuser?: number; ev?: number; x: number; y: number; ref?: number; loss?: number; note?: string; fact?: number };
 export function openCase(sim: Sim, s: Settlement, k: Kingdom, o: Init): Case {
   const au = sim.person(o.author), sly = au?.sk?.sigilo ?? 0, wit: number[] = []; sim.pgrid.near(o.x, o.y, 3, (q) => { if (wit.length < 4 && !q.dead && (!sly || sim.rng.chance(1 - sly / 170)) && q.id !== o.author && q.id !== o.victim && sim.adult(q)) wit.push(q.id); });
-  const c: Case = { id: sim.id(), set: s.id, k: k.id, crime: o.crime, t: sim.tick, at: sim.tick, x: o.x, y: o.y, author: o.author, victim: o.victim ?? 0, suspect: o.suspect ?? 0, accuser: o.accuser ?? 0, wit, ev: o.ev ?? 0, tries: 0, stage: o.suspect ? 'juicio' : 'oculto', guard: 0, judge: 0, how: '', yes: 0, no: 0, loss: o.loss ?? 0, pen: [], note: o.note ?? '', fine: 0, ref: o.ref ?? 0, appealed: false };
+  const c: Case = { id: sim.id(), set: s.id, k: k.id, crime: o.crime, t: sim.tick, at: sim.tick, x: o.x, y: o.y, author: o.author, victim: o.victim ?? 0, suspect: o.suspect ?? 0, accuser: o.accuser ?? 0, wit, ev: o.ev ?? 0, tries: 0, stage: o.suspect ? 'juicio' : 'oculto', guard: 0, judge: 0, how: '', yes: 0, no: 0, loss: o.loss ?? 0, pen: [], note: o.note ?? '', fine: 0, ref: o.ref ?? 0, appealed: false, ...(o.fact ? { fact: o.fact } : {}) };
   sim.st.cases.push(c); return c;
 }
 

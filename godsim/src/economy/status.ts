@@ -1,3 +1,4 @@
+import { lastOf } from '../news/events';
 import { HERITAGES } from './heritage';
 import { hasTech } from '../politics/tech';
 import { atWarAny } from '../politics/kingdom';
@@ -36,7 +37,7 @@ export function updateCrises(sim: Sim, s: Settlement, thirsty: number): void {
   if (s.hungry > 28) on.push('hambre'); if (thirsty > 0.25) on.push('sed'); if (s.plague) on.push('peste'); if (s.pop > 30 && s.pop > s.housing * 1.35 + 6) on.push('hacinamiento');
   if (hasTech(k, 'metalurgia') && s.pop > 30 && !mineable(sim, s).some((r) => r !== R.CLAY && knows(sim, s, r))) on.push('minas');
   if (s.pop > 25 && s.near.trees.length < 4 && shortage(s, R.WOOD) > 0.4) on.push('bosque'); if (sim.tick - s.alarm < 60 && atWarAny(sim, s.kingdom)) on.push('bloqueo'); if (hasTech(k, 'metalurgia') && s.pop > 30 && s.stock[R.TOOLS] < 1 && hasBuilding(sim, s, 'herreria')) on.push('herramientas');
-  for (const c of on) if (!s.crises.some((q) => q.k === c)) { s.crises.push({ k: c, t: sim.tick }); const d = CRISES[c]; if (d.imp && sim.tick - (s.lastCrisis[c] ?? -9999) > TPY * 6) sim.log('economia', d.log(s.name), d.imp, { set: s.id }); s.lastCrisis[c] = sim.tick; }
+  for (const c of on) if (!s.crises.some((q) => q.k === c)) { s.crises.push({ k: c, t: sim.tick }); const d = CRISES[c]; if (d.imp && sim.tick - (s.lastCrisis[c] ?? -9999) > TPY * 6) sim.log('economia', d.log(s.name), d.imp, { set: s.id, th: `e${s.id}`, why: c === 'hambre' ? [lastOf(sim, TPY * 2, (e) => e.type === 'catastrofe' && /sequía/.test(e.s) && sim.st.droughts.some((q) => q.x === e.x && q.y === e.y && Math.hypot(q.x - s.x, q.y - s.y) <= q.r))] : c === 'bloqueo' ? [lastOf(sim, 1e9, (e) => e.th?.[0] === 'g' && e.imp === 5 && e.k.includes(s.kingdom) && sim.st.wars.some((w) => !w.end && `g${w.id}` === e.th))] : [] }); s.lastCrisis[c] = sim.tick; }
   s.crises = s.crises.filter((q) => on.includes(q.k));
 }
 

@@ -1,3 +1,4 @@
+import { pressOrder, type PressCommand } from '../news/orders';
 import { workCommand, type WorkCommand } from '../divine/works';
 import { entrench } from '../law/ranks';
 import { CAUSES, calm, ignite, type Cause } from '../politics/revolt';
@@ -64,7 +65,7 @@ export type Command =
   /** Guardar una ley en la constitución o sacarla; aplacar una revuelta; encenderla por un motivo. */ | { k: 'rango'; r: number; id: string; on: boolean } | { k: 'calmar'; s: number; id: string } | { k: 'agitar'; s: number; cause: string } /** Reforzar la defensa de una ciudad, o de todas las de un reino. */ | { k: 'defensa'; s: number; r: number; on: boolean } /** Fundar un gremio; publicar un encargo contra una guarida o una criatura. */ | { k: 'gremio'; s: number } | { k: 'encargo'; s: number; aim: number } /** Encargar un barco al astillero; mandar o llamar una flota. */ | { k: 'barco'; s: number; kind: ShipKind } | { k: 'flota'; s: number; op: 'bloqueo' | 'monstruo' | 'volver'; aim: number }
   | { k: 'guerra'; a: number; b: number } | { k: 'paz'; a: number; b: number }
   /** Organización militar, mandos, campaña y batalla (military/orders.ts). */ | ArmsCommand
-  | EditCommand | RealmCommand | WorkCommand | PlayerCommand;
+  | PressCommand | EditCommand | RealmCommand | WorkCommand | PlayerCommand;
 
 export function disc(sim: Sim, x: number, y: number, r: number, fn: (i: number, d: number, x: number, y: number) => void): void {
   for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d = Math.sqrt(dx * dx + dy * dy); if (d <= r + 0.4 && inMap(sim.w, x + dx, y + dy)) fn(sim.idx(x + dx, y + dy), d, x + dx, y + dy); }
@@ -123,7 +124,7 @@ export function runCommand(sim: Sim, c: Command): void {
       const s = sim.sett(c.s); if (!s || !ASSIGNABLE.includes(c.job)) return; if (c.n < 0) delete s.quota[c.job]; else s.quota[c.job] = Math.min(s.adults, Math.round(c.n));
       assignJobs(sim, s, sim.mem(s.id).filter((p) => !p.dead && sim.adult(p))); break;
     }
-    case 'tropa': armsCommand(sim, c); break;
+    case 'tropa': armsCommand(sim, c); break; case 'prensa': case 'aviso': pressOrder(sim, c); break;
     case 'ejercito': { const a = sim.st.armies.find((q) => q.id === c.id); if (a) orderArmy(sim, a, c.op, c.set); break; }
     case 'ley': {
       const k = sim.king(c.r), d = LAW[c.law]; if (!k || k.dead || !d) break; const o = { p: c.p, ex: c.ex, by: k.ruler, auth: 'voluntad divina', why: 'una voluntad que nadie discute' };

@@ -46,7 +46,7 @@ export type Stage = 'oculto' | 'denunciado' | 'juicio' | 'apelacion' | 'condena'
 export interface Case {
   id: number; set: number; k: number; crime: CrimeId; t: number; at: number; x: number; y: number;
   /** Autor real, que la justicia puede no descubrir. */ author: number; victim: number; suspect: number; accuser: number; wit: number[];
-  ev: number; tries: number; stage: Stage; guard: number; judge: number; how: string; yes: number; no: number; loss: number; pen: string[]; note: string; fine: number; ref: number; appealed: boolean;
+  ev: number; tries: number; stage: Stage; guard: number; judge: number; how: string; yes: number; no: number; loss: number; pen: string[]; note: string; fine: number; ref: number; appealed: boolean; /** Hecho secreto del registro que esta causa puede aclarar. */ fact?: number;
 }
 
 /** Ordenanza de una ciudad. `ok`: este mes hubo fondos para cumplirla; sin fondos no tiene efecto. */

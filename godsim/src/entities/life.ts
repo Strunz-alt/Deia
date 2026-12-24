@@ -1,3 +1,4 @@
+import { lastOf } from '../news/events';
 import { quarrel, startFight } from '../combat/duel';
 import { sk } from './practice';
 import { AT, bodyMonth, bornTraits, edge, genes, injure, maxLife, pain, psy } from './body';
@@ -176,7 +177,7 @@ export function startEpidemic(sim: Sim, s: Settlement, lethal = 0.1 + sim.rng.ne
   const d = { id: sim.id(), name: plagueName(sim.rng), lethal, contagion: 0.25 + sim.rng.next() * 0.35, start: sim.tick, end: 0, deaths: 0, cases: 0 };
   sim.st.diseases.push(d); s.plague = d.id;
   const m = sim.mem(s.id); for (let k = 0; k < Math.min(3, m.length); k++) infect(sim, sim.rng.pick(m), d.id);
-  sim.log('epidemia', `Estalla ${plague(d.name)} en ${s.name}.`, 3, { set: s.id });
+  sim.log('epidemia', `Estalla ${plague(d.name)} en ${s.name}.`, 3, { set: s.id, th: `p${d.id}` });
 }
 export function infect(sim: Sim, p: Person, id: number): void {
   if (p.dead || p.sick || p.immune.includes(id) || p.traits.includes('bendito') || p.traits.includes('inmune')) return;
@@ -238,8 +239,8 @@ export function monthlyPerson(sim: Sim, p: Person): void {
     if (rng.chance(0.35 + sk(p, 'sigilo') / 160 + (p.skills[S.COMBAT] - q.skills[S.COMBAT]) / 200)) {
       kill(sim, q, 'asesinato', p.id); s.loyalty = clamp(s.loyalty - 2);
       if (!q.dead) break;
-      sim.log('asesinato', `${fullName(p)} asesina a ${q.title ? q.title + ' ' : ''}${fullName(q)} en ${s.name}.`, q.fame >= 40 ? 4 : 2, { who: [p.id, q.id], set: s.id });
-      openCase(sim, s, k, { crime: 'homicidio', author: p.id, victim: q.id, x: q.x, y: q.y }); // Desde acá, que se haga justicia depende de testigos, guardias y jueces.
+      const crime = sim.log('asesinato', `${fullName(p)} asesina a ${q.title ? q.title + ' ' : ''}${fullName(q)} en ${s.name}.`, q.fame >= 40 ? 4 : 2, { who: [p.id, q.id], set: s.id, th: `a${q.id}`, hid: true, why: [lastOf(sim, 5, (e) => e.type === 'muerte' && e.who.includes(q.id))] });
+      openCase(sim, s, k, { crime: 'homicidio', author: p.id, victim: q.id, x: q.x, y: q.y, fact: crime.id }); // Desde acá, que se haga justicia depende de testigos, guardias y jueces.
     } else { startFight(sim, p, q, 'muerte', 'odio viejo'); openCase(sim, s, k, { crime: 'lesiones', author: p.id, victim: q.id, x: q.x, y: q.y }); }
     break;
   }

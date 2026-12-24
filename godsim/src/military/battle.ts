@@ -116,13 +116,15 @@ export function setPlan(sim: Sim, a: Army, k: Kingdom, gen: Person, units: Unit[
 export function battleDay(sim: Sim, a: Army, k: Kingdom, gen: Person, units: Unit[], siege?: { x: number; y: number; walls: number }): boolean {
   let b = a.bat; const skip = siege && siege.walls > 0 ? { x: siege.x, y: siege.y, r: 5 } : undefined;
   if (!b) {
-    if (a.state === 'retirada' || a.state === 'reunion' || !units.length || (sim.tick + a.id) % 2) return false; const f = look(sim, a.kingdom, gen.x, gen.y, 15, skip); if (f.n < 4) return false; begin(sim, a, k, gen, units, f); b = a.bat!;
+    if (a.state === 'retirada' || a.state === 'reunion' || !units.length || (sim.tick + a.id) % 2) return false; const f = look(sim, a.kingdom, gen.x, gen.y, 15, skip); if (f.n < Math.max(4, a.men.length * 0.12)) return false; begin(sim, a, k, gen, units, f); b = a.bat!;
   }
   const f = look(sim, a.kingdom, gen.x, gen.y, 18, skip); if (f.n) { b.x = f.x; b.y = f.y; b.foe = f.n; b.last = sim.tick; } b.turn++;
   for (const u of units) unitDay(sim, a, k, gen, u, b, skip); const wit = skillOf(sim, gen);
   if (!led(sim, a) && b.turn % (4 + Math.round((100 - wit) / 20)) === 0) review(sim, a, k, gen, units, b, f);
-  const run = units.filter((u) => u.cmd?.k === 'huir').length; if (run && run >= units.length * 0.6 && a.state !== 'retirada') { finish(a, units); a.orderly = false; retreat(sim, a, 'huye'); for (const u of units) u.cmd = { k: 'huir', x: 0, y: 0, due: sim.tick, lost: false }; return false; }
-  if (sim.tick - b.last > 7 || (b.plan === 'evitar' && b.turn > 8 && f.d > 11)) { const away = b.plan === 'evitar'; finish(a, units); if (away && a.state !== 'retirada') { a.orderly = true; retreat(sim, a, 'se retira en orden'); } return false; } return true;
+  const run = units.filter((u) => u.cmd?.k === 'huir').length; if (run && run >= units.length * 0.6 && a.state !== 'retirada') { finish(a, units); a.orderly = false; if (retreat(sim, a, 'huye')) for (const u of units) u.cmd = { k: 'huir', x: 0, y: 0, due: sim.tick, lost: false }; return false; }
+  // Unos pocos que quedan dando vueltas no desvían a una hueste entera de lo que vino a hacer.
+  if (!led(sim, a) && b.turn > 6 && f.n < Math.min(4, 1 + a.men.length * 0.1) && b.plan !== 'evitar') { rejoin(sim, a, units); return false; }
+  if (sim.tick - b.last > 7 || (b.plan === 'evitar' && b.turn > 8 && f.d > 11)) { const away = b.plan === 'evitar'; if (away && a.state !== 'retirada') { finish(a, units); a.orderly = true; retreat(sim, a, 'se retira en orden'); } else rejoin(sim, a, units); return false; } return true;
 }
 function begin(sim: Sim, a: Army, k: Kingdom, gen: Person, units: Unit[], f: Near): void {
   const T = talents(sim, gen), seen = a.eyes && sim.tick - a.eyes.t < 12, err = (1 - T[TAL.REC] / 110) * (seen ? 0.35 : 0.9), host = sim.st.armies.find((o) => sim.atWar(o.kingdom, a.kingdom) && !!sim.person(o.general) && cheb(sim.person(o.general)!.x, sim.person(o.general)!.y, f.x, f.y) < 12), real = Math.max(f.n, host?.men.length ?? 0), est = Math.max(1, Math.round((seen ? (a.eyes!.n + real) / 2 : real) * (1 + sim.rng.bell() * err))), d = Math.max(1, Math.hypot(f.x - gen.x, f.y - gen.y));
@@ -133,6 +135,8 @@ function begin(sim: Sim, a: Army, k: Kingdom, gen: Person, units: Unit[], f: Nea
   if (!seen && ground(sim, f.x, f.y) > 0.45) { const foe = sim.st.armies.find((o) => o.id !== a.id && sim.atWar(o.kingdom, a.kingdom) && !!sim.person(o.general) && cheb(sim.person(o.general)!.x, sim.person(o.general)!.y, gen.x, gen.y) < 20 && o.eyes?.id === a.id), og = foe && sim.person(foe.general), wile = foe ? docOf(sim.king(foe.kingdom)!).ambush + (og ? talents(sim, og)[TAL.TER] / 300 : 0) : 0; if (foe && og && sim.rng.chance(wile)) { surprise(a, units); record(sim, gen.id, 3); say(sim, a, `¡Emboscada! ${fullName(og)} los esperaba entre los árboles.`); say(sim, foe, `La emboscada de ${fullName(og)} toma por sorpresa a la hueste de ${k.name}.`); sim.log('batalla', `${fullName(og)} embosca a la hueste de ${k.name}: nadie había reconocido el monte.`, 3, { x: gen.x, y: gen.y, k: [foe.kingdom, k.id], who: [og.id, gen.id] }); } }
 }
 export function surprise(a: Army, units: Unit[]): void { for (const u of units) { u.ord = clamp(u.ord - 40); u.mor = clamp(u.mor - 14 + u.disc * 0.06); u.hold = 4; } a.ambushed = true; }
+/** Terminó la pelea y siguen en campaña: quien iba camino a su casa vuelve con los demás. */
+function rejoin(sim: Sim, a: Army, units: Unit[]): void { finish(a, units); for (const u of units) if (u.cmd?.k === 'huir') { u.cmd = null; u.mor = Math.max(u.mor, 30); } for (const id of a.men) { const p = sim.person(id); if (p) p.path = null; } }
 export function finish(a: Army, units: Unit[]): void { a.bat = null; for (const u of units) { if (u.cmd?.k !== 'huir') u.cmd = null; u.next = null; u.form = F.columna; } }
 
 function unitDay(sim: Sim, a: Army, k: Kingdom, gen: Person, u: Unit, b: Bat, skip?: { x: number; y: number; r: number }): void {
