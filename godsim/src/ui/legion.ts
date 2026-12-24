@@ -1,5 +1,6 @@
+import { trainBox } from './siege';
 import { yearOf } from '../core/calendar';
-import { ENGINES, FORMS } from '../entities/gear';
+import { FORMS } from '../entities/gear';
 import { fullName } from '../entities/life';
 import { CAMP_NAMES, campOf } from '../military/campaign';
 import { TALENTS, TEMPERS, brass, feudOf, feuds, friction, officers, skillOf, skillWord, talents, temper } from '../military/leaders';
@@ -42,9 +43,10 @@ export function hostSheet(sim: Sim, id: number): string {
   return `${hero(ico('guerras', 'xl'), `${cap(ladderOf(sim, k).units[3])} de ${esc(k.name)}`, esc(hostName(sim, a)), `${STATE[a.state]} ${settLink(sim, a.state === 'retirada' || a.state === 'reunion' ? a.from : a.target)}.${rebel ? ' Ya no obedece al reino.' : ''}`)}
   ${tiles(tile('poblacion', `de ${a.size0} que salieron`, men.length), tile('pan', days === 1 ? 'día de comida' : 'días de comida', days, days < 10), tile('espada', 'tiros', Math.round(a.ammo), a.ammo < 10 && men.some((p) => p.unit === 1)), tile('gota', 'vendas', Math.round(a.med)))}
   ${bar('Moral', Math.max(0, a.morale), 100, a.morale < 35)}
-  ${sec('Campaña', `<dl>${row('Manda', who(sim, a.general, 'nadie'))}${T && g ? row('Como general', `${skillWord(skillOf(sim, g))}. Estrategia ${T[0]}, táctica ${T[1]}, logística ${T[2]}, exploración ${T[5]}`) : ''}${row('Doctrina', esc(docOfArmy(sim, a)))}${row('Objetivo', `${GOALS[a.goal][0]}: ${esc(a.why || low(GOALS[a.goal][1]))}`)}${row('Sabe del enemigo', a.eyes ? `cree que son unos ${a.eyes.n}, según noticias de hace ${sim.tick - a.eyes.t} días` : 'nada seguro')}${camp ? row('Campamento', `${esc(camp.name)}, ${CAMP_NAMES[camp.lvl] || 'recién marcado'}`) : ''}${a.engine ? row('Máquinas', ENGINES[a.engine].name) : ''}${a.dry > 0 ? row('Sin comer', `${a.dry} días`) : ''}</dl>`)}
+  ${sec('Campaña', `<dl>${row('Manda', who(sim, a.general, 'nadie'))}${T && g ? row('Como general', `${skillWord(skillOf(sim, g))}. Estrategia ${T[0]}, táctica ${T[1]}, logística ${T[2]}, exploración ${T[5]}`) : ''}${row('Doctrina', esc(docOfArmy(sim, a)))}${row('Objetivo', `${GOALS[a.goal][0]}: ${esc(a.why || low(GOALS[a.goal][1]))}`)}${row('Sabe del enemigo', a.eyes ? `cree que son unos ${a.eyes.n}, según noticias de hace ${sim.tick - a.eyes.t} días` : 'nada seguro')}${camp ? row('Campamento', `${esc(camp.name)}, ${CAMP_NAMES[camp.lvl] || 'recién marcado'}`) : ''}${a.dry > 0 ? row('Sin comer', `${a.dry} días`) : ''}</dl>`)}
   ${b ? sec('En batalla', `<dl>${row('Plan', `${PLANS[b.plan][0]}. ${PLANS[b.plan][1]}`)}${row('Cree tener enfrente', `${b.est}`)}${row('Desde hace', `${sim.tick - b.t} días`)}</dl>${rebel ? '' : `<div class="acts">${(Object.keys(PLANS) as Plan[]).filter((p) => p !== b.plan).map((p) => act('plan', a.id, PLANS[p][0], { v: p })).join('')}</div>`}`) : ''}
   ${free ? sec('Órdenes', `${pick('mision', a.id, 'Objetivo', (Object.keys(GOALS) as Goal[]).filter((q) => q !== 'socorro' || a.goal === 'socorro').map((q) => [q, GOALS[q][0]]), a.goal, 'v')}<div class="acts"><button data-act="army" data-id="${a.id}" data-n="0">Retirada</button>${foes.map((s) => `<button data-act="army" data-id="${a.id}" data-n="${s.id}">Ir contra ${esc(s.name)}</button>`).join('')}${splitLock(sim, a) ? '' : act('partir', a.id, 'Dividir en dos')}${joinable(sim, a).map((o) => act('unir', a.id, `Sumar a ${sim.person(o.general)?.name} y sus ${o.men.length}`, { n: o.id })).join('')}</div>`) : ''}
+  ${trainBox(sim, a, !!free)}
   ${sec(`Unidades (${U.length})`, [...top].map(([up, l]) => { const c = sim.units.get(up); return `${c ? `<h4>${unitLink(c)}, ${headName(sim, c)} ${who(sim, c.lead, 'nadie')}</h4>` : ''}<div class="deck">${l.map(line).join('')}</div>`; }).join('') || mute('Todavía se están formando.'))}
   ${bad.length ? sec('Entre los jefes', bad.map(([p, q, v]) => `<p>${who(sim, p.id)} y ${who(sim, q.id)}: ${feudOf(v)}.</p>`).join('')) : ''}
   ${sec('Diario de campaña', annals(a.log, 40))}`;

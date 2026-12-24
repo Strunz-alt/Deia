@@ -43,7 +43,7 @@ export function setGoal(sim: Sim, a: Army, goal: Goal, why: string): void { a.go
 /** Lo que se carga antes de salir: flechas y vendas. */
 export function kit(a: Army, base: Settlement, men: Person[]): void { const bows = men.filter(ranged).length, wood = take(base, R.WOOD, Math.min(base.stock[R.WOOD] * 0.3, bows * 0.5)); a.ammo = Math.round(bows * 6 + wood * 22); a.med = Math.round(4 + take(base, R.CLOTH, Math.min(base.stock[R.CLOTH] * 0.3, men.length * 0.08)) * 6); }
 /** Paso de la columna: manda el más lento, pesan el hambre y el camino abierto. */
-export const marchPace = (a: Army, units: Unit[]): number => { let v = 1.3; for (const u of units) v = Math.min(v, ROLE[u.role]?.pace ?? 1); return (units.length ? v : 1) * (a.dry > 5 ? 0.82 : 1) * (a.engine ? 0.92 : 1); };
+export const marchPace = (a: Army, units: Unit[]): number => { let v = 1.3; for (const u of units) v = Math.min(v, ROLE[u.role]?.pace ?? 1); return (units.length ? v : 1) * (a.dry > 5 ? 0.82 : 1) * (a.engine > 2 ? 0.82 : a.engine ? 0.9 : 1); };
 
 // ------------------------------------------------------------------ exploración
 /** Busca al ejército enemigo más cercano. Lo que se sabe envejece, y quien explora mal cuenta mal. */

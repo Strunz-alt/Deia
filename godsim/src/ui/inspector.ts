@@ -1,3 +1,5 @@
+import { the } from '../siege/engines';
+import { machineSheet } from './siege';
 import { COSMO } from '../culture/cosmos';
 import { maxLife } from '../entities/body';
 import { personSheet, type PersonTab } from './person';
@@ -50,7 +52,7 @@ export const settLink = (sim: Sim, id: number) => { const s = sim.setts.get(id);
 export const relg = (sim: Sim, id: number) => { const r = sim.religion(id); return r ? `${sw(rcol(r.color))}${link('religion', id, r.name)}` : 'Sin credo'; };
 
 export function doing(sim: Sim, p: Person): string {
-  if (p.dead) return ''; if (p.army) return `en campaña (${UNITS[p.unit].toLowerCase()})`; if (p.exp) return crewText(sim, p.exp);
+  if (p.dead) return ''; const m = sim.crews.get(p.id); if (m && m.army === p.army) return m.work > 0 ? `arma ${the(m)}` : `sirve ${the(m)}`; if (sim.sett(p.set)?.sally?.men.includes(p.id)) return 'sale a quemar una máquina enemiga'; if (p.army) return `en campaña (${UNITS[p.unit].toLowerCase()})`; if (p.exp) return crewText(sim, p.exp);
   const pt = partyOf(sim, p); if (pt && pt.goal !== 'descanso') return GOALS[pt.goal]; if (p.party < 0) return 'se esconde en tierras salvajes';
   if (!p.task) return 'decide qué hacer'; if (p.task.k !== 'trabajar') return p.task.k === 'construir' && p.task.ph !== PH.GO ? 'lleva materiales a una obra' : TASKS[p.task.k];
   const { ph, a } = p.task; return ph === PH.HAUL ? 'acarrea lo obtenido' : ph === PH.UNLOAD ? 'descarga en el depósito' : ph === PH.PICK ? 'recoge lo que obtuvo' : ph === PH.FETCH ? 'busca insumos' : ph === PH.GO ? `va camino a su tarea (${WORK_NAMES[a]})` : WORK_NAMES[a];
@@ -101,7 +103,7 @@ export function inspect(sim: Sim, s: Pick | Sheet, tab: TownTab = 'resumen', law
   if (s.kind === 'reino') { const k = sim.king(s.id); return k ? kingdom(sim, k, law) : ''; }
   if (s.kind === 'hecho') return eventSheet(sim, s.id); if (s.kind === 'medio') return mediumSheet(sim, s.id);
   if (s.kind === 'religion') return religion(sim, s.id); if (s.kind === 'cultura') return cultureSheet(sim, s.id);
-  if (s.kind === 'unidad') return unitSheet(sim, s.id); if (s.kind === 'hueste') return hostSheet(sim, s.id);
+  if (s.kind === 'unidad') return unitSheet(sim, s.id); if (s.kind === 'hueste') return hostSheet(sim, s.id); if (s.kind === 'maquina') return machineSheet(sim, s.id);
   if (s.kind === 'org') return orgSheet(sim, s.id); if (s.kind === 'guarida') return lairSheet(sim, s.id);
   if (s.kind === 'criatura') {
     const c = sim.st.creatures.find((q) => q.id === s.id); if (!c) return '<p>La criatura ya no está en este mundo.</p>'; const d = MYTHS[c.sp], t = c.goal === 'ataque' ? sim.sett(c.aim) : undefined, b = c.boss ? sim.person(c.boss) : undefined, hunters = sim.st.parties.filter((q) => q.goal === 'cazar' && q.aim === c.id), op = (o: string, n: string, i: string) => `<button data-act="beast" data-id="${o}">${ico(i)}${n}</button>`;

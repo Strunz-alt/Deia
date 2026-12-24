@@ -67,7 +67,7 @@ function rework(sim: Sim, c: Extract<WorkCommand, { k: 'reformar' }>): void {
   for (const b of seen) {
     const s = sim.sett(b.set); if (!s) continue; town.add(s);
     if (c.op === 'estilo') { b.arq = c.arq && c.arq in COSMO ? c.arq : sim.culture(s.culture)?.cosmos ?? ''; sim.touch(sim.idx(b.x, b.y)); }
-    else if (c.op === 'arreglar') { if (b.lvl) b.hp = maxHp(b); if (b.type === 'muralla' && b.lvl) { s.walls = s.wallsMax; s.breached = false; } }
+    else if (c.op === 'arreglar') { if (b.lvl) b.hp = maxHp(b); if (b.type === 'muralla' && b.lvl) { s.walls = s.wallsMax; s.breached = false; s.holes = []; } }
     else if (working(b)) { for (const [r, n] of b.mat) sim.owe(s.id, r, -n); b.mat = []; b.prog = b.need; finishBuilding(sim, b); }
     else if (c.op === 'subir' && (b.type === 'casa' || b.type === 'muralla') && b.lvl < 3) finishBuilding(sim, b);
   }

@@ -9,10 +9,13 @@ import { setGoal, tell } from './campaign';
 import { TAL, friction, talents } from './leaders';
 import { adopt, startReform } from './reform';
 import { BENTS, DOC, GOALS, PLANS, ROLE, type Bent, type Goal, type Plan } from './tables';
+import { strength, trainOf } from '../siege/engines';
+import { fieldBuild } from '../siege/machines';
+import { turret } from '../siege/walls';
 import { clamp, docOf, headName, note, present, soldiersOf } from './units';
 
-/** Órdenes de quien juega sobre el ejército. `id` es un reino, una unidad o una hueste según la orden. */
-export type ArmsOp = 'reformar' | 'imponer' | 'postura' | 'mandar' | 'nombre' | 'clase' | 'mision' | 'plan' | 'formar' | 'partir' | 'unir';
+/** Órdenes de quien juega sobre el ejército. `id` es un reino, una unidad, una hueste o, para montar una balista, una ciudad. */
+export type ArmsOp = 'reformar' | 'imponer' | 'postura' | 'mandar' | 'nombre' | 'clase' | 'mision' | 'plan' | 'formar' | 'partir' | 'unir' | 'maquina' | 'blanco' | 'balista';
 export type ArmsCommand = { k: 'tropa'; op: ArmsOp; id: number; /** Persona, formación o la otra hueste. */ n?: number; v?: string };
 
 const hostOf = (sim: Sim, id: number): Army | undefined => sim.st.armies.find((a) => a.id === id);
@@ -41,7 +44,7 @@ export function split(sim: Sim, a: Army): Army | null {
 /** `b` se suma a `a`. Si quien mandaba `b` no traga al otro general, lo hace a regañadientes. */
 export function merge(sim: Sim, a: Army, b: Army): void {
   const g = sim.person(a.general)!, h = sim.person(b.general)!, bad = friction(h, g) >= 28; a.men.push(...b.men); for (const id of b.men) { const p = sim.person(id); if (p) p.army = a.id; } for (const u of sim.st.units) if (u.army === b.id) u.army = a.id;
-  a.morale = (a.morale * (a.men.length - b.men.length) + b.morale * b.men.length) / Math.max(1, a.men.length) - (bad ? 5 : 0); a.food += b.food; a.ammo += b.ammo; a.med += b.med; a.size0 += b.size0; if (b.engine > a.engine) a.engine = b.engine; b.men = []; sim.st.armies = sim.st.armies.filter((q) => q !== b); if (bad) relate(h, g.id, -8);
+  a.morale = (a.morale * (a.men.length - b.men.length) + b.morale * b.men.length) / Math.max(1, a.men.length) - (bad ? 5 : 0); a.food += b.food; a.ammo += b.ammo; a.med += b.med; a.size0 += b.size0; for (const m of trainOf(sim, b)) m.army = a.id; a.engine = strength(trainOf(sim, a)); b.men = []; sim.st.armies = sim.st.armies.filter((q) => q !== b); if (bad) relate(h, g.id, -8);
   tell(sim, a, `Se suma la hueste de ${fullName(h)}${bad ? ', que acepta de mala gana ponerse a las órdenes de otro' : ''}. Ahora son ${a.men.length}.`);
 }
 /** Dos huestes del mismo reino que se cruzan se juntan, salvo que sus generales no se soporten. */
@@ -65,6 +68,9 @@ export function armsCommand(sim: Sim, c: ArmsCommand): void {
     case 'plan': if (a?.bat && v in PLANS) forcePlan(sim, a, v as Plan); break;
     case 'formar': if (u && u.army && !u.dead) { u.formFix = c.n !== undefined && FORMS[c.n] ? c.n : -1; if (u.formFix >= 0) u.form = u.formFix; } break;
     case 'partir': if (a) split(sim, a); break;
+    case 'maquina': if (a && a.state !== 'golpe') fieldBuild(sim, a, c.n ?? 1); break;
+    case 'blanco': if (a && (v === 'puerta' || v === 'muralla')) { a.focus = v; for (const m of trainOf(sim, a)) m.aim = -1; tell(sim, a, `La artillería va a tirar contra ${v === 'puerta' ? 'la puerta' : 'el muro'}.`); } break;
+    case 'balista': { const s = sim.sett(c.id); if (s) turret(sim, s); break; }
     case 'unir': { const b = hostOf(sim, c.n ?? 0); if (a && b && joinable(sim, a).includes(b)) merge(sim, a, b); break; }
   }
 }

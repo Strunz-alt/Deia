@@ -1,3 +1,5 @@
+import { blast } from '../siege/walls';
+import { scorch } from '../siege/machines';
 import { maxLife } from '../entities/body';
 import { TPY } from '../core/calendar';
 import { burnBuilding } from '../economy/buildings';
@@ -58,8 +60,8 @@ export function castPower(sim: Sim, id: PowerId, x: number, y: number, r: number
   const report = (name: string, imp: number) => { const n = sim.st.counters.deaths - before; if (near || n) sim.log('catastrofe', `${name}${near ? ` cerca de ${near.name}` : ''}${n ? `: ${n} ${n === 1 ? 'muerto' : 'muertos'}` : ', sin víctimas inmediatas'}.`, Math.min(5, imp + (n > 12 ? 1 : 0)), { x, y, set: near?.id }); };
   const one = () => (target ? sim.person(target) : undefined) ?? pickPerson(sim, x, y, 3);
   switch (id) {
-    case 'rayo': sim.fx.push({ k: 'rayo', x, y }); folk(1, (p, d) => hurt(sim, p, d ? 45 : 200, cause)); beasts(1, 90); ignite(sim, sim.idx(x, y)); if (w.bld[sim.idx(x, y)]) burnBuilding(sim, w.bld[sim.idx(x, y)], 60); report('Un rayo cae', 1); break;
-    case 'fuego': disc(sim, x, y, r, (i) => ignite(sim, i)); report('Arde la tierra', 2); break;
+    case 'rayo': sim.fx.push({ k: 'rayo', x, y }); folk(1, (p, d) => hurt(sim, p, d ? 45 : 200, cause)); beasts(1, 90); scorch(sim, x, y, 1, 90, 'le cae un rayo'); ignite(sim, sim.idx(x, y)); if (w.bld[sim.idx(x, y)]) burnBuilding(sim, w.bld[sim.idx(x, y)], 60); report('Un rayo cae', 1); break;
+    case 'fuego': scorch(sim, x, y, r, 60, 'arde con la tierra'); disc(sim, x, y, r, (i) => ignite(sim, i)); report('Arde la tierra', 2); break;
     case 'lluvia':
       sim.st.storms.push({ id: sim.id(), kind: 'lluvia', x, y, vx: rng.float(-0.06, 0.06), vy: rng.float(-0.06, 0.06), r, until: sim.tick + 45 }); sim.st.droughts = sim.st.droughts.filter((d) => Math.hypot(d.x - x, d.y - y) > d.r + 2);
       disc(sim, x, y, r, (i) => { if (w.fire[i]) w.fire[i] = 1; if (!isWater(w.biome[i])) w.grass[i] = Math.min(255, w.grass[i] + 25); }); break;
@@ -71,7 +73,7 @@ export function castPower(sim: Sim, id: PowerId, x: number, y: number, r: number
         if (rng.chance(0.07) && !isWater(w.biome[i])) { const e = w.elev[i] + rng.range(-16, 18); w.elev[i] = Math.max(SEA_LEVEL + 2, Math.min(250, e)); if (w.biome[i] >= B.HILLS || w.elev[i] >= 168) { if (w.elev[i] >= 192) sim.setBiome(i, w.elev[i] >= 222 ? B.PEAK : B.MOUNTAIN); else if (w.elev[i] >= 168) sim.setBiome(i, B.HILLS); } }
         reconcile(sim, i);
       });
-      for (const s of sim.livingSetts()) if (Math.hypot(s.x - x, s.y - y) < r) s.walls *= 0.4;
+      for (const s of sim.livingSetts()) if (Math.hypot(s.x - x, s.y - y) < r) s.walls *= 0.4; blast(sim, x, y, r, 260);
       folk(r, (p, d) => { if (rng.chance(0.3 * (1 - d / (r + 4)))) hurt(sim, p, 30 + rng.int(100), cause); }); sim.invalidateRegions(); report('La tierra tiembla', 3); break;
     case 'tsunami': case 'inundacion': {
       if (id === 'tsunami') { let sea = false; disc(sim, x, y, 5, (i) => { if (isSalt(w.biome[i])) sea = true; }); if (!sea) return; }
@@ -87,7 +89,7 @@ export function castPower(sim: Sim, id: PowerId, x: number, y: number, r: number
         if (d < r * 0.45 && !isWater(w.biome[i])) { w.elev[i] = Math.max(SEA_LEVEL + 3, w.elev[i] - 25); w.trees[i] = 0; w.grass[i] = 0; sim.setBiome(i, B.WASTE); if (rng.chance(0.4)) { w.ore[i] = ORE.IRON; w.oreN[i] = 120 + rng.int(130); } } else if (d < r && rng.chance(0.6)) ignite(sim, i);
         reconcile(sim, i);
       });
-      folk(r, (p, d) => hurt(sim, p, 260 * (1 - d / (r + 1.5)), cause)); beasts(r, 120); sim.invalidateRegions(); report('Un meteorito se estrella', 4); break;
+      blast(sim, x, y, r, 1500); scorch(sim, x, y, r + 1, 500, 'le cae encima un meteorito'); folk(r, (p, d) => hurt(sim, p, 260 * (1 - d / (r + 1.5)), cause)); beasts(r, 120); sim.invalidateRegions(); report('Un meteorito se estrella', 4); break;
     case 'volcan': {
       sim.fx.push({ k: 'explosion', x, y, r });
       disc(sim, x, y, r, (i, d) => {
@@ -110,7 +112,7 @@ export function castPower(sim: Sim, id: PowerId, x: number, y: number, r: number
     case 'bomba': case 'atomica': {
       const big = id === 'atomica', why = big ? 'una bomba atómica' : 'una bomba'; sim.fx.push({ k: 'explosion', x, y, r, t: big ? 'hongo' : undefined });
       disc(sim, x, y, r, (i, d) => { const f = 1 - d / (r + 1.5); if (w.bld[i]) burnBuilding(sim, w.bld[i], (big ? 900 : 320) * f + 20, 'explosión'); if (!isWater(w.biome[i])) { if (rng.chance(f)) { w.trees[i] = 0; w.grass[i] = 0; w.crop[i] = 0; w.road[i] = 0; } if (big && d < r * 0.5) sim.setBiome(i, B.WASTE); if (rng.chance(big ? 0.35 : 0.2)) ignite(sim, i); } if (big) w.rad[i] = Math.max(w.rad[i], 220 * f); reconcile(sim, i); });
-      for (const s of sim.livingSetts()) if (Math.hypot(s.x - x, s.y - y) < r + 3) s.walls *= big ? 0.1 : 0.7; folk(r, (p, d) => hurt(sim, p, (big ? 420 : 190) * (1 - d / (r + 2)), why)); beasts(r, big ? 300 : 90); report(big ? 'Un sol cae sobre la tierra' : 'Estalla una bomba', big ? 4 : 2); break;
+      for (const s of sim.livingSetts()) if (Math.hypot(s.x - x, s.y - y) < r + 3) s.walls *= big ? 0.1 : 0.7; blast(sim, x, y, r, big ? 3000 : 700); scorch(sim, x, y, r + 1, big ? 900 : 260, 'vuela en una explosión'); folk(r, (p, d) => hurt(sim, p, (big ? 420 : 190) * (1 - d / (r + 2)), why)); beasts(r, big ? 300 : 90); report(big ? 'Un sol cae sobre la tierra' : 'Estalla una bomba', big ? 4 : 2); break;
     }
     case 'vacio': folk(r, (p) => kill(sim, p, 'el vacío')); sim.agrid.near(x, y, r, (a) => { a.hp = 0; }); report('Un silencio se traga toda vida', 2); break;
     case 'purificar': disc(sim, x, y, r, (i) => { w.rad[i] = 0; w.corr[i] = 0; sim.touch(i); }); sim.fx.push({ k: 'milagro', x, y, r }); break;

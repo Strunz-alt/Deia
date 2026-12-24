@@ -130,6 +130,7 @@ export interface Settlement {
   /** Bienes del Estado guardados acá, grano del templo y grano guardado en las casas. */ fisc: number[]; tithe: number; hoard: number;
   /** La muralla ya cedió en este sitio; quien juega pidió reforzar la plaza. */ breached: boolean; fort: boolean;
   /** Revuelta en curso, las que ya pasaron y malestar, 0-100 (politics/revolt.ts). */ riot: import("../law/types").Riot | null; riots: { t: number; end: number; cause: string; foe: string; n: number; dead: number; res: string }[]; unrest: number;
+  /** Traza de la muralla (tramos y puertas), partes dañadas (`hp` 0: brecha) y salida en curso contra una máquina enemiga (siege/). */ ring: { t: number[]; g: number[] }; holes: { i: number; hp: number }[]; sally: { m: number; men: number[]; t: number } | null;
   parcels: Parcel[]; /** Derecho civil que una provincia conserva; null si rige el del reino. */ statute: string[] | null; status: 'propia' | 'provincia' | 'municipio'; judges: number[]; /** Gobierno municipal propio. */ city: City;
 }
 
@@ -165,7 +166,9 @@ export interface Religion { id: number; name: string; parent: number; born: numb
 
 /** `golpe`: desobedece y marcha sobre su propia capital. */
 export type ArmyState = 'reunion' | 'marcha' | 'asedio' | 'retirada' | 'golpe';
-export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Máquina de asedio que lleva (ENGINES), 0 ninguna. */ engine: number; /** Formación (FORMS). */ form: number; /** Ya hubo duelo de capitanes en este combate. */ duel: number; /** Campaña (military/campaign.ts): objetivo y por qué, último informe del enemigo, flechas, vendas, días sin comer, campamento y parte de guerra. */ goal: Goal; why: string; eyes: { id: number; n: number; t: number; x: number; y: number } | null; ammo: number; med: number; dry: number; camp: number; bat: Bat | null; orderly: boolean; log: { t: number; s: string }[]; /** Punto del mapa que le ordenaron ocupar. */ post?: { x: number; y: number }; /** Formación impuesta por quien juega. */ formFix?: number; /** Ciudad propia sitiada que va a socorrer. */ aid?: number }
+export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Peso de las máquinas que lleva (siege/engines.ts), 0 si no tiene. */ engine: number; /** Contra qué tira la artillería. */ focus?: 'puerta' | 'muralla'; /** Formación (FORMS). */ form: number; /** Ya hubo duelo de capitanes en este combate. */ duel: number; /** Campaña (military/campaign.ts): objetivo y por qué, último informe del enemigo, flechas, vendas, días sin comer, campamento y parte de guerra. */ goal: Goal; why: string; eyes: { id: number; n: number; t: number; x: number; y: number } | null; ammo: number; med: number; dry: number; camp: number; bat: Bat | null; orderly: boolean; log: { t: number; s: string }[]; /** Punto del mapa que le ordenaron ocupar. */ post?: { x: number; y: number }; /** Formación impuesta por quien juega. */ formFix?: number; /** Ciudad propia sitiada que va a socorrer. */ aid?: number }
+/** Máquina de guerra (siege/engines.ts, `e` es su clase). `work`: jornadas que faltan para armarla; `aim`: tramo de muralla que ataca; `dock`: tramo donde una torre tendió el puente; `left`: día en que quedó abandonada. */
+export interface Machine { id: number; e: number; k: number; army: number; set: number; x: number; y: number; hp: number; work: number; crew: number[]; cd: number; aim: number; dock: number; born: number; left: number; hits: number }
 export interface Battle { id: number; war: number; x: number; y: number; name: string; start: number; last: number; lossA: number; lossD: number; winner: number; closed: boolean; /** Unidades que pelearon. */ units: number[]; /** Lo que decidió el día. */ acts: { t: number; s: string }[] }
 export interface War { id: number; name: string; a: number[]; d: number[]; start: number; end: number; cause: string; causeKey: string; score: number; lossA: number; lossD: number; battles: number[]; result: string }
 
@@ -196,7 +199,7 @@ export interface State {
   people: Person[]; graves: Person[]; animals: Animal[]; buildings: Building[];
   settlements: Settlement[]; kingdoms: Kingdom[]; cultures: Culture[]; religions: Religion[];
   units: Unit[]; camps: Camp[]; /** Batallas mandadas, ganadas y perdidas, y sorpresas sufridas por cada jefe. */ brass: Record<number, number[]>;
-  armies: Army[]; battles: Battle[]; wars: War[]; expeditions: Expedition[]; diseases: Disease[];
+  machines: Machine[]; armies: Army[]; battles: Battle[]; wars: War[]; expeditions: Expedition[]; diseases: Disease[];
   storms: Storm[]; droughts: Drought[]; fires: number[]; lava: { i: number; t: number }[];
   press: Press; events: HistEvent[]; routes: Route[]; drops: Drop[]; creatures: Creature[]; parties: Party[]; ships: Ship[]; fleets: Fleet[]; orgs: Org[]; /** Obras jurídicas (juris/works.ts). */ texts: import('../juris/types').Work[]; contracts: Contract[]; lairs: Lair[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
   /** Anomalía climática global (°C) y su objetivo de largo plazo. */

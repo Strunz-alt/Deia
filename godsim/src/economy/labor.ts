@@ -59,7 +59,7 @@ export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, 
   if (A > 6) { let need = 0; for (const r of mineable(sim, s)) { const v = shortage(s, r); if (v > 0 && findOre(sim, s, r) >= 0) need += v; } j.minero = need > 0.05 ? Math.max(1, Math.round(A * Math.min(0.2, 0.01 + need * 0.05) * (val.includes('artesana') ? 1.3 : 1))) : 0; }
   if (haul) j.minero = (j.minero ?? 0) + haul;
   const sites = buildingsOf(sim, s).filter(working).length, worn = s.bld.some((id) => { const b = sim.buildings.get(id); return !!b && b.hp < 60 * 0.6 && b.lvl === 1; }), make = (job: Job) => RECIPES.some((q) => q.job === job && canMake(sim, s, q));
-  j['albañil'] = sites ? Math.max(1, Math.round(A * Math.min(0.16, 0.07 + sites * 0.03))) : (worn || s.walls < s.wallsMax * 0.95 ? 1 : 0) + (make('albañil') ? 1 + Math.floor(A / 60) : 0);
+  j['albañil'] = sites ? Math.max(1, Math.round(A * Math.min(0.16, 0.07 + sites * 0.03))) : (worn || s.walls < s.wallsMax * 0.95 || s.holes.length ? 1 : 0) + (make('albañil') ? 1 + Math.floor(A / 60) : 0);
   // Talleres: nadie ocupa un banco sin insumos.
   j.carpintero = make('carpintero') ? 1 + Math.floor(A / 55) : 0;
   j.herrero = make('herrero') ? Math.ceil((1 + A / 32) * (war ? 1.6 : 1)) : 0;

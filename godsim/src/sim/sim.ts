@@ -26,13 +26,13 @@ import { prose } from '../history/prose';
 import { Grid } from './spatial';
 import type { Case, Parcel } from '../law/types';
 import { carryCap } from '../economy/storage';
-import type { Animal, Building, BuildingType, Culture, Drop, EventType, HistEvent, Kingdom, Person, Religion, Settlement, Ship, State, Unit } from './state';
+import type { Animal, Building, BuildingType, Culture, Drop, EventType, HistEvent, Kingdom, Machine, Person, Religion, Settlement, Ship, State, Unit } from './state';
 
 /** Efecto visual efímero: sale de la simulación hacia el render y nunca vuelve a entrar. */
 export interface Fx { k: 'rayo' | 'explosion' | 'golpe' | 'milagro' | 'humo' | 'temblor' | 'flecha' | 'ola' | 'roca' | 'fuego' | 'hielo' | 'arcano' | 'cura' | 'dano'; x: number; y: number; x2?: number; y2?: number; r?: number; /** Cifra de daño o palabra que flota sobre quien la recibe. */ n?: number; c?: 'mal' | 'bien' | 'critico' | 'nada'; t?: string }
 
 /** 2: economía física (nuevos recursos, capas de frutos y peces, obras con materiales). 3: orden jurídico, propiedad y hacienda. 4: gobierno de las ciudades y edición. Ver persistence/migrate.ts. */
-export const VERSION = 16;
+export const VERSION = 17;
 const NONE: Building[] = [], NO_CASES: Case[] = [];
 
 export class Sim {
@@ -46,6 +46,7 @@ export class Sim {
   kings = new Map<number, Kingdom>();
   members = new Map<number, Person[]>();
   /** Unidad de cada soldado y unidades por id. */ squad = new Map<number, Unit>(); units = new Map<number, Unit>();
+  /** Quién sirve cada máquina de guerra. */ readonly crews = new Map<number, Machine>();
   pgrid: Grid<Person>; agrid: Grid<Animal>;
   wars = new Set<number>();
   /** Animales por pueblo dueño, montones en el suelo por tile y objetivos de trabajo ya tomados. */
@@ -95,7 +96,7 @@ export class Sim {
       version: VERSION, opts: { seed: opts.seed, w: opts.w, h: opts.h, shape: opts.shape, land: opts.land, warmth: opts.warmth }, name: opts.name ?? 'Mundo sin nombre',
       tick: 0, rng: hashSeed('godsim:' + opts.seed), nextId: 1, popCap: opts.popCap ?? 2200, w,
       people: [], graves: [], animals: [], buildings: [], settlements: [], kingdoms: [], cultures: [], religions: [],
-      units: [], camps: [], brass: {}, armies: [], battles: [], wars: [], expeditions: [], diseases: [], storms: [], droughts: [], fires: [], lava: [], press: blankPress(), events: [], routes: [], drops: [], ruins: [], cases: [], debts: [],
+      units: [], camps: [], brass: {}, machines: [], armies: [], battles: [], wars: [], expeditions: [], diseases: [], storms: [], droughts: [], fires: [], lava: [], press: blankPress(), events: [], routes: [], drops: [], ruins: [], cases: [], debts: [],
       climate: 0, climateGoal: 0, off: [], creatures: [], parties: [], orgs: [], texts: [], contracts: [], lairs: [], ships: [], fleets: [], wildlife: ANIMALS.map(() => 0), extinct: ANIMALS.map(() => 0), stats: [],
       counters: { births: 0, deaths: 0, byCause: {} }, player: null,
     };
@@ -159,6 +160,7 @@ export class Sim {
     for (const h of this.herds.values()) h.length = 0;
     for (const a of this.st.animals) if (a.owner && a.hp > 0) { let h = this.herds.get(a.owner); if (!h) this.herds.set(a.owner, (h = [])); h.push(a); }
     this.squad.clear(); this.units.clear(); for (const u of this.st.units) { this.units.set(u.id, u); for (const id of u.men) this.squad.set(id, u); }
+    this.crews.clear(); for (const m of this.st.machines) for (const id of m.crew) this.crews.set(id, m);
     this.sailing.clear(); for (const q of this.st.ships) if (q.use) { const l = this.sailing.get(q.use); if (l) l.push(q); else this.sailing.set(q.use, [q]); }
     this.claims.clear(); this.owed.clear(); this.coming.clear(); this.types.clear();
     this.plots.clear(); this.landed.clear(); this.dockets.clear(); this.watched.clear();

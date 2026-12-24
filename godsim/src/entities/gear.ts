@@ -133,17 +133,5 @@ export function loot(p: Person, f: Person): boolean {
   if (ARMS[p.arm].two) p.shield = 0; return got;
 }
 
-/** Máquinas de asedio: tablas que cuestan, daño por asediante y paso, y si tiran desde lejos. */
-export const ENGINES = [
-  { name: '', planks: 0, wall: 0.15, far: 0 },
-  { name: 'Ariete', planks: 12, wall: 0.36, far: 0, tech: 'ingenieria', desc: 'Golpea la puerta. Hay que llegar hasta ella.' },
-  { name: 'Catapulta', planks: 20, wall: 0.44, far: 0.05, tech: 'matematicas', desc: 'Además de la muralla, alguna piedra cae dentro.' },
-  { name: 'Trabuquete', planks: 34, wall: 0.6, far: 0.1, tech: 'acero', desc: 'El contrapeso arroja rocas enormes sobre murallas y casas.' },
-];
-export function buildEngine(k: Kingdom, s: Settlement): number {
-  for (let i = 3; i > 0; i--) if (hasTech(k, 'ingenieria') && hasTech(k, ENGINES[i].tech!) && s.stock[R.PLANKS] >= ENGINES[i].planks) { take(s, R.PLANKS, ENGINES[i].planks); return i; }
-  return 0;
-}
-
 /** Campos nuevos de cada persona: equipo, don arcano y partida de aventureros. */
 export const blankGear = () => ({ arm: 0, shield: 0, /** Ya cargó en este combate. */ charge: 0, /** Don arcano innato, 0 a 100. */ gift: 0, /** Escuela de magia, vacío si no la estudia. */ magic: '', mana: 0, /** Partida de aventureros. */ party: 0 });

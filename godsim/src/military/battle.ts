@@ -7,7 +7,7 @@ import type { Sim } from '../sim/sim';
 import { S, type Army, type Bat, type Battle, type Kingdom, type Person, type Settlement, type Unit } from '../sim/state';
 import { B, walkable } from '../world/biomes';
 import { inMap } from '../world/world';
-import { inside } from '../politics/ring';
+import { inside, sealed } from '../politics/ring';
 import { TAL, defiance, record, skillOf, talents, temper } from './leaders';
 import { F, ORDERS, PLANS, ROLE, type OrderKind, type Plan } from './tables';
 import { clamp, docOf, honour, mixOf, note, present } from './units';
@@ -115,7 +115,7 @@ export function setPlan(sim: Sim, a: Army, k: Kingdom, gen: Person, units: Unit[
 // ------------------------------------------------------------------ paso diario
 /** Un día de batalla. Devuelve true mientras el ejército esté desplegado. */
 export function battleDay(sim: Sim, a: Army, k: Kingdom, gen: Person, units: Unit[], siege?: Settlement): boolean {
-  let b = a.bat; const skip = siege && siege.walls > 0 ? siege : undefined;
+  let b = a.bat; const skip = siege && sealed(sim, siege) ? siege : undefined;
   if (!b) {
     if (a.state === 'retirada' || a.state === 'reunion' || !units.length || (sim.tick + a.id) % 2) return false; const f = look(sim, a.kingdom, gen.x, gen.y, 15, skip); if (f.n < Math.max(4, a.men.length * 0.12)) return false; begin(sim, a, k, gen, units, f); b = a.bat!;
   }

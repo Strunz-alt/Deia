@@ -15,6 +15,7 @@ import { hurt, meet } from '../entities/life';
 import { SPECIES } from '../entities/species';
 import { hasTech } from '../politics/tech';
 import { fightStep, soldierStep } from '../politics/war';
+import { sallyStep } from '../siege/machines';
 import type { Sim } from '../sim/sim';
 import { P, R, type Person, type Settlement, type Task, type TaskKind } from '../sim/state';
 import { B, isDeepWater, isFresh } from '../world/biomes';
@@ -191,6 +192,7 @@ export function act(sim: Sim, p: Person, t: Task, s?: Settlement): void {
       }
       if (p.hunger > 60) refresh(p, s);
       if (sim.st.creatures.length && fightBeast(sim, p, 14, 0, (x, y) => stepToward(sim, p, x, y, 1.1))) return;
+      if (s.sally && sallyStep(sim, p, s)) return;
       const q = post(sim, p, s); // En la línea se espera al enemigo en el puesto: sólo tira quien puede tirar.
       if (q) { const d = Math.max(Math.abs(p.x - q[0]), Math.abs(p.y - q[1])); if (fightStep(sim, p, s.kingdom, d > 1 ? 2 : s.walls > 0 ? 9 : Math.max(2, ARMS[p.arm].reach), s) || !d) return; if (d > 6 && !p.path) goTo(sim, p, q[0], q[1]); if (p.path && d > 3) walk(sim, p, 1.1); else { p.path = null; stepToward(sim, p, q[0], q[1], 1.1); } return; }
       if (!fightStep(sim, p, s.kingdom, 11, s) && (Math.abs(p.x - s.x) > 4 || Math.abs(p.y - s.y) > 4)) { if (!p.path) goTo(sim, p, s.x, s.y); walk(sim, p); }

@@ -1,3 +1,4 @@
+import { ENGINES } from '../siege/engines';
 import { blankPress } from '../news/press';
 import { wallHp } from '../politics/defense';
 import { blankGear } from '../entities/gear';
@@ -115,6 +116,12 @@ export function migrate(st: State): State {
     // La versión 16 trae la historia del pensamiento jurídico. Empieza en blanco: lo que no se registró no se inventa.
     st.texts ??= []; for (const k of st.kingdoms) k.legal.mind ??= blankMind();
     st.version = 16;
+  }
+  if (st.version === 16) {
+    // La versión 17 trae puertas, brechas y máquinas de guerra. Las huestes que llevaban máquinas las tienen ahora de verdad.
+    st.machines ??= []; for (const s of st.settlements) { s.ring ??= { t: [], g: [] }; s.holes ??= []; s.sally ??= null; }
+    for (const a of st.armies) if (a.engine > 0) { const g = st.people.find((p) => p.id === a.general), e = Math.min(3, a.engine); if (g) st.machines.push({ id: st.nextId++, e, k: a.kingdom, army: a.id, set: 0, x: g.x, y: g.y, hp: ENGINES[e].hp, work: 0, crew: [], cd: 0, aim: -1, dock: -1, born: st.tick, left: 0, hits: 0 }); }
+    st.version = 17;
   }
   return st;
 }

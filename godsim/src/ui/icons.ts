@@ -1,3 +1,4 @@
+import iconos from './iconos.json';
 import { cosmosOf } from '../culture/culture';
 import type { Lair } from '../sim/state';
 import { lairSprite } from '../render/art/lairs';
@@ -85,14 +86,15 @@ for (const [n, c] of [['piedra', W], ['hierro', '#d8703a'], ['carbon', K], ['oro
 
 const urls = new Map<string, string>(), byCanvas = new WeakMap<HTMLCanvasElement, string>();
 /** Sin documento (en las pruebas) no hay dibujo: el texto de las fichas sale igual. */
+const THEME: Record<string, string> = iconos;
 const BLIND = typeof document === 'undefined';
 const url = (c: HTMLCanvasElement): string => { let u = byCanvas.get(c); if (!u) byCanvas.set(c, (u = c.toDataURL())); return u; };
 export function iconUrl(id: string): string {
-  if (BLIND) return ''; let u = urls.get(id); if (u) return u; const own = cut('icono_' + id); if (own) { u = own.toDataURL(); urls.set(id, u); return u; } const [c, x] = canvas(16, 16); (DRAW[id] ?? DRAW.mundo)(new Pen(x));
+  if (BLIND) return ''; let u = urls.get(id); if (u) return u; const own = cut('icono_' + id); if (own) { u = own.toDataURL(); urls.set(id, u); return u; } if (THEME[id]) return THEME[id]; const [c, x] = canvas(16, 16); (DRAW[id] ?? DRAW.mundo)(new Pen(x));
   if (id === 'iman') { const im = x.getImageData(0, 0, 16, 16); for (let i = 0; i < im.data.length; i += 4) if (!im.data[i] && !im.data[i + 1] && !im.data[i + 2]) im.data[i + 3] = 0; x.putImageData(im, 0, 0); }
   u = outline(c, 0.8).toDataURL(); urls.set(id, u); return u;
 }
-export const hasIcon = (id: string) => id in DRAW;
+export const hasIcon = (id: string) => id in DRAW || id in THEME;
 /** Muestra de un recurso: su dibujo o, si falta, una pastilla de su color. */
 export const good = (r: number): string => { const c = BLIND ? null : cut('recurso_' + slug(RES[r])); return c ? `<img class="ico res" src="${url(c)}" alt="">` : `<i class="sw" style="background:${RESCOL[r]}"></i>`; };
 /** Dibujo de una guarida para fichas y listas. */

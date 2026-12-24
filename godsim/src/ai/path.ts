@@ -42,9 +42,9 @@ function straight(w: WorldData, x0: number, y0: number, x1: number, y1: number, 
 
 /**
  * A* de 8 vecinos con heurística octil. Devuelve los tiles a pisar (sin el origen)
- * o null si no hay ruta dentro del presupuesto de nodos. `avoid` marca tiles que conviene rodear.
+ * o null si no hay ruta dentro del presupuesto de nodos. `avoid` da el costo extra de los tiles que conviene rodear.
  */
-export function findPath(w: WorldData, x0: number, y0: number, x1: number, y1: number, boat = false, climb = 1, budget = 6000, avoid?: (i: number) => boolean): number[] | null {
+export function findPath(w: WorldData, x0: number, y0: number, x1: number, y1: number, boat = false, climb = 1, budget = 6000, avoid?: (i: number) => number): number[] | null {
   if (x0 === x1 && y0 === y1) return [];
   if (!boat && Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) < 40) { const s = straight(w, x0, y0, x1, y1, climb); if (s && !(avoid && s.some(avoid))) return s; }
   const n = w.w * w.h, W = w.w, H = w.h;
@@ -64,7 +64,7 @@ export function findPath(w: WorldData, x0: number, y0: number, x1: number, y1: n
       if (!dx && !dy) continue;
       const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
       const j = ny * W + nx; if (closed[j] === run) continue;
-      let c = stepCost(w, j, boat, climb); if (c >= 99) continue; if (avoid?.(j)) c += 6;
+      let c = stepCost(w, j, boat, climb); if (c >= 99) continue; if (avoid) c += avoid(j);
       const ng = g[i] + c * (dx && dy ? 1.41 : 1);
       if (stamp[j] !== run || ng < g[j]) { stamp[j] = run; g[j] = ng; from[j] = i; push(ng + h(j), j); }
     }

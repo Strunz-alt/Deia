@@ -1,0 +1,15 @@
+GODSIM: interfaz blanca y dorada
+
+GODSIM_blanco_dorado.html
+  El juego entero con la interfaz ya puesta. Se abre en el navegador.
+
+Para sumarla a tu propio juego:
+1. tema_blanco_dorado.css: cargalo despues del CSS del juego. Trae los marcos y los dibujos de la barra adentro.
+2. iconos.js: cargalo antes del script del juego. Define window.ICONOS, con los 156 iconos.
+3. En la funcion que devuelve el dibujo de un icono (en el juego armado se llama Ba), agrega al principio:
+   if (window.ICONOS && ICONOS[id]) return ICONOS[id];
+
+marcos/
+  Las piezas sueltas en PNG. Los marcos se cortan en nueve partes:
+  marco_templo 16 px por lado; marco_simple y marco_hueco 8 px; botones 3 px.
+  Se muestran al doble de tamano y sin suavizar.

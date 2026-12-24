@@ -1,3 +1,4 @@
+import { mend } from '../siege/walls';
 import { practice, sk } from '../entities/practice';
 import { AT, edge, grip, injure, needsCare, treat } from '../entities/body';
 import { maxLife } from '../entities/body';
@@ -355,7 +356,7 @@ export function goBuild(sim: Sim, p: Person, b: Building): boolean { if (!goTo(s
 export function startBuild(sim: Sim, p: Person, s: Settlement): boolean {
   const open = buildingsOf(sim, s).filter(working).sort((a, b) => Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)) - Math.max(Math.abs(b.x - p.x), Math.abs(b.y - p.y)) || a.id - b.id);
   for (const b of open) { for (const [r, n] of wants(b)) if (s.stock[r] >= 0.5 && n > inTransit(sim, b.id, r) + 0.01 && fetchFor(sim, p, s, b.id, r)) return true; if (b.prog < b.need * supplied(b) - 0.01 && goBuild(sim, p, b)) return true; }
-  if (s.walls < s.wallsMax * 0.95 && (s.walls > 0 || !s.capProg) && s.stock[R.STONE] >= 4 && fetchFor(sim, p, s, -1, R.STONE)) return true;
+  if ((s.walls < s.wallsMax * 0.95 || s.holes.length) && (s.walls > 0 || !s.capProg) && s.stock[R.STONE] >= 4 && fetchFor(sim, p, s, -1, R.STONE)) return true;
   let worst: Building | undefined, bw = 0.62; for (const id of s.bld) { const b = sim.buildings.get(id); if (!b || working(b) || b.type === 'muralla') continue; const f = b.hp / maxHp(b); if (f < bw && !sim.claimed(sim.idx(b.x, b.y))) { bw = f; worst = b; } }
   if (worst) { const r = worst.lvl > 1 || ['horno', 'herreria', 'templo', 'cuartel', 'torre', 'pozo', 'palacio', 'ayuntamiento'].includes(worst.type) ? R.STONE : R.WOOD, q = free(sim, s, r) >= 2 ? r : r === R.STONE ? R.WOOD : R.STONE; if (free(sim, s, q) >= 2 && fetchFor(sim, p, s, worst.id, q, 1)) { sim.claim(sim.idx(worst.x, worst.y)); return true; } }
   return false;
@@ -372,7 +373,7 @@ export function stepBuild(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   }
   if (t.ph === PH.SITE) {
     if (--t.t > 0) return;
-    if (t.id < 0) { const n = unload(p)[0]?.[1] ?? 0; s.walls = Math.min(s.wallsMax, s.walls + n * 7); learn(sim, p, S.CRAFT, 5); return quit(); }
+    if (t.id < 0) { const n = unload(p)[0]?.[1] ?? 0; mend(s, n); learn(sim, p, S.CRAFT, 5); return quit(); }
     if (t.b) { const n = unload(p)[0]?.[1] ?? 0; b!.hp = Math.min(maxHp(b!), b!.hp + maxHp(b!) * 0.25 * n); learn(sim, p, S.CRAFT, 5); return quit(); }
     const m = b!.mat.find((q) => q[0] === p.carry); if (m) { const n = Math.min(m[1], p.carryN); m[1] -= n; p.carryN -= n; if (p.carryN < 0.01) { p.carry = -1; p.carryN = 0; } b!.mat = b!.mat.filter((q) => q[1] > 0.01); sim.touch(sim.idx(b!.x, b!.y)); }
     if (laden(p)) return quit(); // Sobró: lo devuelve al depósito.

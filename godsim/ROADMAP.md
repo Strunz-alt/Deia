@@ -178,6 +178,8 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
 1. [x] **Combate individual, control directo, progresión y ficha completa** (fantasía 8 a 12).
    1b. [x] **Construir a mano y poderes de PowerBox**: sección de la barra para levantar cualquier edificio en un pueblo; **arquitectura propia de cada cultura**, que cada pueblo usa según la suya.
    1c. [x] **Expansión militar**: legiones, cohortes y centurias con identidad e historia; generales con carácter; doctrinas, formaciones, órdenes que se demoran o se pierden; logística, moral, campamentos y reformas; panel militar completo.
+   1d. [x] **Maquinaria de guerra**: murallas con puertas para la gente del reino y daño por tramo; ariete, catapulta, trabuquete y torre de asedio con dotación propia; los sitiados les tiran primero, montan balistas, hacen salidas y tapan brechas.
+   1e. [x] **Interfaz blanca y dorada** con los sprites del jugador.
 2. [x] **Acontecimientos con causa, noticias y crónicas**: un solo registro de hechos con causas comprobadas, consecuencias, hilo, secreto y nivel; nueve clases de medios con público, crédito, caja y posición; rumores, propaganda y censura; portada, línea temporal, crónicas de procesos largos, libro y avisos configurables.
    2b. [ ] **Memoria personal**: que cada persona recuerde hechos, tenga metas propias y cambie por lo que vivió.
 3. [ ] **Familias, linajes, clases** y movilidad social.
@@ -214,7 +216,7 @@ Cada etapa se cierra con pruebas propias, guardado compatible y su informe antes
 ## Técnica
 
 - [ ] Dibujar con WebGL: el arte nuevo cuesta entre 10 y 20 % más que el anterior en multitudes sin placa gráfica.
-- [ ] Sprites a mano que faltan en la hoja: mandoble, martillo de guerra y máquinas de asedio (hoy se dibujan en código).
+- [ ] Sprites a mano que faltan en la hoja: mandoble, martillo de guerra y las cinco máquinas de guerra (`maquina_ariete`, `maquina_catapulta`, `maquina_trabuquete`, `maquina_torre`, `maquina_balista`; hoy se dibujan en código).
 - [ ] Ataque con arma propia de cada unidad y cuadros de animación distintos por especie de animal.
 - [ ] Mover la simulación a un Web Worker: con 10.000 habitantes a la vista el juego anda a unos 20 cuadros por segundo sin placa gráfica, y al guardar se nota un tirón.
 - [ ] Reproducir una bitácora de órdenes desde la interfaz.

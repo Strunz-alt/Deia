@@ -1,3 +1,4 @@
+import { trace } from '../politics/ring';
 import { cosmosOf } from '../culture/culture';
 import { HERITAGE, HERITAGES, boonText } from './heritage';
 import { launch, shipReady } from '../sea/ships';
@@ -156,7 +157,7 @@ export function finishBuilding(sim: Sim, b: Building): void {
   if (b.type === 'astillero' && b.lvl > 0) { b.mat = []; b.hp = maxHp(b); const t = sim.sett(b.set); if (t) shipReady(sim, t); return; }
   b.lvl++; b.hp = maxHp(b); b.mat = []; sim.touch(sim.idx(b.x, b.y));
   const s = sim.sett(b.set); if (!s) return; if (b.lvl > 1) b.arq = cosmosOf(sim, s)?.id ?? b.arq; refreshStores(sim, s); const d = BUILDINGS[b.type];
-  if (b.type === 'muralla') { s.wallsMax = wallHp(b.lvl); s.walls = s.wallsMax; s.breached = false; sim.log('economia', `${s.name} ${b.lvl > 2 ? 'refuerza sus murallas con puertas fortificadas' : b.lvl > 1 ? 'cambia la empalizada por una muralla de piedra' : 'se rodea con una empalizada'}.`, 2, { set: s.id }); }
+  if (b.type === 'muralla') { s.wallsMax = wallHp(b.lvl); s.walls = s.wallsMax; s.breached = false; s.holes = []; trace(sim, s); sim.log('economia', `${s.name} ${b.lvl > 2 ? 'refuerza sus murallas con puertas fortificadas' : b.lvl > 1 ? 'cambia la empalizada por una muralla de piedra' : 'se rodea con una empalizada'}.`, 2, { set: s.id }); }
   else if (b.type === 'puerto' && b.lvl === 1) { launch(sim, s, 'barca', true); sim.log('economia', `${s.name} termina su puerto y echa al agua su primera barca.`, 2, { set: s.id, x: b.x, y: b.y }); }
   else if (b.type === 'palacio') sim.log('economia', `Se inaugura el palacio de ${s.name}.`, 3, { set: s.id });
   else if (b.type in HERITAGE) sim.log('cultura', `${s.name} ${HERITAGE[b.type as Heritage].great ? 'inaugura su gran obra' : 'termina'}: ${d.fem ? 'una' : 'un'} ${d.name.toLowerCase()}, como manda la tradición ${cosmosOf(sim, s)?.id === HERITAGE[b.type as Heritage].cult ? 'de su gente' : 'de otra tierra'}.`, HERITAGE[b.type as Heritage].great ? 3 : 2, { set: s.id, x: b.x, y: b.y });
@@ -174,7 +175,7 @@ export function destroyBuilding(sim: Sim, b: Building): number {
   sim.buildings.delete(b.id); st.buildings = st.buildings.filter((q) => q !== b);
   if (st.w.bld[i] === b.id) st.w.bld[i] = 0;
   sim.touch(i);
-  if (s) { s.bld = s.bld.filter((q) => q !== b.id); sim.rebuilt(s.id); if (b.type === 'muralla') s.walls = s.wallsMax = 0; if (!s.dead) refreshStores(sim, s); }
+  if (s) { s.bld = s.bld.filter((q) => q !== b.id); sim.rebuilt(s.id); if (b.type === 'muralla') { s.walls = s.wallsMax = 0; s.holes = []; trace(sim, s); } if (!s.dead) refreshStores(sim, s); }
   return lost;
 }
 export function burnBuilding(sim: Sim, id: number, dmg: number, cause = 'fuego'): void {

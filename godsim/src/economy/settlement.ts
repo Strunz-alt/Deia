@@ -1,3 +1,4 @@
+import { wallsMonth } from '../siege/walls';
 import { lastOf } from '../news/events';
 import { partyMonth } from '../myth/parties';
 import { guildBirth } from '../orgs/guilds';
@@ -46,7 +47,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
   s.hungry = s.hungry * 0.7 + starving * 0.3;
   for (let r = 0; r < NRES; r++) { s.prod[r] *= 0.917; s.cons[r] *= 0.917; } s.sold *= 0.917; s.bought *= 0.917;
 
-  upkeep(sim, s); refreshStores(sim, s); spoil(sim, s);
+  wallsMonth(sim, s); upkeep(sim, s); refreshStores(sim, s); spoil(sim, s);
   if (month % 2 === 0 || !s.near.trees.length) survey(sim, s);
   fieldsMonth(sim, s); homes(sim, s, m); cityMonth(sim, s, adults, cityComfort(sim, s));
   setGoals(sim, s); updatePrices(sim, s); planWorks(sim, s); setGoals(sim, s); assess(sim, s);

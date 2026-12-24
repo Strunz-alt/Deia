@@ -21,7 +21,9 @@ export function goTo(sim: Sim, p: Person, x: number, y: number, sail = false): b
     const l = sim.sailing.get(holder(p)) ?? board(sim, p); if (!l?.length) return false; const q = l[0];
     if (reg[sim.idx(q.lx, q.ly)] === a && (q.lx !== p.x || q.ly !== p.y)) { const land = findPath(sim.w, p.x, p.y, q.lx, q.ly, false, SPECIES[p.sp].climb, 12000), trip = land && findPath(sim.w, q.lx, q.ly, x, y, true, SPECIES[p.sp].climb, 30000); if (land && trip) { p.path = [...land, ...trip]; return true; } }
   }
-  p.path = findPath(sim.w, p.x, p.y, x, y, sea, SPECIES[p.sp].climb, sea || far ? 30000 : 5000, p.army ? hedge(sim, p, sim.idx(x, y)) : undefined);
+  const top = sea || far ? 30000 : 5000; p.path = findPath(sim.w, p.x, p.y, x, y, sea, SPECIES[p.sp].climb, top, hedge(sim, p, sim.idx(x, y)));
+  // Si el rodeo por la puerta es demasiado largo para calcularlo, se busca el camino sin mirar los muros.
+  if (!p.path && !p.army) p.path = findPath(sim.w, p.x, p.y, x, y, sea, SPECIES[p.sp].climb, top);
   return !!p.path;
 }
 

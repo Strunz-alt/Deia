@@ -168,6 +168,15 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - `render/borders.ts` recorre el contorno de cada territorio y lo suaviza en un `Path2D`. Sólo se rehace cuando cambia la firma de dueños. También pinta la capa política y el resaltado de enemigos.
 - `politics/flag.ts` define la bandera (datos) y `render/art/flag.ts` la dibuja como tela, estandarte y escudo. `Kingdom.flag` es opcional: sin él sale del número del reino. `Kingdom.color` es un índice de la paleta o un color propio desde `OWN`; siempre se lee con `kcol`.
 
+### Maquinaria de guerra (`src/siege/`)
+
+- **`engines.ts`** es la tabla: ariete, catapulta, trabuquete, torre de asedio y balista, con madera, dotación, cadencia, daño a puerta y a muro, alcance, velocidad y técnica que piden. Cada máquina es un objeto del estado (`State.machines`) con posición, solidez y gente propia; `Army.engine` queda como resumen de 0 a 3 para la estrategia.
+- **`walls.ts`** lleva los daños tramo por tramo. `Settlement.ring` guarda la traza (`t`) y sus puertas (`g`); `holes`, los tramos dañados. Un tramo en 0 es una brecha. Los sitiados apuntalan y tapan, los albañiles arreglan primero las brechas.
+- **Puertas**: `ring.trace` pone una donde un camino cruza el límite y una por rumbo si no hay otra cerca. `hedge` hace que la gente propia cruce la muralla sólo por ellas. Para el enemigo están cerradas: `sealed` dice si queda algún paso abierto (brecha o puente de una torre) y de eso dependen `barred`, la ocupación y el asalto. A mano la piedra casi no cede.
+- **`machines.ts`**, ataque: `buildTrain` arma el tren al reunir la hueste; si falta con qué abrir la muralla, `fieldBuild` tala los árboles cercanos. `trainDay` cubre la dotación, elige un tramo, avanza y golpea. La artillería se queda a siete pasos de los arqueros; `escort` deja a uno de cada tres cuidando las máquinas; `storm` lleva a la tropa por la brecha.
+- **`machines.ts`**, defensa: `watch` ordena las máquinas por peligro. `pelt` (muralla), `batteries` (torres y balistas) y `sallyDay` (salidas) tiran primero contra ellas o contra su dotación; por día sólo alcanzan a tirarle tres defensores a la misma, y el resto pelea. `lineOf` pone la línea frente a la brecha o a la máquina que golpea.
+- Una hueste que huye deja las máquinas y la ciudad más cercana las desarma; la que se va en orden se las lleva.
+
 ## Noticias (`src/news/`)
 
 - `books.ts` arma los dos libros de un reino, una ciudad o el mundo. No guarda estado, así que nunca queda viejo.
@@ -280,6 +289,7 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 ## Dibujo y animación
 
 - **Arte** (`render/art`): mapas de texto, rectángulos y bultos sombreados sobre lienzos diminutos; `outline` agrega el contorno. Un píxel de arte fino mide 1/3 de píxel de mundo (`FINE`); los dibujos viejos usan `U` (2/3). `fine` marca la escala de cada lienzo y `unit` la devuelve: quien dibuja debe multiplicar por `unit(lienzo)`. Cada figura se arma una vez y queda en memoria. `render/sprites.ts` es la única puerta de entrada.
+- **Tema de la interfaz**: `ui/style.css` da la disposición y `ui/tema.css`, que se carga después, el aspecto blanco y dorado: marcos en nueve partes, botones, pestañas y dibujos de la barra, todo incluido como datos. `ui/iconos.json` trae 156 íconos; los que falten salen dibujados por código (`ui/icons.ts`). Las piezas sueltas están en `art/interfaz`.
 - **Hoja de sprites**: los PNG de `art/sprites` se empaquetan con `python3 scripts/atlas.py` en `src/render/art/atlas.png` y `atlas.json`, que viajan dentro del HTML. `render/art/atlas.ts` los recorta (`cut`, `at`, `once`) y cambia los magentas por el color del reino. Cada función de dibujo pregunta primero por la hoja y, si falta la imagen, usa la dibujada en código: `cut(...) ?? memo(...)`. Un sprite ausente nunca rompe nada.
 - **Suelo de cerca** (`render/ground.ts`): a zoom de detalle, el suelo se compone por trozos de 8×8 casillas con los tiles de la hoja, bordes irregulares entre biomas, orillas, caminos, cultivos y nieve. Se arman con un presupuesto de tiempo por cuadro y se guardan los últimos usados.
 - **Terreno**: el suelo y los árboles van en lienzos separados. De lejos se estampan enteros; de cerca (zoom mayor que 2) cada árbol se dibuja en orden de profundidad y puede mecerse, brotar o caer. Los desniveles entre biomas (`TIER`) dibujan los acantilados. Las olas salen de un atlas que se llena a pedido.
@@ -313,6 +323,7 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 - **Un concepto jurídico**: una entrada en `juris/concepts.ts` con leyes que ya existan en `push`, y un `press` desde el sistema donde ocurre el problema. `tests/thought.test.ts` comprueba los nombres.
 - **Una tradición**: una entrada en `juris/traditions.ts` con sus rasgos.
 
+- **Máquina de guerra**: una fila en `siege/engines.ts` y su dibujo en `render/art/engines.ts` (o `maquina_<id>.png`, dos cuadros: reposo y golpe).
 - **Sprite**: poner o reemplazar el PNG en `art/sprites` con el nombre que pide el código (la lista está en `art/sprites/LEEME.txt`), correr `python3 scripts/atlas.py` y volver a compilar. Las tiras de animación van en horizontal.
 - **Recurso**: entrada en `RES` y `R` (`sim/state.ts`), color en `render/palette.ts` y, si se fabrica, su receta en `RECIPES`.
 - **Edificio**: entrada en `BUILDINGS`, puntaje en `planning.ts` y dibujo en `render/art/houses.ts` (y su mástil en `FLAG`, si lleva bandera). Si es sede de una institución, sumarlo a la lista de sedes en `ui/institutions.ts`.
