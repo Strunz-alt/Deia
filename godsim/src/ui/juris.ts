@@ -15,6 +15,7 @@ import { ROOTED, spread, usable } from '../law/usage';
 import { GOVS } from '../politics/kingdom';
 import type { Sim } from '../sim/sim';
 import type { Kingdom, Settlement } from '../sim/state';
+import { realmEconomy, sheet } from './econ';
 import { bar, esc, row, sec } from './html';
 import { settLink, who } from './inspector';
 import { badge, type LawUi } from './law';
@@ -54,12 +55,13 @@ export function codesTab(sim: Sim, k: Kingdom): string {
 }
 
 // ------------------------------------------------------ economía y trabajo
-const fact = (id: string, v: number): string => (id === 'owe' ? `${Math.round(v)} %` : id === 'wage' ? pct(v) : id === 'stock' || id === 'price' ? n2(v) : Math.round(v).toLocaleString('es-AR'));
+const fact = (id: string, v: number): string => (id === 'owe' ? `${Math.round(v)} %` : ['wage', 'un', 'gini'].includes(id) ? pct(v) : ['stock', 'price', 'pc', 'cap'].includes(id) ? n2(v) : Math.round(v).toLocaleString('es-AR'));
 export function economyTab(sim: Sim, k: Kingdom, ui: LawUi): string {
   const lg = k.legal, now = gauge(sim, k), all = CATALOG.filter((d) => d.slot === 'rumbo' || d.id.startsWith('ec_')), cur = all.find((d) => lg.laws.some((l) => l.id === d.id && !l.off)), p = lg.plan, setts = sim.livingSetts(k.id), rules = lg.laws.filter((l) => !l.off && LAW[l.id].branch === 'laboral');
-  return `${sec('Rumbo económico', (cur ? `<p><b>${cur.name}.</b> ${esc(cur.desc)}</p>` : '<p>El reino no sigue ninguna política económica: cada pueblo se arregla con lo suyo.</p>')
-    + (p ? table(['', `Al empezar, año ${yearOf(p.t)}`, 'Hoy'], POLICY_FACTS.map(([id, n]) => [n, fact(id, p.base[id] ?? 0), fact(id, now[id])])) : table(['', 'Hoy'], POLICY_FACTS.map(([id, n]) => [n, fact(id, now[id])]))) + mute('El salario real dice cuánto de lo que cuesta vivir un año paga un jornal. El precio normal es 1.'))}
-  ${sec('Cambiar el rumbo', `<div class="sub" role="group" aria-label="Cómo intervenir">${btn('lui', { id: 'mode:impulsar' }, 'Impulsar', ui.mode === 'impulsar')}${btn('lui', { id: 'mode:imponer' }, 'Imponer', ui.mode === 'imponer')}</div>${mute(ui.mode === 'impulsar' ? 'Entra como proyecto y se vota.' : 'Rige en el acto, sin votación.')}` + all.map((d) => { const on = d === cur, tech = d.tech && !(d.tech in k.techs); return fold('e-' + d.id, d.name, on ? 'vigente' : tech ? 'falta saber' : '', `<p>${esc(d.desc)}</p><div class="acts">${on ? btn('law', { op: 'derogacion', id: d.id }, 'Abandonarla') : tech ? '' : btn('law', { op: 'sancion', id: d.id }, 'Adoptarla')}</div>${tech ? mute('El reino todavía no tiene los conocimientos que pide.') : ''}`); }).join(''))}
+  return `${realmEconomy(sim, k)}
+  ${sec('Rumbo económico', (cur ? `<p><b>${cur.name}.</b> ${esc(cur.desc)}</p>` : '<p>El reino no sigue ninguna política económica: cada pueblo se arregla con lo suyo.</p>')
+    + (p ? table(['', `Al empezar, año ${yearOf(p.t)}`, 'Hoy'], POLICY_FACTS.map(([id, n]) => [n, id in p.base ? fact(id, p.base[id]) : '—', fact(id, now[id])])) : table(['', 'Hoy'], POLICY_FACTS.map(([id, n]) => [n, fact(id, now[id])]))) + mute('El salario real dice cuánto de lo que cuesta vivir un año paga un jornal. El precio normal es 1.'))}
+  ${sec('Cambiar el rumbo', `<div class="sub" role="group" aria-label="Cómo intervenir">${btn('lui', { id: 'mode:impulsar' }, 'Impulsar', ui.mode === 'impulsar')}${btn('lui', { id: 'mode:imponer' }, 'Imponer', ui.mode === 'imponer')}</div>${mute(ui.mode === 'impulsar' ? 'Entra como proyecto y se vota.' : 'Rige en el acto, sin votación.')}` + all.map((d) => { const on = d === cur, tech = d.tech && !(d.tech in k.techs); return fold('e-' + d.id, d.name, on ? 'vigente' : tech ? 'falta saber' : '', `<p>${esc(d.desc)}</p>${sheet(d.id)}<div class="acts">${on ? btn('law', { op: 'derogacion', id: d.id }, 'Abandonarla') : tech ? '' : btn('law', { op: 'sancion', id: d.id }, 'Adoptarla')}</div>${tech ? mute('El reino todavía no tiene los conocimientos que pide.') : ''}`); }).join(''))}
   ${sec('Trabajo en cada pueblo', table(['Pueblo', 'Jornada', 'Cansancio', 'Salario real', 'Deben', 'Descontento'], setts.map((s) => [settLink(sim, s.id), `${n1(s.work.hours)} h`, String(Math.round(s.work.tired)), pct(s.work.wage), pct(s.work.owe), s.work.strike > sim.tick ? '<span class="warn">en huelga</span>' : String(Math.round(s.work.anger))])))}
   ${sec('Leyes del trabajo', (rules.length ? `<dl>${rules.map((l) => row(LAW[l.id].name, `${shown(LAW[l.id], l.p)}`)).join('')}</dl>` : mute('El reino no dictó ninguna.')) + mute(`Lo que dice la ley del trabajo se cumple en un ${pct(reach(k))}.`) + `<div class="acts">${btn('lui', { id: 'tab:leyes' }, 'Ver y cambiar leyes')}</div>`)}`;
 }

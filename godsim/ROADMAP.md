@@ -175,7 +175,7 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
 | Rutas | parcial: caminos por uso y comercio físico; no se guardan ni se ven como rutas | `economy/trade`, `ai/move` |
 | Organizaciones | base hecha: gremios y escuelas comparten estructura | `orgs/orgs` |
 | Causalidad y espionaje | parcial: cada hecho guarda sus causas comprobadas; el espionaje falta | `news/events` |
-| Finanzas | parcial: deudas e inflación; sin bancos ni deuda pública negociable | `law/credit`, `law/policy` |
+| Finanzas | parcial: crédito privado, moneda y deuda pública; sin bancos como empresas ni quiebras en cadena | `law/credit`, `econ/` |
 | Derecho | amplio: corrientes, principios, códigos, costumbres, precedentes; fuentes, conceptos, escuelas, obras, fueros y tradiciones con historia | `law/`, `juris/` |
 | Combate individual y editor de personas | hecho: cuerpo, heridas, práctica, duelos, ficha y editor | `entities/body`, `combat/`, `ui/person` |
 | Noticias | hecho: hechos con causa e hilo, medios, rumores, versiones, censura, crónicas y avisos | `news/`, `ui/news` |
@@ -195,13 +195,14 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
 4. [x] **Pensamiento jurídico histórico**: el derecho sale de doce fuentes con autoridad propia; 23 conceptos nacen de problemas repetidos; juristas y escuelas con discípulos, obras, debates y cátedras; libros que se copian, traducen, prohíben, pierden y recuperan; fueros superpuestos y su unificación; códigos con resistencia; 16 tradiciones históricas como espejo y no como etapas; solapa «Historia jurídica» por reino y vida intelectual por persona.
    4b. [x] **Actualización general**: noticias que se apagan sin frenar el mundo; fauna escasa con cupo por especie; ciudades que crecen y se recuperan más rápido si hay comida, casas y paz; arietes baratos y muros por tramos; cinco armas y tres armaduras o más por cultura, con fabricación, costo, dibujo y efecto; interfaz gris y blanca.
    4c. [x] **Sistema naval** (`docs/pedidos/naval.md`): puertos de tres niveles con topes exactos y ampliación con materiales, oro y trabajo; tres clases de barcos con mantenimiento, viajes y ficha propia; ejércitos que cruzan sólo en galeras, desde un puerto de nivel 2, por tandas y con riesgo de intercepción; pesca en bancos ricos y comercio de puerto a puerto.
-   4c-bis. [ ] **Realismo económico** (`docs/pedidos/economia.md`): requisito fundamental; producción, precios, moneda, impuestos, deuda y comercio con modelos reconocibles y a la vista. Va antes de murallas y razas porque todas se apoyan en él.
+   4c-bis. [x] **Realismo económico** (`docs/pedidos/economia.md`): precios por oferta y demanda con elasticidades; capital por trabajador que cuesta materiales, rinde cada vez menos y se gasta; moneda con ley metálica y precios que la siguen con demora; deuda pública con tasa, plazo e impagos; aranceles por reino con represalias; capacidad del Estado en nueve partes; ninguna política da un bono fijo. Fichas de cada política, indicadores, historia y «por qué cambió» con las cuentas a la vista.
+   4c-ter. [ ] **Interfaz y experiencia de uso** (`docs/pedidos/interfaz.md`): misma estética, mejor organizada; información al dejar el cursor, barra con buscador, favoritos y atajos, capas, filtros de noticias y tres modos.
    4d. [ ] **Fortificaciones culturales y demográficas** (`docs/pedidos/murallas.md`; el texto llegó cortado en el punto 9.6).
    4e. [ ] **Razas fantásticas** (`docs/pedidos/razas.md`) **y varias culturas por raza** (`docs/pedidos/culturas.md`): primero la base común y después las razas por tandas.
 5. [ ] **Conocimiento, educación, ideologías y religión**: saber que vive en personas y libros, se copia, se censura y se pierde.
 6. [ ] **Regiones, fronteras y capacidad estatal**.
 7. [ ] **Infraestructura, rutas y economía regional**.
-8. [ ] **Finanzas**: bancos, crédito público y quiebras en cadena.
+8. [ ] **Finanzas**: bancos como empresas y quiebras en cadena (la deuda pública ya existe, etapa 4c-bis).
 9. [ ] **Demografía, salud, migraciones y medioambiente**, con catástrofes encadenadas.
 10. [ ] **Diplomacia, derecho internacional, espionaje y guerra avanzada**.
 11. [ ] **Exploración, arqueología, memoria colectiva y enciclopedia**.

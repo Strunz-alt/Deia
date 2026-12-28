@@ -1,3 +1,6 @@
+import { dodgeOdds } from '../econ/models';
+import { tariffOf } from '../econ/tariff';
+import { harvested } from '../econ/town';
 import { remember } from '../mind/memory';
 import { knows } from '../juris/concepts';
 import { arm } from '../entities/gear';
@@ -13,7 +16,7 @@ import { nearestBuilding } from '../economy/buildings';
 import type { Sim } from '../sim/sim';
 import { NRES, P, R, type Job, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { openCase } from './crime';
-import { GOLD, active, cash, charge, enforcement, exempt, fact, has, hasIn, isSlave, rate, rateIn, under, type Lawful } from './legal';
+import { GOLD, active, cash, charge, exempt, fact, has, hasIn, isSlave, rate, rateIn, under, type Lawful } from './legal';
 import { holds } from './principles';
 import { seatOf } from './seats';
 import { factionOf } from './factions';
@@ -39,9 +42,7 @@ export const collector = (p: Person): boolean => p.job === 'funcionario' || p.jo
 
 // ------------------------------------------------------------------ en especie
 /** ¿Esconde parte de lo que debe? Depende de su lealtad, de la carga y de cuánto alcanza a vigilar el Estado. */
-const dodges = (sim: Sim, p: Person, k: Kingdom): boolean => sim.rng.chance(Math.max(0.01, (0.7 - p.loyal / 150 - p.pers[P.LOY] / 500 + k.legal.burden * 0.6) * (1.3 - enforcement(k) * reach(k)) * (1 - knows(k, 'consentimiento') * 0.35)));
-/** Un recaudador alcanza a controlar a unas ochenta personas. */
-const reach = (k: Kingdom): number => Math.min(1, ((k.legal.inst.find((i) => i.k === 'funcionarios')?.members.length ?? 0) * 80 + 25) / Math.max(1, k.pop * 0.7));
+const dodges = (sim: Sim, p: Person, k: Kingdom): boolean => sim.rng.chance(dodgeOdds(p.loyal, p.pers[P.LOY], k.legal.burden, k.eco.able * 1.15, knows(k, 'consentimiento')));
 /** Donde rige el tributo según la crecida, la tasa sigue a lo que hay en el granero. */
 export const flood = (sim: Sim, s: Settlement): number => { if (!hasIn(sim, s, 'nilometro')) return 1; const y = foodYears(s); return y < 0.35 ? 0.4 : y > 0.85 ? 1.25 : 1; };
 /** Al producir nace la obligación; se entrega después, llevándola a pie. */
@@ -64,7 +65,7 @@ export function handIn(sim: Sim, p: Person, s: Settlement): void {
     const a = rateIn(sim, s, 't_cosechas') + (hasIn(sim, s, 'prop_estatal') ? 1 / 3 : 0), d = rateIn(sim, s, 't_diezmo'); let state = m;
     if (r === R.FOOD && d && p.job !== 'pastor') { const t = m * (d / Math.max(0.001, a + d)); s.tithe += t; state -= t; add(fy.paid, 't_diezmo', t); }
     s.fisc[r] += state; if (state > 0) add(fy.paid, r === R.GOLD ? (has(k, 'monopolio') ? 'monopolio' : 't_minero') : p.job === 'minero' ? (hasIn(sim, s, 't_minero') ? 't_minero' : 'prop_estatal') : p.job === 'pastor' ? 't_ganado' : r === R.FOOD ? (rateIn(sim, s, 't_cosechas') ? 't_cosechas' : 'prop_estatal') : p.job === 'leñador' ? 'prop_estatal' : 't_produccion', worth(s, r, state));
-    if (own > 0.01) put(sim, s, r, own, p.x, p.y);
+    if (m > 0) harvested(s, r, m); if (own > 0.01) put(sim, s, r, own, p.x, p.y);
   }
   p.owe = p.owe.filter((q) => q[1] > 0.05); if (p.office === 'recaudador') p.office = '';
 }
@@ -127,9 +128,9 @@ function payroll(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void {
   const fy = k.legal.fy, first = has(k, 'presupuesto') ? ['guardia', 'justicia', 'ejército', 'administración', 'corte'] : ['corte', 'administración', 'guardia', 'ejército', 'justicia'], order = has(k, 'f_militar') ? ['ejército', ...first.filter((q) => q !== 'ejército')] : first;
   let food = Math.max(0, s.fisc[R.FOOD] - reserve(k, s)); const coin = has(k, 'moneda_oficial'), lean = has(k, 'ec_austero') ? 0.75 : 1, timar = has(k, 'timar');
   for (const what of order) for (const p of adults) {
-    if (PUBLIC[p.job] !== what || (p.id === s.mayor && s.city.paid === sim.tick)) continue; const w = wageOf(p) * lean * (timar && p.job === 'soldado' ? 0.55 : 1); let left = w; if (lean < 1) p.loyal = Math.max(0, p.loyal - 0.25); const inGold = (n: number) => { const a = Math.min(n / GOLD, s.fisc[R.GOLD]); s.fisc[R.GOLD] -= a; const b = Math.min(n / GOLD - a, k.treasury); k.treasury -= b; p.gold += a + b; return (a + b) * GOLD; };
+    if (PUBLIC[p.job] !== what || (p.id === s.mayor && s.city.paid === sim.tick)) continue; const w = wageOf(p) * lean * (timar && p.job === 'soldado' ? 0.55 : 1); let left = w; if (lean < 1) p.loyal = Math.max(0, p.loyal - 0.25); const inGold = (n: number) => { const c = (n / GOLD) * s.eco.nom, a = Math.min(c, s.fisc[R.GOLD]); s.fisc[R.GOLD] -= a; const b = Math.min(c - a, k.treasury); k.treasury -= b; p.gold += a + b; return ((a + b) / s.eco.nom) * GOLD; };
     if (coin) left -= inGold(w * 0.4); const g = Math.min(left, food); food -= g; s.fisc[R.FOOD] -= g; p.grain += g; left -= g; if (left > 0.01) left -= inGold(left);
-    p.inc += w - left; p.pay = ((w - left) * 12) / GOLD; add(fy.spent, what, w - left);
+    p.inc += w - left; s.eco.pay += w - left; p.pay = ((w - left) * 12) / GOLD; add(fy.spent, what, w - left);
     if (left > w * 0.5) { p.unpaid = Math.min(24, p.unpaid + 1); fy.unpaid += left; if (p.unpaid > 2) { p.loyal = Math.max(0, p.loyal - 1.2); p.happy = Math.max(0, p.happy - 1.2); } } else { p.unpaid = Math.max(0, p.unpaid - 2); if (coin && p.job === 'soldado') p.loyal = Math.min(100, p.loyal + 0.3); }
   }
 }
@@ -158,7 +159,7 @@ export function startRemit(sim: Sim, p: Person, s: Settlement, k: Kingdom): bool
 }
 export function deliverRemit(sim: Sim, p: Person, s: Settlement, dst: Settlement): void { const own = sim.king(s.kingdom), to = sim.king(dst.kingdom); let v = 0; for (const [r, n] of unload(p)) { dst.fisc[r] += n; v += worth(dst, r, n); } if (own && to && own !== to) { own.legal.trib = Math.max(0, own.legal.trib - v); add(own.legal.fy.spent, 'tributo', v); add(to.legal.fy.paid, 'tributo', v); } }
 /** Tasa sobre una mercancía que entra, sale o cruza. Devuelve lo que queda. */
-export function duty(sim: Sim, s: Settlement, law: string, r: number, n: number): number { const k = sim.king(s.kingdom), f = rateIn(sim, s, law) * (law === 't_arancel' && has(k, 'ec_libre') ? 0.5 : 1); if (!k || !f || n <= 0) return n; const t = n * f; s.fisc[r] += t; k.legal.fy.due += worth(s, r, t); add(k.legal.fy.paid, law, worth(s, r, t)); return n - t; }
+export function duty(sim: Sim, s: Settlement, law: string, r: number, n: number, from = 0): number { const k = sim.king(s.kingdom), f = law === 't_arancel' ? tariffOf(k, from) : rateIn(sim, s, law); if (!k || !f || n <= 0) return n; const t = n * f; s.fisc[r] += t; k.legal.fy.due += worth(s, r, t); add(k.legal.fy.paid, law, worth(s, r, t)); return n - t; }
 /** Peaje en cada pueblo que una caravana cruza de camino. */
 export function tolls(sim: Sim, a: Settlement, b: Settlement, r: number, n: number): number { const L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 15) return n; for (const s of sim.st.settlements) { if (s.dead || s === a || s === b) continue; const t = ((s.x - a.x) * (b.x - a.x) + (s.y - a.y) * (b.y - a.y)) / (L * L); if (t <= 0 || t >= 1 || Math.hypot(a.x + (b.x - a.x) * t - s.x, a.y + (b.y - a.y) * t - s.y) > 7) continue; n = duty(sim, s, 't_peaje', r, n); } return n; }
 

@@ -1,3 +1,4 @@
+import { blankRealm } from '../econ/types';
 import { remember } from '../mind/memory';
 import { claim, claimsYear, crisis, enthrone, royalMatch } from '../society/dynasty';
 import { socialYear } from '../society/classes';
@@ -47,7 +48,7 @@ export function createKingdom(sim: Sim, founder: Person, s: Settlement, gov: Gov
   const used = new Set(sim.livingKings().map((q) => q.color)); let color = 0; while (used.has(color)) color++;
   const k: Kingdom = {
     id: (sim.st.kingdoms.at(-1)?.id ?? 0) + 1, name: GOVS[gov].name(s.name), color, sp: founder.sp, founded: sim.tick, dead: 0, ruler: 0, base: s.name, rulers: [], dynasty: founder.fam, house: 0, claims: [], soc: blankSocial(), capital: s.id, gov,
-    legit: 62, treasury: 0, legal: blankLegal(), culture: s.culture, religion: s.religion, techs: from ? { ...from.techs } : {}, research: '', know: 0, knowTotal: from ? from.knowTotal : 0,
+    legit: 62, treasury: 0, eco: blankRealm(), legal: blankLegal(), culture: s.culture, religion: s.religion, techs: from ? { ...from.techs } : {}, research: '', know: 0, knowTotal: from ? from.knowTotal : 0,
     rel: {}, overlord: 0, tributeTo: 0, tributeUntil: 0, exhaustion: 0, pop: s.pop, peak: s.pop, army: 0, stats: [], mil: { doc: '', mix: '', docT: 0, reform: null, bent: 'equilibrio', sys: '', lore: [], gen: 0, plot: null, last: 0, relief: 0, hist: [] },
   };
   // Quien se separa conserva las leyes que ya tenía.

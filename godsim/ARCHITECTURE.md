@@ -89,7 +89,7 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 | `usage` | costumbres de cada ciudad: cómo nacen, arraigan y se pierden |
 | `seats` | quién dicta cada rama: el reino, las ciudades o ambos |
 | `labour` | jornada, cansancio, accidentes, fiado, salario real, consumo y huelgas |
-| `policy` | rumbo económico, inflación y comparación antes y después |
+| `policy` | rumbo económico y comparación antes y después; los mecanismos están en `src/econ/` |
 | `taxes`, `empire` | liquidación, cobro, sueldos, gasto, remesas, conquista y provincias |
 
 - Unidad de cuenta: la medida de grano; una de oro vale veinte.
@@ -232,6 +232,28 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - **`classes.ts`** ubica a cada persona en su clase (`cls`) y recuerda la de origen (`orig`). `Kingdom.soc` guarda el reparto, la tensión y los pases del año.
 - **`orders.ts`** son las órdenes del jugador (`k: 'casa'`). `ui/society.ts` dibuja árbol, casas, clases y sucesión.
 - Los objetos con campos opcionales que cambian (`body`, `fight`) se crean y se cargan con todas sus claves en el mismo orden (`bodyShape`, `fightOf`): si no, guardar y seguir da un texto distinto a seguir sin guardar.
+
+## Economía (`src/econ/`)
+
+Regla: ninguna política toca un resultado. Toca una variable (tasa, capital, moneda, tope) y el resultado sale de las mismas cuentas para todos.
+
+| Archivo | Qué hace |
+| --- | --- |
+| `types` | lo que se guarda de cada pueblo (`TownEcon`) y reino (`RealmEcon`), con sus series |
+| `models` | fórmulas puras, documentadas y sin estado: equilibrio, faltante, rendimiento del capital, curva de salarios, nivel de precios, evasión, Laffer, tasa, deriva de la deuda |
+| `market` | precio de equilibrio, tope legal, faltante, y cómo responden oferta y demanda |
+| `town` | capital del campo, de los talleres y público; inversión y renta; producto por sector (valor agregado a precios fijos), empleo y jornal nominal |
+| `realm` | moneda, ley metálica, inflación, expectativas, recesiones y foto trimestral |
+| `debt`, `tariff` | deuda pública e impagos; aranceles, premios y represalias |
+| `capacity` | capacidad del Estado en nueve partes y lo que se pierde por corrupción |
+| `sheets`, `explain` | ficha teórica de cada política y descomposición de los cambios |
+| `orders` | comandos `deuda` y `recargo` |
+
+- **Orden mensual**: jornales → `econMonth` por pueblo → `legalMonth`, que cierra con `realmMonth` por reino. El rendimiento (`eco.eff`) lo lee `jobs.ts`; los puestos (`eco.hire`), `labor.ts`.
+- **El grano es la unidad de cuenta**. El oro vale 20 de grano. `legal.infl` es el nivel de precios que viene del dinero; la escasez de cada bien va aparte.
+- **MV = PQ no es instantánea**: los precios se acercan un 7 % por mes a su nivel, menos si sobra gente sin trabajo, y sólo pesa la parte de los tratos hecha en moneda. Hasta un 40 % del producto anual en oro reemplaza trueque sin mover precios.
+- **Nada sale de la nada**: el capital se paga con materiales del depósito, el fomento con grano del fisco, la deuda con ahorros de alguien y la moneda aguada con cobre, estaño o hierro.
+- **Límites**: el producto se mide sobre lo que se deposita, así que las obras y los cuidados no figuran; los coeficientes son de orden de magnitud preindustrial, no una estimación; el resto que `explain` no puede atribuir se muestra como «lo demás».
 
 ## Memoria y metas (`src/mind/`)
 

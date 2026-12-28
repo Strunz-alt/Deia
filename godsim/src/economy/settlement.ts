@@ -26,7 +26,9 @@ import { nearestFresh } from '../world/world';
 import { hasBuilding, HOUSE_CAP, buildingsOf, burnBuilding, destroyBuilding, maxHp, working } from './buildings';
 import { claimLand, leaveRuin, releaseLand, tryExpand } from './expansion';
 import { assignJobs, payWages } from './labor';
-import { assess, planWorks, setGoals, updatePrices } from './planning';
+import { updatePrices } from '../econ/market';
+import { econMonth } from '../econ/town';
+import { assess, planWorks, setGoals } from './planning';
 import { survey } from './sources';
 import { updateCrises, updateStage } from './status';
 import { refreshStores } from './storage';
@@ -56,7 +58,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
   fieldsMonth(sim, s); homes(sim, s, m); cityMonth(sim, s, adults, cityComfort(sim, s));
   setGoals(sim, s); updatePrices(sim, s); planWorks(sim, s); setGoals(sim, s); assess(sim, s);
   const own = sim.king(s.kingdom); if (own) { schoolMonth(sim, s, own, adults); guildBirth(sim, s); customs(sim, s, own, adults); heritageMonth(sim, s, own, m); ornamentMonth(sim, s); jurisMonth(sim, s, adults); usageMonth(sim, s, own); green(sim, s, own); magicMonth(sim, s, own, adults); partyMonth(sim, s, own); yardMonth(sim, s, own); }
-  assignJobs(sim, s, adults); civicMonth(sim, s, adults); if (month % 3 === 1) payWages(sim, s, adults);
+  assignJobs(sim, s, adults); civicMonth(sim, s, adults); if (month % 3 === 1) payWages(sim, s, adults); { const k = sim.king(s.kingdom); if (k && !k.dead) econMonth(sim, s, k, adults.filter((p) => !p.dead)); }
   epidemics(sim, s, m); updateCrises(sim, s, thirsty); updateStage(sim, s);
   if (month === 0) { if (s.left >= 10) sim.log('migracion', `${s.left} habitantes abandonan ${s.name}${s.hungry > 25 ? ' empujados por el hambre' : ''}.`, 2, { set: s.id, why: s.hungry > 25 ? [lastOf(sim, TPY * 2, (e) => e.type === 'economia' && e.set === s.id && e.s.startsWith('El hambre'))] : [] }); s.left = 0; }
   settlementPolitics(sim, s, m);

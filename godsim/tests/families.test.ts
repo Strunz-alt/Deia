@@ -55,10 +55,10 @@ test('las órdenes sobre las casas se validan y quedan en la historia', () => {
   expect(h.name).toBe('casa del Roble'); expect(h.rel[o]).toBeLessThanOrEqual(-60); expect(k.claims.find((c) => c.p === p.id)!.v).toBe(70); expect(h.head).toBe(p.id);
 });
 test('las casas viven décadas, se guardan enteras y el mundo sigue igual', () => {
-  const sim = legalCase('aldea', 9); run(sim, TPY * 18); housesYear(sim); sound(sim); expect(living(sim).length).toBeGreaterThan(2); for (const h of living(sim)) { expect(h.gold).toBeGreaterThanOrEqual(0); expect(sim.person(h.head)?.house).toBe(h.id); expect(realmOf(sim, h)).toBeTruthy(); }
+  const sim = legalCase('aldea', 9); run(sim, TPY * 18); housesYear(sim); sound(sim); expect(living(sim).length).toBeGreaterThan(2); for (const h of living(sim)) { expect(h.gold).toBeGreaterThanOrEqual(0); expect(sim.person(h.head)?.house).toBe(h.id); if (sim.sett(sim.person(h.head)!.set)) expect(realmOf(sim, h)).toBeTruthy(); /* Quien está de viaje cuando muere su pueblo queda sin reino. */ }
   const b = fromText(toText(sim)); run(sim, 200); run(b, 200); expect(toText(b)).toBe(toText(sim));
 });
 test('una partida anterior a las casas se abre y las funda sola', () => {
   const sim = legalCase('aldea', 4); run(sim, TPY * 2); const o = JSON.parse(toText(sim)); o.version = 17; delete o.houses; for (const s of o.settlements) delete s.deco; for (const p of [...o.people, ...o.graves]) { delete p.house; delete p.cls; delete p.orig; } for (const k of o.kingdoms) { delete k.house; delete k.claims; delete k.soc; for (const r of k.rulers) delete r.h; }
-  const b = fromText(JSON.stringify(o)); expect(b.st.version).toBe(21); run(b, TPY * 2); expect(living(b).length).toBeGreaterThan(0); expect(b.livingKings()[0].soc.cls.length).toBeGreaterThan(0);
+  const b = fromText(JSON.stringify(o)); expect(b.st.version).toBe(22); run(b, TPY * 2); expect(living(b).length).toBeGreaterThan(0); expect(b.livingKings()[0].soc.cls.length).toBeGreaterThan(0);
 });

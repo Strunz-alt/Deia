@@ -15,8 +15,8 @@ const capOf = (sim: Sim) => sim.sett(sim.livingKings().sort((a, b) => b.pop - a.
 
 test('los pueblos levantan muralla y guarnición por su cuenta', () => {
   // Dos mundos: con tres o cuatro pueblos por mundo, uno solo que priorice otra obra ya torcía la cuenta.
-  const l = [23, 24].flatMap((seed) => { const sim = genesis({ seed, w: 96, h: 72, shape: 'continentes', land: 0.5, warmth: 0, name: 'x', popCap: 400 } as Parameters<typeof genesis>[0], [0, 1, 2, 3]); run(sim, TPY * 25);
-    return sim.livingSetts().filter((s) => s.pop > 30 && sim.tick - s.founded > TPY * 12).map((s) => ({ s, sim })); }); expect(l.length).toBeGreaterThan(0); expect(l.filter(({ s }) => s.wallsMax > 0).length).toBeGreaterThanOrEqual(Math.ceil(l.length * 0.7)); for (const { s, sim } of l) if (s.wallsMax) expect(s.wallsMax).toBe(wallHp(buildingsOf(sim, s, 'muralla')[0].lvl));
+  const l = [23, 24].flatMap((seed) => { const sim = genesis({ seed, w: 96, h: 72, shape: 'continentes', land: 0.5, warmth: 0, name: 'x', popCap: 400 } as Parameters<typeof genesis>[0], [0, 1, 2, 3]); run(sim, TPY * 28);
+    return sim.livingSetts().filter((s) => s.pop > 30 && sim.tick - s.founded > TPY * 16).map((s) => ({ s, sim })); }); expect(l.length).toBeGreaterThan(0); expect(l.filter(({ s }) => s.wallsMax > 0).length).toBeGreaterThanOrEqual(Math.ceil(l.length * 0.7)); for (const { s, sim } of l) if (s.wallsMax) expect(s.wallsMax).toBe(wallHp(buildingsOf(sim, s, 'muralla')[0].lvl));
 }, 150000);
 
 test('la piedra resiste a las manos; los zapadores ayudan y con defensores dura más', () => {

@@ -1,3 +1,4 @@
+import { budget, sheet } from './econ';
 import { HIST_PANES, thoughtTab, type HistPane } from './legalhist';
 import { advisers } from './guilds';
 import { COSMO } from '../culture/cosmos';
@@ -70,7 +71,7 @@ function effects(k: Kingdom, d: LawDef): string {
 }
 function lawBody(sim: Sim, k: Kingdom, d: LawDef, l: LawRec | undefined, acts: string): string {
   const need = [d.tech ? TECH_BY_ID[d.tech]?.name.toLowerCase() : '', d.pop ? `${d.pop} habitantes` : '', d.towns ? `${d.towns} pueblos` : '', ...(d.with ?? []).map((w) => `«${LAW[w].name}»`)].filter(Boolean);
-  return `<p>${esc(d.desc)}</p><dl>${row('Dificultad', `${TIER_NAMES[tierOf(d.id)]}. ${TIER_NOTES[tierOf(d.id)]}`)}${row('Rama', `${BRANCHES[d.branch]}: ${d.group.toLowerCase()}`)}${row('Alcanza a', esc(d.who))}${l ? row('Aprobó', `${esc(l.auth)}, año ${yearOf(l.t)}`) + (l.by ? row('Impulsó', who(sim, l.by)) : '') + (l.ex.length ? row('Exceptúa a', names(l.ex)) : '') + (l.amended ? row('Reformas', String(l.amended)) : '') : ''}${need.length ? row('Requiere', esc(need.join(', '))) : ''}${d.inst.length ? row('La aplican', d.inst.map((i) => INST_NAMES[i].toLowerCase()).join(', ')) : ''}${d.pen ? row('Sanción', esc(d.pen)) : ''}${row('Costo', `${String(d.cost).replace('.', ',')} de carga administrativa`)}${effects(k, d)}</dl>${acts}`;
+  return `<p>${esc(d.desc)}</p><dl>${row('Dificultad', `${TIER_NAMES[tierOf(d.id)]}. ${TIER_NOTES[tierOf(d.id)]}`)}${row('Rama', `${BRANCHES[d.branch]}: ${d.group.toLowerCase()}`)}${row('Alcanza a', esc(d.who))}${l ? row('Aprobó', `${esc(l.auth)}, año ${yearOf(l.t)}`) + (l.by ? row('Impulsó', who(sim, l.by)) : '') + (l.ex.length ? row('Exceptúa a', names(l.ex)) : '') + (l.amended ? row('Reformas', String(l.amended)) : '') : ''}${need.length ? row('Requiere', esc(need.join(', '))) : ''}${d.inst.length ? row('La aplican', d.inst.map((i) => INST_NAMES[i].toLowerCase()).join(', ')) : ''}${d.pen ? row('Sanción', esc(d.pen)) : ''}${row('Costo', `${String(d.cost).replace('.', ',')} de carga administrativa`)}${effects(k, d)}</dl>${sheet(d.id)}${acts}`;
 }
 export const badge = (id: string): string => `<i class="tier t${tierOf(id)}">${TIER_NAMES[tierOf(id)].toLowerCase()}</i>`;
 const act = (op: string, id: string, text: string, p?: number) => `<button data-act="law" data-op="${op}" data-id="${id}"${p === undefined ? '' : ` data-n="${p}"`}>${text}</button>`;
@@ -126,6 +127,7 @@ function taxes(sim: Sim, k: Kingdom): string {
   const on = active(k).filter((l) => LAW[l.id].branch === 'tributaria' && LAW[l.id].p), adults = people.filter((p) => sim.adult(p) && !p.master).length;
   return `${mute('Las cuentas están en medidas de grano. Una de oro vale veinte.')}
   ${sec('Situación', bar('Presión fiscal', lg.burden * 100, 100, lg.burden > 0.35) + bar('Evasión', lg.evasion * 100, 100, lg.evasion > 0.3) + bar('Corrupción', lg.corr, 100, lg.corr > 25) + `<dl>${row('Tesoro', `${num(t.grain)} de grano y ${num(t.gold)} de oro`)}${t.tithe > 0.5 ? row('Diezmo', `${num(t.tithe)} de grano en los templos`) : ''}${row('Sueldos', `${num(pay)} al año`)}${row('Alcanza para', pay > 1 ? (stock / pay > 3 ? 'más de tres años' : `${Math.round((stock / pay) * 12)} meses de sueldos`) : 'no hay sueldos que pagar')}${row('Contribuyentes', num(adults))}</dl>`)}
+  ${budget(sim, k)}
   ${sec('Impuestos y prestaciones', on.map((l) => `<div class="kv"><dt>${shown(LAW[l.id], l.p)}</dt><dd>${esc(LAW[l.id].name)}${l.ex.length ? `, salvo ${names(l.ex)}` : ''}</dd></div>`).join('') || mute('No rige ningún impuesto.'))}
   ${sec('Recaudación', table(['', 'Este año', 'El pasado'], [...both(y.paid, z.paid, taxName), ['Total', num(total(y.paid)), num(total(z.paid))], ['Exigido', num(y.due), num(z.due)], ['Evadido', num(y.evaded), num(z.evaded)], ['Robado', num(y.stolen), num(z.stolen)]]))}
   ${sec('Gastos', table(['', 'Este año', 'El pasado'], [...both(y.spent, z.spent, (s) => s[0].toUpperCase() + s.slice(1)), ['Total', num(total(y.spent)), num(total(z.spent))], ['Sin pagar', num(y.unpaid), num(z.unpaid)]]))}

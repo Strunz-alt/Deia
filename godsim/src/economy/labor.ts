@@ -66,6 +66,8 @@ export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, 
   j.herrero = make('herrero') ? Math.ceil((1 + A / 32) * (war ? 1.6 : 1)) : 0;
   j.artesano = make('artesano') ? 1 + Math.floor(A / 70) : 0;
   j.cocinero = make('cocinero') ? 1 + Math.floor(A / 55) : 0;
+  // Los talleres toman gente según el jornal, lo que rinde cada uno y lo que se vende. Un gremio cierra el ingreso para cuidar el oficio.
+  for (const q of ['carpintero', 'herrero', 'artesano', 'cocinero', 'minero', 'leñador'] as const) if (j[q]) j[q] = Math.max(1, Math.round(j[q]! * s.eco.hire * (has(k, 'gremios') && q !== 'minero' && q !== 'leñador' ? 0.9 : 1)));
   // Servicios: sólo cuando el sustento está cubierto.
   const calm = fy > 0.15 && A > 10;
   j.comerciante = hasTech(k, 'comercio') && hasBuilding(sim, s, 'mercado') ? Math.max(1, Math.round(A * (val.includes('mercantil') ? 0.08 : 0.045))) : 0;
@@ -138,15 +140,16 @@ export function payWages(sim: Sim, s: Settlement, adults: Person[]): void {
   for (const p of adults) {
     const w = WAGE[p.job]; if (!w || (state && PUBLIC[p.job]) || p.jail > sim.tick || p.forced > sim.tick) continue;
     // En especie, si sobra: la despensa del pueblo paga a quienes no cosechan. Lo del esclavo lo cobra su dueño.
-    const g = kind ? Math.min((w * 5 * up) / 4, s.stock[F] * 0.002) : 0; if (p.master) { const q = sim.person(p.master); if (q && g) { s.stock[F] -= g; q.grain += g; q.inc += g; } continue; }
-    const n = (w / 4) * (1 + Math.min(1, (p.xp[p.job] ?? 0) / 1500)) * up; bill += n; due.push([p, n, g]);
+    const g = kind ? Math.min((w * 5 * up * (s.eco.nom / k.legal.infl)) / 4, s.stock[F] * 0.002) : 0; if (p.master) { const q = sim.person(p.master); if (q && g) { s.stock[F] -= g; q.grain += g; q.inc += g; } continue; }
+    const n = (w / 4) * (1 + Math.min(1, (p.xp[p.job] ?? 0) / 1500)) * up * s.eco.nom; bill += n; due.push([p, n, g]);
   }
-  const f = bill ? Math.min(1, (s.stock[R.GOLD] * (has(law, 'pago_termino') ? 0.7 : 0.4)) / bill) : 0, owed = has(law, 'contrato_trab') || holds(k, 'pro_operario'); let real = 0;
+  const f = bill ? Math.min(1, (s.stock[R.GOLD] * (has(law, 'pago_termino') ? 0.7 : 0.4)) / bill) : 0, owed = has(law, 'contrato_trab') || holds(k, 'pro_operario'); let real = 0, free = 0, paid = 0;
   for (const [p, n, g0] of due) {
     // El oro vale menos cuando suben los precios. Primero se paga lo pactado; después se corrige según el piso y el techo.
-    let g = g0, o = n * f; const val = () => g + (o * GOLD) / k.legal.infl; if (val() > hi) { const c = hi / val(); g *= c; o *= c; } if (val() < lo && rich > 0.2) g += Math.min(lo - val(), s.stock[F] * 0.003);
-    s.stock[F] -= g; s.stock[R.GOLD] -= o; s.cons[R.GOLD] += o; p.grain += g; p.gold += o; p.inc += g + o * GOLD; p.pay = o * 4; real += val() / need;
+    let g = g0, o = n * f; const val = () => g + (o * GOLD) / k.legal.infl; free += val(); if (val() > hi) { const c = hi / val(); g *= c; o *= c; } if (val() < lo && rich > 0.2) g += Math.min(lo - val(), s.stock[F] * 0.003);
+    s.stock[F] -= g; s.stock[R.GOLD] -= o; s.cons[R.GOLD] += o; p.grain += g; p.gold += o; p.inc += g + o * GOLD; p.pay = o * 4; real += val() / need; paid += val();
     if (owed && val() < need * 0.8) p.tab -= Math.min(0.5, need * 0.8 - val(), n * (1 - f) * GOLD); if (f < 0.3 && p.job === 'soldado') { p.loyal = Math.max(0, p.loyal - 1.5); p.happy = Math.max(0, p.happy - 2); }
   }
   if (due.length) s.work.wage += (Math.min(4, real / due.length) - s.work.wage) * 0.5; else s.work.wage += (1 - s.work.wage) * 0.2;
+  s.eco.pay += paid; if (free > 0.01) s.eco.push += (Math.max(0.5, Math.min(2.5, paid / free)) - s.eco.push) * 0.5;
 }

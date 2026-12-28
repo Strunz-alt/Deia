@@ -1,3 +1,4 @@
+import { offered } from '../econ/market';
 import { SCARCE, wildNow } from '../ai/animals';
 import { remember } from '../mind/memory';
 import { mend } from '../siege/walls';
@@ -45,16 +46,16 @@ export const JOB_SKILL: Partial<Record<Job, number>> = { agricultor: S.FIELD, pa
 const LEVELS: [number, string][] = [[1500, 'maestro'], [500, 'oficial'], [120, 'aprendiz'], [0, 'novato']];
 export const levelOf = (p: Person, j: Job = p.job): string => LEVELS.find(([n]) => (p.xp[j] ?? 0) >= n)![1];
 export const elder = (sim: Sim, p: Person) => sim.age(p) > SPECIES[p.sp].life * 0.82;
-export const learn = (sim: Sim, p: Person, k: number, days = 0) => { if (p.skills[k] < 100 && sim.rng.chance(0.35 * (1 - p.skills[k] / 110) * (1 + edge(p, AT.INT) + (p.traits.length ? (p.traits.includes('talentoso') ? 0.33 : 0) - (p.traits.includes('torpe') ? 0.25 : 0) : 0)))) p.skills[k]++; if (days) p.xp[p.job] = Math.round((p.xp[p.job] ?? 0) + days); };
+export const learn = (sim: Sim, p: Person, k: number, days = 0) => { if (p.skills[k] < 100 && sim.rng.chance(0.35 * (1 - p.skills[k] / 110) * (CRAFTS.has(p.job) && hasIn(sim, sim.sett(p.set)!, 'gremios') ? 1.4 : 1) * (1 + edge(p, AT.INT) + (p.traits.length ? (p.traits.includes('talentoso') ? 0.33 : 0) - (p.traits.includes('torpe') ? 0.25 : 0) : 0)))) p.skills[k]++; if (days) p.xp[p.job] = Math.round((p.xp[p.job] ?? 0) + days); };
 /** Ritmo de trabajo: habilidad × experiencia en el oficio × herramienta × edad. Quien cambia de oficio arranca más lento. */
 const CRAFTS = new Set<string>(['herrero', 'carpintero', 'artesano']);
 export function pace(sim: Sim, p: Person, k: number, spend = true): number {
   let f = (1 + p.skills[k] / 130) * (0.85 + 0.35 * Math.min(1, (p.xp[p.job] ?? 0) / 1200)); if (p.body) f *= 0.55 + grip(p) * 0.45; if (p.job === 'herrero') f *= 1 + sk(p, 'herreria') / 600;
   if (p.tool > 0) { if (spend) p.tool--; f *= hasTech(sim.kingOf(p), 'acero') ? 1.55 : 1.35; }
-  // La ley, la política económica y las condiciones de trabajo mueven el rendimiento de cada jornada.
+  // Rinde según el capital por trabajador, la obra pública y las ganas de trabajar (econ/town.ts), y según la ley y las condiciones de trabajo.
   const s = sim.sett(p.set); if (s) {
-    const law = under(sim, s), craft = CRAFTS.has(p.job); if (craft && has(law, 'gremios')) f *= 1.08; if (has(law, 'descanso')) f *= 0.96; if (has(law, 'ec_plan')) f *= 0.97;
-    if (craft && has(law, 'ec_taller')) f *= 1.12; if (craft && has(law, 'ec_libre')) f *= 0.96; if (k === S.FIELD && has(law, 'ec_agro')) f *= 1.08; if (has(law, 'oficio_cuna') && cradle(sim, p) === p.job) f *= 1.08; f *= toil(p, s) * giftOf(sim, p);
+    const law = under(sim, s), craft = CRAFTS.has(p.job); if (has(law, 'descanso')) f *= 0.96;
+    f *= s.eco.eff[k === S.FIELD ? 0 : craft || p.job === 'cocinero' ? 1 : 2]; if (has(law, 'oficio_cuna') && cradle(sim, p) === p.job) f *= 1.08; f *= toil(p, s) * giftOf(sim, p);
   }
   if (elder(sim, p)) f *= 0.65; return f;
 }
@@ -84,7 +85,7 @@ export const RECIPES: Recipe[] = [
 const fuelOf = (sim: Sim, s: Settlement, n: number): [number, number] | null => (!n ? null : free(sim, s, R.COAL) >= n ? [R.COAL, n] : [R.WOOD, n * 2]);
 /** ¿Hay insumos libres y falta el producto? Un taller sin materiales no trabaja. */
 export function canMake(sim: Sim, s: Settlement, q: Recipe): boolean {
-  if (full(s, q.out[0]) || s.stock[q.out[0]] >= s.goal[q.out[0]] * 1.25) return false; if (!nearestBuilding(sim, s, q.at, s.x, s.y) && !(q.alt && nearestBuilding(sim, s, q.alt, s.x, s.y))) return false;
+  if (full(s, q.out[0]) || s.stock[q.out[0]] >= s.goal[q.out[0]] * 1.25 * offered(s, q.out[0])) return false; if (!nearestBuilding(sim, s, q.at, s.x, s.y) && !(q.alt && nearestBuilding(sim, s, q.alt, s.x, s.y))) return false;
   if (q.a === W.COOK && s.stock[R.FOOD] < s.pop * 0.35) return false; if (q.out[0] === R.ARMOR && !hasTech(sim.king(s.kingdom), 'metalurgia')) return false;
   const f = fuelOf(sim, s, q.fuel); return q.in.every(([r, n]) => free(sim, s, r) >= n) && (!f || free(sim, s, f[0]) >= f[1]);
 }
@@ -208,7 +209,7 @@ export function guardPost(sim: Sim, s: Settlement): number {
   const { rng, w } = sim, list = s.stores.length && rng.chance(0.5) ? s.stores : s.bld; if (list.length && rng.chance(0.6)) { const b = sim.buildings.get(rng.pick(list)); if (b && Math.max(Math.abs(b.x - s.x), Math.abs(b.y - s.y)) <= s.radius) return sim.idx(b.x, b.y); }
   const x = s.x + rng.range(-s.radius, s.radius), y = s.y + rng.range(-s.radius, s.radius); return inMap(w, x, y) && walkable(w.biome[sim.idx(x, y)]) ? sim.idx(x, y) : -1;
 }
-export const shortage = (s: Settlement, r: number): number => (full(s, r) ? 0 : Math.max(0, 1 - s.stock[r] / Math.max(1, s.goal[r] * 1.2)));
+export const shortage = (s: Settlement, r: number): number => (full(s, r) ? 0 : Math.max(0, 1 - s.stock[r] / Math.max(1, s.goal[r] * 1.2)) * offered(s, r));
 /** Lo que los mineros saben extraer con la técnica del reino. */
 export const mineable = (sim: Sim, s: Settlement): number[] => { const k = sim.king(s.kingdom); return [R.STONE, ...(hasTech(k, 'construccion') ? [R.CLAY] : []), ...(hasTech(k, 'metalurgia') ? [R.IRON, R.COAL, R.COPPER, R.TIN, R.GOLD] : [])]; };
 

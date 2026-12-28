@@ -1,3 +1,4 @@
+import { bounty, crossed, tariffOf } from '../econ/tariff';
 import { ruled } from '../law/types';
 import { PORTS, portLevel } from '../sea/ports';
 import { blockaded, freeShips, voyage } from '../sea/ships';
@@ -41,14 +42,14 @@ export function beginTrade(sim: Sim, p: Person, s: Settlement, to: number, r: nu
 /** Negocios posibles hoy desde un pueblo: adónde y con qué. */
 export function deals(sim: Sim, p: Person, s: Settlement, noise: () => number): Deal[] {
   const k = sim.king(s.kingdom), list: Deal[] = []; if (!k) return list;
-  const fair = fairNow(sim, k), safe = has(k, 'prot_mercad'), out = rate(k, 't_export'), cap = loadCap(sim, p, s, k), shut = has(k, 'ec_autarq'), far = has(k, 'letras') ? 0.105 : 0.16, push = has(k, 'ec_mercant') ? 8 : 0, reg = sim.regions(), home = reg[sim.idx(s.x, s.y)], shut0 = blockaded(sim, s), hull = shut0 || !freeShips(sim, s, 'mercante').length ? 0 : HULL * PORTS[portLevel(sim, s)].load;
+  const fair = fairNow(sim, k), safe = has(k, 'prot_mercad'), out = rate(k, 't_export'), cap = loadCap(sim, p, s, k), shut = has(k, 'ec_autarq'), far = has(k, 'letras') ? 0.105 : 0.16, push = has(k, 'ec_mercant') && s.fisc[R.FOOD] > s.pop * 0.05 + 4 ? 8 : 0, reg = sim.regions(), home = reg[sim.idx(s.x, s.y)], shut0 = blockaded(sim, s), hull = shut0 || !freeShips(sim, s, 'mercante').length ? 0 : HULL * PORTS[portLevel(sim, s)].load;
   for (const t of sim.st.settlements) {
     if (t === s || t.dead) continue;
     const over = reg[sim.idx(t.x, t.y)] !== home, sea = over || (hull > 0 && bySea(sim, s, t)); if (over && (!hull || blockaded(sim, t) || !portLevel(sim, t))) continue; const d = Math.hypot(t.x - s.x, t.y - s.y); if (d > (sea ? 130 : fair ? 100 : 75) * (has(k, 'ec_libre') ? 1.25 : 1)) continue;
     if (sim.tick - t.alarm < 30) continue; // Nadie entra en un pueblo sitiado.
     const kin = t.kingdom === s.kingdom; if (!kin) { if ((shut && s.hungry < 12) || (has(sim.king(t.kingdom), 'ec_autarq') && t.hungry < 12)) continue; if (sim.atWar(t.kingdom, s.kingdom)) continue; const rel = k.rel[t.kingdom]; if (rel && !rel.trade && rel.op < (safe ? -35 : -10)) continue; }
     // Lo que se llevan los fiscos de ambos lados se descuenta de la ganancia esperada.
-    const k2 = sim.king(t.kingdom), tax = (kin ? rateIn(sim, t, 't_mercado') : rate(k2, 't_arancel') * (has(k2, 'ec_libre') ? 0.5 : 1) + out) + (rateIn(sim, t, 't_puerto') && sim.ofType(t, 'puerto').length ? rateIn(sim, t, 't_puerto') : 0);
+    const k2 = sim.king(t.kingdom), tax = (kin ? rateIn(sim, t, 't_mercado') : tariffOf(k2, s.kingdom) + out) + (rateIn(sim, t, 't_puerto') && sim.ofType(t, 'puerto').length ? rateIn(sim, t, 't_puerto') : 0);
     let want = 0; for (let q = 0; q < NRES; q++) if (q !== R.WATER && q !== R.GOLD && t.stock[q] > reserve(t, q) + 3) want = Math.max(want, s.price[q] - t.price[q]);
     for (let r = 0; r < NRES; r++) {
       const aid = kin && t.hungry > 18 && (r === R.FOOD || r === R.BREAD); if (r === R.GOLD || r === R.WATER || s.stock[r] - reserve(s, r, aid) < cap * 0.5 || t.stock[r] >= t.cap[r] * 0.95) continue;
@@ -102,13 +103,13 @@ export function stepTrade(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   }
   if (t.ph === TR.DEAL) {
     if (--t.t > 0) return; if (!dst || p.carry < 0) return home();
-    { const kin = dst.kingdom === s.kingdom; p.carryN = tolls(sim, s, dst, p.carry, p.carryN); if (dst.stock[p.carry] < dst.cap[p.carry]) { p.carryN = duty(sim, dst, kin ? 't_mercado' : 't_arancel', p.carry, p.carryN); if (sim.ofType(dst, 'puerto').length) p.carryN = duty(sim, dst, 't_puerto', p.carry, p.carryN); p.carryN = marketFee(sim, dst, p.carry, p.carryN); } }
+    { const kin = dst.kingdom === s.kingdom; p.carryN = tolls(sim, s, dst, p.carry, p.carryN); if (dst.stock[p.carry] < dst.cap[p.carry]) { p.carryN = duty(sim, dst, kin ? 't_mercado' : 't_arancel', p.carry, p.carryN, s.kingdom); if (sim.ofType(dst, 'puerto').length) p.carryN = duty(sim, dst, 't_puerto', p.carry, p.carryN); p.carryN = marketFee(sim, dst, p.carry, p.carryN); } }
     const r = p.carry, n = Math.min(Math.max(0, dst.cap[r] - dst.stock[r]), p.carryN), value = n * dst.price[r];
-    { const q = t.sea ? sim.sailing.get(p.id)?.[0] : undefined; if (q) q.gain += value; } dst.stock[r] += n; dst.bought += n; p.carryN -= n; if (p.carryN < 0.01) { p.carryN = 0; p.carry = -1; } refresh(p, dst);
+    { const q = t.sea ? sim.sailing.get(p.id)?.[0] : undefined; if (q) q.gain += value; } dst.stock[r] += n; dst.bought += n; { const own = sim.king(s.kingdom); crossed(sim, s, dst, value); if (own && dst.kingdom !== s.kingdom) bounty(sim, s, own, value); } p.carryN -= n; if (p.carryN < 0.01) { p.carryN = 0; p.carry = -1; } refresh(p, dst);
     // Pago: primero en oro, luego en especie, con el bien que más falte en casa.
     let owed = value * (has(sim.king(s.kingdom), 'pesos') ? 0.925 : 0.85); const gold = Math.min(dst.stock[R.GOLD], owed / Math.max(1, dst.price[R.GOLD])); dst.stock[R.GOLD] -= gold; owed -= gold * dst.price[R.GOLD]; t.b = Math.round(gold * 100);
     let br = -1, bv = 0; for (let q = 0; q < NRES; q++) { if (q === r || q === R.GOLD || q === R.WATER) continue; const v = s.price[q] - dst.price[q] * 0.8; if (v > bv && dst.stock[q] > reserve(dst, q) + 2) { bv = v; br = q; } }
-    if (br >= 0 && owed > 0) { const m = Math.min(owed / Math.max(0.3, dst.price[br]), dst.stock[br] - reserve(dst, br), CART); dst.stock[br] -= m; dst.sold += m; load(p, br, m); }
+    if (br >= 0 && owed > 0) { const m = Math.min(owed / Math.max(0.3, dst.price[br]), dst.stock[br] - reserve(dst, br), CART); dst.stock[br] -= m; dst.sold += m; crossed(sim, dst, s, m * dst.price[br]); load(p, br, m); }
     if (p.skills[S.TRADE] < 100) p.skills[S.TRADE]++; p.xp.comerciante = (p.xp.comerciante ?? 0) + 40;
     // El comercio lleva mucho más que mercancías.
     if (dst.plague && p.sick === 0) { const src = sim.rng.pick(sim.mem(dst.id)); if (src?.sick) infect(sim, p, src.sick); }

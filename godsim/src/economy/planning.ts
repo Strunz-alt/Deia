@@ -1,3 +1,4 @@
+import { pressed } from '../econ/market';
 import { RIPE } from '../culture/cosmos';
 import { cosmosOf, ripeOf } from '../culture/culture';
 import { HERITAGE, heritageOf } from './heritage';
@@ -32,12 +33,10 @@ export function setGoals(sim: Sim, s: Settlement): void {
   if (war && c && (has('cuartel') || has('taller'))) { g[R.PLANKS] += 14 + P * 0.05; g[R.LEATHER] += arms * 0.2; } // Arietes, escudos y corazas de cuero.
   for (const n of s.next.slice(0, 2)) for (const [r, q] of n.lack) g[r] += q * 1.15;
   // Quien no puede comprar no encarga: el consumo de ropa, pan y herramientas sigue al poder de compra.
-  for (const r of [R.CLOTH, R.BREAD, R.TOOLS]) g[r] *= s.work.spend;
+  for (const r of [R.CLOTH, R.BREAD, R.TOOLS]) g[r] *= s.work.spend * pressed(s, r); // Con un tope por debajo del equilibrio se pide más de lo que se ofrece.
   if (rule(k, 'ec_taller')) for (const r of [R.TOOLS, R.CLOTH, R.PLANKS, R.INGOTS]) g[r] *= 1.5; if (rule(k, 'ec_guerra')) { g[R.WEAPONS] *= 3; g[R.ARMOR] *= 3; } if (rule(k, 'ec_autarq')) for (let r = 0; r < NRES; r++) g[r] *= 1.25; if (rule(k, 'ec_plan')) g[R.FOOD] *= 1.25;
   for (let r = 0; r < NRES; r++) if (r !== R.FOOD) g[r] = Math.min(g[r], s.cap[r] * 0.95);
 }
-/** El precio sigue a la escasez. La ley puede ponerle techo o dejarlo suelto. */
-export function updatePrices(sim: Sim, s: Settlement): void { const law = under(sim, s), infl = sim.king(s.kingdom)?.legal.infl ?? 1, fixed = rule(law, 'precios_reg') || rule(law, 'ec_plan'), loose = !fixed && (rule(law, 'precios_lib') || rule(law, 'ec_laissez')), top = fixed ? 1.5 : rule(law, 'libre_comp') ? 3 : loose ? 6 : 4, quick = loose ? 0.6 : 0.4; for (let r = 0; r < NRES; r++) { const goal = BASE_PRICE[r] * Math.max(0.3, Math.min(top, (s.goal[r] + 2) / (s.stock[r] + 2))) * (r === R.GOLD ? 1 : infl); s.price[r] += (goal - s.price[r]) * quick; } }
 
 /** Mide las necesidades del pueblo, de 0 a 100, y las ordena por urgencia. */
 export function assess(sim: Sim, s: Settlement): void {

@@ -1,3 +1,4 @@
+import { econCommand, type EconCommand } from '../econ/orders';
 import { mindCommand, type MindCommand } from '../mind/orders';
 import { breakOrnaments } from '../culture/ornaments';
 import { CONCEPT } from '../juris/concepts';
@@ -74,6 +75,7 @@ export type Command =
   /** Organización militar, mandos, campaña y batalla (military/orders.ts). */ | ArmsCommand
   /** Casas, jefaturas y reclamos al trono (society/orders.ts). */ | HouseCommand
   /** Recuerdos y metas de una persona (mind/orders.ts). */ | MindCommand
+  /** Deuda pública y recargos de arancel (econ/orders.ts). */ | EconCommand
   | PressCommand | EditCommand | RealmCommand | WorkCommand | PlayerCommand;
 
 export function disc(sim: Sim, x: number, y: number, r: number, fn: (i: number, d: number, x: number, y: number) => void): void {
@@ -133,7 +135,7 @@ export function runCommand(sim: Sim, c: Command): void {
       const s = sim.sett(c.s); if (!s || !ASSIGNABLE.includes(c.job)) return; if (c.n < 0) delete s.quota[c.job]; else s.quota[c.job] = Math.min(s.adults, Math.round(c.n));
       assignJobs(sim, s, sim.mem(s.id).filter((p) => !p.dead && sim.adult(p))); break;
     }
-    case 'casa': houseCommand(sim, c); break; case 'mente': mindCommand(sim, c); break;
+    case 'deuda': case 'recargo': econCommand(sim, c); break; case 'casa': houseCommand(sim, c); break; case 'mente': mindCommand(sim, c); break;
     case 'tropa': armsCommand(sim, c); break; case 'prensa': case 'aviso': pressOrder(sim, c); break;
     case 'ejercito': { const a = sim.st.armies.find((q) => q.id === c.id); if (a) orderArmy(sim, a, c.op, c.set); break; }
     case 'ley': {

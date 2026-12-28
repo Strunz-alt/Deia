@@ -1,3 +1,4 @@
+import { harvested } from '../econ/town';
 import { remember } from '../mind/memory';
 import { glean } from '../culture/ancient';
 import { monthOf } from '../core/calendar';
@@ -84,14 +85,14 @@ const store = (p: Person, n: number) => { const room = Math.max(0, 60 - p.grain)
  * despensas y el resto a la común. Devuelve lo que queda para el pueblo.
  */
 export function shareOut(sim: Sim, p: Person, s: Settlement, n: number): number {
-  const lots = p.lots; if (!lots.length) return n; p.lots = []; const sum = lots.reduce((a, l) => a + l[1], 0), use = hasIn(sim, s, 'usufructo'), hide = hasIn(sim, s, 'precios_reg') ? 0.1 : 0, cheap = hasIn(sim, s, 'arrend_tope'); let left = n;
+  const lots = p.lots; if (!lots.length) return n; p.lots = []; const sum = lots.reduce((a, l) => a + l[1], 0), use = hasIn(sim, s, 'usufructo'), hide = s.eco.gap[R.FOOD] * 0.25, cheap = hasIn(sim, s, 'arrend_tope'); let left = n;
   for (const [o, m0] of lots) {
     const m = (m0 / Math.max(sum, n)) * n; let mine = 0, his = 0;
     if (o === p.id) mine = 0.35 + hide; else if (o > 0) { mine = 0.15; his = (0.2 + hide) * (cheap ? 0.5 : 1); if (cheap) mine += 0.08; } else if (use) mine = 0.18;
     if (his) { const q = sim.person(o); if (q) left -= m * his - store(q, m * his); }
     if (mine) { const boss = p.master > 0 ? sim.person(p.master) : undefined, me = boss ?? p; if (p.master < 0) s.fisc[R.FOOD] += m * mine; else { const over = store(me, m * mine); left -= m * mine - over; continue; } left -= m * mine; }
   }
-  if (hasIn(sim, s, 'aut_paterna') && !p.spouse && p.father && p.grain > 4) { const f = sim.person(p.father); if (f && f.set === p.set) transfer(p, f, (p.grain - 4) * 0.2); }
+  harvested(s, R.FOOD, Math.max(0, n - left)); if (hasIn(sim, s, 'aut_paterna') && !p.spouse && p.father && p.grain > 4) { const f = sim.person(p.father); if (f && f.set === p.set) transfer(p, f, (p.grain - 4) * 0.2); }
   // Quien guarda más de lo que necesita vende al pueblo, si hay oro para pagarle.
   if (p.grain > 40 && s.stock[R.GOLD] > 0.5) { const m = Math.min(p.grain - 40, s.stock[R.GOLD] * GOLD * 0.3); p.grain -= m; left += m; p.gold += m / GOLD; s.stock[R.GOLD] -= m / GOLD; }
   return Math.max(0, left);

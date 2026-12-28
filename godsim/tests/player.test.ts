@@ -34,6 +34,7 @@ describe('jugar con un personaje', () => {
   });
   it.each(ASSIGNABLE.filter((j) => j !== 'aventurero' && j !== 'comerciante'))('el oficio de %s tiene acciones propias que funcionan', (job) => {
     if (job === 'agricultor') sim.livingSetts()[0].fields.forEach((i) => { sim.w.crop[i] = 220; });
+    if (job === 'artesano') { const s = sim.livingSetts()[0]; for (const r of [R.WOOL, R.LEATHER]) s.stock[r] = Math.max(s.stock[r], 8); } // Los insumos dependen del rebaño que haya tocado.
     const p = as(sim, job); expect(sim.st.player!.id).toBe(p.id); const list = actionsFor(sim, p).filter((a) => shelf(a) === 'oficio' && !a.aim); expect(list.length).toBeGreaterThan(0);
     let ok = 0; const why: string[] = []; for (const a of list) {
       if (!a.show(sim, p)) { why.push(`${a.id}: ya no corresponde`); continue; } const lock = lockOf(sim, p, a); if (lock) { why.push(`${a.id}: ${lock}`); continue; } const o = a.pick?.(sim, p); if (o && !o.some((q) => !q.off)) { why.push(`${a.id}: sin opciones (${o.map((q) => q.off).join(", ")})`); continue; }

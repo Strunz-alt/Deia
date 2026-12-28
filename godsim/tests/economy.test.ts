@@ -15,9 +15,10 @@ const below = (sim: Sim, r: number) => { let n = 0; for (let i = 0; i < sim.w.or
 describe('valle de 100 habitantes: el ciclo completo', () => {
   let sim: Sim, s: Settlement, stumps = 0, trees0 = 0, trees1 = 0, built0 = 0, ore0: number[] = [], up0: number[] = []; const seen = new Set<string>(), did = new Set<string>(); let stuck = 0;
   beforeAll(() => {
-    sim = valley(100); s = sim.livingSetts()[0]; const w = sim.w, big = () => w.trees.reduce((a, t) => a + (t >= 66 ? 1 : 0), 0);
+    sim = valley(100, { seed: 2 }); s = sim.livingSetts()[0]; const w = sim.w, big = () => w.trees.reduce((a, t) => a + (t >= 66 ? 1 : 0), 0);
     trees0 = big(); built0 = s.bld.filter((b) => sim.buildings.get(b)!.lvl).length; ore0 = MINED.map((r) => below(sim, r)); up0 = MINED.map((r) => above(sim, r));
     for (let d = 0; d < TPY * 4; d++) {
+      for (const p of sim.st.people) p.magic = ''; // Sin magos de fuego que regalen lingotes: acá se mide el oficio.
       sim.step();
       for (const p of sim.st.people) {
         const t = p.task; if (!t) continue; if (sim.tick - (t.s ?? sim.tick) > 262 && t.k !== 'comerciar' && t.k !== 'migrar') stuck++;

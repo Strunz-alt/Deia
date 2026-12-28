@@ -1,3 +1,6 @@
+import { debtOf } from '../econ/debt';
+import { giniOf } from '../econ/models';
+import { fineness } from '../econ/realm';
 import { creedLean } from '../orgs/thinkers';
 import { TPY } from '../core/calendar';
 import { foodYears } from '../economy/labor';
@@ -30,7 +33,7 @@ const charm = (p: Person) => p.skills[S.LEAD] * 1.1 + p.pers[P.AMB] * 0.4 + p.pe
  * situación con la que se juzga si conviene una ley.
  */
 export function census(sim: Sim, k: Kingdom): Ctx {
-  const lg = k.legal, setts = sim.livingSetts(k.id), F = new Map<FactionKind, Faction>(), c: Ctx = { pop: 0, towns: setts.length, war: atWarAny(sim, k.id), exh: k.exhaustion, crime: lg.crime, impunity: lg.impunity, hungry: 0, food: 0, gini: 0, deficit: 0, reserve: 0, corr: lg.corr, evasion: lg.evasion, trust: lg.trust, legit: k.legit, stab: lg.stab, strangers: 0, slaves: 0, conquered: 0, plural: 0, trade: 0, debts: 0, pious: 0, amb: 50, agr: 50, soldiers: 0, judges: 0, officials: 0, burden: lg.burden, suits: 0, merchants: 0, farmers: 0, priests: 0, nobles: 0, orphans: 0, tired: 0, hurt: 0, wage: 0, owing: 0, anger: 0, workers: 0, elders: 0, soil: 0, wood: 0, school: 0, gold: 0, infl: lg.infl, loose: {}, codify: doctrine(k, 'code') };
+  const lg = k.legal, setts = sim.livingSetts(k.id), F = new Map<FactionKind, Faction>(), c: Ctx = { pop: 0, towns: setts.length, war: atWarAny(sim, k.id), exh: k.exhaustion, crime: lg.crime, impunity: lg.impunity, hungry: 0, food: 0, gini: 0, deficit: 0, reserve: 0, corr: lg.corr, evasion: lg.evasion, trust: lg.trust, legit: k.legit, stab: lg.stab, strangers: 0, slaves: 0, conquered: 0, plural: 0, trade: 0, debts: 0, pious: 0, amb: 50, agr: 50, soldiers: 0, judges: 0, officials: 0, burden: lg.burden, suits: 0, merchants: 0, farmers: 0, priests: 0, nobles: 0, orphans: 0, tired: 0, hurt: 0, wage: 0, owing: 0, anger: 0, workers: 0, elders: 0, soil: 0, wood: 0, school: 0, gold: 0, infl: lg.infl, pi: k.eco.pi, un: k.eco.un, grow: k.eco.grow, debt: debtOf(k) / Math.max(10, k.eco.y), alloy: 1 - fineness(k), loose: {}, codify: doctrine(k, 'code') };
   for (const f of FACTIONS) F.set(f, { ...(lg.fac.find((q) => q.k === f) ?? { k: f, n: 0, wealth: 0, leader: 0, infl: 0, support: 60, want: '', hate: '', plot: 0 }), n: 0, wealth: 0, leader: 0 });
   const loyal = new Map<FactionKind, number>(), top = new Map<FactionKind, number>(), money: number[] = []; let A = 0, faith = 0, pie = 0;
   for (const s of setts) {
@@ -48,7 +51,7 @@ export function census(sim: Sim, k: Kingdom): Ctx {
   c.slaves = Math.min(1, c.slaves / n * 3); c.orphans /= Math.max(1, c.pop); c.pious = faith ? pie / n + (faith / n) * 12 : pie / n - 25;
   c.debts = Math.min(1, sim.st.debts.reduce((a, d) => a + (d.sum > 0 && setts.some((s) => s.id === d.set) ? 1 : 0), 0) / n * 6);
   const ruler = sim.person(k.ruler); if (ruler) { c.amb = ruler.pers[P.AMB]; c.agr = ruler.pers[P.AGR]; }
-  money.sort((a, b) => a - b); let cum = 0, area = 0; for (const v of money) { cum += v; area += cum; } c.gini = cum > n * 0.5 ? Math.max(0, 1 - (2 * area) / (cum * n) + 1 / n) : 0; lg.gini = c.gini;
+  lg.gini = c.gini = giniOf(money);
   // Déficit: lo que faltó pagar. Reserva: cuántos años de gasto hay guardados.
   const y = lg.last.due || Object.keys(lg.last.spent).length ? lg.last : lg.fy, spent = Object.values(y.spent).reduce((a, b) => a + b, 0), fisc = setts.reduce((a, s) => a + s.fisc[R.FOOD] + s.fisc[R.GOLD] * 20, 0) + k.treasury * 20;
   c.deficit = Math.min(1, (y.unpaid + (Object.keys(y.paid).some((i) => i !== 'multa' && i !== 'atrasos') ? 0 : c.pop * 0.04)) / Math.max(1, spent + y.unpaid + c.pop * 0.02)); c.reserve = Math.min(2, fisc / Math.max(4, spent + y.unpaid + c.pop * 0.05));
@@ -70,11 +73,11 @@ function toilOf(sim: Sim, s: Settlement, c: Ctx, w: number): void {
 }
 /** La misma foto que usa el reino, medida en una sola ciudad: con ella el concejo juzga qué norma le conviene. */
 export function localCtx(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): Ctx {
-  const lg = k.legal, n = Math.max(1, adults.length), share = (f: (p: Person) => boolean) => adults.reduce((a, p) => a + (f(p) ? 1 : 0), 0) / n, m = sim.person(s.mayor) ?? sim.person(k.ruler), pay = payrollOf(sim, s) * 12, money = adults.map((p) => cash(p)).sort((a, b) => a - b), docket = sim.docket(s.id); let cum = 0, area = 0; for (const v of money) { cum += v; area += cum; }
-  const c: Ctx = { pop: s.pop, towns: 1, war: atWarAny(sim, k.id), exh: k.exhaustion, crime: (docket.length / Math.max(20, s.pop)) * 50, impunity: lg.impunity, hungry: s.hungry, food: foodYears(s), gini: cum > n * 0.5 ? Math.max(0, 1 - (2 * area) / (cum * n) + 1 / n) : 0, deficit: Math.min(1, Math.max(0, 1 - (s.fisc[R.FOOD] + s.fisc[R.GOLD] * 20) / Math.max(1, pay * 0.4))), reserve: Math.min(2, (s.fisc[R.FOOD] + s.fisc[R.GOLD] * 20) / Math.max(4, pay)), corr: lg.corr, evasion: lg.evasion, trust: lg.trust, legit: k.legit, stab: lg.stab,
+  const lg = k.legal, n = Math.max(1, adults.length), share = (f: (p: Person) => boolean) => adults.reduce((a, p) => a + (f(p) ? 1 : 0), 0) / n, m = sim.person(s.mayor) ?? sim.person(k.ruler), pay = payrollOf(sim, s) * 12, docket = sim.docket(s.id);
+  const c: Ctx = { pop: s.pop, towns: 1, war: atWarAny(sim, k.id), exh: k.exhaustion, crime: (docket.length / Math.max(20, s.pop)) * 50, impunity: lg.impunity, hungry: s.hungry, food: foodYears(s), gini: giniOf(adults.map((p) => cash(p))), deficit: Math.min(1, Math.max(0, 1 - (s.fisc[R.FOOD] + s.fisc[R.GOLD] * 20) / Math.max(1, pay * 0.4))), reserve: Math.min(2, (s.fisc[R.FOOD] + s.fisc[R.GOLD] * 20) / Math.max(4, pay)), corr: lg.corr, evasion: lg.evasion, trust: lg.trust, legit: k.legit, stab: lg.stab,
     strangers: share((p) => p.civ === 0 && !p.master), slaves: Math.min(1, share((p) => !!p.master) * 3), conquered: s.conquered ? 1 : 0, plural: share((p) => !!p.religion && p.religion !== k.religion), trade: s.sold + s.bought, debts: Math.min(1, (sim.st.debts.reduce((a, d) => a + (d.sum > 0 && d.set === s.id ? 1 : 0), 0) / n) * 6), pious: adults.reduce((a, p) => a + p.pers[P.PIE] + (p.religion ? 12 : -25), 0) / n, amb: m?.pers[P.AMB] ?? 50, agr: m?.pers[P.AGR] ?? 50,
     soldiers: share((p) => p.job === 'soldado'), judges: s.judges.length, officials: adults.filter((p) => p.job === 'funcionario').length, burden: lg.burden, suits: docket.filter((q) => q.stage === 'juicio' && CRIMES[q.crime].cat === 'civil').length, merchants: share((p) => p.job === 'comerciante'), farmers: share((p) => p.job === 'agricultor'), priests: share((p) => p.job === 'sacerdote'), nobles: share((p) => p.civ === 2), orphans: 0,
-    tired: 0, hurt: 0, wage: 0, owing: 0, anger: 0, workers: share((p) => WAGED.includes(p.job)), elders: share((p) => elder(sim, p)), soil: 0, wood: 0, school: lawSchool(sim, s), gold: 0, infl: lg.infl, loose: {}, codify: 0 };
+    tired: 0, hurt: 0, wage: 0, owing: 0, anger: 0, workers: share((p) => WAGED.includes(p.job)), elders: share((p) => elder(sim, p)), soil: 0, wood: 0, school: lawSchool(sim, s), gold: 0, infl: lg.infl, pi: k.eco.pi, un: s.eco.un, grow: k.eco.grow, debt: debtOf(k) / Math.max(10, k.eco.y), alloy: 1 - fineness(k), loose: {}, codify: 0 };
   toilOf(sim, s, c, 1); c.hurt *= 100 / n; return c;
 }
 /** Cuánto pesa una ley con tasa: un impuesto del 20 % molesta el doble que uno del 10 %. */

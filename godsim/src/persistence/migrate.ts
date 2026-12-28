@@ -1,3 +1,4 @@
+import { blankRealm, blankTown } from '../econ/types';
 import { ENGINES } from '../siege/engines';
 import { blankPress } from '../news/press';
 import { fullHp, tally } from '../siege/walls';
@@ -10,7 +11,7 @@ import { COSMOS } from '../culture/cosmos';
 import { VERSION } from '../sim/sim';
 import { PORTS } from '../sea/ports';
 import { ANIMALS } from '../entities/species';
-import { NRES, type State, blankSocial } from '../sim/state';
+import { NRES, R, type State, blankSocial } from '../sim/state';
 import { isDeepWater } from '../world/biomes';
 import { enrich } from '../world/deposits';
 import { computeRegions } from '../world/world';
@@ -149,6 +150,12 @@ export function migrate(st: State): State {
     // Una hueste que iba por el agua vuelve a su pueblo y sus barcos quedan en puerto: el cruce ahora se hace por tandas.
     for (const a of st.armies) { const l = st.ships.filter((q) => q.use === a.id); a.sea = null; if (!l.length) continue; for (const q of l) { q.use = 0; q.out = true; q.leg = 'regreso'; q.way = []; q.wi = 0; } const h = st.settlements.find((s) => s.id === a.from); if (h) for (const p of st.people) if (p.army === a.id && isDeepWater(st.w.biome[p.y * st.w.w + p.x])) { p.x = h.x; p.y = h.y; p.path = null; } }
     st.version = 21;
+  }
+  if (st.version === 21) {
+    // La versión 22 trae la economía de econ/. El capital se mide el primer mes; los precios que ya venían altos por moneda aguada quedan explicados por metal bajo en la moneda.
+    for (const q of st.settlements) q.eco ??= blankTown(NRES);
+    for (const k of st.kingdoms) { k.eco ??= blankRealm(); if (k.legal.infl > 1.02) { const gold = st.people.reduce((a, p) => a + (st.settlements.find((q) => q.id === p.set)?.kingdom === k.id ? p.gold : 0), 0) + st.settlements.reduce((a, q) => a + (q.kingdom === k.id && !q.dead ? q.stock[R.GOLD] + q.fisc[R.GOLD] : 0), 0) + k.treasury; k.eco.base = gold * (1 - 1 / k.legal.infl); } }
+    st.version = 22;
   }
   return st;
 }

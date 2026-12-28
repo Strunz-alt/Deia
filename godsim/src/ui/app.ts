@@ -268,6 +268,8 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       case 'ed': this.edit(id, b.dataset.i, +b.dataset.n!); break;
       case 'post': case 'unpost': this.post(id as Post, +b.dataset.at!, +b.dataset.n!, a === 'post'); break;
       case 'ord': if (t?.kind === 'asentamiento') { sim.send({ k: 'ordenanza', s: t.id, id, on: b.dataset.n === '1', p: b.dataset.p === undefined ? undefined : +b.dataset.p }); sim.flush(); this.drawBody(true); } break;
+      case 'debt': if (t?.kind === 'reino') { const k = sim.king(t.id)!, was = k.eco.log.length; this.order({ k: 'deuda', r: t.id, op: id as 'tomar', n: +b.dataset.n! }); if (id === 'tomar' && k.eco.log.length === was) this.toast('Nadie tiene ahorros para prestarle al Estado.'); this.drawBody(true); } break;
+      case 'tariff': if (t?.kind === 'reino') { this.order({ k: 'recargo', r: t.id, o: +id, v: +b.dataset.n! }); this.drawBody(true); } break;
       case 'seat': if (t?.kind === 'reino') { this.order({ k: 'competencia', r: t.id, b: id as Branch, seat: b.dataset.n as Seat }); this.drawBody(true); } break;
       case 'code': if (t?.kind === 'reino') { this.order({ k: 'codigo', r: t.id, b: id as Branch }); this.drawBody(true); } break;
       case 'fort': if (t?.kind === 'asentamiento') { this.order({ k: 'defensa', s: t.id, r: id === 'reino' ? sim.setts.get(t.id)?.kingdom ?? 0 : 0, on: b.dataset.n === '1' }); this.drawBody(true); } break;

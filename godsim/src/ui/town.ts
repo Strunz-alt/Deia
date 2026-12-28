@@ -1,3 +1,4 @@
+import { townEconomy } from './econ';
 import { loreBox } from './mind';
 import { COST, ORN, nextOrnament } from '../culture/ornaments';
 import { ornamentSprite } from '../render/art/ornaments';
@@ -79,7 +80,7 @@ function economy(sim: Sim, s: Settlement): string {
   const veins = new Map<number, [number, number, number]>(); for (const i of s.ores) { const r = ORE_RES[w.ore[i]]; if (r === undefined || !w.oreN[i]) continue; const v = veins.get(r) ?? [0, 0, 999]; v[0]++; v[1] += w.oreN[i]; v[2] = Math.min(v[2], cheb(w.w, i, s.x, s.y)); veins.set(r, v); }
   let fish = 0, room = 0; for (const i of s.near.fish) { fish += w.fish[i]; room += fishCap(w.biome[i]); } const ripe = s.fields.filter((i) => w.crop[i] >= 200).length, sown = s.fields.filter((i) => w.crop[i] > 1 && w.crop[i] < 200).length, herd = sim.herd(s.id).filter((a) => a.hp > 0).length;
   const routes = routesOf(sim, s);
-  return `<table><thead><tr><th>Recurso</th><th>Reserva</th><th>Entra/día</th><th>Sale/día</th><th>Precio</th></tr></thead><tbody>${rows.map((q) => q.h).join('')}</tbody></table>
+  return `${townEconomy(sim, s)}<table><thead><tr><th>Recurso</th><th>Reserva</th><th>Entra/día</th><th>Sale/día</th><th>Precio</th></tr></thead><tbody>${rows.map((q) => q.h).join('')}</tbody></table>
   <dl class="gap">${row('Sobra', over.join(', ') || 'nada')}${row('Escasea', lack.length ? `<span class="warn">${lack.join(', ')}</span>` : 'nada')}</dl>
   ${sec('De dónde sale', `<dl>${[...veins].sort((a, b) => b[1][1] - a[1][1]).map(([r, v]) => row(RES[r], `${v[1]} en ${v[0]} ${v[0] === 1 ? 'veta' : 'vetas'}, la más cercana a ${v[2]} pasos`)).join('')}${row('Bosque', s.near.trees.length ? `${s.near.trees.length} árboles talables a mano` : '<span class="warn">sin árboles cerca</span>')}${row('Campos', `${s.fields.length}: ${sown} creciendo, ${ripe} maduros${seasonOf(sim.tick) === 3 ? ', en reposo por el invierno' : ''}`)}${row('Pesca', room ? `bancos al ${Math.round((fish / room) * 100)} %` : 'no hay agua con peces')}${row('Arbustos', String(s.near.berries.length))}${row('Animales', `${herd} propios`)}</dl>`)}
   ${sec('Comercio', `<dl>${row('Vendió', `${Math.round(s.sold)} unidades en el último año`)}${row('Compró', `${Math.round(s.bought)} unidades`)}${row('Rutas', routes.map((r) => settLink(sim, r.a === s.id ? r.b : r.a)).join(', ') || 'ninguna activa')}</dl>`)}`;

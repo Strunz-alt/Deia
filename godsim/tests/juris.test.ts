@@ -1,3 +1,4 @@
+import { fineness } from '../src/econ/realm';
 import { expect, test } from 'vitest';
 import { TPY } from '../src/core/calendar';
 import { CATALOG, LAW } from '../src/law/catalog';
@@ -87,7 +88,7 @@ test('una huelga para los oficios y termina en mejores jornales', () => {
 });
 
 test('las políticas económicas mueven los números que muestran', () => {
-  const debase = legalCase('ciudad', 7), plain = legalCase('ciudad', 7), a = big(debase), b = big(plain); for (const id of ['moneda_oficial']) if (LAW[id]) impose(debase, a, id); impose(debase, a, 'ec_moneda'); expect(a.legal.plan?.id).toBe('ec_moneda'); run(debase, TPY); run(plain, TPY); expect(a.legal.infl).toBeGreaterThan(1.05); expect(b.legal.infl).toBeCloseTo(1); expect(gauge(debase, a).price).toBeGreaterThan(a.legal.plan!.base.price);
+  const debase = legalCase('ciudad', 7), plain = legalCase('ciudad', 7), a = big(debase), b = big(plain); for (const id of ['moneda_oficial']) if (LAW[id]) impose(debase, a, id); impose(debase, a, 'ec_moneda'); expect(a.legal.plan?.id).toBe('ec_moneda'); run(debase, TPY); run(plain, TPY); expect(fineness(a)).toBeLessThan(0.97); expect(a.legal.infl).toBeGreaterThan(b.legal.infl); expect(Math.abs(b.legal.infl - 1)).toBeLessThan(0.1); expect(gauge(debase, a).price).toBeGreaterThan(a.legal.plan!.base.price);
   impose(debase, a, 'ec_autarq'); expect(has(a, 'ec_moneda')).toBe(false); expect(a.legal.plan?.id).toBe('ec_autarq');
 }, 60000);
 

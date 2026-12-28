@@ -12,12 +12,12 @@ const MID = new Set(('suc_elect mandato reeleccion consejo_ancianos asamblea cen
   + 'prop_estatal prop_noble usufructo servidumbre limites primogenito her_conyugal adopcion viudas mat_concert aut_compart divorcio contr_testigos deudas_reg int_permit int_prohib prot_mercad ferias pesos precios_reg ciud_restr privilegios esclav_deudas manumision ciud_militar extranjeria mecenazgo '
   + 't_arancel t_export t_riqueza t_tierras t_ganado t_minero licencias monopolio leva_extra mant_caminos contrib_guerra reserva_grano tes_local f_militar f_emerg f_obras ex_noble recaud_priv '
   + 'colonizacion tierras_conq ciud_conq gob_prov caminos_mil alianza fronteras prohib_secesion gremios catedra_libre sanidad instruccion magia_licencia criat_proteg '
-  + 'jornada seguridad accidentes edad_min jubilacion sal_minimo sal_maximo pago_termino sindicatos huelga conciliacion sociedades libre_comp barbecho aguas arrend_tope archivo contrat_pub expropiacion embajadas tratados corso ec_mercant ec_libre ec_autarq ec_laissez ec_obras ec_agro ec_austero ec_bienestar ec_moneda ec_guerra '
+  + 'jornada seguridad accidentes edad_min jubilacion sal_minimo sal_maximo pago_termino sindicatos huelga conciliacion sociedades libre_comp barbecho aguas arrend_tope archivo contrat_pub expropiacion embajadas tratados corso ec_mercant ec_libre ec_autarq ec_laissez ec_obras ec_agro ec_austero ec_bienestar ec_moneda ec_guerra ec_metal '
   + 'heliea agoge pretor handen timar devshirme danda examenes postas edicto_deudas eforos '
   + 'tasa_vecinal juez_paz obras escuela hospicio milicia').split(' '));
 const HARD = new Set(('suc_imperial senado magistraturas veto_mag tribunado limite_const ciud_merito codificacion jueces_elect jurado apelacion resp_judicial presuncion defensa_letrada tutela contr_escritos resp_contr int_limite moneda_oficial precios_lib quiebra ciud_universal igualdad esclav_prohib patentes '
   + 't_progresivo presupuesto auditoria tes_central provincia autonomia integracion recl_imperial derecho_guerra carta arbitraje edificacion '
-  + 'contrato_trab letras banca reforma_agr carrera_adm resp_estado ec_plan ec_taller cod_constitucional cod_administrativa cod_penal cod_procesal cod_civil cod_laboral cod_mercantil cod_agraria cod_tributaria').split(' '));
+  + 'contrato_trab letras banca reforma_agr carrera_adm resp_estado ec_plan ec_taller ec_ciclica deuda_pub cod_constitucional cod_administrativa cod_penal cod_procesal cod_civil cod_laboral cod_mercantil cod_agraria cod_tributaria').split(' '));
 export const tierOf = (id: string): Tier => (HARD.has(id) ? 3 : MID.has(id) ? 2 : 1);
 
 /** Fuerza de la escuela de derecho de una ciudad, 0 a 3: una por estar abierta y el resto según cuántos juristas trabajan en ella. */
