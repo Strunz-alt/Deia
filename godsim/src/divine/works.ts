@@ -1,3 +1,6 @@
+import { complete, feasible, fortCommand, fortLock, retouch } from '../siege/fortify';
+import { KINDS, kindOfLevel } from '../siege/forts';
+import { mainKind } from '../siege/walls';
 import { ORN, breakOrnaments, ornamentLock, putOrnament } from '../culture/ornaments';
 import { COSMO } from '../culture/cosmos';
 import { BUILDINGS, costOf, finishBuilding, maxHp, place, working } from '../economy/buildings';
@@ -41,17 +44,19 @@ const MINE: Record<number, number> = { [ORE.STONE]: R.STONE, [ORE.IRON]: R.IRON,
 export function campRes(sim: Sim, x: number, y: number): number { const w = sim.w; let best = -1, bd = 99; for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) { if (!inMap(w, x + dx, y + dy)) continue; const i = sim.idx(x + dx, y + dy), d = Math.hypot(dx, dy), r = w.oreN[i] > 0 ? MINE[w.ore[i]] ?? -1 : w.trees[i] >= 100 ? R.WOOD : -1, q = d + (r === R.WOOD ? 3 : 0); if (r >= 0 && q < bd) { bd = q; best = r; } } return best; }
 
 /** Por qué no se puede construir ahí; '' si se puede. */
-export function raiseLock(sim: Sim, t: BuildingType, x: number, y: number): string {
+export function raiseLock(sim: Sim, t: BuildingType, x: number, y: number, done = true, lvl = 1): string {
   const w = sim.w; if (!inMap(w, x, y) || !BUILDINGS[t]) return 'Fuera del mapa.'; const i = sim.idx(x, y), s = townFor(sim, x, y), d = BUILDINGS[t];
-  if (!s) return 'No hay ningún pueblo cerca que pueda usarlo.'; if (x === s.x && y === s.y) return `Ahí está la plaza de ${s.name}.`; if (w.bld[i]) return 'Ahí ya hay un edificio.';
+  if (!s) return 'No hay ningún pueblo cerca que pueda usarlo.'; if (t === 'muralla') return done ? (s.def.st !== 'ninguna' && KINDS[mainKind(s)].lvl >= lvl && !s.breached && s.ring.k.every((k) => k > 0) ? `${s.name} ya tiene una muralla así.` : '') : fortLock(sim, s, s.def.st === 'abandonada' ? 'reconstruir' : 'levantar'); if (x === s.x && y === s.y) return `Ahí está la plaza de ${s.name}.`; if (w.bld[i]) return 'Ahí ya hay un edificio.';
   if (!buildable(w.biome[i])) return `No se puede construir en ${BIOMES[w.biome[i]].name.toLowerCase()}.`; if ((t === 'puerto' || t === 'astillero') && !coastal(w, x, y, 1)) return `${d.name}: tiene que tocar el mar.`;
-  if (t === 'muralla' && sim.ofType(s, 'muralla').length) return `${s.name} ya tiene muralla.`; if (t === 'campamento' && campRes(sim, x, y) < 0) return 'Un campamento necesita árboles o minerales cerca.'; return '';
+  if (t === 'campamento' && campRes(sim, x, y) < 0) return 'Un campamento necesita árboles o minerales cerca.'; return '';
 }
 export function raise(sim: Sim, c: Extract<WorkCommand, { k: 'alzar' }>): void {
-  if (raiseLock(sim, c.t, c.x, c.y)) return; const s = townFor(sim, c.x, c.y)!, w = sim.w, i = sim.idx(c.x, c.y);
+  if (raiseLock(sim, c.t, c.x, c.y, c.done, c.lvl)) return; const s = townFor(sim, c.x, c.y)!, w = sim.w;
+  if (c.t === 'muralla') { const q = kindOfLevel(Math.max(1, Math.round(c.lvl) || 1)); if (!c.done) { fortCommand(sim, { k: 'muro', s: s.id, op: s.def.st === 'abandonada' ? 'reconstruir' : 'levantar' }); if (s.def.st === 'obra' && feasible(sim, s, q)) s.def.k = q; return; } complete(sim, s, q); sim.fx.push({ k: 'humo', x: s.ring.t[0] % w.w, y: (s.ring.t[0] / w.w) | 0 }); sim.log('milagro', `${s.name} amanece rodeada por ${KINDS[q].one} que nadie levantó.`, 3, { set: s.id }); return; }
+  const i = sim.idx(c.x, c.y);
   if (!w.owner[i] || w.owner[i] === NOMAN) land(sim, s, c.x, c.y, 1); if (w.crop[i]) s.fields = s.fields.filter((f) => f !== i);
   const b = place(sim, s, c.t, i, c.done ? [] : costOf(sim, s, c.t), c.t === 'campamento' ? campRes(sim, c.x, c.y) : -1); if (c.arq in COSMO) b.arq = c.arq; if (!c.done) return;
-  b.prog = b.need; const top = c.t === 'casa' || c.t === 'muralla' || c.t === 'puerto' ? Math.max(1, Math.min(3, Math.round(c.lvl) || 1)) : 1; for (let n = 0; n < top; n++) finishBuilding(sim, b); if (c.arq in COSMO) b.arq = c.arq;
+  b.prog = b.need; const top = c.t === 'casa' || c.t === 'puerto' ? Math.max(1, Math.min(3, Math.round(c.lvl) || 1)) : 1; for (let n = 0; n < top; n++) finishBuilding(sim, b); if (c.arq in COSMO) b.arq = c.arq;
   sim.fx.push({ k: 'humo', x: c.x, y: c.y }); refreshStores(sim, s);
 }
 /** Pone tiles a nombre de una ciudad, también si eran de otra, y recuerda hasta dónde llega. */
@@ -65,14 +70,14 @@ function rework(sim: Sim, c: Extract<WorkCommand, { k: 'reformar' }>): void {
   disc(sim, c.x, c.y, c.r, (i, _d, x, y) => {
     if (c.op === 'camino') { if (walkable(w.biome[i]) && !w.bld[i] && !w.road[i]) { w.road[i] = 1; w.trees[i] = w.berry[i] = 0; if (w.crop[i]) { w.crop[i] = 0; const s = sim.sett(w.owner[i]); if (s) s.fields = s.fields.filter((f) => f !== i); } sim.touch(i); } return; }
     if (c.op === 'campo') { const s = townFor(sim, x, y); if (!s || w.bld[i] || w.crop[i] || w.oreN[i] || !farmable(w.biome[i]) || (x === s.x && y === s.y)) return; if (w.owner[i] !== s.id) land(sim, s, x, y, 0); w.crop[i] = 1; w.road[i] = w.trees[i] = w.grass[i] = w.berry[i] = 0; s.fields.push(i); sim.touch(i); return; }
-    const b = w.bld[i] ? sim.buildings.get(w.bld[i]) : undefined; if (b) seen.add(b);
+    const b = w.bld[i] ? sim.buildings.get(w.bld[i]) : undefined; if (b) seen.add(b); const s = sim.sett(w.owner[i]); if (s && (c.op === 'subir' || c.op === 'arreglar' || c.op === 'terminar')) retouch(sim, s, i, c.op);
   });
   for (const b of seen) {
     const s = sim.sett(b.set); if (!s) continue; town.add(s);
     if (c.op === 'estilo') { b.arq = c.arq && c.arq in COSMO ? c.arq : sim.culture(s.culture)?.cosmos ?? ''; sim.touch(sim.idx(b.x, b.y)); }
-    else if (c.op === 'arreglar') { if (b.lvl) b.hp = maxHp(b); if (b.type === 'muralla' && b.lvl) { s.walls = s.wallsMax; s.breached = false; s.holes = []; } }
+    else if (c.op === 'arreglar') { if (b.lvl) b.hp = maxHp(b); }
     else if (working(b)) { for (const [r, n] of b.mat) sim.owe(s.id, r, -n); b.mat = []; b.prog = b.need; finishBuilding(sim, b); }
-    else if (c.op === 'subir' && (b.type === 'casa' || b.type === 'muralla' || b.type === 'puerto') && b.lvl < 3) finishBuilding(sim, b);
+    else if (c.op === 'subir' && (b.type === 'casa' || b.type === 'puerto') && b.lvl < 3) finishBuilding(sim, b);
   }
   for (const s of town) refreshStores(sim, s);
 }

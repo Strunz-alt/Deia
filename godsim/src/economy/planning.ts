@@ -1,8 +1,8 @@
+import { cultFort, fortGoals } from '../siege/fortify';
 import { pressed } from '../econ/market';
 import { RIPE } from '../culture/cosmos';
 import { cosmosOf, ripeOf } from '../culture/culture';
 import { HERITAGE, heritageOf } from './heritage';
-import { threat } from '../politics/defense';
 import { atWarAny } from '../politics/kingdom';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
@@ -35,6 +35,7 @@ export function setGoals(sim: Sim, s: Settlement): void {
   // Quien no puede comprar no encarga: el consumo de ropa, pan y herramientas sigue al poder de compra.
   for (const r of [R.CLOTH, R.BREAD, R.TOOLS]) g[r] *= s.work.spend * pressed(s, r); // Con un tope por debajo del equilibrio se pide más de lo que se ofrece.
   if (rule(k, 'ec_taller')) for (const r of [R.TOOLS, R.CLOTH, R.PLANKS, R.INGOTS]) g[r] *= 1.5; if (rule(k, 'ec_guerra')) { g[R.WEAPONS] *= 3; g[R.ARMOR] *= 3; } if (rule(k, 'ec_autarq')) for (let r = 0; r < NRES; r++) g[r] *= 1.25; if (rule(k, 'ec_plan')) g[R.FOOD] *= 1.25;
+  for (const [r, n] of fortGoals(sim, s)) g[r] += n;
   for (let r = 0; r < NRES; r++) if (r !== R.FOOD) g[r] = Math.min(g[r], s.cap[r] * 0.95);
 }
 
@@ -85,7 +86,7 @@ export function planWorks(sim: Sim, s: Settlement): void {
   add('mercado', P > 26 && !count('mercado') ? 34 : 0); add('taberna', P > 60 && count('taberna') < 1 + Math.floor(P / 500) ? 22 : 0);
   add('templo', s.religion && P > 28 && count('templo') < 1 + Math.floor(P / 700) ? 30 : 0); add('esc_derecho', P > 60 && !count('esc_derecho') ? 21 : 0); add('academia', P > 70 && !count('academia') ? 19 : 0); add('torre_arcana', P > 70 && !count('torre_arcana') && !sim.st.off.includes('magia') && sim.mem(s.id).filter((p) => !p.dead && p.job === 'hechicero').length > 1 ? 20 : 0); add('biblioteca', P > 36 && count('biblioteca') < 1 + Math.floor(P / 900) ? 27 : 0);
   add('puerto', P > 24 && !count('puerto') && coastal(w, s.x, s.y, s.radius) ? 27 : 0); add('astillero', P > 30 && count('puerto') && !count('astillero') ? 28 : 0); add('casa_avent', sim.st.orgs.some((o) => !o.dead && o.kind === 'aventureros' && (o.set === s.id || o.branches.includes(s.id))) && !count('casa_avent') ? 29 : 0); add('ayuntamiento', P > 70 && !count('ayuntamiento') ? 26 : 0); add('hospital', P > 60 && count('hospital') < 1 + Math.floor(P / 800) ? 24 + (s.plague ? 25 : 0) : 0);
-  add('armeria', P > 40 && !count('armeria') ? 19 + (front ? 18 : 0) + (sat(R.WEAPONS) > 0.85 ? 12 : 0) : 0); add('cuartel', P > 40 && !count('cuartel') ? 18 + (front ? 20 : 0) : 0); add('torre', P > 34 && count('torre') < 1 + Math.floor(P / 250) + (s.fort ? 1 : 0) ? 15 + (front ? 22 : 0) + (s.fort ? 26 : 0) : 0);
+  add('armeria', P > 40 && !count('armeria') ? 19 + (front ? 18 : 0) + (sat(R.WEAPONS) > 0.85 ? 12 : 0) : 0); add('cuartel', P > 40 && !count('cuartel') ? 18 + (front ? 20 : 0) : 0); add('torre', P > 34 && count('torre') < 1 + Math.floor(P / 250) + (s.fort ? 1 : 0) + (cultFort(sim, s).way === 'vigias' ? 2 : 0) ? 15 + (front ? 22 : 0) + (s.fort ? 26 : 0) : 0);
   add('juzgado', P > 80 && s.judges.length && !count('juzgado') ? 31 + Math.min(14, sim.docket(s.id).length) : 0); add('tribunal', P > 260 && s.judges.length && count('juzgado') && !count('tribunal') ? 26 + Math.min(14, sim.docket(s.id).length) : 0);
   const magic = !sim.st.off.includes('magia') && !has(k, 'magia_prohib'); add('concejo', P > 48 && s.city.council.length > 1 && !count('concejo') ? 29 : 0); add('senado', s.id === k.capital && P > 120 && !count('senado') && k.legal.inst.some((q) => SEATED.includes(q.k)) ? 25 : 0);
   add('esc_magia', magic && P > 85 && !count('esc_magia') && sim.mem(s.id).some((p) => !p.dead && p.gift > 0) ? 18 : 0); add('esc_militar', P > 90 && count('cuartel') && !count('esc_militar') && sim.mem(s.id).filter((p) => !p.dead && p.job === 'soldado').length > 5 ? 17 + (front ? 6 : 0) : 0);
@@ -93,8 +94,7 @@ export function planWorks(sim: Sim, s: Settlement): void {
   add('carcel', P > 70 && hasIn(sim, s, 'prision') && count('carcel') < 1 + Math.floor(P / 1200) ? 33 + Math.min(12, k.legal.crime) : 0); add('tesoreria', P > 80 && hasTaxes(under(sim, s)) && count('tesoreria') < 1 + Math.floor(P / 900) ? 32 + Math.min(14, s.fisc[R.FOOD] / 12) : 0);
   // Lo propio de la cultura: primero el edificio de todos los días; la obra mayor pide una cultura madura y una ciudad grande.
   const cos = cosmosOf(sim, s), ripe = ripeOf(sim, s.culture); if (cos) for (const h of heritageOf(cos.id)) { const g = HERITAGE[h].great; if (!count(h) && (g ? P > 110 && ripe >= RIPE.ley : P > 45 && ripe >= 15)) add(h, (g ? 23 : 24) + ripe * 0.06 + (s.id === k.capital ? 4 : 0)); }
-  const peril = threat(sim, s, k) * 34 + (front ? 12 : 0) + (s.fort ? 40 : 0) + (s.id === k.capital ? 6 : 0); add('muralla', P > 22 && !count('muralla') ? 20 + peril : 0); add('palacio', s.id === k.capital && P > 70 && !count('palacio') ? 21 : 0);
-  const wall = all.find((b) => b.type === 'muralla' && !working(b) && b.lvl > 0 && b.lvl < 3); if (wall && P > 34 && hasTech(k, wall.lvl === 1 ? 'fortificacion' : 'arquitectura')) { const cost: Cost = wall.lvl === 1 ? [[R.STONE, 45], [R.MATS, 10]] : [[R.STONE, 55], [R.MATS, 20], [R.INGOTS, 6]]; list.push({ t: wall.lvl === 1 ? 'Muralla de piedra' : 'Puertas fortificadas', score: 16 + peril, cost, run: () => (upgrade(sim, wall, cost, 180), true) }); }
+  add('palacio', s.id === k.capital && P > 70 && !count('palacio') ? 21 : 0);
 
   { const p = portProject(sim, s, k); if (p) list.push(p); }
   list.sort((a, b) => b.score - a.score || (a.t < b.t ? -1 : 1));

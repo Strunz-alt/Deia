@@ -6,7 +6,7 @@ import { engineSprite } from './art/engines';
 import { lairSprite } from './art/lairs';
 import { holder } from '../sea/ships';
 import type { ShipKind, Settlement } from '../sim/state';
-import { wallLevel } from '../politics/defense';
+import { KINDS, RISCO, TERRAPLEN, made } from '../siege/forts';
 import { M, MYTHS } from '../myth/bestiary';
 import { mythScale, mythSprite } from './art/myths';
 import { ARMS } from '../entities/gear';
@@ -27,7 +27,7 @@ import { carried, dropPile, pile, working as laboring } from './activity';
 import { GROUND, kcol } from './palette';
 import { Borders, enemies } from './borders';
 import { cloth, standard } from './art/flag';
-import { ringOf, span, type Ring } from '../politics/ring';
+import { span } from '../politics/ring';
 import { FINE, FLAG, FLAG_OWN, SMOKE, unit, animalSprite, bannerSprite, boatSprite, galleySprite, skiffSprite, buildingSprite, cloudSprite, flameSprite, personSprite, puff, shadowSprite, slashSprite, treeSprite, wallSprite } from './sprites';
 import { average, glint } from './ground';
 import { TS, Terrain, treeV, treeX, treeY } from './terrain';
@@ -70,7 +70,7 @@ export class Renderer {
   cam: Camera; terrain: Terrain; overlay: Overlay; layer: Layer = 'ninguna'; night = true; labels = true; weather = true; /** Muestra los vínculos entre capitales. */ bonds = false;
   /** Primer elegido de una herramienta de dos pasos. */ from: { x: number; y: number } | null = null;
   /** Persona con la que se juega, con lo que está señalando. */ mark: { id: number; auto: boolean; range: { r: number; color: string } | null; goal: { x: number; y: number } | null; foe: { on: string; id: number } | null; crowd: number } | null = null;
-  private borders: Borders; private rings = new Map<number, { t: number; r: Ring }>(); /** Ciudad bajo el puntero, para resaltar sus guerras de lejos. */ hoverTown = 0;
+  private borders: Borders; /** Ciudad bajo el puntero, para resaltar sus guerras de lejos. */ hoverTown = 0;
   /** Lugares donde la herramienta en la mano puede actuar. */ aims: { x: number; y: number }[] = []; /** Hechos recién ocurridos: dónde, hasta cuándo se marcan y con qué color. */ pings: { x: number; y: number; until: number; color: string }[] = [];
   selected: Pick | null = null; brush: Brush | null = null; clock = 20;
   private cx: CanvasRenderingContext2D; private pos = new Map<number, Pos>(); private apos = new Map<number, Pos>(); private mpos = new Map<number, Pos>(); private epos = new Map<number, Pos>(); private live: Live[] = []; private frame = 0; private dpr = 1; private run = true;
@@ -123,7 +123,7 @@ export class Renderer {
     const k = 1 - Math.exp(-dt * Math.max(7, Math.min(30, rate * 1.1))), step = Math.floor(now / 170);
     if (z > 0.35) {
       for (const s of st.settlements) if (!s.dead && x1 > s.x - span(s) && x0 < s.x + span(s) && y1 > s.y - span(s) && y0 < s.y + span(s)) {
-        const own = sim.king(s.kingdom); if (own) items.push({ y: s.y * TS + 7, f: () => { const b = standard(own, this.calm ? 0 : Math.floor(now / 150) & 3); cx.drawImage(b, s.x * TS, s.y * TS + 8 - b.height * FINE, b.width * FINE, b.height * FINE); } }); if (s.wallsMax > 0) this.walls(s, inV, items);
+        const own = sim.king(s.kingdom); if (own) items.push({ y: s.y * TS + 7, f: () => { const b = standard(own, this.calm ? 0 : Math.floor(now / 150) & 3); cx.drawImage(b, s.x * TS, s.y * TS + 8 - b.height * FINE, b.width * FINE, b.height * FINE); } }); if (s.ring.t.length || s.def.old.length) this.walls(s, inV, items);
         for (const q of s.deco) { const x = q.i % w.w, y = (q.i / w.w) | 0, d = ORN[q.o]; if (!d || !inV(x, y)) continue; const spr = ornamentSprite(q.o, d.cult); items.push({ y: y * TS + 6.5, f: () => { const W = spr.width * FINE, H = spr.height * FINE, px = x * TS + 4, py = y * TS + 8; if (z > 0.9) { cx.fillStyle = 'rgba(20,12,30,.22)'; cx.fillRect(px - W / 2 + 0.6, py - 1.2, W, 1.8); } cx.drawImage(stamp(spr), px - W / 2, py - H, W, H); } }); }
       }
       for (const b of st.buildings) if (inV(b.x, b.y)) {
@@ -273,15 +273,33 @@ export class Renderer {
 
   /** Reino cuyas guerras se resaltan: el que está bajo el puntero o, sin ratón, el elegido. */
   private focused(): number { const { sim, selected: q } = this; return sim.sett(this.hoverTown)?.kingdom ?? (q?.kind === 'asentamiento' ? sim.sett(q.id)?.kingdom : 0) ?? 0; }
-  /** La muralla corre por el límite de la ciudad, con puertas donde la cruza un camino. */
+  /** El recinto, tramo por tramo: cada uno según de qué está hecho y cómo está. Lo que falta se ve como una traza de estacas. */
   private walls(s: Settlement, inV: (x: number, y: number) => boolean, items: { y: number; f: () => void }[]): void {
-    const { cx, sim } = this, W = sim.w.w, lvl = wallLevel(s), col = kcol(sim.king(s.kingdom)?.color ?? 0); let c = this.rings.get(s.id); if (!c || this.now - c.t > 900) this.rings.set(s.id, (c = { t: this.now, r: s.ring.t.length ? { tiles: s.ring.t, gates: new Set(s.ring.g) } : ringOf(sim, s) })); const harm = new Map(s.holes.map((h) => [h.i, h.hp / fullHp(s, h.i)]));
-    for (const i of c.r.tiles) { const x = i % W, y = (i / W) | 0; if (!inV(x, y)) continue; const left = harm.get(i) ?? 1, gate = c.r.gates.has(i), broken = left <= 0 || s.walls <= 0, spr = wallSprite(gate, broken, lvl, col), pass = gate && !broken && this.cam.z > 0.9 && this.vis.some((v) => sim.kingOf(v.p)?.id === s.kingdom && Math.abs(v.p.x - x) <= 1 && Math.abs(v.p.y - y) <= 1);
-      items.push({ y: y * TS + 5, f: () => {
-        const X = x * TS, Y = y * TS - 2.67; if (left <= 0) cx.globalAlpha = 0.9; cx.drawImage(spr, X, Y, TS, 10.67); cx.globalAlpha = 1; if (pass) { cx.fillStyle = '#1d1420'; cx.fillRect(X + 2.4, Y + 5.4, 3.2, 5); cx.fillStyle = '#7a5230'; cx.fillRect(X + 1.6, Y + 5.4, 0.8, 5); cx.fillRect(X + 5.6, Y + 5.4, 0.8, 5); }
-        if (left > 0 && left < 0.98) { cx.strokeStyle = '#2b1c2c'; cx.lineWidth = 0.5; cx.beginPath(); cx.moveTo(X + 2, Y + 4); cx.lineTo(X + 3.4, Y + 6.2); cx.lineTo(X + 2.8, Y + 8); if (left < 0.5) { cx.moveTo(X + 6.4, Y + 3.6); cx.lineTo(X + 5, Y + 6); cx.lineTo(X + 6, Y + 8.6); } cx.stroke(); if (gate) { cx.fillStyle = '#2b1c2c'; cx.fillRect(X, Y - 2, TS, 1.6); cx.fillStyle = left > 0.4 ? '#f5c542' : '#ff5a4a'; cx.fillRect(X + 0.4, Y - 1.6, (TS - 0.8) * left, 0.8); } }
-      } }); }
+    const { cx, sim } = this, W = sim.w.w, col = kcol(sim.king(s.kingdom)?.color ?? 0), harm = new Map(s.holes.map((h) => [h.i, h.hp])), work = new Map(s.def.works.map((g) => [g.i, g])), live = s.def.st === 'obra' || s.def.st === 'pausada', gates = new Set(s.ring.g), wild = s.def.st === 'abandonada' ? Math.min(1, (sim.tick - s.def.since) / 2400) : 0;
+    const each = (i: number, f: (X: number, Y: number, x: number, y: number) => void) => { const x = i % W, y = (i / W) | 0; if (inV(x, y)) items.push({ y: y * TS + 5, f: () => f(x * TS, y * TS, x, y) }); };
+    if (s.def.moat > 0.05) for (const i of s.ring.t) { const x = i % W, y = (i / W) | 0; if (!inV(x, y)) continue; const u = Math.sign(x - s.x), v = Math.sign(y - s.y), o = Math.abs(x - s.x) > Math.abs(y - s.y) ? [u, 0] : [0, v]; if (sim.w.bld[i] || sim.w.biome[i] <= B.RIVER) continue; items.push({ y: y * TS - 40, f: () => { cx.globalAlpha = 0.25 + s.def.moat * 0.5; cx.fillStyle = s.def.moat > 0.6 ? '#3d6b8c' : '#6b5236'; cx.fillRect(x * TS + o[0] * 6, y * TS + 2 + o[1] * 5, TS, o[1] ? 3.4 : TS); cx.globalAlpha = 1; } }); }
+    for (const o of s.def.old) each(o.i, (X, Y) => { cx.globalAlpha = 0.92; if (o.k === TERRAPLEN) this.bank(X, Y, false, 0.4); else cx.drawImage(wallSprite(false, true, KINDS[o.k].lvl, col), X, Y - 2.67, TS, 10.67); cx.globalAlpha = 1; this.weeds(o.i, X, Y, 0.8); });
+    const plan = s.def.plan, stage = (i: number, X: number, Y: number) => { const g = work.get(i); if (g) this.scaffold(X, Y, g.prog / g.need, g.mat.length === 0); else if (live) { cx.fillStyle = '#c9a26a'; cx.fillRect(X + 1, Y + 4, 0.9, 3); cx.fillRect(X + 5.6, Y + 4, 0.9, 3); cx.fillStyle = 'rgba(240,226,190,.75)'; cx.fillRect(X, Y + 4.6, TS, 0.5); } };
+    if (plan) for (let j = 0; j < plan.t.length; j++) { const i = plan.t[j], k = plan.k[j]; if (k === RISCO || (made(k) && s.ring.t.includes(i))) continue; each(i, (X, Y) => { if (made(k)) this.part(X, Y, k, false, 1, col); else stage(i, X, Y); }); }
+    for (let j = 0; j < s.ring.t.length; j++) { const i = s.ring.t[j], k = s.ring.k[j]; if (k === RISCO) continue; if (!k) { if (!plan) each(i, (X, Y) => stage(i, X, Y)); continue; }
+      const top = fullHp(s, i), left = harm.has(i) ? harm.get(i)! / top : 1, gate = gates.has(i); each(i, (X, Y, x, y) => {
+        const pass = gate && left > 0 && this.cam.z > 0.9 && this.vis.some((v) => sim.kingOf(v.p)?.id === s.kingdom && Math.abs(v.p.x - x) <= 1 && Math.abs(v.p.y - y) <= 1); this.part(X, Y, k, gate, left, col, pass); if (work.has(i)) stage(i, X, Y); if (wild > 0.1) this.weeds(i, X, Y, wild * (1.3 - left * 0.6));
+        if (left > 0 && left < 0.75 && gate && s.def.st !== 'abandonada') { cx.fillStyle = '#2b1c2c'; cx.fillRect(X, Y - 4.67, TS, 1.6); cx.fillStyle = left > 0.4 ? '#f5c542' : '#ff5a4a'; cx.fillRect(X + 0.4, Y - 4.27, (TS - 0.8) * left, 0.8); }
+      }); }
   }
+  private part(X: number, Y: number, k: number, gate: boolean, left: number, col: string, pass = false): void {
+    const { cx } = this, T = Y - 2.67; if (k === TERRAPLEN && !gate) { this.bank(X, Y, left > 0.35, left > 0 ? 1 : 0.45); return; }
+    cx.drawImage(wallSprite(gate, left <= 0, KINDS[k].lvl, col), X, T, TS, 10.67); if (pass) { cx.fillStyle = '#1d1420'; cx.fillRect(X + 2.4, T + 5.4, 3.2, 5); cx.fillStyle = '#7a5230'; cx.fillRect(X + 1.6, T + 5.4, 0.8, 5); cx.fillRect(X + 5.6, T + 5.4, 0.8, 5); }
+    if (left > 0 && left < 0.8) { cx.strokeStyle = '#2b1c2c'; cx.lineWidth = 0.5; cx.beginPath(); cx.moveTo(X + 2, T + 4); cx.lineTo(X + 3.4, T + 6.2); cx.lineTo(X + 2.8, T + 8); if (left < 0.45) { cx.moveTo(X + 6.4, T + 3.6); cx.lineTo(X + 5, T + 6); cx.lineTo(X + 6, T + 8.6); } cx.stroke(); }
+  }
+  /** Lomo de tierra apisonada, con una línea de estacas mientras lo cuidan. */
+private bank(X: number, Y: number, stakes: boolean, f: number): void {
+    const { cx } = this, h = 3.4 * f; cx.fillStyle = '#5e4630'; cx.fillRect(X, Y + 8 - h, TS, h); cx.fillStyle = '#7d6040'; cx.fillRect(X, Y - h, TS, 8); cx.fillStyle = '#8d7049'; cx.fillRect(X, Y + 1.6 - h, TS, 1.6); cx.fillStyle = '#6f9a4a'; for (const q of [0, 1, 2]) cx.fillRect(X + ((q * 3 + X) % 7), Y + 3.4 + q * 1.4 - h, 1.6, 0.8);
+    if (stakes) { cx.fillStyle = '#5b4028'; cx.fillRect(X + 1, Y + 0.6 - h, 6, 0.7); cx.fillStyle = '#a57a4a'; for (const a of [1, 3.6, 6.2]) cx.fillRect(X + a, Y - 1.8 - h, 1.1, 4); }
+  }
+  private scaffold(X: number, Y: number, f: number, ready_: boolean): void { const { cx } = this, h = 6 * f; if (h > 0.4) { cx.fillStyle = '#8f8a86'; cx.fillRect(X, Y + 8 - h, TS, h); cx.fillStyle = '#aaa5a0'; cx.fillRect(X, Y + 8 - h, TS, 0.9); } cx.fillStyle = '#94693c'; for (const a of [0.6, 6.4]) cx.fillRect(X + a, Y - 1, 0.9, 9); cx.fillRect(X, Y + 1.6, TS, 0.8); cx.fillRect(X, Y + 5, TS, 0.8); if (!ready_) { cx.fillStyle = '#c9a26a'; cx.fillRect(X + 2.4, Y + 6.4, 3, 1.4); } }
+  /** La vegetación va tapando lo que nadie cuida. */
+  private weeds(i: number, X: number, Y: number, f: number): void { const { cx } = this, n = Math.round(f * 5); for (let q = 0; q < n; q++) { cx.fillStyle = q % 2 ? '#4f8a3a' : '#6aa84c'; const a = hash2(i, q, 5) * 6.6, b = hash2(i, q, 9) * 6; cx.fillRect(X + a, Y + 6.8 - b, 1.5, 1.1 + hash2(i, q, 2)); } }
   private water(x0: number, y0: number, x1: number, y1: number, now: number): void {
     if (this.calm) return; const { cx, sim } = this, w = sim.w, t = Math.floor(now / 420), g = this.cam.z * this.dpr >= 1.7 ? this.terrain.ground : null; if (g) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * w.w + x; if (w.biome[i] <= 3 && hash2(x, y, 77) < 0.3) glint(cx, x * TS, y * TS, now, i); } } else this.terrain.surf(cx, x0, y0, x1, y1, now);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const b = w.biome[y * w.w + x]; if (b === B.LAVA) { cx.fillStyle = hash2(x, y, t) > 0.5 ? 'rgba(255,200,70,.4)' : 'rgba(255,90,30,.25)'; cx.fillRect(x * TS, y * TS, TS, TS); continue; } if (b > 3 || hash2(x, y, t >> 1) < 0.95) continue; if (g && hash2(x, y, t + 5) >= 0.1) continue; if (b < B.LAKE + 2 && hash2(x, y, t + 5) < 0.1 && w.fish[y * w.w + x] > fishCap(b) * 0.55) { cx.fillStyle = '#d7dee6'; cx.fillRect(x * TS + 3, y * TS + 2, 2.4, 1); cx.fillRect(x * TS + 2.2, y * TS + 1.4, 0.8, 2); } cx.fillStyle = 'rgba(225,245,255,.5)'; const a = x * TS + Math.floor(hash2(x, y, (t >> 1) + 1) * 4), e = y * TS + 2 + Math.floor(hash2(x, y, (t >> 1) + 2) * 4); if (t & 1) { cx.fillRect(a, e, 2, 1); cx.fillRect(a + 2, e - 1, 2, 1); cx.fillRect(a + 4, e, 2, 1); } else cx.fillRect(a + 1, e, 4, 1); }

@@ -33,7 +33,7 @@ interfaz ──Command──▶ Sim.step() ──▶ State ──(sólo lectura)
 | `mind` | recuerdos, metas propias, tradición de cada ciudad y sus órdenes |
 | `orgs` | organizaciones con vida propia: gremios, encargos y escuelas filosóficas |
 | `sea` | barcos, flotas y bloqueos |
-| `culture` | cosmovisiones, armas y leyes propias de cada pueblo |
+| `culture` | cosmovisiones, armas, leyes y forma de defenderse propias de cada pueblo |
 | `combat` | duelo cuerpo a cuerpo y tabla de movimientos |
 | `player` | jugar con una persona: control, acciones por oficio y por cargo, votaciones |
 | `divine` | poderes (`powers`) y órdenes sobre reinos, ciudades y personas (`realm`); construir, fronteras y cambios en grupo (`works`) |
@@ -170,10 +170,23 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - `render/borders.ts` recorre el contorno de cada territorio y lo suaviza en un `Path2D`. Sólo se rehace cuando cambia la firma de dueños. También pinta la capa política y el resaltado de enemigos.
 - `politics/flag.ts` define la bandera (datos) y `render/art/flag.ts` la dibuja como tela, estandarte y escudo. `Kingdom.flag` es opcional: sin él sale del número del reino. `Kingdom.color` es un índice de la paleta o un color propio desde `OWN`; siempre se lee con `kcol`.
 
+### Fortificaciones por tramos (`src/siege/fortify.ts`, `forts.ts`, `shelter.ts`)
+
+La muralla no es un edificio: es el conjunto de tramos de `Settlement.ring` (`t` tiles, `g` puertas, `k` clase de cada tramo, `y` cuándo se levantó, `a` superficie que encierra). `Settlement.def` guarda en qué anda la obra.
+
+- **Clases** (`forts.ts`, `KINDS`): empalizada, terraplén con foso, piedra, piedra con torres y defensa natural. Cada una con materiales y jornadas por tramo, solidez, desgaste por año y piedra que se recupera. `segCost` abarata lo que se levanta sobre cimientos o mejora un muro.
+- **Traza** (`politics/ring.ts`): `layout` la decide una vez y queda fija. Lo que crece después es arrabal. `walledTile` impide edificar o sembrar encima. Hay que llamar a `redraw` cada vez que cambia un recinto.
+- **Cultura** (`culture/defense.ts`): `Culture.fort` tiene aprecio por los muros (0-100) y una de siete formas de defenderse. Sale de la cosmovisión con variación por lengua y número, nunca de la raza. `doctrineYear` la mueve con ataques, conquistas y paz.
+- **Decisión** (`want`): suma motivos con signo, los mismos que muestra la ficha. Empieza con 45 o más, más de 50 habitantes (`startLock`) y sin enemigo encima. `neglect` da el motivo para abandonar y tiene que sostenerse más de un año.
+- **Obra** (`build`): abre pocos tramos a la vez, primero los que miran al vecino más hostil y sólo si hay material libre. Los albañiles llevan todo hasta el tramo (tarea `construir` con `id = -2 - tile`; `-1` es el foso). Se para sola y sigue sola. Un recinto mayor se arma en `def.plan`; al cerrarse, lo que sobra del viejo pasa a `def.old`.
+- **Ruina** (`wear`, `rotOf`): cada tramo pierde solidez según material, clima, edad y si alguien lo cuida. Lo caído se reconstruye, se conserva (`keep`) o se desarma (`quarry`): la piedra va al depósito en manos de un albañil.
+- **Gente** (`shelter.ts`): miedo, reclamos, guardias pagados por los ricos o patrullas de vecinos, familias que se van a una ciudad más segura, mudanzas dentro de la ciudad y recuerdos `muralla` y `ruinas`. El miedo por abandono alimenta la causa de revuelta `desamparo`.
+- **Tributo** (`levy`): sale del oro de cada adulto, va a `def.fund` y paga albañiles de más; lo que sobra termina en el tesoro.
+
 ### Maquinaria de guerra (`src/siege/`)
 
 - **`engines.ts`** es la tabla: ariete, catapulta, trabuquete, torre de asedio y balista, con madera, dotación, cadencia, daño a puerta y a muro, alcance, velocidad y técnica que piden. Cada máquina es un objeto del estado (`State.machines`) con posición, solidez y gente propia; `Army.engine` queda como resumen de 0 a 3 para la estrategia.
-- **`walls.ts`** lleva los daños tramo por tramo. `Settlement.ring` guarda la traza (`t`) y sus puertas (`g`); `holes`, los tramos dañados. Un tramo en 0 es una brecha. Los sitiados apuntalan y tapan, los albañiles arreglan primero las brechas.
+- **`walls.ts`** lleva los daños tramo por tramo. `Settlement.ring` guarda la traza (`t`) y sus puertas (`g`); `holes`, los tramos dañados. Un tramo en 0 es una brecha, y uno sin levantar también deja pasar. Los sitiados apuntalan y tapan, los albañiles arreglan primero las brechas.
 - **Puertas**: `ring.trace` pone una donde un camino cruza el límite y una por rumbo si no hay otra cerca. `hedge` hace que la gente propia cruce la muralla sólo por ellas. Para el enemigo están cerradas: `sealed` dice si queda algún paso abierto (brecha o puente de una torre) y de eso dependen `barred`, la ocupación y el asalto. A mano la piedra casi no cede.
 - **`machines.ts`**, ataque: `buildTrain` arma el tren al reunir la hueste; si falta con qué abrir la muralla, `fieldBuild` tala los árboles cercanos. `trainDay` cubre la dotación, elige un tramo, avanza y golpea. La artillería se queda a siete pasos de los arqueros; `escort` deja a uno de cada tres cuidando las máquinas; `storm` lleva a la tropa por la brecha.
 - **`machines.ts`**, defensa: `watch` ordena las máquinas por peligro. `pelt` (muralla), `batteries` (torres y balistas) y `sallyDay` (salidas) tiran primero contra ellas o contra su dotación; por día sólo alcanzan a tirarle tres defensores a la misma, y el resto pelea. `lineOf` pone la línea frente a la brecha o a la máquina que golpea.

@@ -1,3 +1,4 @@
+import { WAYS, type Way } from '../culture/defense';
 import { FLAG_MAX, flagOf } from '../politics/flag';
 import { ATTRS, PSY, PSY_BASE, TRAITS, autoGenes, psy } from '../entities/body';
 import { SKS } from '../entities/practice';
@@ -80,6 +81,7 @@ export function edit(sim: Sim, c: Extract<EditCommand, { k: 'editar' }>): void {
 /** La cosmovisión cambia todo lo propio: arma, leyes que puede dictar y oficios que honra. */
 function editCulture(sim: Sim, c: Culture, f: string, v: number | string): void {
   if (f === 'name') { const t = clean(v); if (t) c.name = t; } else if (f === 'ripe') { const n = num(v, pct); if (n !== null) c.ripe = n; }
+  else if (f === 'fort') { const n = num(v, pct); if (n !== null) c.fort.v = n; } else if (f === 'way') { if (WAYS[v as Way]) c.fort.way = v as Way; }
   else if (f === 'cosmos' && COSMO[String(v)] && c.cosmos !== v) { c.cosmos = String(v); const s = sim.livingSetts().find((q) => q.culture === c.id); sim.log('cultura', `Una revelación cambia la mirada del ${c.name}, que ahora entiende el mundo a la manera ${COSMO[c.cosmos].adj}.`, 3, s ? { set: s.id } : {}); }
 }
 function changed(sim: Sim, p: Person): void { const t = 'Una voluntad superior cambió su forma de ser.'; if (!p.bio.slice(-3).some((b) => b.s === t)) sim.bio(p, t); }

@@ -1,3 +1,4 @@
+import { WAYS } from '../culture/defense';
 import type { Sheet } from './inspector';
 import { CURRENTS } from '../law/thought';
 import { lawSchool } from '../law/tiers';
@@ -115,7 +116,8 @@ function land(sim: Sim, i: number): string {
 
 function culture(sim: Sim, id: number): string {
   const c = sim.culture(id)!; return `<header><small>Modo edición · cultura</small><h2>${esc(c.name)}</h2><p>La cosmovisión decide su arma, sus leyes y los oficios que honra.</p></header>
-  ${sec('Identidad', text('name', 'Nombre', c.name) + choice('cosmos', 'Cosmovisión', c.cosmos, COSMOS.map((q) => [q.id, q.name] as [string, string])) + slider('ripe', 'Madurez', c.ripe) + mute('Con 30 forja su arma, con 55 dicta su primera ley y con 80 la segunda.'))}`;
+  ${sec('Identidad', text('name', 'Nombre', c.name) + choice('cosmos', 'Cosmovisión', c.cosmos, COSMOS.map((q) => [q.id, q.name] as [string, string])) + slider('ripe', 'Madurez', c.ripe) + mute('Con 30 forja su arma, con 55 dicta su primera ley y con 80 la segunda.'))}
+  ${sec('Cómo se defiende', choice('way', 'Costumbre', c.fort.way, Object.entries(WAYS).map(([id, d]) => [id, d.name] as [string, string])) + slider('fort', 'Aprecio por los muros', c.fort.v) + mute(WAYS[c.fort.way].desc))}`;
 }
 /** Qué se puede editar de lo que está a la vista; null si no se edita. */
 export function editable(sim: Sim, t: Pick | Sheet): EditTarget | null {

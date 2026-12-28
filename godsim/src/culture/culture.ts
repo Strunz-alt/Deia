@@ -1,3 +1,4 @@
+import { doctrineYear } from '../siege/fortify';
 import { TPY } from '../core/calendar';
 import { hasBuilding } from '../economy/buildings';
 import { HERITAGE, heritageOf } from '../economy/heritage';
@@ -51,7 +52,7 @@ const legacy = (sim: Sim, c: Culture): number => { let n = 0; for (const s of si
 /** Una vez por año cada cultura madura y, al cruzar una etapa, estrena arma o leyes. */
 export function culturesYear(sim: Sim): void {
   for (const c of sim.st.cultures) {
-    const d = deeds(sim, c), q = COSMO[c.cosmos]; if (!d || !q) continue; const was = c.ripe; c.ripe = Math.min(100, c.ripe + pull(c, d) + legacy(sim, c)); const s = sim.livingSetts().filter((t) => t.culture === c.id).sort((a, b) => b.pop - a.pop || a.id - b.id)[0], say = (t: string, imp: number) => sim.log('cultura', t, imp, { set: s.id, k: [s.kingdom] });
+    doctrineYear(sim, c); const d = deeds(sim, c), q = COSMO[c.cosmos]; if (!d || !q) continue; const was = c.ripe; c.ripe = Math.min(100, c.ripe + pull(c, d) + legacy(sim, c)); const s = sim.livingSetts().filter((t) => t.culture === c.id).sort((a, b) => b.pop - a.pop || a.id - b.id)[0], say = (t: string, imp: number) => sim.log('cultura', t, imp, { set: s.id, k: [s.kingdom] });
     if (c.ripe >= RIPE.arma && c.know.length < 3 && sim.rng.chance(0.12)) borrow(sim, c, s, say);
     if (was < RIPE.arma && c.ripe >= RIPE.arma) say(`En ${s.name} se forjan las primeras armas propias del ${c.name}: ${ARM_PLURAL[q.arm]}.`, 2);
     if (was < RIPE.ley && c.ripe >= RIPE.ley) { if (!c.values.includes(q.value)) c.values = [...c.values, q.value]; say(`El ${c.name} ya tiene derecho propio, de raíz ${q.adj}: empieza a hablarse de «${LAW[q.laws[0]].name}».`, 3); }

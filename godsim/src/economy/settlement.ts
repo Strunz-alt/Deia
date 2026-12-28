@@ -3,6 +3,7 @@ import { shortage } from './jobs';
 import { loreYear, memoirs } from '../mind/memory';
 import { ornamentMonth } from '../culture/ornaments';
 import { wallsMonth } from '../siege/walls';
+import { fortMonth } from '../siege/fortify';
 import { lastOf } from '../news/events';
 import { partyMonth } from '../myth/parties';
 import { guildBirth } from '../orgs/guilds';
@@ -53,7 +54,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
   s.hungry = s.hungry * 0.7 + starving * 0.3;
   for (let r = 0; r < NRES; r++) { s.prod[r] *= 0.917; s.cons[r] *= 0.917; } s.sold *= 0.917; s.bought *= 0.917;
 
-  wallsMonth(sim, s); upkeep(sim, s); refreshStores(sim, s); spoil(sim, s);
+  wallsMonth(sim, s); { const k = sim.king(s.kingdom); if (k && !k.dead) fortMonth(sim, s, k); } upkeep(sim, s); refreshStores(sim, s); spoil(sim, s);
   if (month % 2 === 0 || !s.near.trees.length) survey(sim, s);
   fieldsMonth(sim, s); homes(sim, s, m); cityMonth(sim, s, adults, cityComfort(sim, s));
   setGoals(sim, s); updatePrices(sim, s); planWorks(sim, s); setGoals(sim, s); assess(sim, s);
@@ -83,7 +84,7 @@ function upkeep(sim: Sim, s: Settlement): void {
   const w = sim.w, worn = hasTech(sim.king(s.kingdom), 'arquitectura') ? 0.0025 : 0.004;
   for (const b of buildingsOf(sim, s)) {
     if (w.flood[sim.idx(b.x, b.y)]) { burnBuilding(sim, b.id, 9, 'la inundación'); continue; }
-    if (!working(b) && b.type !== 'muralla' && sim.rng.chance(0.5)) { b.hp -= maxHp(b) * worn * 2; if (b.hp <= 0) burnBuilding(sim, b.id, 1, 'abandono'); }
+    if (!working(b) && sim.rng.chance(0.5)) { b.hp -= maxHp(b) * worn * 2; if (b.hp <= 0) burnBuilding(sim, b.id, 1, 'abandono'); }
   }
   if (s.housing > s.pop * 1.7 + 12 && sim.rng.chance(0.25)) { const used = new Set(sim.mem(s.id).map((p) => p.home)), b = buildingsOf(sim, s, 'casa').find((q) => q.lvl && !used.has(q.id)); if (b) destroyBuilding(sim, b); }
 }

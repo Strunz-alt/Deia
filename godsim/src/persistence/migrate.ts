@@ -2,7 +2,10 @@ import { blankRealm, blankTown } from '../econ/types';
 import { ENGINES } from '../siege/engines';
 import { blankPress } from '../news/press';
 import { fullHp, tally } from '../siege/walls';
-import { wallHp } from '../politics/defense';
+import { wallHp, wallLevel } from '../politics/defense';
+import { kindOfLevel } from '../siege/forts';
+import { doctrineOf } from '../culture/defense';
+import { homeOf, runs } from '../politics/ring';
 import { blankGear } from '../entities/gear';
 import { blankEconomy } from '../economy/storage';
 import { blankMil } from '../politics/command';
@@ -18,7 +21,7 @@ import { computeRegions } from '../world/world';
 import { LAW } from '../law/catalog';
 import { GOV_LAWS } from '../law/legal';
 import { blankMind } from '../juris/types';
-import { blankCity, blankCivic, blankCivil, blankLegal, blankWork } from '../law/types';
+import { blankCity, blankCivic, blankCivil, blankDef, blankLegal, blankRing, blankWork } from '../law/types';
 
 /** Las cinco leyes que existían antes del sistema jurídico. */
 const OLD_LAWS: Record<string, string> = { 'Ley del talión': 'talion', 'Tolerancia de cultos': 'tolerancia', 'Leva general': 'leva_extra', 'Tierras comunales': 'prop_comunal', 'Mecenazgo del saber': 'mecenazgo' };
@@ -123,7 +126,7 @@ export function migrate(st: State): State {
   }
   if (st.version === 16) {
     // La versión 17 trae puertas, brechas y máquinas de guerra. Las huestes que llevaban máquinas las tienen ahora de verdad.
-    st.machines ??= []; for (const s of st.settlements) { s.ring ??= { t: [], g: [] }; s.holes ??= []; s.sally ??= null; }
+    st.machines ??= []; for (const s of st.settlements) { s.ring ??= blankRing(); s.holes ??= []; s.sally ??= null; }
     for (const a of st.armies) if (a.engine > 0) { const g = st.people.find((p) => p.id === a.general), e = Math.min(3, a.engine); if (g) st.machines.push({ id: st.nextId++, e, k: a.kingdom, army: a.id, set: 0, x: g.x, y: g.y, hp: ENGINES[e].hp, work: 0, crew: [], cd: 0, aim: -1, dock: -1, born: st.tick, left: 0, hits: 0 }); }
     st.version = 17;
   }
@@ -140,7 +143,7 @@ export function migrate(st: State): State {
   if (st.version === 19) {
     // La versión 20 trae hechuras de armadura, armas aprendidas, máquinas en depósito y murallas que se dañan sólo por tramos: el daño general de antes se reparte entre todos.
     for (const p of [...st.people, ...st.graves]) p.suit ??= 0; for (const c of st.cultures) c.know ??= []; st.press.hush ??= false; for (const m of st.press.media) m.told ??= []; for (const a of st.armies) a.mark ??= -1;
-    for (const s of st.settlements) { s.yard ??= []; const f = s.wallsMax > 0 ? s.walls / s.wallsMax : 1; if (f > 0 && f < 0.95 && s.ring.t.length) { const by = new Map(s.holes.map((h) => [h.i, h.hp])); s.holes = s.ring.t.map((i) => ({ i, hp: Math.min(by.get(i) ?? 1e9, fullHp(s, i) * f) })); } else if (f > 0) tally(s); }
+    for (const s of st.settlements) { s.yard ??= []; s.ring.k ??= s.ring.t.map(() => kindOfLevel(wallLevel(s))); s.ring.y ??= s.ring.t.map(() => st.tick); s.ring.a ??= []; const f = s.wallsMax > 0 ? s.walls / s.wallsMax : 1; if (f > 0 && f < 0.95 && s.ring.t.length) { const by = new Map(s.holes.map((h) => [h.i, h.hp])); s.holes = s.ring.t.map((i) => ({ i, hp: Math.min(by.get(i) ?? 1e9, fullHp(s, i) * f) })); } else if (f > 0) tally(s); }
     st.version = 20;
   }
   if (st.version === 20) {
@@ -156,6 +159,17 @@ export function migrate(st: State): State {
     for (const q of st.settlements) q.eco ??= blankTown(NRES);
     for (const k of st.kingdoms) { k.eco ??= blankRealm(); if (k.legal.infl > 1.02) { const gold = st.people.reduce((a, p) => a + (st.settlements.find((q) => q.id === p.set)?.kingdom === k.id ? p.gold : 0), 0) + st.settlements.reduce((a, q) => a + (q.kingdom === k.id && !q.dead ? q.stock[R.GOLD] + q.fisc[R.GOLD] : 0), 0) + k.treasury; k.eco.base = gold * (1 - 1 / k.legal.infl); } }
     st.version = 22;
+  }
+  if (st.version === 22) {
+    // La versión 23 trae murallas por tramos. Las que había quedan levantadas por entero y cuidadas; la puerta que se construía como un edificio desaparece, porque ahora el muro es la obra. Una obra a medio hacer devuelve lo que ya le habían llevado.
+    for (const c of st.cultures) c.fort ??= doctrineOf(c); const gone = new Set<number>();
+    for (const b of st.buildings) if (b.type === 'muralla') { gone.add(b.id); const i = b.y * st.w.w + b.x; if (st.w.bld[i] === b.id) st.w.bld[i] = 0; const s = st.settlements.find((q) => q.id === b.set); if (s) { s.bld = s.bld.filter((q) => q !== b.id); if (!b.lvl) { s.stock[R.WOOD] += Math.max(0, 34 - (b.mat.find((m) => m[0] === R.WOOD)?.[1] ?? 0)); s.stock[R.STONE] += Math.max(0, 4 - (b.mat.find((m) => m[0] === R.STONE)?.[1] ?? 0)); } } }
+    st.buildings = st.buildings.filter((b) => !gone.has(b.id));
+    for (const s of st.settlements) {
+      s.def ??= blankDef(); if (s.dead || !s.wallsMax || !s.ring.t.length) { s.ring = blankRing(); s.holes = []; if (s.dead) s.walls = s.wallsMax = 0; if (s.wallsMax) { s.def.st = 'sostenida'; s.def.k = kindOfLevel(wallLevel(s)); } continue; }
+      const k = kindOfLevel(wallLevel(s)); s.ring.k ??= []; s.ring.y ??= []; if (s.ring.k.length !== s.ring.t.length) { s.ring.k = s.ring.t.map(() => k); s.ring.y = s.ring.t.map(() => st.tick); } if (!s.ring.a?.length) s.ring.a = runs(homeOf(st.w, s)); Object.assign(s.def, { st: 'sostenida', k, since: st.tick, why: 'cierra toda la ciudad', done: st.tick }); tally(s);
+    }
+    st.version = 23;
   }
   return st;
 }

@@ -12,7 +12,6 @@ import { maxHpOf } from '../myth/creatures';
 import { danger, dwellers, lairName } from '../myth/lairs';
 import { folk } from '../orgs/orgs';
 import { rankName } from '../politics/command';
-import { wallLevel } from '../politics/defense';
 import { GOVS } from '../politics/kingdom';
 import { phase } from '../politics/revolt';
 import { UNITS } from '../politics/war';
@@ -22,7 +21,8 @@ import { RES, S, SKILLS, type Army, type Building, type Kingdom, type Org, type 
 import { KINDS, SHIPS, blockaded, shipsOf } from '../sea/ships';
 import { PORTS, capOf, countOf, portLevel } from '../sea/ports';
 import { def } from '../siege/engines';
-import { breachText, fullHp, hpAt, isGate } from '../siege/walls';
+import { breachText, fullHp, hpAt, isGate, kindAt, mainKind, partAt } from '../siege/walls';
+import { KINDS as KINDS_ } from '../siege/forts';
 import { BIOMES } from '../world/biomes';
 import { tempNow } from '../world/environment';
 import { esc } from './html';
@@ -63,7 +63,7 @@ export function townNow(sim: Sim, s: Settlement): [string, boolean] {
   let born = 0; for (const p of sim.mem(s.id)) if (!p.dead && sim.tick - p.born < TPY) born++; const gone = sim.st.graves.filter((p) => p.set === s.id && sim.tick - p.dead < TPY).length, d = born - gone;
   return [d > s.pop * 0.015 ? `crece: ${plural(born, 'nacimiento', 'nacimientos')} y ${plural(gone, 'muerte', 'muertes')} en un año` : d < -s.pop * 0.015 ? `pierde gente: ${plural(gone, 'muerte', 'muertes')} y ${plural(born, 'nacimiento', 'nacimientos')} en un año` : 'estable', d < -s.pop * 0.015];
 }
-function walls(sim: Sim, s: Settlement): string { if (!s.wallsMax) return ''; const b = breachText(sim, s); return `nivel ${wallLevel(s)}, al ${pct(s.walls / s.wallsMax)}${b.length ? `, ${plural(b.length, 'brecha', 'brechas')}` : ''}`; }
+function walls(sim: Sim, s: Settlement): string { if (!s.wallsMax) return s.def.st === 'obra' ? 'en obra' : s.def.st === 'abandonada' ? 'en ruinas' : ''; const b = breachText(sim, s); return `${KINDS_[mainKind(s)].name.toLowerCase()}, al ${pct(s.walls / s.wallsMax)}${b.length ? `, ${plural(b.length, 'brecha', 'brechas')}` : ''}`; }
 function city(sim: Sim, s: Settlement): Glance {
   const k = sim.king(s.kingdom), m = sim.mem(s.id).filter((p) => !p.dead), capital = k?.capital === s.id, chief = s.mayor || (capital ? k!.ruler : 0), [now, bad] = townNow(sim, s), jobs = tops(m.filter((p) => sim.adult(p) && p.job !== 'ninguno').map((p) => p.job)).slice(0, 3);
   const cults = tops(m.map((p) => p.culture)).map(([c, n]): [string, number] => [sim.culture(c)?.name ?? 'sin cultura', n]), kinds = tops(m.map((p) => p.sp)).map(([c, n]): [string, number] => [SPECIES[c].plural.toLowerCase(), n]), rich = RES.map((n, r): [string, number] => [n.toLowerCase(), s.stock[r] * s.price[r]]).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 3);
@@ -111,8 +111,8 @@ function building(sim: Sim, b: Building): Glance {
     more: [...row('Sirve para', d.desc), ...row(home ? 'Familia' : 'Quiénes', folks.slice(0, 4).map((p) => (home ? fullName(p) : `${fullName(p)} (${stateOf(sim, p).toLowerCase()})`)).join(', ')), ...row('Falta llevar', working(b) && b.mat.filter((m) => m[1] > 0.01).map(([r, n]) => `${Math.ceil(n)} de ${RES[r].toLowerCase()}`).join(', ')), ...row('Levantado', b.lvl > 0 && `año ${yearOf(b.born)}`)] };
 }
 function wall(sim: Sim, i: number): Glance | null {
-  const s = sim.sett(sim.w.owner[i]); if (!s || !s.ring.t.includes(i)) return null; const gate = isGate(s, i), hp = hpAt(s, i), top = fullHp(s, i), lvl = wallLevel(s), b = breachText(sim, s), near = sim.st.machines.filter((m) => m.set === s.id).length;
-  return { pic: ico('ladrillos', 'face'), title: gate ? 'Puerta de la muralla' : 'Lienzo de muralla', tag: `${lvl > 2 ? 'fortificación mayor' : lvl > 1 ? 'muro de piedra' : 'empalizada'}, nivel ${lvl}`, rows: [...row('Defiende', s.name), ...row('Resistencia', `${n0(hp)} de ${n0(top)}`, hp < top * 0.4), ...row('Estado', hp <= 0 ? 'derribada: es una brecha' : hp >= top ? 'intacta' : `dañada, al ${pct(hp / top)}`, hp < top * 0.4), ...row('Todo el recinto', walls(sim, s))], more: [...row('Brechas', b.join(', '), true), ...row('Tramos y puertas', `${s.ring.t.length - s.ring.g.length} y ${s.ring.g.length}`), ...row('Artillería', near > 0 && plural(near, 'máquina', 'máquinas'))] };
+  const s = sim.sett(sim.w.owner[i]); if (!s || !s.ring.t.includes(i)) return null; const gate = isGate(s, i), hp = hpAt(s, i), top = fullHp(s, i), kd = KINDS_[kindAt(s, i)], j = partAt(s, i), work = s.def.works.find((g) => g.i === i), b = breachText(sim, s), near = sim.st.machines.filter((m) => m.set === s.id).length;
+  return { pic: ico('ladrillos', 'face'), title: gate ? 'Puerta de la muralla' : 'Lienzo de muralla', tag: kd.name.toLowerCase(), rows: [...row('Defiende', s.name), ...row('Resistencia', top > 0 && `${n0(hp)} de ${n0(top)}`, hp < top * 0.4), ...row('Obra', work && `${pct(work.prog / work.need)} de avance`), ...row('Levantado', s.ring.k[j] > 0 && s.ring.k[j] < 5 && `año ${yearOf(s.ring.y[j])}`), ...row('Estado', !top ? 'sin levantar: por ahí se pasa' : hp <= 0 ? s.def.st === 'abandonada' ? `en ruinas: ${kd.ruin}` : 'derribada: es una brecha' : hp >= top ? 'intacta' : `dañada, al ${pct(hp / top)}`, hp < top * 0.4), ...row('Todo el recinto', walls(sim, s))], more: [...row('Brechas', b.join(', '), true), ...row('Tramos y puertas', `${s.ring.t.length - s.ring.g.length} y ${s.ring.g.length}`), ...row('Artillería', near > 0 && plural(near, 'máquina', 'máquinas'))] };
 }
 function ground(sim: Sim, i: number): Glance {
   const w = sim.w, s = sim.sett(w.owner[i]), ore = ['', 'piedra', 'hierro', 'carbón', 'oro', 'cobre', 'estaño', 'arcilla'][w.ore[i]];
@@ -140,7 +140,7 @@ export function refAt(sim: Sim, hit: Pick, z: number, land: boolean): Ref | null
   if (hit.kind === 'persona') { const p = sim.person(hit.id); if (p?.army && z < 1.6 && sim.st.armies.some((a) => a.id === p.army)) return { kind: 'hueste', id: p.army }; }
   if (z < 0.9 && (hit.kind === 'persona' || hit.kind === 'animal')) { const q = hit.kind === 'persona' ? sim.person(hit.id) : sim.animals.get(hit.id), s = q && sim.sett(sim.w.owner[sim.idx(q.x, q.y)]); if (s) return { kind: 'asentamiento', id: s.id }; }
   if (hit.kind === 'edificio') { const b = sim.buildings.get(hit.id); return b && z < 1.2 ? { kind: 'asentamiento', id: b.set } : hit; } if (hit.kind !== 'tile' || land) return hit;
-  const i = hit.id, s = sim.sett(sim.w.owner[i]); if (!s) return null; if (z > 0.6 && s.wallsMax && s.ring.t.includes(i)) return { kind: 'muro', id: i };
+  const i = hit.id, s = sim.sett(sim.w.owner[i]); if (!s) return null; if (z > 0.6 && s.def.st !== 'ninguna' && s.ring.t.includes(i)) return { kind: 'muro', id: i };
   const d = Math.max(Math.abs((i % sim.w.w) - s.x), Math.abs(((i / sim.w.w) | 0) - s.y)); return d <= Math.max(3, Math.min(9, s.radius * 0.5)) ? { kind: 'asentamiento', id: s.id } : { kind: 'reino', id: s.kingdom };
 }
 

@@ -19,7 +19,9 @@ import { cityComfort } from '../entities/life';
 import { setGoals } from './planning';
 import { survey } from './sources';
 import { has, hasIn } from '../law/legal';
-import { ruled } from '../law/types';
+import { blankDef, blankRing, ruled } from '../law/types';
+import { KINDS } from '../siege/forts';
+import { redraw } from '../politics/ring';
 import { blankEconomy, drop, dropAll, load, put, refreshStores, take, unload } from './storage';
 
 export const MIN_DIST = 13;
@@ -75,6 +77,7 @@ export function leaveRuin(sim: Sim, s: Settlement): void {
   { const left = s.fisc[R.FOOD] + s.tithe + s.city.chest; if (left > 5) drop(sim, s.x, s.y, R.FOOD, left * 0.5); s.city.chest = 0; } s.fisc.fill(0); s.tithe = 0; s.parcels = []; s.judges = [];
   for (const b of buildingsOf(sim, s)) { sim.buildings.delete(b.id); const i = sim.idx(b.x, b.y); sim.w.bld[i] = 0; sim.touch(i); if (b.lvl && b.type !== 'campamento' && at.length < 60) at.push(i); b.inv.forEach((n, r) => drop(sim, b.x, b.y, r, n)); }
   st.buildings = st.buildings.filter((b) => b.set !== s.id); s.bld = []; sim.rebuilt(s.id);
+  for (let j = 0; j < s.ring.t.length && at.length < 170; j++) if (KINDS[s.ring.k[j]].stone) at.push(s.ring.t[j]); s.ring = blankRing(); s.def = blankDef(); s.holes = []; s.walls = s.wallsMax = 0; redraw(sim);
   if (at.length > 2) { st.ruins.push({ set: s.id, name: s.name, x: s.x, y: s.y, t: sim.tick, at }); if (st.ruins.length > 60) for (const i of st.ruins.shift()!.at) sim.touch(i); }
 }
 

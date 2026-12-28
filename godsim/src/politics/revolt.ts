@@ -1,3 +1,4 @@
+import { fortCommand, fortLock } from '../siege/fortify';
 import { lastOf } from '../news/events';
 import { TPY } from '../core/calendar';
 import { hasBuilding, nearestBuilding } from '../economy/buildings';
@@ -24,7 +25,7 @@ import { rebel } from './kingdom';
  * punto de ruptura, se pelea de verdad: si gana el pueblo, cambia lo que motivó la revuelta.
  */
 const clamp = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v));
-export type Cause = 'hambre' | 'impuestos' | 'jornales' | 'abusos' | 'guerra' | 'desigualdad' | 'dominio' | 'credo' | 'mando';
+export type Cause = 'hambre' | 'impuestos' | 'jornales' | 'abusos' | 'guerra' | 'desigualdad' | 'dominio' | 'credo' | 'mando' | 'desamparo';
 export type Foe = 'corona' | 'alcaldia' | 'tesoreria' | 'patrones' | 'nobleza' | 'clero';
 export const CAUSES: Record<Cause, { name: string; why: string; /** Leyes que pide la gente. */ ask: string[]; /** Leyes que quiere ver caer. */ off: string[] }> = {
   hambre: { name: 'El hambre', why: 'no alcanza la comida', ask: ['f_emerg', 'reserva_grano', 'precios_reg', 'espigueo'], off: ['t_cosechas'] },
@@ -35,6 +36,7 @@ export const CAUSES: Record<Cause, { name: string; why: string; /** Leyes que pi
   desigualdad: { name: 'Los privilegios', why: 'unos pocos lo tienen todo', ask: ['igualdad', 'reforma_agr', 't_progresivo', 'ciud_universal'], off: ['privilegios', 'estamental', 'ciud_restr', 'ex_noble', 'prop_noble'] },
   dominio: { name: 'El dominio ajeno', why: 'gobierna gente de otro pueblo', ask: ['autonomia', 'ley_pueblos'], off: ['prohib_secesion', 'gob_prov', 'provincia'] },
   credo: { name: 'La persecución del credo', why: 'se persigue su manera de creer', ask: ['tolerancia'], off: ['cultos_prohib', 'deberes_rel', 'del_sacros', 't_diezmo'] },
+  desamparo: { name: 'El desamparo', why: 'la ciudad quedó sin defensas y nadie hace nada', ask: ['trab_comun', 'f_obras'], off: ['indulto'] },
   mando: { name: 'El mal gobierno', why: 'nadie respeta ya a quien gobierna', ask: ['asamblea', 'limite_const', 'mandato'], off: ['poderes_emerg', 'censura', 'toque_queda'] },
 };
 export const FOES: Record<Foe, string> = { corona: 'quien gobierna el reino', alcaldia: 'la alcaldía', tesoreria: 'quien lleva las arcas', patrones: 'los más ricos de los talleres y el comercio', nobleza: 'la nobleza', clero: 'el clero' };
@@ -47,7 +49,7 @@ export function unrestParts(sim: Sim, s: Settlement, k: Kingdom): [Cause, number
     ['hambre', s.hungry * 1.2 + (s.stock[R.FOOD] < s.pop * 0.15 ? 12 : 0)], ['impuestos', Math.max(0, lg.burden - 0.08) * 110 + fee * 10 + on('leva_extra') * 9 + on('contrib_guerra') * 7],
     ['jornales', Math.max(0, s.work.anger - 45) * 0.95 + (s.work.owe > 0.35 ? 6 : 0)], ['abusos', lg.corr * 0.5 + Math.max(0, lg.impunity - 0.25) * 30 + Math.min(16, m?.loot ?? 0)], ['guerra', k.exhaustion * 0.42 + on('serv_militar') * (k.exhaustion > 20 ? 6 : 0)],
     ['desigualdad', Math.max(0, lg.gini - 0.42) * 80 + on('privilegios') * 6 + on('estamental') * 5 + on('ciud_restr') * 5 + k.soc.heat * 0.35], ['dominio', (other ? 9 : 0) * (on('ley_pueblos') ? 0.3 : 1) + (s.conquered && sim.tick - s.conquered < TPY * 25 ? 20 * (1 - (sim.tick - s.conquered) / (TPY * 25)) : 0) + (s.id !== k.capital ? Math.max(0, 35 - s.loyalty) * 0.4 : 0)],
-    ['credo', s.religion && s.religion !== k.religion ? 5 + on('cultos_prohib') * 20 + on('deberes_rel') * 8 + on('del_sacros') * 6 - on('tolerancia') * 5 : 0], ['mando', Math.max(0, 42 - k.legit) * 0.7]];
+    ['credo', s.religion && s.religion !== k.religion ? 5 + on('cultos_prohib') * 20 + on('deberes_rel') * 8 + on('del_sacros') * 6 - on('tolerancia') * 5 : 0], ['mando', Math.max(0, 42 - k.legit) * 0.7], ['desamparo', (s.def.st === 'abandonada' || s.breached ? Math.max(0, s.def.fear - 40) * 0.65 : 0) + (s.def.tax > sim.tick ? 3 : 0)]];
   return l.filter((q) => q[1] > 0.5).sort((a, b) => b[1] - a[1]);
 }
 /** Lo que contiene a la gente: lealtad, un concejo querido y guardias a la vista. */
@@ -124,6 +126,8 @@ export const CALMS: Calm[] = [
   { id: 'reprimir', name: 'Reprimir', icon: 'guerra', desc: 'La guardia y los soldados cargan contra la gente. Si ganan, se dispersa; si pierden, toman el poder. Nadie lo olvida.', fit: {}, hard: 1, lock: (sim, s, k) => (guards(sim, s, k).length < 2 ? 'No hay fuerza que obedezca.' : ''),
     run: (sim, s, k, r, by) => { const g = guards(sim, s, k), l = mob(sim, r), A = power(l), n = clashOf(sim, l, g, 0.45, 'la represión'); r.dead += n; s.loyalty = clamp(s.loyalty - 9); k.legit = clamp(k.legit - 4 - n * 0.4); for (const p of l) { p.loyal = clamp(p.loyal - 6); if (by) relate(p, by.id, -18); } return power(g) * 1.5 + k.legit * 0.3 > A * sim.rng.float(0.6, 1.3) ? [-52, `La tropa carga contra la gente: ${n} ${n === 1 ? 'muerte' : 'muertes'}`] : [30, `La gente resiste la carga y la tropa retrocede: ${n} ${n === 1 ? 'muerte' : 'muertes'}`]; } },
 ];
+CALMS.push({ id: 'amurallar', name: 'Prometer las murallas', icon: 'ladrillos', desc: 'Se ordena levantar o reconstruir las defensas. La obra la pagan los depósitos y los brazos de la ciudad.', fit: { desamparo: 56, guerra: 8 }, hard: 0.25, lock: (sim, s) => (s.def.order || s.def.st === 'obra' ? 'La obra ya está ordenada.' : fortLock(sim, s, s.def.st === 'abandonada' || s.def.st === 'sostenida' ? 'reconstruir' : 'levantar')),
+  run: (sim, s, _k, r) => { fortCommand(sim, { k: 'muro', s: s.id, op: s.def.st === 'abandonada' || s.def.st === 'sostenida' ? 'reconstruir' : 'levantar' }); return [-({ desamparo: 56, guerra: 8 }[r.cause] ?? 4), 'Se ordena rehacer las murallas']; } });
 export const CALM: Record<string, Calm> = Object.fromEntries(CALMS.map((c) => [c.id, c]));
 const cleric = (sim: Sim, s: Settlement): Person | undefined => sim.mem(s.id).filter((p) => !p.dead && p.job === 'sacerdote').sort((a, b) => b.skills[S.LEAD] + b.fame - a.skills[S.LEAD] - a.fame || a.id - b.id)[0];
 /** Le quita a alguien el cargo por el que lo señalan. */
@@ -183,6 +187,7 @@ export function triumph(sim: Sim, s: Settlement, k: Kingdom, L: Person, l: Perso
     if (r.foe === 'alcaldia') { s.city.council = []; s.city.term = 0; s.city.clerk = s.city.chief = 0; }
   }
   if (r.foe !== 'patrones' && r.foe !== 'clero' && s.id !== k.capital && !L.dead && L.set === s.id) { s.mayor = L.id; s.city.support = 72; done.push(`${fullName(L)} queda al frente de la ciudad`); }
+  if (c === 'desamparo' && !fortLock(sim, s, s.def.st === 'abandonada' ? 'reconstruir' : 'levantar')) { s.def.order = true; done.push('la ciudad vuelve a levantar sus murallas'); }
   tell(done.join('; ') || 'la autoridad cede'); close(sim, s, `Ganó el pueblo: ${done.join('; ')}`);
 }
 /** El pueblo impone lo que pedía: cae una ley que odiaba y entra otra que quería, si el reino la puede sostener. */

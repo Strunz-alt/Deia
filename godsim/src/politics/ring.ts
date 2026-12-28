@@ -1,13 +1,14 @@
 import type { Sim } from '../sim/sim';
-import type { Person, Settlement } from '../sim/state';
-import { inMap } from '../world/world';
+import type { Person, Ring, Settlement } from '../sim/state';
+import { inMap, type WorldData } from '../world/world';
 import { B } from '../world/biomes';
+import { RISCO, kindOfLevel } from '../siege/forts';
 
 /**
- * El recinto de una ciudad. La muralla corre por el límite de su territorio: lo que es suyo queda adentro.
- * Los campamentos lejanos son suyos pero quedan afuera. No se guarda aparte; sale de la capa de dueños, así que crece o se achica con la frontera.
+ * El recinto de una ciudad. La traza se decide una vez, al empezar la obra, por el límite que tenía entonces la ciudad: lo que crezca
+ * después queda afuera, como arrabal, hasta que se levante un recinto mayor. Sin muro en pie, la ciudad es todo lo suyo salvo los campamentos lejanos.
  */
-export const inside = (sim: Sim, s: Settlement, p: { x: number; y: number }): boolean => sim.w.owner[sim.idx(p.x, p.y)] === s.id && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= span(s);
+export const inside = (sim: Sim, s: Settlement, p: { x: number; y: number }): boolean => { const i = sim.idx(p.x, p.y); return sim.w.owner[i] === s.id && (s.walls > 0 && s.ring.a.length ? layers(sim).a[i] === s.id : Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= span(s)); };
 /** Pasos en línea recta que faltan hasta el límite de la ciudad; 0 si ya está adentro. */
 export function gap(sim: Sim, s: Settlement, p: { x: number; y: number }): number {
   let { x, y } = p, n = 0; while (!inside(sim, s, { x, y }) && (x !== s.x || y !== s.y)) { x += Math.sign(s.x - x); y += Math.sign(s.y - y); n++; } return n;
@@ -28,23 +29,38 @@ export function barred(sim: Sim, p: Person, i: number): Settlement | undefined {
 }
 
 // ------------------------------------------------------------------ puertas y brechas
-/** Pasos abiertos al enemigo: puertas y lienzos rotos, y los tramos donde una torre de asedio tendió su puente. */
+/** Pasos abiertos al enemigo: tramos sin levantar, puertas y lienzos rotos, y los tramos donde una torre de asedio tendió su puente. */
 export function openings(sim: Sim, s: Settlement): number[] {
-  if (s.walls <= 0) return []; const l: number[] = []; for (const h of s.holes) if (h.hp <= 0) l.push(h.i); for (const m of sim.st.machines) if (m.dock >= 0 && m.army && s.ring.t.includes(m.dock)) l.push(m.dock); return l;
+  if (s.walls <= 0) return []; const l: number[] = []; for (const h of s.holes) if (h.hp <= 0) l.push(h.i); for (let n = 0; n < s.ring.t.length; n++) if (!s.ring.k[n]) l.push(s.ring.t[n]); for (const m of sim.st.machines) if (m.dock >= 0 && m.army && s.ring.t.includes(m.dock)) l.push(m.dock); return l;
 }
 /** La muralla cierra el paso por todos lados. */
 export const sealed = (sim: Sim, s: Settlement): boolean => s.walls > 0 && !openings(sim, s).length;
 /** ¿Este tile queda junto a un paso abierto? */
 export function through(sim: Sim, s: Settlement, i: number): boolean { const W = sim.w.w, x = i % W, y = (i / W) | 0; return openings(sim, s).some((o) => Math.max(Math.abs((o % W) - x), Math.abs(((o / W) | 0) - y)) <= 1); }
-/** Vuelve a trazar la muralla de una ciudad. Se guarda para que el juego siga igual después de cargar. */
+/** Traza el recinto entero, ya levantado, de la clase que corresponde a la solidez que tiene la ciudad. Es lo que hacen la mano divina y las partidas viejas; una obra normal va por tramos. */
 export function trace(sim: Sim, s: Settlement): void {
-  const r = s.wallsMax > 0 ? ringOf(sim, s) : undefined; s.ring = r ? { t: r.tiles, g: [...r.gates] } : { t: [], g: [] }; if (s.holes.length) { const at = new Set(s.ring.t); s.holes = s.holes.filter((h) => at.has(h.i)); } maps.delete(sim);
+  s.ring = s.wallsMax > 0 ? layout(sim, s) : { t: [], g: [], k: [], y: [], a: [] }; const k = kindOfLevel(s.wallsMax >= 1700 ? 3 : s.wallsMax >= 900 ? 2 : 1); s.ring.k = s.ring.k.map((q) => q || k);
+  if (s.holes.length) { const at = new Set(s.ring.t); s.holes = s.holes.filter((h) => at.has(h.i)); } redraw(sim);
 }
-const maps = new WeakMap<Sim, Int32Array>();
+/** Traza nueva sin levantar: sólo cierran los riscos. Con `max`, encierra nada más que el corazón de la ciudad. */
+export function layout(sim: Sim, s: Settlement, max = 0): Ring { const r = ringOf(sim, s, max); return { t: r.tiles, g: [...r.gates], k: r.tiles.map((i) => (sim.w.biome[i] >= B.MOUNTAIN && sim.w.biome[i] <= B.PEAK ? RISCO : 0)), y: r.tiles.map(() => sim.tick), a: runs(homeOf(sim.w, s, max)) }; }
+interface Layers { /** De qué ciudad es la pared de cada tile: id por dos, más uno si es puerta. */ m: Int32Array; /** Qué ciudad encierra cada tile. */ a: Int32Array; /** Tiles que ocupa un muro, una traza en obra o una ruina. */ busy: Uint8Array }
+const maps = new WeakMap<Sim, Layers>();
+/** Hay que llamarla cada vez que cambia un recinto. */
+export const redraw = (sim: Sim): void => { maps.delete(sim); };
+function layers(sim: Sim): Layers {
+  let q = maps.get(sim); if (q) return q; const n = sim.w.w * sim.w.h; maps.set(sim, (q = { m: new Int32Array(n), a: new Int32Array(n), busy: new Uint8Array(n) }));
+  for (const s of sim.st.settlements) {
+    if (s.dead) continue; const r = s.ring, live = s.def.st === 'obra' || s.def.st === 'pausada'; for (let j = 0; j < r.t.length; j++) { if (r.k[j]) q.m[r.t[j]] = s.id * 2; if (r.k[j] || live) q.busy[r.t[j]] = 1; } for (const i of r.g) if (q.m[i]) q.m[i] = s.id * 2 + 1;
+    for (let j = 0; j < r.a.length; j += 2) q.a.fill(s.id, r.a[j], r.a[j] + r.a[j + 1]); if (s.def.plan) for (const i of s.def.plan.t) q.busy[i] = 1; for (const o of s.def.old) q.busy[o.i] = 1;
+  } return q;
+}
 /** Para cada tile, de qué ciudad es la pared que lo ocupa: id por dos, más uno si es puerta; 0 si no hay. */
-export function wallMap(sim: Sim): Int32Array {
-  let m = maps.get(sim); if (!m) { maps.set(sim, (m = new Int32Array(sim.w.w * sim.w.h))); for (const s of sim.st.settlements) if (!s.dead) { for (const i of s.ring.t) m[i] = s.id * 2; for (const i of s.ring.g) m[i] = s.id * 2 + 1; } } return m;
-}
+export const wallMap = (sim: Sim): Int32Array => layers(sim).m;
+/** ¿Lo ocupa un muro, su traza o sus ruinas? Ahí no se construye ni se siembra. */
+export const walledTile = (sim: Sim, i: number): boolean => layers(sim).busy[i] > 0;
+/** ¿Queda dentro del recinto trazado, esté o no en pie? */
+export const enclosed = (sim: Sim, s: Settlement, i: number): boolean => layers(sim).a[i] === s.id;
 const AROUND_WALL = 40;
 /**
  * Costo extra de cada tile al planear un camino. La gente entra y sale por las puertas; las enemigas están cerradas, y a una ciudad
@@ -61,14 +77,20 @@ export function hedge(sim: Sim, p: Person, goal: number): (i: number) => number 
 
 /** Con las diagonales, la pared no deja huecos en las esquinas. */
 const AROUND = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-export interface Ring { tiles: number[]; /** Tramos con puerta: donde un camino cruza el límite y en los cuatro rumbos, si no hay otra cerca. */ gates: Set<number> }
-/** Traza la muralla. Entre dos ciudades amuralladas del mismo reino no hace falta una pared. */
-export function ringOf(sim: Sim, s: Settlement): Ring {
-  const w = sim.w, r = span(s), tiles: number[] = [], gates = new Set<number>(), dry = (b: number) => b > B.RIVER, home = new Set([sim.idx(s.x, s.y)]);
-  for (const i of home) for (const [a, b] of AROUND.slice(0, 4)) { const u = (i % w.w) + a, v = ((i / w.w) | 0) + b; if (inMap(w, u, v) && inside(sim, s, { x: u, y: v })) home.add(sim.idx(u, v)); }
+/** Lo que la ciudad encierra: sus tiles, unidos por tierra o agua propia con la plaza. */
+export function homeOf(w: WorldData, s: Settlement, max = 0): Set<number> {
+  const home = new Set([s.y * w.w + s.x]), far = max || span(s);
+  for (const i of home) for (const [a, b] of AROUND.slice(0, 4)) { const u = (i % w.w) + a, v = ((i / w.w) | 0) + b; if (inMap(w, u, v) && w.owner[v * w.w + u] === s.id && Math.max(Math.abs(u - s.x), Math.abs(v - s.y)) <= far && !(max && Math.abs(u - s.x) === far && Math.abs(v - s.y) === far)) home.add(v * w.w + u); } return home;
+}
+/** Un conjunto de tiles como pares [desde, cuántos]. */
+export function runs(l: Set<number>): number[] { const o: number[] = []; for (const i of [...l].sort((a, b) => a - b)) if (o.length && o[o.length - 2] + o[o.length - 1] === i) o[o.length - 1]++; else o.push(i, 1); return o; }
+export interface Track { tiles: number[]; /** Tramos con puerta: donde un camino cruza el límite y en los cuatro rumbos, si no hay otra cerca. */ gates: Set<number> }
+/** Por dónde corre el muro: la orilla de lo que encierra. */
+export function ringOf(sim: Sim, s: Settlement, max = 0): Track {
+  const w = sim.w, r = span(s), tiles: number[] = [], gates = new Set<number>(), dry = (b: number) => b > B.RIVER, home = homeOf(w, s, max);
   for (let y = Math.max(0, s.y - r); y <= Math.min(w.h - 1, s.y + r); y++) for (let x = Math.max(0, s.x - r); x <= Math.min(w.w - 1, s.x + r); x++) {
     const i = sim.idx(x, y); if (!home.has(i) || !dry(w.biome[i])) continue; let edge = false, road = false;
-    for (const [a, b] of AROUND) { const u = x + a, v = y + b; if (!inMap(w, u, v)) continue; const j = sim.idx(u, v), o = w.owner[j]; if (home.has(j)) continue; const q = o ? sim.sett(o) : undefined; if (q && q.kingdom === s.kingdom && q.walls > 0) continue; edge = true; if ((!a || !b) && w.road[i] && w.road[j]) road = true; }
+    for (const [a, b] of AROUND) { const u = x + a, v = y + b; if (!inMap(w, u, v)) continue; const j = sim.idx(u, v); if (home.has(j)) continue; edge = true; if ((!a || !b) && w.road[i] && w.road[j]) road = true; }
     if (!edge) continue; tiles.push(i); if (road && ![...gates].some((g) => Math.max(Math.abs((g % w.w) - x), Math.abs(((g / w.w) | 0) - y)) <= 2)) gates.add(i);
   }
   for (const [a, b] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { let g = -1; for (const i of tiles) { const x = i % w.w, y = (i / w.w) | 0; if ((a ? y === s.y && Math.sign(x - s.x) === a : x === s.x && Math.sign(y - s.y) === b) && (g < 0 || Math.abs(x - s.x) + Math.abs(y - s.y) > Math.abs((g % w.w) - s.x) + Math.abs(((g / w.w) | 0) - s.y))) g = i; } if (g >= 0 && ![...gates].some((q) => Math.max(Math.abs((q % w.w) - (g % w.w)), Math.abs(((q / w.w) | 0) - ((g / w.w) | 0))) <= 6)) gates.add(g); }

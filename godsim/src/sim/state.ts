@@ -122,6 +122,20 @@ export interface Crossing { port: number; x: number; y: number; wx: number; wy: 
 /** Flota de guerra (sea/fleets.ts). Su gente lleva `exp` = id de la flota. */
 export interface Fleet { id: number; kingdom: number; from: number; lead: number; men: number[]; goal: 'embarque' | 'bloqueo' | 'caza' | 'monstruo' | 'volver'; then: 'bloqueo' | 'caza' | 'monstruo'; aim: number; x: number; y: number; since: number; food: number; size0: number; sunk: number; prizes: number; fight: number }
 
+/** Recinto: tramos, cuáles son puerta, de qué es cada uno (siege/forts.ts, 0 sin levantar), en qué día se levantó y la superficie que encierra, en pares [desde, cuántos]. */
+export interface Ring { t: number[]; g: number[]; k: number[]; y: number[]; a: number[] }
+/** Tramo en obra: qué será, qué materiales faltan llevar y cuánto trabajo lleva. */
+export interface Seg { i: number; k: number; mat: [number, number][]; prog: number; need: number }
+export type DefPhase = 'ninguna' | 'obra' | 'pausada' | 'sostenida' | 'abandonada';
+export interface DefState {
+  st: DefPhase; /** De qué se construye. */ k: number; since: number; /** Por qué está así. */ why: string; works: Seg[]; /** Recinto mayor en obra, mientras el viejo sigue sirviendo. */ plan: Ring | null;
+  /** Restos de recintos anteriores que siguen a la vista. */ old: { i: number; k: number }[]; /** Foso alrededor del muro, 0-1, y si se está cavando. */ moat: number; dig: boolean;
+  /** Ataques sufridos, el último contado, meses seguidos con motivos para abandonar y meses de obra sin avanzar. */ hits: number; hit: number; low: number; idle: number;
+  /** Quién gobernaba al decidir, mejor año de comercio y día en que se cerró el recinto. */ ruler: number; trade: number; done: number;
+  /** Miedo de la gente, 0-100; guardias que pagan los vecinos con dinero; último reclamo. */ fear: number; priv: number; plea: number;
+  /** Tributo extraordinario para la obra: hasta qué día, y lo juntado sin gastar. */ tax: number; fund: number; /** Trabajo y material que le quedaban el mes pasado a lo empezado. */ left: number; /** Último aviso de que la obra paró o siguió. */ said: number;
+  /** Quien manda ordenó la obra; las ruinas se conservan; ya se sacan piedras; ya se contó que sólo quedan ruinas. */ order: boolean; keep: boolean; quarry: boolean; told: boolean;
+}
 export interface Settlement {
   /** Cuentas económicas (econ/). */ eco: import('../econ/types').TownEcon;
   /** Vida marítima: barco en la grada, encargo de quien juega, último día de bloqueo, botados y perdidos. */ sea: { slip: ShipKind | ''; want: ShipKind | ''; block: number; built: number; lost: number };
@@ -146,7 +160,7 @@ export interface Settlement {
   /** Bienes del Estado guardados acá, grano del templo y grano guardado en las casas. */ fisc: number[]; tithe: number; hoard: number;
   /** La muralla ya cedió en este sitio; quien juega pidió reforzar la plaza. */ breached: boolean; fort: boolean;
   /** Revuelta en curso, las que ya pasaron y malestar, 0-100 (politics/revolt.ts). */ riot: import("../law/types").Riot | null; riots: { t: number; end: number; cause: string; foe: string; n: number; dead: number; res: string }[]; unrest: number;
-  /** Traza de la muralla (tramos y puertas), partes dañadas (`hp` 0: brecha) y salida en curso contra una máquina enemiga (siege/). */ ring: { t: number[]; g: number[] }; holes: { i: number; hp: number }[]; sally: { m: number; men: number[]; t: number } | null;
+  /** Traza de la muralla (tramos y puertas), partes dañadas (`hp` 0: brecha) y salida en curso contra una máquina enemiga (siege/). */ ring: Ring; /** Obra, conservación y abandono de las defensas (siege/fortify.ts). */ def: DefState; holes: { i: number; hp: number }[]; sally: { m: number; men: number[]; t: number } | null;
   parcels: Parcel[]; /** Derecho civil que una provincia conserva; null si rige el del reino. */ statute: string[] | null; status: 'propia' | 'provincia' | 'municipio'; judges: number[]; /** Gobierno municipal propio. */ city: City;
 }
 
@@ -178,7 +192,7 @@ export interface Kingdom {
   exhaustion: number; pop: number; peak: number; army: number; stats: number[][]; mil: Mil;
 }
 
-export interface Culture { id: number; name: string; sp: number; parent: number; born: number; values: string[]; customs: string[]; myth: string; lang: number; /** Cosmovisión (culture/cosmos.ts) y madurez, 0-100. */ cosmos: string; ripe: number; /** Armas aprendidas de otras culturas (índices de ARMS). */ know: number[] }
+export interface Culture { id: number; name: string; sp: number; parent: number; born: number; values: string[]; customs: string[]; myth: string; lang: number; /** Cosmovisión (culture/cosmos.ts) y madurez, 0-100. */ cosmos: string; ripe: number; /** Armas aprendidas de otras culturas (índices de ARMS). */ know: number[]; /** Cómo se defiende (culture/defense.ts): cuánto aprecia los muros, 0-100, y qué prefiere levantar. */ fort: { v: number; way: import('../culture/defense').Way } }
 export interface Religion { id: number; name: string; parent: number; born: number; dead: number; founder: number; gods: { name: string; domain: string }[]; virtue: string; taboo: string; rite: string; festival: number; myth: string; color: number; followers: number; peak: number }
 
 /** `golpe`: desobedece y marcha sobre su propia capital. */

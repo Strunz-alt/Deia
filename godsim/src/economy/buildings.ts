@@ -1,9 +1,9 @@
-import { trace } from '../politics/ring';
+
 import { cosmosOf } from '../culture/culture';
 import { HERITAGE, HERITAGES, boonText } from './heritage';
 import { PORTS } from '../sea/tiers';
 import { launch, shipReady } from '../sea/ships';
-import { wallHp } from '../politics/defense';
+import { walledTile } from '../politics/ring';
 import { ruled } from '../law/types';
 import { has } from '../law/legal';
 import { farmable, buildable } from '../world/biomes';
@@ -48,7 +48,7 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
   ayuntamiento: { name: 'Ayuntamiento', cost: [[R.WOOD, 50], [R.STONE, 60], [R.IRON, 10]], need: 120, hp: 180, tech: 'escritura', desc: 'Sede del alcalde: más lealtad y mejor reparto del trabajo.' },
   cuartel: { name: 'Cuartel', cost: [[R.WOOD, 40], [R.STONE, 30], [R.IRON, 5]], need: 75, hp: 160, tech: 'metalurgia', desc: 'Entrena soldados profesionales el doble de rápido.' },
   torre: { name: 'Torre de vigilancia', fem: true, cost: [[R.WOOD, 15], [R.STONE, 20]], need: 50, hp: 150, tech: 'arqueria', desc: 'Avista enemigos a 20 pasos y da la alarma antes.' },
-  muralla: { name: 'Muralla', fem: true, cost: [[R.WOOD, 34], [R.STONE, 4]], need: 80, hp: 400, desc: 'Los sitiadores deben derribarla antes de entrar. Empieza como empalizada; después es de piedra y al final lleva puertas fortificadas.' },
+  muralla: { name: 'Muralla', fem: true, cost: [[R.WOOD, 34], [R.STONE, 4]], need: 80, hp: 400, desc: 'Rodea toda la ciudad, tramo por tramo. Terminada, aparece entera en el nivel elegido. Como obra, quien gobierna abre los trabajos: cada tramo pide sus materiales y hacen falta más de 50 habitantes.' },
   tribunal: { name: 'Tribunal superior', cost: [[R.WOOD, 24], [R.STONE, 45], [R.PLANKS, 12]], need: 85, hp: 140, tech: 'construccion', desc: 'Alta corte, para ciudades grandes: los juicios se resuelven un 30 % más rápido, y se suma a lo que adelanta el juzgado.' },
   concejo: { name: 'Casa del concejo', fem: true, cost: [[R.WOOD, 26], [R.STONE, 18], [R.PLANKS, 6]], need: 75, hp: 110, tech: 'construccion', desc: 'Sede del concejo de la ciudad. Con sala propia sostiene tres ordenanzas simples y dos medias más, y el apoyo de los vecinos sube cada mes.' },
   juzgado: { name: 'Juzgado', cost: [[R.WOOD, 16], [R.STONE, 24], [R.PLANKS, 6]], need: 70, hp: 120, tech: 'construccion', desc: 'Primera instancia de la ciudad: los juicios se resuelven un 25 % más rápido y crece la confianza en la justicia.' },
@@ -126,7 +126,7 @@ export function findSite(sim: Sim, s: Settlement, type: BuildingType): number {
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx += Math.abs(dy) === r ? 1 : 2 * r) {
       const x = ox + dx, y = oy + dy; if (!inMap(w, x, y) || x === s.x || y === s.y || !grid(x - s.x, y - s.y, type === 'casa')) continue;
       const i = sim.idx(x, y);
-      if (w.owner[i] !== s.id || w.bld[i] || !buildable(w.biome[i]) || (w.oreN[i] && w.ore[i] > ORE.STONE) || w.flood[i]) continue;
+      if (w.owner[i] !== s.id || w.bld[i] || !buildable(w.biome[i]) || (w.oreN[i] && w.ore[i] > ORE.STONE) || w.flood[i] || walledTile(sim, i)) continue;
       if (w.crop[i] && (w.crop[i] > 1 || r > inner)) continue;
       if ((type === 'puerto' || type === 'astillero') && !coastal(w, x, y, 1)) continue;
       let adj = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (inMap(w, x + a, y + b) && w.bld[sim.idx(x + a, y + b)]) adj++;
@@ -168,8 +168,7 @@ export function finishBuilding(sim: Sim, b: Building): void {
   if (b.type === 'astillero' && b.lvl > 0) { b.mat = []; b.hp = maxHp(b); const t = sim.sett(b.set); if (t) shipReady(sim, t); return; }
   b.lvl++; b.hp = maxHp(b); b.mat = []; sim.touch(sim.idx(b.x, b.y));
   const s = sim.sett(b.set); if (!s) return; if (b.lvl > 1) b.arq = cosmosOf(sim, s)?.id ?? b.arq; refreshStores(sim, s); const d = BUILDINGS[b.type];
-  if (b.type === 'muralla') { s.wallsMax = wallHp(b.lvl); s.walls = s.wallsMax; s.breached = false; s.holes = []; trace(sim, s); sim.log('economia', `${s.name} ${b.lvl > 2 ? 'refuerza sus murallas con puertas fortificadas' : b.lvl > 1 ? 'cambia la empalizada por una muralla de piedra' : 'se rodea con una empalizada'}.`, 2, { set: s.id }); }
-  else if (b.type === 'puerto' && b.lvl === 1) { launch(sim, s, 'barca', true); sim.log('economia', `${s.name} termina su puerto y echa al agua su primera barca.`, 2, { set: s.id, x: b.x, y: b.y }); }
+  if (b.type === 'puerto' && b.lvl === 1) { launch(sim, s, 'barca', true); sim.log('economia', `${s.name} termina su puerto y echa al agua su primera barca.`, 2, { set: s.id, x: b.x, y: b.y }); }
   else if (b.type === 'puerto') { b.born = sim.tick; sim.log('economia', `${s.name} amplía su muelle: ya es un ${PORTS[Math.min(3, b.lvl)].name.toLowerCase()}${b.lvl === 2 ? ' y puede embarcar tropa' : ''}.`, 2, { set: s.id, x: b.x, y: b.y }); }
   else if (b.type === 'palacio') sim.log('economia', `Se inaugura el palacio de ${s.name}.`, 3, { set: s.id });
   else if (b.type in HERITAGE) sim.log('cultura', `${s.name} ${HERITAGE[b.type as Heritage].great ? 'inaugura su gran obra' : 'termina'}: ${d.fem ? 'una' : 'un'} ${d.name.toLowerCase()}, como manda la tradición ${cosmosOf(sim, s)?.id === HERITAGE[b.type as Heritage].cult ? 'de su gente' : 'de otra tierra'}.`, HERITAGE[b.type as Heritage].great ? 3 : 2, { set: s.id, x: b.x, y: b.y });
@@ -187,13 +186,13 @@ export function destroyBuilding(sim: Sim, b: Building): number {
   sim.buildings.delete(b.id); st.buildings = st.buildings.filter((q) => q !== b);
   if (st.w.bld[i] === b.id) st.w.bld[i] = 0;
   sim.touch(i);
-  if (s) { s.bld = s.bld.filter((q) => q !== b.id); sim.rebuilt(s.id); if (b.type === 'muralla') { s.walls = s.wallsMax = 0; s.holes = []; trace(sim, s); } if (!s.dead) refreshStores(sim, s); }
+  if (s) { s.bld = s.bld.filter((q) => q !== b.id); sim.rebuilt(s.id); if (!s.dead) refreshStores(sim, s); }
   return lost;
 }
 export function burnBuilding(sim: Sim, id: number, dmg: number, cause = 'fuego'): void {
   const b = sim.buildings.get(id); if (!b) { return; }
   const o = sim.sett(b.set); if (cause === 'fuego' && o && ruled(o, 'bomberos')) dmg *= 0.5; if (o && ruled(o, 'edificacion')) dmg *= 0.75;
-  b.hp -= b.lvl > 1 || b.type === 'muralla' ? dmg * 0.4 : dmg;
+  b.hp -= b.lvl > 1 ? dmg * 0.4 : dmg;
   if (b.hp > 0) return;
   const name = buildingName(b), s = sim.sett(b.set), lost = destroyBuilding(sim, b);
   if (cause !== 'fuego') sim.fx.push({ k: 'humo', x: b.x, y: b.y });
@@ -206,7 +205,7 @@ export function findFields(sim: Sim, s: Settlement, n: number): number[] {
   for (let dy = -s.radius; dy <= s.radius; dy++) for (let dx = -s.radius; dx <= s.radius; dx++) {
     const x = s.x + dx, y = s.y + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (d < core || (d < core * 1.6 && isLot(dx, dy)) || !inMap(w, x, y)) continue;
     const i = sim.idx(x, y);
-    if (w.owner[i] !== s.id || w.bld[i] || w.crop[i] || w.road[i] || !farmable(w.biome[i]) || w.oreN[i] || art.has(i)) continue;
+    if (w.owner[i] !== s.id || w.bld[i] || w.crop[i] || w.road[i] || !farmable(w.biome[i]) || w.oreN[i] || art.has(i) || walledTile(sim, i)) continue;
     let nb = 0; if (x > 0 && w.crop[i - 1]) nb++; if (x < w.w - 1 && w.crop[i + 1]) nb++; if (y > 0 && w.crop[i - w.w]) nb++; if (y < w.h - 1 && w.crop[i + w.w]) nb++;
     where.set(i, at.length); at.push(i); sc.push(w.fert[i] - d * far + nb * 7 - w.trees[i] / 12);
   }

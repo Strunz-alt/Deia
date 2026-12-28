@@ -3,7 +3,8 @@ import { TPY } from '../core/calendar';
 import { buildingsOf } from '../economy/buildings';
 import { BARE, BITE, ENGINES, HAND, crowd } from '../siege/engines';
 import { batter, batteries, holdDay } from '../siege/machines';
-import { gateHp, partHp } from '../siege/walls';
+import { fullHp, gateHp, hpAt, partHp } from '../siege/walls';
+import { cultFort } from '../siege/fortify';
 import { fullName, hurt } from '../entities/life';
 import type { Sim } from '../sim/sim';
 import { P, S, type Army, type Kingdom, type Person, type Settlement } from '../sim/state';
@@ -15,7 +16,6 @@ import { muster, toll } from './war';
  * Defensa de las ciudades. La muralla crece en tres etapas, la guarnición depende de lo que hay enfrente,
  * las torres tiran, los sitiados reparan de noche y las demás ciudades del reino mandan socorro.
  */
-export const WALLS = ['Sin muralla', 'Empalizada', 'Muralla de piedra', 'Muralla con puertas fortificadas'];
 export const wallHp = (lvl: number): number => [0, 350, 900, 1700][Math.min(3, lvl)];
 export const wallLevel = (s: Settlement): number => (s.wallsMax >= 1700 ? 3 : s.wallsMax >= 900 ? 2 : s.wallsMax > 0 ? 1 : 0);
 const near = (p: { x: number; y: number }, s: { x: number; y: number }, d: number) => Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) < d;
@@ -30,7 +30,7 @@ export function threat(sim: Sim, s: Settlement, k: Kingdom): number {
   if (sim.tick - s.alarm < TPY * 3) t = Math.max(t, 0.55); return Math.min(1, t);
 }
 /** Parte de los adultos que la ciudad quiere en armas en tiempo de paz. */
-export const standing = (sim: Sim, s: Settlement, k: Kingdom): number => 0.035 + threat(sim, s, k) * 0.055 + (s.fort ? 0.06 : 0);
+export const standing = (sim: Sim, s: Settlement, k: Kingdom): number => (0.035 + threat(sim, s, k) * 0.055) * (s.def.st === 'abandonada' && s.def.fear < 30 ? 0.8 : 1) + (s.fort ? 0.06 : 0) + (cultFort(sim, s).way === 'abierta' ? 0.03 : 0);
 /** Parte de los soldados que se queda aunque el reino salga a la guerra. */
 export const reserve = (s: Settlement): number => (s.fort ? 0.6 : 0.35);
 /** Días que hay que ocupar la plaza, ya sin defensores, para quedarse con ella: una ciudad grande y leal no se entrega en dos semanas. */
@@ -43,10 +43,10 @@ export function siegeDay(sim: Sim, a: Army, t: Settlement, close: Person[]): voi
   const { rng } = sim, k = sim.king(t.kingdom); if (!k) return; const lvl = wallLevel(t), inside = sim.mem(t.id).filter((p) => !p.dead && p.task?.k === 'defender' && near(p, t, t.walls > 0 ? span(t) : 7));
   if (t.walls > 0) {
     // En la muralla no entran todos a la vez, y los de arriba estorban. Las máquinas golpean aparte (siege/machines.ts).
-    if (sealed(sim, t)) batter(sim, a, t, close.filter((p) => !p.dead), 1 + (inside.length / Math.max(6, close.length)) * 0.8);
+    if (sealed(sim, t)) batter(sim, a, t, close.filter((p) => !p.dead), (1 + (inside.length / Math.max(6, close.length)) * 0.8) * (1 + t.def.moat * 0.5));
     holdDay(sim, t, inside, close);
   }
-  const towers = buildingsOf(sim, t, 'torre').filter((b) => b.lvl > 0), posts = towers.length + (t.walls > 0 ? Math.max(0, lvl - 1) : 0);
+  const towers = buildingsOf(sim, t, 'torre').filter((b) => b.lvl > 0), posts = towers.length + (t.walls > t.wallsMax * 0.6 ? Math.max(0, lvl - 1) : 0);
   const busy = t.walls > 0 ? batteries(sim, t, inside, towers) : 0;
   if (posts > busy && inside.length && close.length && sim.tick % 2 === 0) { const crew = [...inside].sort((x, y) => y.skills[S.COMBAT] - x.skills[S.COMBAT] || x.id - y.id); for (let i = busy; i < Math.min(posts, crew.length); i++) { const v = rng.pick(close), p = crew[i], b = towers[i] ?? t; if (v.dead) continue; sim.fx.push({ k: 'flecha', x: b.x, y: b.y, x2: v.x, y2: v.y }); if (rng.chance(0.4 + p.skills[S.COMBAT] / 300)) { hurt(sim, v, rng.float(12, 26), 'un tiro desde la muralla', p.id); if (v.dead) toll(sim, p, v); } } }
   if ((sim.tick - a.since) % 15 === 5) callAid(sim, t, k, a);
@@ -68,7 +68,7 @@ export interface Muster { wall: number; soldiers: number; guards: number; militi
 export function defenses(sim: Sim, s: Settlement, k: Kingdom): Muster {
   const l = sim.mem(s.id).filter((p) => !p.dead && !p.army), soldiers = l.filter((p) => p.job === 'soldado').length, guards = l.filter((p) => p.job === 'guardia').length, militia = l.filter((p) => p.job !== 'soldado' && p.job !== 'guardia' && stands(sim, p, s)).length; let foe = 0, foeName = '';
   for (const o of sim.livingKings()) { const r = relOf(k, o.id); if (o === k || !r.met || r.ally || o.overlord === k.id) continue; const n = Math.min(240, 90 + Math.floor(o.pop / 10), Math.round(sim.livingSetts(o.id).reduce((a, q) => a + q.adults, 0) * 0.18)); if (n > foe && (frontier(sim, k.id, o.id) < 70 || sim.atWar(k.id, o.id))) { foe = n; foeName = o.name; } }
-  const lvl = wallLevel(s), weak = s.walls > 0 ? Math.min(gateHp(lvl), partHp(lvl), ...s.holes.map((h) => h.hp)) : 0, rate = ((crowd(foe) * HAND * BARE[lvl]) / (1 + ((soldiers + guards + militia) / Math.max(6, foe)) * 0.8)) || 1, ram = (ENGINES[1].gate * BITE.gate[lvl]) / ENGINES[1].every; return { wall: lvl, soldiers, guards, militia, towers: buildingsOf(sim, s, 'torre').filter((b) => b.lvl > 0).length, armed: l.filter((p) => p.weapon && (p.job === 'soldado' || p.job === 'guardia')).length, foe, foeName, danger: threat(sim, s, k), days: foe ? Math.round(weak / rate) : 0, daysRam: s.walls > 0 ? Math.round(Math.min(gateHp(lvl), ...s.holes.filter((h) => s.ring.g.includes(h.i)).map((h) => h.hp)) / ram) : 0 };
+  const lvl = wallLevel(s), weak = s.walls > 0 ? sealed(sim, s) ? Math.min(gateHp(lvl), partHp(lvl), ...s.ring.t.map((i) => hpAt(s, i))) : 0 : 0, rate = ((crowd(foe) * HAND * BARE[lvl]) / (1 + ((soldiers + guards + militia) / Math.max(6, foe)) * 0.8)) || 1, ram = (ENGINES[1].gate * BITE.gate[lvl]) / ENGINES[1].every; return { wall: lvl, soldiers, guards, militia, towers: buildingsOf(sim, s, 'torre').filter((b) => b.lvl > 0).length, armed: l.filter((p) => p.weapon && (p.job === 'soldado' || p.job === 'guardia')).length, foe, foeName, danger: threat(sim, s, k), days: foe ? Math.round(weak / rate) : 0, daysRam: s.walls > 0 && sealed(sim, s) ? Math.round(Math.min(gateHp(lvl), ...s.ring.g.map((i) => Math.min(fullHp(s, i), hpAt(s, i)))) / ram) : 0 };
 }
 /** ¿Sale a defender su ciudad? Soldados y guardias siempre; el resto, según su coraje y cuánto la quiere. */
 export const stands = (sim: Sim, p: Person, s: Settlement): boolean => sim.adult(p) && p.hp > 40 && (p.job === 'soldado' || p.job === 'guardia' || p.pers[P.COU] + spirit(p) > 52 - (p.loyal - 50) * 0.25 - (s.walls > 0 ? 6 : 0));

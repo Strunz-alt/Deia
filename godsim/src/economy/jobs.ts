@@ -1,7 +1,9 @@
 import { offered } from '../econ/market';
 import { SCARCE, wildNow } from '../ai/animals';
 import { remember } from '../mind/memory';
-import { mend } from '../siege/walls';
+import { kindAt, mend } from '../siege/walls';
+import { clear, quarryAt, raiseSeg, wallTasks } from '../siege/fortify';
+import { KINDS } from '../siege/forts';
 import { practice, sk } from '../entities/practice';
 import { AT, edge, grip, injure, needsCare, treat } from '../entities/body';
 import { maxLife } from '../entities/body';
@@ -367,31 +369,63 @@ export function stepWork(sim: Sim, p: Person, t: Task, s?: Settlement): void {
 const inTransit = (sim: Sim, id: number, r: number): number => sim.brought(id, r);
 const wants = (b: Building): [number, number][] => b.mat.filter((m) => m[1] > 0.01);
 export function fetchFor(sim: Sim, p: Person, s: Settlement, id: number, r: number, repair = 0): boolean {
-  if (s.stock[r] < 0.5) return false; const [x, y] = depot(sim, s, p, r); if (!goTo(sim, p, x, y)) return false; p.task = mkTask('construir', x, y, 1, id, r); p.task.ph = PH.FETCH; p.task.b = repair; if (id > 0 && !repair) sim.bring(id, r, Math.floor(carryCap(p, r))); return true;
+  if (s.stock[r] < 0.1) return false; const [x, y] = depot(sim, s, p, r); if (!goTo(sim, p, x, y)) return false; p.task = mkTask('construir', x, y, 1, id, r); p.task.ph = PH.FETCH; p.task.b = repair; if (id !== -1 && !repair) sim.bring(id, r, Math.floor(carryCap(p, r))); return true;
 }
 export function goBuild(sim: Sim, p: Person, b: Building): boolean { if (!goTo(sim, p, b.x, b.y)) return false; p.task = mkTask('construir', b.x, b.y, 8, b.id); return true; }
 /** Un albañil busca: obra con materiales pendientes, obra ya abastecida, reparaciones, murallas dañadas. */
 export function startBuild(sim: Sim, p: Person, s: Settlement): boolean {
+  // Uno de cada tres mira primero la muralla; si la ciudad vive con miedo, más.
+  if (((p.id + (sim.tick >> 5)) % 3 === 0 || (s.def.fear > 50 && p.id % 2)) && startWall(sim, p, s)) return true;
   const open = buildingsOf(sim, s).filter(working).sort((a, b) => Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)) - Math.max(Math.abs(b.x - p.x), Math.abs(b.y - p.y)) || a.id - b.id);
   for (const b of open) { for (const [r, n] of wants(b)) if (s.stock[r] >= 0.5 && n > inTransit(sim, b.id, r) + 0.01 && fetchFor(sim, p, s, b.id, r)) return true; if (b.prog < b.need * supplied(b) - 0.01 && goBuild(sim, p, b)) return true; }
-  if ((s.walls < s.wallsMax * 0.95 || s.holes.length) && (s.walls > 0 || !s.capProg) && s.stock[R.STONE] >= 4 && fetchFor(sim, p, s, -1, R.STONE)) return true;
-  let worst: Building | undefined, bw = 0.62; for (const id of s.bld) { const b = sim.buildings.get(id); if (!b || working(b) || b.type === 'muralla') continue; const f = b.hp / maxHp(b); if (f < bw && !sim.claimed(sim.idx(b.x, b.y))) { bw = f; worst = b; } }
+  if (startWall(sim, p, s)) return true;
+  let worst: Building | undefined, bw = 0.62; for (const id of s.bld) { const b = sim.buildings.get(id); if (!b || working(b)) continue; const f = b.hp / maxHp(b); if (f < bw && !sim.claimed(sim.idx(b.x, b.y))) { bw = f; worst = b; } }
   if (worst) { const r = worst.lvl > 1 || ['horno', 'herreria', 'templo', 'cuartel', 'torre', 'pozo', 'palacio', 'ayuntamiento'].includes(worst.type) ? R.STONE : R.WOOD, q = free(sim, s, r) >= 2 ? r : r === R.STONE ? R.WOOD : R.STONE; if (free(sim, s, q) >= 2 && fetchFor(sim, p, s, worst.id, q, 1)) { sim.claim(sim.idx(worst.x, worst.y)); return true; } }
+  if (shortage(s, R.STONE) > 0.15) { const i = quarryAt(sim, s); if (i >= 0 && !sim.mem(s.id).some((q) => q.task?.id === -2 - i) && toWall(sim, p, i, 5)) { p.task!.ph = PH.SITE; p.task!.b = 2; sim.claim(i); return true; } }
   return false;
+}
+/** Manda a alguien a un tramo. La tarea lleva `-2 - tile`; -1 es cavar el foso. */
+function toWall(sim: Sim, p: Person, i: number, t: number, id = -2 - i): boolean { const x = i % sim.w.w, y = (i / sim.w.w) | 0; if (!goTo(sim, p, x, y)) return false; p.task = mkTask('construir', x, y, t, id); return true; }
+/** Lo que hay para hacer en el recinto: reparar lo gastado, llevar material a los tramos en obra, levantarlos y cavar el foso. */
+function startWall(sim: Sim, p: Person, s: Settlement): boolean {
+  if (s.capProg || sim.tick - s.alarm < 2) return false; const { hurt, busy } = wallTasks(s); if (!busy) return false;
+  const taken = (i: number) => sim.claimed(i) || sim.mem(s.id).some((q) => q.task?.id === -2 - i), patch = () => { for (const i of hurt.slice(0, 6)) { const r = KINDS[kindAt(s, i)].fix; if (r >= 0 && s.stock[r] >= 1 && !taken(i) && fetchFor(sim, p, s, -2 - i, r, 1)) { sim.claim(i); return true; } } return false; };
+  // Mientras hay obra, una persona de cada tres repara y las demás levantan.
+  if ((s.def.st !== 'obra' || p.id % 3 === 0) && patch()) return true;
+  if (s.def.st === 'obra') { for (const g of s.def.works) { for (const [r, n] of g.mat) if (s.stock[r] >= 0.1 && n > inTransit(sim, -2 - g.i, r) + 0.01 && fetchFor(sim, p, s, -2 - g.i, r)) return true; if (!g.mat.length && toWall(sim, p, g.i, 8)) return true; } if (patch()) return true; }
+  return s.def.dig && s.ring.t.length > 0 && toWall(sim, p, s.ring.t[(p.id * 7 + (sim.tick >> 4)) % s.ring.t.length], 10, -1);
+}
+/** Trabajo que rinde un albañil en ocho jornadas. */
+const strength = (sim: Sim, p: Person, s: Settlement): number => 11 * pace(sim, p, S.CRAFT) * (hasIn(sim, s, 'mita') ? 1.25 : 1) * (hasTech(sim.king(s.kingdom), 'ingenieria') ? 1.5 : 1) * (sim.culture(s.culture)?.values.includes('artesana') ? 1.2 : 1);
+/** Obra en el recinto: llevar el material hasta el tramo y levantarlo ahí mismo; reparar; sacar piedra de lo viejo; cavar. */
+function stepWall(sim: Sim, p: Person, t: Task, s: Settlement, quit: () => void): void {
+  const i = -2 - t.id, W = sim.w.w, g = s.def.works.find((q) => q.i === i);
+  if (t.id === -1) { p.energy -= 1; if (--t.t > 0) return; s.def.moat = Math.min(1, s.def.moat + strength(sim, p, s) / (s.ring.t.length * 24 + 1)); learn(sim, p, S.CRAFT, 5); if (s.def.dig && s.def.moat >= 1) { s.def.dig = false; sim.log('economia', `El foso ya rodea las murallas de ${s.name}.`, 2, { set: s.id }); } return quit(); }
+  if (t.b === 2) { p.energy -= 1; if (--t.t > 0) return; const n = clear(sim, s, i); if (n > 0) { if (p.carry >= 0 && p.carry !== R.STONE) deliver(sim, p, s); load(p, R.STONE, n); } return quit(); }
+  if (t.ph === PH.FETCH) {
+    const n = Math.min(carryCap(p, t.a), t.b ? 2 : g?.mat.find((m) => m[0] === t.a)?.[1] ?? 0, s.stock[t.a]); if (n < 0.01) return quit(); if (p.carry >= 0 && p.carry !== t.a) { if (collector(p)) handIn(sim, p, s); else deliver(sim, p, s); } load(p, t.a, take(s, t.a, n));
+    if (!goTo(sim, p, i % W, (i / W) | 0)) return quit(); t.x = i % W; t.y = (i / W) | 0; t.ph = PH.SITE; t.t = 2; return;
+  }
+  if (t.ph === PH.SITE) {
+    if (--t.t > 0) return; if (t.b) { const n = p.carryN; if (n > 0 && s.holes.some((h) => h.i === i)) { unload(p); mend(s, n, i, sim.tick - s.alarm > 10); } learn(sim, p, S.CRAFT, 5); return quit(); } if (!g) return quit();
+    const m = g.mat.find((q) => q[0] === p.carry); if (m) { const n = Math.min(m[1], p.carryN); m[1] -= n; p.carryN -= n; if (p.carryN < 0.01) { p.carry = -1; p.carryN = 0; } g.mat = g.mat.filter((q) => q[1] > 0.005); sim.touch(i); } if (laden(p)) return quit();
+    for (const [r, n] of g.mat) if (s.stock[r] >= 0.1 && n > inTransit(sim, t.id, r) + 0.01 && fetchFor(sim, p, s, t.id, r)) return; if (g.mat.length) return quit(); t.ph = PH.GO; t.t = 8; return;
+  }
+  p.energy -= 1; if (--t.t > 0) return; if (!g) return quit(); g.prog += strength(sim, p, s); learn(sim, p, S.CRAFT, 8);
+  if (g.prog >= g.need) { s.def.works = s.def.works.filter((q) => q !== g); raiseSeg(sim, s, g); return quit(); } t.t = 8; if (p.hunger > 60 || p.energy < 15) quit();
 }
 /** Obra física: buscar material en el depósito, llevarlo, descargarlo y recién entonces construir. */
 export function stepBuild(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   const quit = () => { p.task = null; p.path = null; }; if (!s) { dropAll(sim, p); return quit(); }
   const r = walk(sim, p, p.carryN > 4 ? 0.88 : 1); if (r < 0) return quit(); if (!r) return;
-  const b = t.id > 0 ? sim.buildings.get(t.id) : undefined; if (t.id > 0 && !b) return quit();
+  if (t.id < 0) return stepWall(sim, p, t, s, quit); const b = sim.buildings.get(t.id); if (!b) return quit();
   if (t.ph === PH.FETCH) {
-    const cap = Math.floor(carryCap(p, t.a)), want = t.id < 0 ? 4 : t.b ? 2 : (b!.mat.find((m) => m[0] === t.a)?.[1] ?? 0) - inTransit(sim, t.id, t.a) + cap, n = Math.min(cap, want, s.stock[t.a]); if (n < 0.05) return quit();
+    const cap = Math.floor(carryCap(p, t.a)), want = t.b ? 2 : (b!.mat.find((m) => m[0] === t.a)?.[1] ?? 0) - inTransit(sim, t.id, t.a) + cap, n = Math.min(cap, want, s.stock[t.a]); if (n < 0.05) return quit();
     if (p.carry >= 0 && p.carry !== t.a) { if (collector(p)) handIn(sim, p, s); else deliver(sim, p, s); } load(p, t.a, take(s, t.a, n));
-    const x = t.id < 0 ? s.x + (p.id % 2 ? 4 : -4) : b!.x, y = t.id < 0 ? s.y + (p.id % 3 ? 3 : -3) : b!.y; if (!goTo(sim, p, x, y) && !goTo(sim, p, s.x, s.y)) return quit(); t.x = x; t.y = y; t.ph = PH.SITE; t.t = 2; return;
+    const x = b.x, y = b.y; if (!goTo(sim, p, x, y) && !goTo(sim, p, s.x, s.y)) return quit(); t.x = x; t.y = y; t.ph = PH.SITE; t.t = 2; return;
   }
   if (t.ph === PH.SITE) {
     if (--t.t > 0) return;
-    if (t.id < 0) { const n = unload(p)[0]?.[1] ?? 0; mend(s, n); learn(sim, p, S.CRAFT, 5); return quit(); }
     if (t.b) { const n = unload(p)[0]?.[1] ?? 0; b!.hp = Math.min(maxHp(b!), b!.hp + maxHp(b!) * 0.25 * n); learn(sim, p, S.CRAFT, 5); return quit(); }
     const m = b!.mat.find((q) => q[0] === p.carry); if (m) { const n = Math.min(m[1], p.carryN); m[1] -= n; p.carryN -= n; if (p.carryN < 0.01) { p.carry = -1; p.carryN = 0; } b!.mat = b!.mat.filter((q) => q[1] > 0.01); sim.touch(sim.idx(b!.x, b!.y)); }
     if (laden(p)) return quit(); // Sobró: lo devuelve al depósito.
@@ -400,7 +434,7 @@ export function stepBuild(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   }
   p.energy -= 1; if (--t.t > 0) return;
   if (!working(b!)) return quit();
-  const k = sim.king(s.kingdom), n = 11 * pace(sim, p, S.CRAFT) * (hasIn(sim, s, 'mita') ? 1.25 : 1) * (hasTech(k, 'ingenieria') ? 1.5 : 1) * (sim.culture(s.culture)?.values.includes('artesana') ? 1.2 : 1), top = b!.need * supplied(b!); learn(sim, p, S.CRAFT, 8);
+  const n = strength(sim, p, s), top = b!.need * supplied(b!); learn(sim, p, S.CRAFT, 8);
   if (b!.prog >= top - 0.01) return quit();
   b!.prog = Math.min(top, b!.prog + n); if (b!.prog > b!.need - 0.01) b!.prog = b!.need; sim.touch(sim.idx(b!.x, b!.y));
   if (!working(b!)) { finishBuilding(sim, b!); return quit(); }

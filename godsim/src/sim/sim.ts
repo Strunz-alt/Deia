@@ -33,7 +33,7 @@ import type { Animal, Building, BuildingType, Culture, Drop, EventType, HistEven
 export interface Fx { k: 'rayo' | 'explosion' | 'golpe' | 'milagro' | 'humo' | 'temblor' | 'flecha' | 'ola' | 'roca' | 'fuego' | 'hielo' | 'arcano' | 'cura' | 'dano'; x: number; y: number; x2?: number; y2?: number; r?: number; /** Cifra de daño o palabra que flota sobre quien la recibe. */ n?: number; c?: 'mal' | 'bien' | 'critico' | 'nada'; t?: string }
 
 /** 2: economía física (nuevos recursos, capas de frutos y peces, obras con materiales). 3: orden jurídico, propiedad y hacienda. 4: gobierno de las ciudades y edición. Ver persistence/migrate.ts. */
-export const VERSION = 22;
+export const VERSION = 23;
 const NONE: Building[] = [], NO_CASES: Case[] = [];
 
 export class Sim {
@@ -167,11 +167,11 @@ export class Sim {
     this.plots.clear(); this.landed.clear(); this.dockets.clear(); this.watched.clear();
     for (const s of this.st.settlements) if (!s.dead) for (const q of s.parcels) { this.plots.set(s.id * 100000 + q.b, q); if (q.o > 0) this.landed.set(q.o, (this.landed.get(q.o) ?? 0) + 1); }
     for (const c of this.st.cases) if (c.stage !== 'cerrado' && c.stage !== 'impune') { const l = this.dockets.get(c.set); if (l) l.push(c); else this.dockets.set(c.set, [c]); }
-    for (const b of this.st.buildings) for (const [r, n] of b.mat) this.owe(b.set, r, n);
+    for (const b of this.st.buildings) for (const [r, n] of b.mat) this.owe(b.set, r, n); for (const s of this.st.settlements) if (!s.dead) for (const g of s.def.works) for (const [r, n] of g.mat) this.owe(s.id, r, n);
     for (const p of this.st.people) {
       const t = p.task; if (!t) continue;
       if (t.k === 'trabajar' && t.ph < 2) this.claim(this.idx(t.x, t.y));
-      else if (t.k === 'construir' && t.id > 0 && !t.b) { if (t.ph === 5) this.bring(t.id, t.a, Math.floor(carryCap(p, t.a))); else if (t.ph === 6 && p.carry >= 0) this.bring(t.id, p.carry, p.carryN); }
+      else if (t.k === 'construir' && t.id !== 0 && t.id !== -1 && !t.b) { if (t.ph === 5) this.bring(t.id, t.a, Math.floor(carryCap(p, t.a))); else if (t.ph === 6 && p.carry >= 0) this.bring(t.id, p.carry, p.carryN); }
     }
   }
   /** Causas abiertas de un pueblo al empezar el día. */

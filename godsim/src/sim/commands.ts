@@ -1,3 +1,4 @@
+import { fortCommand, type FortCommand } from '../siege/fortify';
 import { econCommand, type EconCommand } from '../econ/orders';
 import { mindCommand, type MindCommand } from '../mind/orders';
 import { breakOrnaments } from '../culture/ornaments';
@@ -76,7 +77,7 @@ export type Command =
   /** Casas, jefaturas y reclamos al trono (society/orders.ts). */ | HouseCommand
   /** Recuerdos y metas de una persona (mind/orders.ts). */ | MindCommand
   /** Deuda pública y recargos de arancel (econ/orders.ts). */ | EconCommand
-  | PressCommand | EditCommand | RealmCommand | WorkCommand | PlayerCommand;
+  | FortCommand | PressCommand | EditCommand | RealmCommand | WorkCommand | PlayerCommand;
 
 export function disc(sim: Sim, x: number, y: number, r: number, fn: (i: number, d: number, x: number, y: number) => void): void {
   for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d = Math.sqrt(dx * dx + dy * dy); if (d <= r + 0.4 && inMap(sim.w, x + dx, y + dy)) fn(sim.idx(x + dx, y + dy), d, x + dx, y + dy); }
@@ -164,6 +165,7 @@ export function runCommand(sim: Sim, c: Command): void {
     case 'editar': edit(sim, c); break; case 'cargo': appoint(sim, c); break; case 'mando': command(sim, c); break; case 'ordenanza': ordinance(sim, c); break; case 'fuero': fuero(sim, c); break;
     case 'trato': treaty(sim, c.op, c.a, c.b); break; case 'villa': townDeed(sim, c.op, c.s, c.r); break; case 'mover': carry(sim, c.ids, c.beasts, c.x, c.y); break; case 'mudar': relocate(sim, c.id, c.s); break;
     case 'casar': wed(sim, c.a, c.b); break; case 'predicar': preach(sim, c.rel, c.s); break; case 'norma': norm(sim, c.id, c.on); break; case 'era': era(sim, c.v); break;
+    case 'muro': fortCommand(sim, c); break;
     case 'alzar': case 'reformar': case 'lindes': case 'colonia': case 'transmitir': case 'surtir': case 'gentes': case 'copiar': case 'adornar': workCommand(sim, c); break;
     case 'guerra': treaty(sim, 'guerra', c.a, c.b); break;
     case 'jugar': case 'andar': case 'tocar': case 'actuar': case 'votar': case 'piloto': playerCommand(sim, c); break;

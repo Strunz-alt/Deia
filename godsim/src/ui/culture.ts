@@ -10,6 +10,7 @@ import type { Culture } from '../sim/state';
 import { bar, esc, link, row, sec } from './html';
 import { buildingTypePic, ico, pic } from './icons';
 import { BUILDINGS } from '../economy/buildings';
+import { WAYS, leansTo } from '../culture/defense';
 import { HERITAGE, heritageOf } from '../economy/heritage';
 
 const n1 = (n: number) => n.toFixed(1).replace('.', ',');
@@ -31,6 +32,7 @@ export function cultureSheet(sim: Sim, id: number): string {
   ${sec('Madurez', bar('Madurez', c.ripe) + `<p class="mute">${!d ? 'Nadie vive hoy según esta cultura: no madura.' : c.ripe >= 100 ? 'Llegó a su plenitud.' : `Gana ${n1(gain)} por año${next ? ` y en unos ${Math.ceil((next - c.ripe) / gain)} años ${next === RIPE.arma ? 'forjará su arma' : next === RIPE.ley ? 'tendrá su primera ley' : 'alcanzará su apogeo'}` : ''}. Crece con lo que valora:`}</p>` + (d ? Object.keys(q.grows).map((g) => bar(DEEDS[g as Deed], d[g as Deed] * 100)).join('') : ''))}
   ${sec('Arma propia', `<div class="card who">${armPic(q.arm)}<div><b>${ARMS[A[q.arm]].name}</b></div><small>${esc(ARMS[A[q.arm]].desc)} ${armStats(q.arm)} ${c.ripe >= RIPE.arma ? 'La llevan sus soldados.' : `La forjará con madurez ${RIPE.arma}.`}</small></div>`)}
   ${sec('Arsenal', armsOf(q.id).slice(1).map((i) => armCard(i)).join('') + (c.know.length ? '<h4>Aprendidas de otros pueblos</h4>' + c.know.map((i) => armCard(i)).join('') : ''))}
+  ${sec('Cómo se defiende', `<p><b>${WAYS[c.fort.way].name}.</b> ${esc(WAYS[c.fort.way].desc)}</p>${bar('Aprecio por los muros', c.fort.v)}<p class="mute">Hoy ${leansTo(c.fort.v)}. Los ataques y las conquistas lo suben; los años de paz lo bajan.</p>`)}
   ${sec('Armaduras', suitsOf(q.id).map(suitCard).join(''))}
   ${sec('Derecho propio', `<p>${esc(q.court)}</p>${law(q.laws[0])}${law(q.laws[1])}`)}
   ${sec('Edificios propios', heritageOf(q.id).map((h) => { const n = towns.filter((s) => sim.ofType(s, h).length); return `<div class="card who">${buildingTypePic(h, 0, 'face', q.id)}<div><b>${HERITAGE[h].name}</b></div><small>${esc(BUILDINGS[h].desc)} ${n.length ? `Hay en ${n.map((s) => link('asentamiento', s.id, s.name)).join(', ')}.` : `Todavía no se levantó: hace falta madurez ${HERITAGE[h].great ? RIPE.ley : 15}.`}</small></div>`; }).join(''))}

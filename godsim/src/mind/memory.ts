@@ -14,7 +14,7 @@ import { provoke } from './goals';
  * Se gastan con los años, los parecidos se funden en uno y al faltar lugar se olvida el más débil. Nada se hereda solo:
  * lo vivido pasa a otros si alguien lo cuenta, y a cada boca que pasa pierde fuerza. Lo que un pueblo entero vivió queda en su tradición.
  */
-export type MemKind = 'sangre' | 'duelo' | 'testigo' | 'mato' | 'golpe' | 'triunfo' | 'agravio' | 'condena' | 'injusticia' | 'despojo' | 'hambre' | 'peste' | 'desastre' | 'victoria' | 'derrota' | 'conquista' | 'toma' | 'cautiverio' | 'libertad' | 'destierro' | 'boda' | 'hijo' | 'favor' | 'maestro' | 'amigo' | 'enemigo' | 'traicion' | 'ascenso' | 'humillacion' | 'partida' | 'milagro' | 'logro' | 'fracaso' | 'venganza';
+export type MemKind = 'sangre' | 'duelo' | 'testigo' | 'mato' | 'golpe' | 'triunfo' | 'agravio' | 'condena' | 'injusticia' | 'despojo' | 'hambre' | 'peste' | 'desastre' | 'victoria' | 'derrota' | 'conquista' | 'toma' | 'cautiverio' | 'libertad' | 'destierro' | 'boda' | 'hijo' | 'favor' | 'maestro' | 'amigo' | 'enemigo' | 'traicion' | 'ascenso' | 'humillacion' | 'partida' | 'milagro' | 'logro' | 'fracaso' | 'venganza' | 'muralla' | 'ruinas';
 interface Def {
   name: string; /** Peso y emoción de partida. */ w: number; e: number; /** Rasgo que lo agranda en cada persona. */ by: string;
   /** Lo ocurrido, sin sujeto: sirve para quien lo vivió y para quien lo cuenta. */ say: (m: Memory) => string;
@@ -45,6 +45,8 @@ export const MEM: Record<MemKind, Def> = {
   destierro: { name: 'Destierro', w: 74, e: -76, by: 'orgullo', say: (m) => `tuvo que irse${m.an ? ` de ${m.an}` : ''} con lo puesto${m.s ? `, por ${m.s}` : ''}`, bend: [['desconfianza', 4]], again: 'destierros' },
   boda: { name: 'Boda', w: 44, e: 58, by: 'emocional', say: (m) => `se casó con ${m.bn}${at(m)}`, bend: [['desconfianza', -2]], again: 'bodas' },
   hijo: { name: 'Nacimiento', w: 46, e: 62, by: 'compasion', say: (m) => `tuvo a ${m.bn}${at(m)}`, bend: [['compasion', 1], ['prudencia', 1]], again: 'hijos' },
+  muralla: { name: 'Los muros de su ciudad', w: 40, e: 46, by: 'orgullo', say: (m) => `vio terminar las murallas${m.pl ? ` de ${m.pl}` : ''}`, shared: true },
+  ruinas: { name: 'Muros caídos', w: 38, e: -34, by: 'emocional', say: (m) => `vio en ruinas las murallas${m.pl ? ` de ${m.pl}` : ''}, que conoció en pie`, shared: true },
   favor: { name: 'Ayuda recibida', w: 40, e: 52, by: 'emocional', say: (m) => `recibió de ${m.an} ${m.s || 'una ayuda que no esperaba'}${at(m)}`, bend: [['generosidad', 3], ['desconfianza', -2]], again: 'veces' },
   maestro: { name: 'Aprendizaje', w: 42, e: 42, by: 'curiosidad', say: (m) => `aprendió ${m.s || 'lo que sabe'} con ${m.an}${at(m)}`, bend: [['paciencia', 2]] },
   amigo: { name: 'Amistad', w: 36, e: 48, by: 'sociabilidad', say: (m) => `hizo una gran amistad con ${m.an}${at(m)}`, bend: [['desconfianza', -2]] },

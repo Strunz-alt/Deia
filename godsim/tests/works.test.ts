@@ -27,7 +27,7 @@ const spot = (sim: Sim, s: Settlement, t: BuildingType): [number, number] | null
 const put = (t: BuildingType, x: number, y: number, o: Partial<Extract<WorkCommand, { k: 'alzar' }>> = {}): WorkCommand => ({ k: 'alzar', t, x, y, done: true, lvl: 1, arq: '', ...o });
 
 test('se coloca cualquier edificio del juego en un pueblo y queda en servicio', () => {
-  const [sim, s] = open(); let n = 0; for (const t of Object.keys(BUILDINGS) as BuildingType[]) { if (t === 'muralla' && sim.ofType(s, t).length) continue; const p = spot(sim, s, t); if (!p) { expect(['puerto', 'astillero', 'campamento']).toContain(t); continue; } send(sim, put(t, ...p)); const b = sim.buildings.get(sim.w.bld[sim.idx(...p)])!; expect(b?.type, t).toBe(t); expect(b.set).toBe(s.id); expect(b.lvl).toBeGreaterThan(0); expect(working(b)).toBe(false); n++; }
+  const [sim, s] = open(); let n = 0; for (const t of Object.keys(BUILDINGS) as BuildingType[]) { if (t === 'muralla') { send(sim, put(t, s.x + 1, s.y + 1)); expect(s.wallsMax).toBeGreaterThan(0); expect(s.ring.k.every((k) => k > 0)).toBe(true); continue; } const p = spot(sim, s, t); if (!p) { expect(['puerto', 'astillero', 'campamento']).toContain(t); continue; } send(sim, put(t, ...p)); const b = sim.buildings.get(sim.w.bld[sim.idx(...p)])!; expect(b?.type, t).toBe(t); expect(b.set).toBe(s.id); expect(b.lvl).toBeGreaterThan(0); expect(working(b)).toBe(false); n++; }
   expect(n).toBeGreaterThan(60); run(sim, 90); sound(sim); expect(toText(fromText(toText(sim)))).toBe(toText(sim));
 });
 

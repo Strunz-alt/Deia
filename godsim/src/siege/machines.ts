@@ -7,7 +7,6 @@ import { ARMS, ranged } from '../entities/gear';
 import { fullName, hurt } from '../entities/life';
 import { tell } from '../military/campaign';
 import { ROLE } from '../military/tables';
-import { wallLevel } from '../politics/defense';
 import { gap, inside, openings, sealed, span, wallMap } from '../politics/ring';
 import { fightStep, toll } from '../politics/war';
 import type { Sim } from '../sim/sim';
@@ -15,7 +14,7 @@ import { R, S, type Army, type Kingdom, type Machine, type Person, type Settleme
 import { isDeepWater, walkable } from '../world/biomes';
 import { inMap } from '../world/world';
 import { ARIETE, BARE, BITE, CATAPULTA, DART, ENGINES, HAND, SAP, TORRE, TRABUQUETE, canMake, crowd, def, lobs, make, strength, the, trainOf, type Harm } from './engines';
-import { fullHp, hitPart, hpAt, isGate, nearestPart, partName, ringNow, shore, turrets } from './walls';
+import { fullHp, hitPart, hpAt, isGate, levelAt, nearestPart, partName, ringNow, shore, turrets } from './walls';
 
 type At = { x: number; y: number };
 const cheb = (a: At, b: At) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -128,12 +127,12 @@ export function massOn(sim: Sim, p: Person, a: Army, t: Settlement): boolean {
 }
 /** Lo que hace la tropa sin máquinas: cada uno pega en el tramo que tiene delante. Hachas y mazas rinden más que puntas; las flechas encendidas, casi nada. */
 export function batter(sim: Sim, a: Army, t: Settlement, close: Person[], hold: number): void {
-  const r = ringNow(sim, t); if (!r.t.length || !close.length) return; const lvl = wallLevel(t), W = sim.w.w, map = wallMap(sim), aim = a.mark >= 0 && hpAt(t, a.mark) > 0 ? a.mark : -1, on = new Map<number, [number, number]>();
+  const r = ringNow(sim, t); if (!r.t.length || !close.length) return; const W = sim.w.w, map = wallMap(sim), aim = a.mark >= 0 && hpAt(t, a.mark) > 0 ? a.mark : -1, on = new Map<number, [number, number]>();
   for (const p of close) {
-    let i = aim >= 0 && cheb(p, at(sim, aim)) <= (ranged(p) ? 4 : 2) ? aim : -1; if (i < 0) for (let y = -2; y <= 2 && i < 0; y++) for (let x = -2; x <= 2; x++) { const u = p.x + x, v = p.y + y; if (inMap(sim.w, u, v) && map[v * W + u] >> 1 === t.id && hpAt(t, v * W + u) > 0) { i = v * W + u; break; } } if (i < 0) i = aim >= 0 ? aim : nearestPart(sim, t, p); if (i < 0) continue;
+    let i = aim >= 0 && cheb(p, at(sim, aim)) <= (ranged(p) ? 4 : 2) ? aim : -1; if (i < 0) for (let y = -2; y <= 2 && i < 0; y++) for (let x = -2; x <= 2; x++) { const u = p.x + x, v = p.y + y; if (inMap(sim.w, u, v) && map[v * W + u] >> 1 === t.id && hpAt(t, v * W + u) > 0) { i = v * W + u; break; } } if (i < 0) i = aim >= 0 ? aim : nearestPart(sim, t, p); if (i < 0) continue; const lvl = levelAt(t, i);
     const w = ARMS[p.arm], n = on.get(i) ?? [0, 0]; if (ranged(p) && a.ammo > 0) n[1] += DART[lvl]; else n[0] += !p.weapon ? 1 : w.fam === 'hacha' || w.kind === 'golpe' ? 1.3 : w.fam === 'daga' ? 0.6 : 0.95; if (sim.squad.get(p.id)?.role === 'zapadores') n[1] += SAP * BITE.wall[lvl]; on.set(i, n);
   }
-  for (const [i, [n, x]] of on) if (hitPart(sim, t, i, (crowd(n) * HAND * BARE[lvl] + x) / hold)) opened(sim, a, t, i, `La tropa de ${sim.king(a.kingdom)?.name ?? 'los sitiadores'}`);
+  for (const [i, [n, x]] of on) if (hitPart(sim, t, i, (crowd(n) * HAND * BARE[levelAt(t, i)] + x) / hold)) opened(sim, a, t, i, `La tropa de ${sim.king(a.kingdom)?.name ?? 'los sitiadores'}`);
 }
 function work(sim: Sim, a: Army, m: Machine, t: Settlement): void {
   const d = def(m), h = hands(sim, m), skill = 1 + h.filter((p) => craftOf(sim, p) === 'maquina').length / d.crew * 0.35;
@@ -141,13 +140,13 @@ function work(sim: Sim, a: Army, m: Machine, t: Settlement): void {
   const fixers = h.filter((p) => craftOf(sim, p) === 'obra').length; if (fixers && m.hp < d.hp) m.hp = Math.min(d.hp, m.hp + fixers * 0.8);
   if (a.goal === 'cerco' || t.walls <= 0 || h.length * 2 < d.crew) return; if (m.cd > 0) m.cd--;
   if (m.dock >= 0) return; if (openings(sim, t).length && !lobs(m)) return;
-  if (m.aim < 0 || !t.ring.t.includes(m.aim) || (t.holes.find((q) => q.i === m.aim)?.hp ?? 1) <= 0) { if ((sim.tick + m.id) % 3) return; m.aim = choose(sim, a, m, t); if (m.aim < 0) return; }
+  if (m.aim < 0 || !t.ring.t.includes(m.aim) || hpAt(t, m.aim) <= 0) { if ((sim.tick + m.id) % 3) return; m.aim = choose(sim, a, m, t); if (m.aim < 0) return; }
   const aim = at(sim, m.aim), far = cheb(m, aim);
   if (lobs(m) && gap(sim, t, m) < SAFE - 1 && m.cd <= 0) { // Demasiado cerca de los arqueros: se la lleva atrás antes de tirar.
     if ((sim.tick + m.id) % d.slow) return; const o = clear(sim, t, m), r = cheb(o, m) ? route(sim, t, m, o) : null; if (r?.length && gap(sim, t, o) > gap(sim, t, m)) { const q = at(sim, r[0]); m.x = q.x; m.y = q.y; return; }
   }
   if (far > (lobs(m) ? d.far - 1 : 1)) { if ((sim.tick + m.id) % d.slow) return; const o = outside(sim, t, m.aim, m), r = o && route(sim, t, m, o); if (!r?.length) { m.aim = -1; return; } const q = at(sim, r[0]); m.x = q.x; m.y = q.y; return; }
-  if (m.cd > 0) return; m.cd = d.every; const f = (h.length / d.crew) * skill, lvl = wallLevel(t), gate = isGate(t, m.aim), bite = BITE[gate ? 'gate' : 'wall'][lvl];
+  if (m.cd > 0) return; m.cd = d.every; const f = (h.length / d.crew) * skill, gate = isGate(t, m.aim), bite = BITE[gate ? 'gate' : 'wall'][levelAt(t, m.aim)] * (m.e === ARIETE ? 1 - t.def.moat * 0.4 : 1);
   if (m.e === TORRE) { m.dock = m.aim; m.hits++; sim.fx.push({ k: 'humo', ...aim }); t.breached = true; tell(sim, a, `La torre toca la muralla y la tropa empieza a entrar por arriba.`); sim.log('batalla', `Una torre de asedio de ${sim.king(a.kingdom)!.name} tiende su puente sobre ${partName(sim, t, m.aim).replace('un lienzo', 'el muro')} de ${t.name}.`, 3, { set: t.id, k: [a.kingdom, t.kingdom], who: [a.general] }); return; }
   if (m.e === ARIETE) { m.hits++; sim.fx.push({ k: 'humo', ...aim }); strikeWall(sim, a, m, t, m.aim, (gate ? d.gate : d.wall) * f * bite * sim.rng.float(0.8, 1.2)); return; }
   // Artillería: a veces contesta a las balistas de los sitiados.

@@ -73,7 +73,7 @@ const sweep: Tool = { id: 'o-quitar', name: 'Quitar adornos', tag: 'Quitar', des
 const site = (t: BuildingType): Tool => ({
   id: 'e-' + t, name: BUILDINGS[t].name, desc: `${t in HERITAGE ? `Obra ${COSMO[HERITAGE[t as Heritage].cult].adj}. ` : ''}${BUILDINGS[t].desc}`, radius: 0, drag: t === 'casa', color: '#ffe26b', icon: () => buildingSprite(t, 1, 0, kcol(7), 1).toDataURL(),
   ghost: (s, x, y) => { const q = townFor(s, x, y); return buildingSprite(t, t === 'casa' || t === 'muralla' ? BUILD.lvl : 1, q?.sp ?? 0, kcol(s.king(q?.kingdom ?? 0)?.color ?? 7), 1, 0, BUILD.arq || (q && s.culture(q.culture)?.cosmos) || ''); },
-  cast: (s, x, y) => raiseLock(s, t, x, y) || { k: 'alzar', t, x, y, done: BUILD.done, lvl: BUILD.lvl, arq: BUILD.arq },
+  cast: (s, x, y) => raiseLock(s, t, x, y, BUILD.done, BUILD.lvl) || { k: 'alzar', t, x, y, done: BUILD.done, lvl: BUILD.lvl, arq: BUILD.arq },
 });
 const redo = (op: Rework, name: string, desc: string, icon: string, radius = 1): Tool => ({ id: 'r-' + op, name, desc, radius, drag: true, color: '#8ff0c8', icon: ic(icon), cast: (_s, x, y, r) => ({ k: 'reformar', op, x, y, r, arq: BUILD.arq }) });
 const crowd = (op: Folk, name: string, desc: string, icon: string, color = '#8ff0c8'): Tool => ({ id: 'g-' + op, name, desc, radius: 2, drag: false, color, icon: ic(icon), cast: (s, x, y, r) => { let n = 0; s.pgrid.near(x, y, r, (p) => { if (!p.dead) n++; }); return n ? { k: 'gentes', op, x, y, r } : 'Ahí no hay nadie.'; } });

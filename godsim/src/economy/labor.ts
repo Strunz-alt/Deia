@@ -1,3 +1,5 @@
+import { hired, wallTasks } from '../siege/fortify';
+import { patrols } from '../siege/shelter';
 import { calling } from '../mind/goals';
 import { standing } from '../politics/defense';
 import { cradle } from '../culture/ancient';
@@ -60,7 +62,7 @@ export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, 
   if (A > 6) { let need = 0; for (const r of mineable(sim, s)) { const v = shortage(s, r); if (v > 0 && findOre(sim, s, r) >= 0) need += v; } j.minero = need > 0.05 ? Math.max(1, Math.round(A * Math.min(0.2, 0.01 + need * 0.05) * (val.includes('artesana') ? 1.3 : 1))) : 0; }
   if (haul) j.minero = (j.minero ?? 0) + haul;
   const sites = buildingsOf(sim, s).filter(working).length, worn = s.bld.some((id) => { const b = sim.buildings.get(id); return !!b && b.hp < 60 * 0.6 && b.lvl === 1; }), make = (job: Job) => RECIPES.some((q) => q.job === job && canMake(sim, s, q));
-  j['albañil'] = sites ? Math.max(1, Math.round(A * Math.min(0.16, 0.07 + sites * 0.03))) : (worn || s.walls < s.wallsMax * 0.95 || s.holes.length ? 1 : 0) + (make('albañil') ? 1 + Math.floor(A / 60) : 0);
+  j['albañil'] = sites ? Math.max(1, Math.round(A * Math.min(0.16, 0.07 + sites * 0.03))) : (worn ? 1 : 0) + (make('albañil') ? 1 + Math.floor(A / 60) : 0); if (wallTasks(s).busy) j['albañil']! += (s.def.st === 'obra' ? Math.max(1, Math.round(A * 0.035)) : 1) + hired(s);
   // Talleres: nadie ocupa un banco sin insumos.
   j.carpintero = make('carpintero') ? 1 + Math.floor(A / 55) : 0;
   j.herrero = make('herrero') ? Math.ceil((1 + A / 32) * (war ? 1.6 : 1)) : 0;
@@ -79,7 +81,7 @@ export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, 
   // Armas: la guardia cuida el pueblo; el ejército profesional sólo crece si se lo puede alimentar.
   const aggr = ruler ? ruler.pers[P.AGR] : 50, fed = Math.max(0.25, Math.min(1, fy / 0.5));
   const edge = has(k, 'fronteras') && onBorder(sim, s), draft = rate(k, 'serv_militar'), cap = s.id === k.capital;
-  j.guardia = A > 14 ? Math.max(1, Math.round(A * (0.035 + (alarm ? 0.035 : 0) + (war ? 0.01 : 0) + (edge ? 0.012 : 0) + Math.min(0.015, k.legal.crime * 0.001)))) : 0;
+  j.guardia = A > 14 ? Math.max(1, Math.round(A * (0.035 + (alarm ? 0.035 : 0) + (war ? 0.01 : 0) + (edge ? 0.012 : 0) + Math.min(0.015, k.legal.crime * 0.001)))) + patrols(s) : 0;
   j.soldado = A > 18 ? Math.max(0, Math.round(A * ((war ? 0.14 : standing(sim, s, k)) + (aggr - 50) / 1500 + (val.includes('guerrera') ? 0.03 : 0) + (s.escort ? 0.02 : 0) + (edge ? 0.015 : 0)) * fed)) : 0;
   if (draft && A > 14) j.soldado = Math.max(j.soldado, Math.round(A * draft * Math.max(0.5, fed)));
   // Recaudar, registrar y transportar necesita gente dedicada a eso.

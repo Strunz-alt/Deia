@@ -1,3 +1,4 @@
+import type { FortOp } from '../siege/fortify';
 import { fullName } from '../entities/life';
 import { CATS, catOf, levelOf, secret } from '../news/events';
 import { eyeOf, knows } from '../news/index';
@@ -351,6 +352,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       case 'dock': if (t?.kind === 'asentamiento') { this.order({ k: 'puerto', s: t.id }); this.drawBody(true); } break;
       case 'ship': if (t?.kind === 'asentamiento') { this.order({ k: 'barco', s: t.id, kind: id as ShipKind }); this.drawBody(true); } break;
       case 'fleet': if (t?.kind === 'asentamiento') { this.order({ k: 'flota', s: t.id, op: id as 'volver', aim: +b.dataset.n! }, 'No hay galeras, gente o víveres para salir ahora.'); this.drawBody(true); } break;
+      case 'muro': if (t?.kind === 'asentamiento') { this.order({ k: 'muro', s: t.id, op: id as FortOp }); this.html = ''; this.drawBody(true); } break;
       case 'calm': if (t?.kind === 'asentamiento') { this.order({ k: 'calmar', s: t.id, id }); this.drawBody(true); } break;
       case 'riot': if (t?.kind === 'asentamiento') { this.order({ k: 'agitar', s: t.id, cause: id }, 'Casi nadie sale a la calle.'); this.drawBody(true); } break;
       case 'prin': if (t?.kind === 'reino') { this.order({ k: 'principio', r: t.id, id, on: b.dataset.n === '1' }); this.drawBody(true); } break;
