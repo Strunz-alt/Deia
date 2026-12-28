@@ -1,3 +1,4 @@
+import { loreCommand, type LoreCommand } from '../lore/orders';
 import { fortCommand, type FortCommand } from '../siege/fortify';
 import { econCommand, type EconCommand } from '../econ/orders';
 import { mindCommand, type MindCommand } from '../mind/orders';
@@ -77,6 +78,7 @@ export type Command =
   /** Casas, jefaturas y reclamos al trono (society/orders.ts). */ | HouseCommand
   /** Recuerdos y metas de una persona (mind/orders.ts). */ | MindCommand
   /** Deuda pública y recargos de arancel (econ/orders.ts). */ | EconCommand
+  /** Enseñanza, secretos y libros de oficio (lore/orders.ts). */ | LoreCommand
   | FortCommand | PressCommand | EditCommand | RealmCommand | WorkCommand | PlayerCommand;
 
 export function disc(sim: Sim, x: number, y: number, r: number, fn: (i: number, d: number, x: number, y: number) => void): void {
@@ -150,6 +152,7 @@ export function runCommand(sim: Sim, c: Command): void {
     case 'codigo': { const k = sim.king(c.r); if (k && !k.dead) recode(sim, k, c.b, true); break; }
     case 'principio': { const k = sim.king(c.r); if (k && !k.dead) setPrinciple(sim, k, c.id, c.on, 'divina'); break; }
     case 'concepto': { const k = sim.king(c.r); if (!k || k.dead || !CONCEPT[c.id]) break; const v = Math.max(0, Math.min(100, Number(c.v) || 0)); if (!v) { forget(sim, k, c.id, 'una voluntad superior lo borró'); break; } const had = k.legal.mind.con.find((q) => q.id === c.id); if (had) had.v = v; else { learn(sim, k, c.id, v, 'divina'); mindNote(sim, k, 'concepto', `Los juristas de ${k.name} despiertan sabiendo qué es «${CONCEPT[c.id].name}».`, 1); } break; }
+    case 'saber': loreCommand(sim, c); break;
     case 'obra': { const w = workById(sim, c.id), s = sim.sett(c.s); if (!w) break; if (c.op === 'perder') { for (const id of [...w.at]) dropWork(sim, w, id, 'nadie sabe cómo desapareció'); } else if (w.lost && s && !s.dead) { const k = sim.king(s.kingdom); if (k) recover(sim, w, k, s, `Aparece en ${s.name} una copia de «${w.t}», de ${w.name}`); } break; }
     case 'fueros': { const k = sim.king(c.r); if (k && !k.dead) centralise(sim, k); break; }
     case 'costumbre': { const s = sim.sett(c.s); if (s && !s.dead && usable().includes(c.id)) setUsage(sim, s, c.id, Math.max(0, Math.min(100, c.v || 0))); break; }

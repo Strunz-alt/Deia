@@ -130,6 +130,7 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 
 ## Límites de la expansión militar
 
+- Pendiente: la embestida a ciegas de un general torpe sale pareja contra uno capaz con la misma tropa, cuando debería perder. Ajustar el castigo por chocar contra una línea firme no alcanzó.
 - Todos los soldados se simulan uno por uno, estén o no a la vista. Agregar las unidades lejanas haría que la historia dependiera de dónde mira la cámara. Se ahorra decidiendo por unidad y no por soldado, y mirando alrededor día por medio lejos del combate.
 - Cada soldado del mapa representa a unos cinco: una centuria llena tiene 24 y una legión, 216.
 - Faltan espías, informantes y sabotaje: van con el espionaje de la etapa 10. Hoy se explora con patrullas y oficiales, y se corta la comida al enemigo.
@@ -165,6 +166,14 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - La venganza se resuelve en duelo, con una denuncia o por la justicia: no hay sicarios, venenos ni conjuras.
 - La tradición de una ciudad guarda ocho hechos. La memoria colectiva con fiestas, monumentos y arqueología es la etapa 11.
 
+## Límites del conocimiento
+
+- En un mundo que arranca de cero, la escritura llega cerca del año 35: antes de eso no hay escuelas ni libros, y el saber depende sólo de maestros y padres.
+- Un libro de oficio enseña una sola cosa y no se deteriora con los años: se pierde por incendio, saqueo, prohibición o derrumbe del edificio que lo guarda.
+- La universidad acelera el aprendizaje y las ideas, pero no tiene cátedras ni rector propios.
+- Las lenguas no frenan el saber: un libro extranjero se lee igual que uno propio.
+- Los templos todavía no guardan ni enseñan saber (etapa 5c).
+
 ## Plan único de las expansiones grandes
 
 Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jurídico se pisan entre sí (memoria personal, conocimiento, comercio, medioambiente e historia aparecen en varios). Se construyen en este orden, una sola vez cada cosa, sobre lo que ya existe.
@@ -177,7 +186,7 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
 | Familias y herencia | hecho: casas, linajes, alianzas, pretendientes y sucesiones disputadas | `society/`, `entities/life`, `law/family`, `ui/society` |
 | Clases sociales | hecho: clase propia y de origen, movilidad entre generaciones y tensión | `society/classes`, `law/factions` |
 | Religión y cultura | parcial: credos, cismas y cosmovisiones; sin clero organizado ni mezcla gradual | `politics/beliefs`, `culture/` |
-| Técnica y saber | parcial: el saber es del reino y no se pierde | `politics/tech`, `law/schools` |
+| Técnica y saber | hecho: vive en personas y libros, se enseña, viaja, se guarda en secreto y se pierde | `lore/`, `politics/tech`, `law/schools` |
 | Salud, natalidad, migraciones | parcial: epidemias, hambre y mudanzas; sin refugiados | `ai/people`, `economy/expansion` |
 | Regiones y fronteras | parcial: dueño de cada casilla; sin regiones con nombre ni zonas en disputa | `world/`, `politics/kingdom` |
 | Rutas | parcial: caminos por uso y comercio físico; no se guardan ni se ven como rutas | `economy/trade`, `ai/move` |
@@ -211,7 +220,10 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
    4f-bis. [x] **Arca de guerra**: los pueblos con comida de sobra aportan grano para la tropa (donativo, contribución por ley, fondo militar o sostén de la guarnición); se paga con oro y, si falta, con grano; reinos en desventaja contratan mercenarios.
    4f-ter. [x] **Huestes más grandes**: soldada que paga el arca o adelanta el granero del pueblo, contingentes de vasallos y aliados bajo un mismo mando, y mundos que nacen con 16, 40 u 80 personas por civilización.
    4f-quater. [x] **Suelo y mapa pintados**: tonos planos, relieve en escalones, orillas redondeadas y agua por profundidad, igual de cerca que de lejos, a ocho píxeles por casilla.
-5. [ ] **Conocimiento, educación, ideologías y religión**: saber que vive en personas y libros, se copia, se censura y se pierde. Es lo que sigue.
+5. [ ] **Conocimiento, educación, ideologías y religión**.
+   5a. [x] **Conocimiento y educación** (`src/lore/`): cada técnica la sostiene la gente que la ejerce; aprendices, maestros, padres, escuela, universidad, libros de oficio y viajeros la transmiten; 26 mejoras del oficio con autor, lugar, materiales, efecto y recorrido; un reino olvida lo que nadie practica y lo recupera por un libro o por contacto.
+   5b. [ ] **Ideologías**: ideas que nacen de la vida de la gente, se organizan y compiten. Es lo que sigue.
+   5c. [ ] **Religión**: clero organizado, mezcla gradual, saber en manos de templos.
 6. [ ] **Regiones, fronteras y capacidad estatal**.
 7. [ ] **Infraestructura, rutas y economía regional**.
 8. [ ] **Finanzas**: bancos como empresas y quiebras en cadena (la deuda pública ya existe, etapa 4c-bis).

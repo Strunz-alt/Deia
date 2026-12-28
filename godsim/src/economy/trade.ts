@@ -1,3 +1,5 @@
+import { mastered } from '../lore/arts';
+import { gossip } from '../lore/realm';
 import { bounty, crossed, tariffOf } from '../econ/tariff';
 import { ruled } from '../law/types';
 import { PORTS, portLevel } from '../sea/ports';
@@ -83,7 +85,7 @@ export function stepTrade(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   if (t.ph !== TR.LOAD && robbed(sim, p, s)) return home();
   if (t.ph === TR.LOAD) {
     const r = walk(sim, p); if (r < 0) return quit(); if (!r || --t.t > 0) return;
-    const dst = sim.sett(t.id), res = t.a, n = Math.min(t.b / 10, s.stock[res] - reserve(s, res, !!dst && dst.kingdom === s.kingdom)); if (!dst || n < 2 || !(t.sea ? voyage(sim, p, s, dst) : goTo(sim, p, dst.x, dst.y))) return quit();
+    const dst = sim.sett(t.id), res = t.a, n = Math.min((t.b / 10) * mastered(p), s.stock[res] - reserve(s, res, !!dst && dst.kingdom === s.kingdom)); if (!dst || n < 2 || !(t.sea ? voyage(sim, p, s, dst) : goTo(sim, p, dst.x, dst.y))) return quit();
     s.stock[res] -= n; load(p, res, dst.kingdom === s.kingdom ? n : duty(sim, s, 't_export', res, n)); s.sold += n; t.x = dst.x; t.y = dst.y; t.ph = TR.GO; t.a = Math.round(s.price[res] * 100); t.b = 0; return;
   }
   if (t.ph === TR.TAX) {
@@ -112,6 +114,7 @@ export function stepTrade(sim: Sim, p: Person, t: Task, s?: Settlement): void {
     if (br >= 0 && owed > 0) { const m = Math.min(owed / Math.max(0.3, dst.price[br]), dst.stock[br] - reserve(dst, br), CART); dst.stock[br] -= m; dst.sold += m; crossed(sim, dst, s, m * dst.price[br]); load(p, br, m); }
     if (p.skills[S.TRADE] < 100) p.skills[S.TRADE]++; p.xp.comerciante = (p.xp.comerciante ?? 0) + 40;
     // El comercio lleva mucho más que mercancías.
+    gossip(sim, p, s, dst);
     if (dst.plague && p.sick === 0) { const src = sim.rng.pick(sim.mem(dst.id)); if (src?.sick) infect(sim, p, src.sick); }
     const k = sim.king(s.kingdom), k2 = sim.king(dst.kingdom);
     if (k && k2 && k !== k2) { meetKingdoms(sim, k, k2, 0.8); if (k2.knowTotal > k.knowTotal && sim.rng.chance(0.5)) { k.know += 0.8; k.knowTotal += 0.8; } }

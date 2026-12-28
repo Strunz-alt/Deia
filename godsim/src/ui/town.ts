@@ -1,3 +1,4 @@
+import { townLore } from './lore';
 import { levy } from './forces';
 import { raceBox } from './race';
 import { townEconomy } from './econ';
@@ -34,9 +35,9 @@ import { ico, pic, portrait, townPic, good } from './icons';
 import { COSMO } from '../culture/cosmos';
 import { hero, kingLink, relg, settLink, who } from './inspector';
 
-export type TownTab = 'resumen' | 'trabajo' | 'economia' | 'obras' | 'gente' | 'gobierno' | 'instituciones' | 'jerarquia' | 'pueblo' | 'ejercito';
-const TABS: [TownTab, string][] = [['resumen', 'Resumen'], ['instituciones', 'Instituciones'], ['gobierno', 'Gobierno'], ['jerarquia', 'Jerarquía'], ['pueblo', 'Revueltas'], ['ejercito', 'Ejército'], ['trabajo', 'Trabajo'], ['economia', 'Economía'], ['obras', 'Obras'], ['gente', 'Gente']];
-const TAB_ICON: Record<TownTab, string> = { resumen: 'ciudades', gobierno: 'normas', instituciones: 'instituciones', jerarquia: 'escudo', pueblo: 'golpe', ejercito: 'general', trabajo: 'martillo', economia: 'oro', obras: 'casa', gente: 'familia' };
+export type TownTab = 'resumen' | 'saberes' | 'trabajo' | 'economia' | 'obras' | 'gente' | 'gobierno' | 'instituciones' | 'jerarquia' | 'pueblo' | 'ejercito';
+const TABS: [TownTab, string][] = [['resumen', 'Resumen'], ['instituciones', 'Instituciones'], ['gobierno', 'Gobierno'], ['jerarquia', 'Jerarquía'], ['pueblo', 'Revueltas'], ['ejercito', 'Ejército'], ['trabajo', 'Trabajo'], ['economia', 'Economía'], ['obras', 'Obras'], ['saberes', 'Saberes'], ['gente', 'Gente']];
+const TAB_ICON: Record<TownTab, string> = { resumen: 'ciudades', gobierno: 'normas', instituciones: 'instituciones', jerarquia: 'escudo', pueblo: 'golpe', ejercito: 'general', trabajo: 'martillo', economia: 'oro', obras: 'casa', saberes: 'tecnica', gente: 'familia' };
 const n1 = (v: number) => (Math.abs(v) < 0.005 ? '0' : Math.abs(v) < 1 ? v.toFixed(2).replace('.', ',') : Math.abs(v) < 10 ? v.toFixed(1).replace('.', ',') : String(Math.round(v)));
 const costText = (l: [number, number][]) => l.map(([r, n]) => `${good(r)}${n1(Math.ceil(n * 10) / 10)} de ${RES[r].toLowerCase()}`).join(', ');
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -47,7 +48,7 @@ export function town(sim: Sim, id: number, tab: TownTab, area: OrgArea = 'todo')
   const s = sim.setts.get(id)!, k = sim.king(s.kingdom), ev = () => sec('Anales', `<div class="acts"><button data-act="nw" data-id="book:s:${id}">Libros de su historia</button></div><ol class="bio">${sim.st.events.filter((e) => e.set === id && knows(sim, eyeOf(sim), e)).slice(-14).reverse().map((e) => `<li><time>${yearOf(e.t)}</time><button class="lk" data-ev="${e.id}">${esc(e.s)}</button></li>`).join('')}</ol>`);
   if (s.dead) return `${hero(townPic(sim, s, 'face xl'), `Ruinas, fundada en el año ${yearOf(s.founded)}`, esc(s.name), `Deshabitada desde el año ${yearOf(s.dead)}. Llegó a tener ${s.peak} habitantes.`)}<dl>${row('Fundó', who(sim, s.founder))}${row('Perteneció a', kingLink(k))}</dl>${ev()}`;
   const days = foodDays(s), head = `${hero(townPic(sim, s, 'face xl'), `${k?.capital === id ? 'Capital, ' : ''}${STAGES[s.stage].toLowerCase()} fundada en el año ${yearOf(s.founded)}`, esc(s.name), `${kingLink(k)}${s.crises.length ? ` <span class="warn">${s.crises.map((c) => CRISES[c.k].name).join(', ')}.</span>` : ''}`)}${tiles(tile('poblacion', 'Habitantes', s.pop), tile('pan', 'Días de comida', days, days < 20), tile('casa', 'Lugar en viviendas', s.housing, s.housing < s.pop * 0.8), tile('escudo', 'Lealtad', Math.round(s.loyalty), s.loyalty < 30), tile('oro', 'Oro', Math.round(s.stock[R.GOLD])), tile('general', 'Soldados', sim.mem(id).filter((p) => !p.dead && p.job === 'soldado').length))}<div class="sub six five" role="group" aria-label="Secciones del pueblo">${TABS.map(([t, n]) => `<button data-act="tab" data-id="${t}" aria-pressed="${t === tab}">${ico(TAB_ICON[t])}${n}</button>`).join('')}</div>`;
-  return head + (tab === 'pueblo' ? '' : riotLine(sim, s)) + { resumen: () => overview(sim, s) + ev(), trabajo: () => labourBox(sim, s) + labour(sim, s), economia: () => economy(sim, s) + harbour(sim, s) + publicGoods(sim, s), obras: () => works(sim, s), gente: () => people(sim, s) + loreBox(sim, s), gobierno: () => cityTab(sim, s), instituciones: () => institutionsTab(sim, s, area), jerarquia: () => cityRanks(sim, s), pueblo: () => revoltTab(sim, s), ejercito: () => cityArmy(sim, s) + townGuild(sim, s) }[tab]();
+  return head + (tab === 'pueblo' ? '' : riotLine(sim, s)) + { resumen: () => overview(sim, s) + ev(), trabajo: () => labourBox(sim, s) + labour(sim, s), economia: () => economy(sim, s) + harbour(sim, s) + publicGoods(sim, s), obras: () => works(sim, s), saberes: () => townLore(sim, s), gente: () => people(sim, s) + loreBox(sim, s), gobierno: () => cityTab(sim, s), instituciones: () => institutionsTab(sim, s, area), jerarquia: () => cityRanks(sim, s), pueblo: () => revoltTab(sim, s), ejercito: () => cityArmy(sim, s) + townGuild(sim, s) }[tab]();
 }
 
 /** Lectura corta de cómo anda la economía. */

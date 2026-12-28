@@ -1,3 +1,4 @@
+import { practised } from '../lore/arts';
 import { avenged, goalMonth } from '../mind/goals';
 import { allegiance, bereave, fadeYear, hearth, mood, remember, settleMemory, tell } from '../mind/memory';
 import { comeOfAge } from '../society/classes';
@@ -224,7 +225,7 @@ export function monthlyPerson(sim: Sim, p: Person): void {
   const life = d.life * (p.traits.includes('longevo') ? 1.25 : 1) * (p.traits.includes('vampírico') ? 2 : 1) * (p.traits.includes('bendito') ? 1.15 : p.traits.includes('maldito') ? 0.7 : 1) * (hasTech(k, 'medicina') ? 1.08 : 1);
   if (!p.traits.includes('inmortal')) {
     if (age > life * 0.72 && !sim.st.off.includes('vejez') && rng.chance(0.0025 * Math.exp((age / life - 0.72) * 13))) return kill(sim, p, 'vejez');
-    if (age < 2 && d.breed !== 'taller' && d.breed !== 'rito' && rng.chance((hasTech(k, 'medicina') ? 0.002 : 0.0055) * (s ? 1 + strain(s, p.sp) * 3 : 1))) return kill(sim, p, 'muerte infantil');
+    if (age < 2 && d.breed !== 'taller' && d.breed !== 'rito' && rng.chance((hasTech(k, 'medicina') ? 0.002 : 0.0055) * (practised(s, 'partear') ? 0.75 : 1) * (s ? 1 + strain(s, p.sp) * 3 : 1))) return kill(sim, p, 'muerte infantil');
     if (p.traits.includes('enfermizo') && rng.chance(0.0008)) return kill(sim, p, 'dolencia crónica');
     if (p.sick) { sickness(sim, p); if (p.dead) return; }
   }

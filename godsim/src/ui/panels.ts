@@ -11,8 +11,7 @@ import { ANIMALS, SPECIES } from '../entities/species';
 import { chapters } from '../history/chronicle';
 import { newNewsUi, newsControls, newsPanel, type NewsUi } from './news';
 import { eyeOf, knows, matches } from '../news/index';
-import { techCost } from '../politics/kingdom';
-import { TECHS, available, type TechBranch } from '../politics/tech';
+import { lorePanel, type LoreTab } from './lore';
 import { kcol, rcol } from '../render/palette';
 import type { Sim } from '../sim/sim';
 import { ERAS, HANDS, NORMS, handsRule } from '../divine/realm';
@@ -29,8 +28,8 @@ const mute = (t: string) => `<p class="mute">${t}</p>`;
 export type PanelId = 'reinos' | 'ciudades' | 'guerras' | 'personas' | 'cronica' | 'tecnica' | 'datos' | 'credos' | 'culturas' | 'normas' | 'criaturas' | 'gremios' | 'ejercitos' | 'casas' | 'comparar';
 export const PANELS: [PanelId, string, string][] = [['cronica', 'Crónica', 'Noticias, rumores, crónicas y toda la historia del mundo.'], ['reinos', 'Reinos', 'Todos los reinos, vivos y desaparecidos.'], ['ciudades', 'Ciudades', 'Todas las ciudades y cómo están.'], ['guerras', 'Diplomacia', 'Guerras, alianzas, vasallajes y qué piensa cada reino de los demás.'], ['ejercitos', 'Ejércitos', 'Huestes en campaña, unidades, generales y doctrinas de cada reino.'], ['personas', 'Gente', 'Buscar gente célebre, rica o longeva.'], ['casas', 'Casas', 'Familias ilustres, dinastías, alianzas y rencores.'], ['tecnica', 'Técnica', 'Qué sabe cada reino y qué investiga.'], ['credos', 'Credos', 'Religiones vivas y olvidadas.'], ['culturas', 'Culturas', 'Cómo entiende el mundo cada pueblo, con sus armas y sus leyes.'], ['criaturas', 'Bestiario', 'Criaturas míticas, guaridas, partidas y hechiceros.'], ['gremios', 'Gremios', 'Gremios de aventureros, encargos y escuelas filosóficas.'], ['comparar', 'Comparar', 'Todas las ciudades o todos los reinos en una tabla que se ordena por cualquier columna.'], ['datos', 'Datos', 'Población, muertes y fauna.'], ['normas', 'Reglas', 'Edades del clima y reglas del mundo que se pueden apagar.']];
 export const panelIcon = (p: PanelId): string => (p === 'personas' ? 'poblacion' : p === 'culturas' ? 'cultura' : p === 'casas' ? 'familia' : p === 'gremios' ? 'aventura' : p === 'ejercitos' ? 'espada' : p === 'comparar' ? 'justicia' : p);
-export interface PanelState { news: NewsUi; people: { text: string; sort: 'fama' | 'edad' | 'poder' | 'muertos' }; tech: number; limit: number; cmp: CompareUi }
-export const newPanelState = (): PanelState => ({ news: newNewsUi(), people: { text: '', sort: 'fama' }, tech: 0, limit: 160, cmp: newCompareUi() });
+export interface PanelState { news: NewsUi; people: { text: string; sort: 'fama' | 'edad' | 'poder' | 'muertos' }; tech: number; lore: LoreTab; limit: number; cmp: CompareUi }
+export const newPanelState = (): PanelState => ({ news: newNewsUi(), people: { text: '', sort: 'fama' }, tech: 0, lore: 'tecnicas', limit: 160, cmp: newCompareUi() });
 const opt = (v: string | number, t: string, cur: string | number) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${esc(t)}</option>`;
 
 /** Controles fijos de cada panel (no se redibujan, para no perder el foco al escribir). */
@@ -92,8 +91,7 @@ export function panel(sim: Sim, id: PanelId, s: PanelState): string {
     }
     case 'tecnica': {
       const k = sim.king(s.tech) && !sim.king(s.tech)!.dead ? sim.king(s.tech)! : sim.livingKings().sort((a, b) => b.pop - a.pop)[0]; if (!k) return '<p class="mute">Sin reinos no hay investigación.</p>'; s.tech = k.id;
-      const can = new Set(available(k).map((t) => t.id)), br: TechBranch[] = ['Sustento', 'Oficios', 'Saber', 'Guerra'], sages = sim.livingSetts(k.id).reduce((a, x) => a + sim.mem(x.id).filter((p) => p.job === 'investigador').length, 0);
-      return `<p>${kingLink(k)} cuenta con ${sages} ${sages === 1 ? 'investigador' : 'investigadores'} y conoce ${Object.keys(k.techs).length} de ${TECHS.length} técnicas.</p>` + br.map((b) => sec(b, TECHS.filter((t) => t.branch === b).sort((x, y) => x.tier - y.tier).map((t) => { const has = k.techs[t.id] !== undefined, now = k.research === t.id, cost = techCost(sim, k, t.id); return `<div class="tech ${has ? 'has' : now ? 'now' : can.has(t.id) ? 'can' : 'no'}"><div><b>${t.name}</b><span>${has ? `desde ${yearOf(k.techs[t.id])}` : now ? `${Math.min(99, Math.round((k.know / cost) * 100))} %` : can.has(t.id) ? 'a su alcance' : `requiere ${t.req.filter((r) => k.techs[r] === undefined).map((r) => TECHS.find((x) => x.id === r)!.name).join(' y ')}`}</span></div><small>${t.effect}</small>${now ? `<i class="mini"><b style="width:${Math.min(100, (k.know / cost) * 100)}%"></b></i>` : ''}</div>`; }).join(''))).join('');
+      return lorePanel(sim, k, s.lore);
     }
     case 'culturas': return culturesPanel(sim);
     case 'credos': {

@@ -1,3 +1,4 @@
+import { blankEdu, blankWis } from '../lore/types';
 import { blankRealm, blankTown } from '../econ/types';
 import { ENGINES } from '../siege/engines';
 import { blankPress } from '../news/press';
@@ -179,6 +180,10 @@ export function migrate(st: State): State {
     // La versión 25 trae el servicio de armas, las compañías mercenarias, las mesnadas, los prisioneros y la estrategia de cada guerra.
     st.bands ??= []; for (const k of st.kingdoms) { k.mil.arts ??= []; k.mil.book ??= {}; k.mil.war ??= null; } for (const u of st.units) { u.corps ??= ''; u.own ??= 0; }
     st.version = 25;
+  }
+  if (st.version === 25) {
+    // La versión 26 pone los saberes en la gente. Lo que un reino ya sabía lo reciben, en su primer mes, quienes trabajan en eso (lore/realm.ts).
+    st.finds ??= []; for (const s of st.settlements) s.edu ??= blankEdu(); for (const k of st.kingdoms) k.wis ??= blankWis(); st.version = 26;
   }
   return st;
 }

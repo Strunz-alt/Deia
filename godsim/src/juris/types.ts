@@ -22,8 +22,8 @@ export interface Mind {
   forums: Forum[]; clash: Clash[]; debates: Debate[]; inf: Influence[]; rulings: Ruling[]; inst: House[]; hist: MindFact[];
 }
 export const blankMind = (): Mind => ({ src: {}, top: '', need: {}, seen: {}, con: [], gone: [], trad: '', tradT: 0, forums: [], clash: [], debates: [], inf: [], rulings: [], inst: [], hist: [] });
-export type WorkKind = 'tratado' | 'comentario' | 'glosa' | 'dictamen' | 'traduccion' | 'edicto' | 'digesto' | 'instituta' | 'codigo';
+export type WorkKind = 'tratado' | 'comentario' | 'glosa' | 'dictamen' | 'traduccion' | 'edicto' | 'digesto' | 'instituta' | 'codigo' | 'tecnica';
 /** Obra jurídica. Vive en las copias que guardan las ciudades: sin copias, lo que decía se pierde. */
-export interface Work { id: number; k: WorkKind; t: string; by: number; name: string; org: number; cur: string; con: string[]; y: number; king: number; set: number; /** Obra que comenta o traduce. */ base: number; /** Ciudades con copia. */ at: number[]; ban: number[]; /** Cuándo se perdió la última copia; ciudad en ruinas donde quedó una escondida. */ lost: number; hid: number; found: number; says: string }
+export interface Work { /** Saber práctico que enseña (lore/tomes.ts); sin dato, es una obra de derecho. */ art?: string; id: number; k: WorkKind; t: string; by: number; name: string; org: number; cur: string; con: string[]; y: number; king: number; set: number; /** Obra que comenta o traduce. */ base: number; /** Ciudades con copia. */ at: number[]; ban: number[]; /** Cuándo se perdió la última copia; ciudad en ruinas donde quedó una escondida. */ lost: number; hid: number; found: number; says: string }
 /** Vida intelectual de una persona dedicada al derecho. */
 export interface Jurist { cur: string; org: number; master: number; won: number; lost: number; last: number }

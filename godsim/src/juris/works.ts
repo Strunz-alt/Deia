@@ -15,20 +15,20 @@ import type { Work, WorkKind } from './types';
  * Obras jurídicas. Una obra existe mientras alguna ciudad guarde una copia: se copia por escuelas, bibliotecas y caravanas,
  * se comenta, se traduce, se prohíbe y se pierde con la biblioteca que la tenía. Una copia puede quedar bajo las ruinas y reaparecer.
  */
-export const KIND: Record<WorkKind, string> = { tratado: 'tratado', comentario: 'comentario', glosa: 'glosa', dictamen: 'colección de dictámenes', traduccion: 'traducción', edicto: 'edicto', digesto: 'digesto', instituta: 'manual de enseñanza', codigo: 'código' };
+export const KIND: Record<WorkKind, string> = { tratado: 'tratado', comentario: 'comentario', glosa: 'glosa', dictamen: 'colección de dictámenes', traduccion: 'traducción', edicto: 'edicto', digesto: 'digesto', instituta: 'manual de enseñanza', codigo: 'código', tecnica: 'libro de oficio' };
 /** Cómo entiende cada corriente lo que explica. */
 const TAKE: Record<string, string> = {
   teologico: 'Vale en conciencia, y ante lo sagrado, antes que ante el juez.', racional: 'Cualquiera puede descubrirlo pensando, nazca donde nazca.', naturalismo: 'Lo enseña la vida misma, no quien gobierna.', positivismo: 'Obliga porque una ley lo dice, y sólo desde entonces.', nominalismo: 'No hay regla general: hay este caso y estas personas.', decisionismo: 'Significa lo que decida quien tiene la última palabra.', historicismo: 'Los abuelos ya lo sabían; el jurista sólo le pone nombre.', exegesis: 'Todo está en el texto: basta leerlo bien.', conceptual: 'Se deduce de una figura exacta, como en geometría.', utilitarismo: 'Se justifica si deja a más gente mejor que antes.', realismo: 'Es lo que los jueces de verdad van a hacer con vos.', sociologico: 'Hay que mirar primero cómo vive la gente.', critica: 'Conviene preguntar a quién le sirve.', economico: 'La buena regla es la que evita el próximo pleito.', garantismo: 'Ante la duda, protege al más débil de la sala.',
 };
 /** ¿Hay en la ciudad dónde guardar un libro? */
-export const shelf = (sim: Sim, s: Settlement | undefined): boolean => !!s && !s.dead && (!!hasBuilding(sim, s, 'biblioteca') || !!hasBuilding(sim, s, 'esc_derecho'));
-export const worksIn = (sim: Sim, k: Kingdom): Work[] => sim.st.texts.filter((w) => w.at.some((id) => sim.sett(id)?.kingdom === k.id));
-export const worksBy = (sim: Sim, id: number): Work[] => sim.st.texts.filter((w) => w.by === id);
+export const shelf = (sim: Sim, s: Settlement | undefined): boolean => !!s && !s.dead && (!!hasBuilding(sim, s, 'biblioteca') || !!hasBuilding(sim, s, 'esc_derecho') || !!hasBuilding(sim, s, 'universidad') || !!hasBuilding(sim, s, 'escuela'));
+export const worksIn = (sim: Sim, k: Kingdom): Work[] => sim.st.texts.filter((w) => !w.art && w.at.some((id) => sim.sett(id)?.kingdom === k.id));
+export const worksBy = (sim: Sim, id: number): Work[] => sim.st.texts.filter((w) => !w.art && w.by === id);
 export const workById = (sim: Sim, id: number): Work | undefined => sim.st.texts.find((w) => w.id === id);
 
 export function publish(sim: Sim, k: Kingdom, s: Settlement, p: Person | undefined, kind: WorkKind, t: string, con: string[], o: { base?: number; org?: number; quiet?: boolean; says?: string } = {}): Work {
   const cur = p?.jur?.cur ?? (p ? currentOf(p).id : ''), w: Work = { id: sim.id(), k: kind, t, by: p?.id ?? 0, name: p ? fullName(p) : 'una comisión', org: o.org ?? p?.jur?.org ?? 0, cur, con, y: sim.tick, king: k.id, set: s.id, base: o.base ?? 0, at: [s.id], ban: [], lost: 0, hid: 0, found: 0, says: o.says ?? `${con[0] ? CONCEPT[con[0]].desc : ''} ${TAKE[cur] ?? ''}`.trim() };
-  sim.st.texts.push(w); if (sim.st.texts.length > 170) { const i = sim.st.texts.findIndex((q) => q.lost && !q.hid); if (i >= 0) sim.st.texts.splice(i, 1); }
+  sim.st.texts.push(w); if (sim.st.texts.length > 260) { const i = sim.st.texts.findIndex((q) => q.lost && !q.hid); if (i >= 0) sim.st.texts.splice(i, 1); }
   for (const id of con) if (k.legal.mind.con.some((c) => c.id === id)) learn(sim, k, id, kind === 'tratado' ? 6 : 3, 'propio');
   if (p) { p.fame += kind === 'tratado' || kind === 'digesto' ? 9 : 4; sim.bio(p, `Escribió «${t}».`); const g = orgById(sim, w.org); if (g && !g.dead) { g.rep = Math.min(100, g.rep + 4); g.log.push({ t: sim.tick, s: `${fullName(p)} escribe «${t}».` }); } }
   if (!o.quiet) note(sim, k, 'obra', `${w.name} escribe en ${s.name} «${t}» (${KIND[kind]}).`, kind === 'tratado' || kind === 'digesto' || kind === 'instituta' ? 2 : 1, { set: s.id, who: p ? [p.id] : [] }); return w;
@@ -51,12 +51,12 @@ export function codeBooks(sim: Sim, k: Kingdom, c: Code): void {
 /** Se pierde la copia de una ciudad. Si era la última, se pierde la obra. */
 export function drop(sim: Sim, w: Work, set: number, why: string): void {
   if (!w.at.includes(set)) return; w.at = w.at.filter((q) => q !== set); if (w.at.length) return; w.lost = sim.tick; const s = sim.setts.get(set); if (s?.dead && sim.st.ruins.some((r) => r.set === set && !r.dug) && sim.rng.chance(0.65)) w.hid = set;
-  const k = sim.king(s?.kingdom ?? w.king) ?? sim.king(w.king); if (k) note(sim, k, 'perdida', `Se pierde la última copia de «${w.t}», de ${w.name}: ${why}.`, 2, { set });
+  const k = sim.king(s?.kingdom ?? w.king) ?? sim.king(w.king); if (w.art) { sim.log('cultura', `Se pierde la última copia de «${w.t}»: ${why}.`, 2, { set, k: k ? [k.id] : [] }); return; } if (k) note(sim, k, 'perdida', `Se pierde la última copia de «${w.t}», de ${w.name}: ${why}.`, 2, { set });
 }
 /** Vida mensual de los libros: copias, caravanas, pérdidas y traducciones. */
 export function worksMonth(sim: Sim): void {
   const { rng, st } = sim; for (const w of st.texts) {
-    if (w.lost) continue; for (const id of [...w.at]) { const s = sim.setts.get(id); if (!s || s.dead) drop(sim, w, id, `cayó ${s?.name ?? 'la ciudad'}`); else if (!shelf(sim, s)) drop(sim, w, id, `ardió o se cerró la biblioteca de ${s.name}`); } if (w.lost || w.at.length >= 12) continue;
+    if (w.lost) continue; for (const id of [...w.at]) { const s = sim.setts.get(id); if (!s || s.dead) drop(sim, w, id, `cayó ${s?.name ?? 'la ciudad'}`); else if (!shelf(sim, s)) drop(sim, w, id, `ardió o se cerró la biblioteca de ${s.name}`); } if (w.lost || w.art || w.at.length >= 12) continue;
     const s = sim.sett(rng.pick(w.at)); if (!s) continue; const k = sim.king(s.kingdom); if (!k || !hasTech(k, 'escritura')) continue; const uni = k.legal.mind.inst.some((i) => i.k === 'universidad' && i.set === s.id);
     if (!rng.chance(0.02 * (hasTech(k, 'imprenta') ? 3 : 1) * (uni ? 1.8 : 1) * (w.k === 'digesto' || w.k === 'instituta' ? 1.5 : 1))) continue;
     const near = sim.livingSetts().filter((t) => !w.at.includes(t.id) && !w.ban.includes(t.kingdom) && shelf(sim, t) && (t.kingdom === k.id || st.routes.some((r) => sim.tick - r.last < TPY && ((r.a === s.id && r.b === t.id) || (r.b === s.id && r.a === t.id))) || st.orgs.some((o) => o.id === w.org && !o.dead && t.bench === o.id))); if (!near.length) continue; const t = rng.pick(near); if (t.kingdom === s.kingdom || rng.chance(0.45)) carry(sim, w, s, t);
@@ -76,4 +76,4 @@ export function unearth(sim: Sim, set: number, p: Person): Work | undefined {
   const w = sim.st.texts.find((q) => q.lost && q.hid === set); if (!w) return; const k = sim.kingOf(p), home = [sim.sett(p.set), ...(k ? sim.livingSetts(k.id) : [])].find((s) => shelf(sim, s)); if (!k || !home) return;
   return recover(sim, w, k, home, `${fullName(p)} vuelve de las ruinas de ${sim.setts.get(set)?.name ?? 'una ciudad perdida'} con «${w.t}», de ${w.name}, perdida desde el año ${yearOf(w.lost)}`);
 }
-export function recover(sim: Sim, w: Work, k: Kingdom, s: Settlement, text: string): Work { w.lost = 0; w.hid = 0; w.found = sim.tick; w.ban = w.ban.filter((q) => q !== k.id); w.at = [s.id]; note(sim, k, 'obra', `${text}.`, 3, { set: s.id }); return w; }
+export function recover(sim: Sim, w: Work, k: Kingdom, s: Settlement, text: string): Work { w.lost = 0; w.hid = 0; w.found = sim.tick; w.ban = w.ban.filter((q) => q !== k.id); w.at = [s.id]; if (w.art) { sim.log('cultura', `${text}.`, 3, { set: s.id, k: [k.id] }); return w; } note(sim, k, 'obra', `${text}.`, 3, { set: s.id }); return w; }

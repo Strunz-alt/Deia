@@ -21,7 +21,7 @@ import { holderOf } from '../military/captives';
 import type { Sim } from '../sim/sim';
 import { P, R, type Person, type Settlement, type Task, type TaskKind } from '../sim/state';
 import { B, isDeepWater, isFresh } from '../world/biomes';
-import { nearestBuilding } from '../economy/buildings';
+import { hasBuilding, nearestBuilding } from '../economy/buildings';
 import { inMap, nearestFresh } from '../world/world';
 import { goTo, stepToward, walk } from './move';
 import { has, hasIn } from '../law/legal';
@@ -110,7 +110,8 @@ function decide(sim: Sim, p: Person, s: Settlement | undefined, kid: boolean): v
   }
   if (p.energy < 22) { const [x, y] = homeSpot(sim, p, s); if (goTo(sim, p, x, y)) { p.task = mkTask('descansar', x, y); return; } }
   if (kid) {
-    // Los niños mayores juegan entre sí y así nacen las amistades de toda la vida.
+    // Si hay escuela y quien enseñe, van a clase; si no, los chicos grandes juegan entre sí y así nacen las amistades de toda la vida.
+    if (s.jobs.maestro && rng.chance(0.4)) { const b = hasBuilding(sim, s, 'escuela'); if (b && goTo(sim, p, b.x, b.y)) { p.task = mkTask('pasear', b.x, b.y, 14 + rng.int(8)); return; } }
     if (rng.chance(0.12)) { socialize(sim, p); if (p.task) return; }
     const x = s.x + rng.range(-4, 4), y = s.y + rng.range(-4, 4);
     if (inMap(w, x, y) && goTo(sim, p, x, y)) { p.task = mkTask('pasear', x, y, 6 + rng.int(12)); return; }

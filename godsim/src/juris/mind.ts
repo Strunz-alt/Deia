@@ -55,7 +55,7 @@ export const SOURCE_INFO: Record<Source, { name: string; from: string; reach: st
 export function sourcesNow(sim: Sim, k: Kingdom): Record<Source, number> {
   const lg = k.legal, on = (...l: string[]) => l.reduce((n, id) => n + (has(k, id) ? 1 : 0), 0), wr = k.techs.escritura !== undefined, setts = sim.livingSetts(k.id), pop = Math.max(1, k.pop), codes = lg.codes.filter((c) => c.done >= 1).length;
   let root = 0, free = 0, houses = 0; for (const s of setts) { root += Math.min(1, s.city.rooted.length / 6) * s.pop; if (s.id !== k.capital) free += (s.city.auto / 100) * s.pop; if (hasBuilding(sim, s, 'concejo')) houses++; } root /= pop; free /= pop;
-  const sole = !has(k, 'senado') && !has(k, 'asamblea'), rulings = Object.values(lg.prec).reduce((a, q) => a + q.n, 0), copies = sim.st.texts.filter((w) => w.at.some((id) => sim.sett(id)?.kingdom === k.id)).length, written = lg.laws.length;
+  const sole = !has(k, 'senado') && !has(k, 'asamblea'), rulings = Object.values(lg.prec).reduce((a, q) => a + q.n, 0), copies = sim.st.texts.filter((w) => !w.art && w.at.some((id) => sim.sett(id)?.kingdom === k.id)).length, written = lg.laws.length;
   return {
     costumbre: clamp((wr ? 20 : 46) + root * 36 + (holds(k, 'costumbre') ? 14 : 0) + doctrine(k, 'custom') * 22 - codes * 4 - (wr ? Math.min(12, written * 0.3) : 0)),
     familia: clamp((k.gov === 'tribu' ? 26 : 4) + on('talion', 'wergeld', 'composicion', 'aut_paterna', 'her_familiar', 'clientela', 'grupos_cinco', 'mat_concert') * 13 - lg.trust * 0.12 - codes * 4),

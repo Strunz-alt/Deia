@@ -1,3 +1,5 @@
+import { practised } from '../lore/arts';
+import { eduMonth } from '../lore/index';
 import { adaptMonth } from '../entities/adapt';
 import { broodMonth } from '../entities/brood';
 import { inMap } from '../world/world';
@@ -62,7 +64,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
   if (month % 2 === 0 || !s.near.trees.length) survey(sim, s);
   fieldsMonth(sim, s); homes(sim, s, m); cityMonth(sim, s, adults, cityComfort(sim, s));
   setGoals(sim, s); updatePrices(sim, s); planWorks(sim, s); setGoals(sim, s); assess(sim, s);
-  const own = sim.king(s.kingdom); if (own) { schoolMonth(sim, s, own, adults); guildBirth(sim, s); customs(sim, s, own, adults); heritageMonth(sim, s, own, m); ornamentMonth(sim, s); jurisMonth(sim, s, adults); usageMonth(sim, s, own); green(sim, s, own); magicMonth(sim, s, own, adults); partyMonth(sim, s, own); yardMonth(sim, s, own); }
+  const own = sim.king(s.kingdom); if (own) { schoolMonth(sim, s, own, adults); guildBirth(sim, s); customs(sim, s, own, adults); heritageMonth(sim, s, own, m); ornamentMonth(sim, s); jurisMonth(sim, s, adults); usageMonth(sim, s, own); green(sim, s, own); magicMonth(sim, s, own, adults); partyMonth(sim, s, own); yardMonth(sim, s, own); eduMonth(sim, s, own, m, adults); }
   assignJobs(sim, s, adults); civicMonth(sim, s, adults); if (month % 3 === 1) payWages(sim, s, adults); { const k = sim.king(s.kingdom); if (k && !k.dead) econMonth(sim, s, k, adults.filter((p) => !p.dead)); }
   epidemics(sim, s, m); updateCrises(sim, s, thirsty); updateStage(sim, s);
   if (month === 0) { if (s.left >= 10) sim.log('migracion', `${s.left} habitantes abandonan ${s.name}${s.hungry > 25 ? ' empujados por el hambre' : ''}.`, 2, { set: s.id, why: s.hungry > 25 ? [lastOf(sim, TPY * 2, (e) => e.type === 'economia' && e.set === s.id && e.s.startsWith('El hambre'))] : [] }); s.left = 0; }
@@ -94,8 +96,8 @@ function upkeep(sim: Sim, s: Settlement): void {
 }
 /** Lo perecedero se echa a perder; lo que excede la capacidad queda a la intemperie y se pierde de a poco. */
 function spoil(sim: Sim, s: Settlement): void {
-  const silo = hasTech(sim.king(s.kingdom), 'almacenaje'), lose = (r: number, f: number) => { const n = s.stock[r] * f; s.stock[r] -= n; s.cons[r] += n; };
-  lose(R.FOOD, silo ? 0.006 : 0.013); lose(R.BREAD, silo ? 0.012 : 0.022); lose(R.LEATHER, 0.002); lose(R.WOOL, 0.002); if (droughtAt(sim, sim.idx(s.x, s.y))) lose(R.WATER, 0.06);
+  const salt = practised(s, 'salazon') ? 0.8 : 1, silo = hasTech(sim.king(s.kingdom), 'almacenaje'), lose = (r: number, f: number) => { const n = s.stock[r] * f; s.stock[r] -= n; s.cons[r] += n; };
+  lose(R.FOOD, (silo ? 0.006 : 0.013) * salt); lose(R.BREAD, (silo ? 0.012 : 0.022) * salt); lose(R.LEATHER, 0.002); lose(R.WOOL, 0.002); if (droughtAt(sim, sim.idx(s.x, s.y))) lose(R.WATER, 0.06);
   for (let r = 0; r < NRES; r++) if (s.stock[r] > s.cap[r]) lose(r, (1 - s.cap[r] / s.stock[r]) * 0.35);
 }
 

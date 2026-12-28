@@ -1,3 +1,4 @@
+import { lore } from '../lore/learn';
 import { bereave, ordeal, remember } from '../mind/memory';
 import { knows } from '../juris/concepts';
 import { resolve, woundKind } from '../combat/duel';
@@ -362,7 +363,7 @@ export function strike(sim: Sim, p: Person, f: Person, mult: number): void {
   if (home && home.walls > 0 && inside(sim, home, f) && !inside(sim, home, p)) hit *= 0.5; else if (home && firm(sim, f)) hit *= 0.78; // Muralla de piedra o muralla de escudos.
   if (p.skills[S.COMBAT] < 100 && rng.chance(0.18)) p.skills[S.COMBAT]++;
   if (!rng.chance(hit)) return;
-  const dmg = SPECIES[p.sp].str * bl.dmg * (p.arm === A.daga ? mult : 1) * (1 + p.skills[S.COMBAT] / 120) * (p.unit === 3 ? 1.35 : 1) * (p.traits.includes('fortachón') ? 1.1 : 1) * (hasTech(sim.king(kf), 'acero') ? 0.9 : 1) * rng.float(0.6, 1.25) * mult;
+  const dmg = SPECIES[p.sp].str * bl.dmg * (p.know ? (p.unit === 2 ? 1 + lore(p, 'estribo') / 1000 : archer ? 1 + lore(p, 'compuesto') / 1250 : 1) : 1) * (p.arm === A.daga ? mult : 1) * (1 + p.skills[S.COMBAT] / 120) * (p.unit === 3 ? 1.35 : 1) * (p.traits.includes('fortachón') ? 1.1 : 1) * (hasTech(sim.king(kf), 'acero') ? 0.9 : 1) * rng.float(0.6, 1.25) * mult;
   // Quien huye y ya no da más, tira el arma antes que la vida.
   if (f.army && f.hp < 45 && !archer && bat && sim.squad.get(f.id)?.cmd?.k === 'huir' && ka !== kf && sim.king(ka) && rng.chance(0.3)) { const u = sim.squad.get(f.id); if (hf) hf.men = hf.men.filter((id) => id !== f.id); if (u) { u.men = u.men.filter((id) => id !== f.id); sim.squad.delete(f.id); } if (seize(sim, [f], sim.king(ka)!)) return; }
   hurt(sim, f, dmg, archer ? (ARMS[p.arm].fam === 'ballesta' ? 'un virote en batalla' : 'una flecha en batalla') : 'heridas de batalla', p.id);

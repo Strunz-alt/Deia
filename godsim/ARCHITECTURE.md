@@ -30,6 +30,7 @@ interfaz ──Command──▶ Sim.step() ──▶ State ──(sólo lectura)
 | `magic` | escuelas de magia, conjuros en combate y vida arcana de la ciudad (`spells`) |
 | `myth` | bestiario, comportamiento de las criaturas, guaridas y partidas de aventureros |
 | `society` | parentesco, casas, sucesión y clases |
+| `lore` | saberes de cada persona, enseñanza, libros de oficio, mejoras y olvido |
 | `mind` | recuerdos, metas propias, tradición de cada ciudad y sus órdenes |
 | `orgs` | organizaciones con vida propia: gremios, encargos y escuelas filosóficas |
 | `sea` | barcos, flotas y bloqueos |
@@ -297,6 +298,17 @@ Regla: ninguna política toca un resultado. Toca una variable (tasa, capital, mo
 - **`goals.ts`** elige una meta (`Person.goal`) según carácter y recuerdos, la sigue cada mes y la cierra en `Person.aims`. Una venganza cumplida deja un hecho en la crónica con la muerte original como causa.
 - **`orders.ts`** son las órdenes del jugador (`k: 'mente'`). `ui/mind.ts` dibuja la solapa Memoria y la tradición de la ciudad.
 - Para un tipo de recuerdo nuevo: agregarlo a `MemKind` y a `MEM`, y llamar a `remember` donde ocurre. Usar siempre `blankMemory`: el orden de las claves importa al guardar.
+
+## Conocimiento (`src/lore/`)
+
+- El saber está en `Person.know` (de 0 a 100 por técnica o mejora): desde `KNOWS` (30) se ejerce y desde `MASTER` (58) se enseña. `Person.guide` es quien le enseñó. `Kingdom.techs` sigue diciendo qué puede hacer el reino, pero dura mientras alguien lo sostenga.
+- **`arts.ts`** dice qué oficios llevan cada técnica (`CRAFT_OF`) y define las mejoras (`CRAFTS`): de qué técnica salen, qué piden, qué materiales gastan, a qué oficio le rinden y para qué apuro sirven. `mastered(p)` es el multiplicador que usan los oficios.
+- **`learn.ts`** corre una vez por mes y por ciudad (`eduMonth`): se aprende de quien sabe más, de los libros, de los padres y de la práctica; lo que no se usa se borra. Quien investiga o enseña cuida primero lo que está por perderse.
+- **`tomes.ts`**: los libros de oficio son obras (`Work` con `art`) del mismo registro que las jurídicas, para compartir copia, pérdida, prohibición y hallazgo. Las listas del derecho filtran `art`. Cada uno cuesta páginas de escriba y pergamino o arcilla.
+- **`finds.ts`**: `hurdle` explica qué falta para una mejora; `invent` gasta los materiales y deja un `Find` con autor, causa y recorrido.
+- **`realm.ts`**: `missing` son las condiciones materiales de una técnica; `wisdomMonth` olvida lo que nadie ejerce durante `FADE` y adopta lo que llega con gente, comercio o libros. `itinerant` y `gossip` son los viajes del saber. `Kingdom.wis.secret` los frena.
+- **`orders.ts`** son las órdenes (`k: 'saber'`). `ui/lore.ts` dibuja el panel Técnica, la solapa Saberes de la ciudad y los saberes de una persona.
+- Para una mejora nueva alcanza con agregarla a `CRAFTS`. Un oficio nuevo que lleve una técnica va en `CRAFT_OF`.
 
 ## Magia, criaturas y partidas
 

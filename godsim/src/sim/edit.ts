@@ -1,3 +1,4 @@
+import { erase } from '../lore/realm';
 import { WAYS, type Way } from '../culture/defense';
 import { FLAG_MAX, flagOf } from '../politics/flag';
 import { ATTRS, PSY, PSY_BASE, TRAITS, autoGenes, psy } from '../entities/body';
@@ -146,7 +147,7 @@ function editKing(sim: Sim, k: Kingdom, f: string, i: number | string | undefine
       // Lo que falta aparece en la capital; lo que sobra se quita de todos los depósitos en proporción.
       const r = Number(i), q = num(v, qty), cap = sim.sett(k.capital) ?? sim.livingSetts(k.id)[0]; if (q === null || !cap || !Number.isInteger(r) || r < 0 || r >= NRES) break; const have = publicStock(sim, k, r); if (q >= have) cap.fisc[r] += q - have; else for (const s of sim.livingSetts(k.id)) s.fisc[r] *= q / have; break;
     }
-    case 'tech': { const id = String(i); if (!TECH_BY_ID[id] || techLock(k, id)) break; if (Number(v)) { if (k.techs[id] === undefined) { k.techs[id] = sim.tick; if (k.research === id) k.research = ''; sim.log('tecnologia', `${k.name} despierta sabiendo ${TECH_BY_ID[id].name}.`, 2, { k: [k.id], set: k.capital }); } } else delete k.techs[id]; break; }
+    case 'tech': { const id = String(i); if (!TECH_BY_ID[id] || techLock(k, id)) break; if (Number(v)) { if (k.techs[id] === undefined) { k.techs[id] = sim.tick; if (k.research === id) k.research = ''; sim.log('tecnologia', `${k.name} despierta sabiendo ${TECH_BY_ID[id].name}.`, 2, { k: [k.id], set: k.capital }); } } else erase(sim, k, id); break; }
     case 'religion': { const r = sim.religion(Number(v)); if (r && !r.dead) k.religion = r.id; break; }
     case 'capital': { const s = sim.sett(Number(v)); if (!s || s.kingdom !== k.id || s.id === k.capital) break; k.capital = s.id; s.status = 'propia'; s.statute = null; const e = sim.log('reino', `${s.name} pasa a ser la capital de ${k.name}.`, 3, { k: [k.id], set: s.id }); fact(sim, k, 'gobierno', e.s); refreshInstitutions(sim, k); break; }
   }

@@ -36,7 +36,7 @@ export const BUILD_CATS: [string, string, BuildingType[]][] = [
   ['hogar', 'Vivienda y campo', ['casa', 'pozo', 'granja', 'corral', 'establo', 'granero', 'almacen', 'deposito', 'campamento']],
   ['oficios', 'Oficios y comercio', ['aserradero', 'horno', 'herreria', 'taller', 'molino', 'mercado', 'aduana', 'gremio', 'puerto', 'astillero', 'taberna', 'casa_avent']],
   ['gobierno', 'Gobierno y justicia', ['ayuntamiento', 'concejo', 'palacio', 'senado', 'tesoreria', 'juzgado', 'tribunal', 'carcel']],
-  ['saber', 'Saber, fe y salud', ['templo', 'biblioteca', 'academia', 'esc_derecho', 'esc_magia', 'torre_arcana', 'hospital', 'banos', 'teatro']],
+  ['saber', 'Saber, fe y salud', ['templo', 'escuela', 'biblioteca', 'universidad', 'academia', 'esc_derecho', 'esc_magia', 'torre_arcana', 'hospital', 'banos', 'teatro']],
   ['defensa', 'Defensa', ['muralla', 'torre', 'cuartel', 'armeria', 'esc_militar']],
   ['culturas', 'De cada cultura', HERITAGES], ['adornos', 'Adornos', []],
 ];

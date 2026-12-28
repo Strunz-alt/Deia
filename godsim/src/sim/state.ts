@@ -10,7 +10,7 @@ export const RES = ['Alimento', 'Madera', 'Piedra', 'Mineral de hierro', 'Carbó
 export const R = { FOOD: 0, WOOD: 1, STONE: 2, IRON: 3, COAL: 4, GOLD: 5, TOOLS: 6, WEAPONS: 7, MATS: 8, COPPER: 9, TIN: 10, CLAY: 11, PLANKS: 12, INGOTS: 13, ARMOR: 14, LEATHER: 15, WOOL: 16, CLOTH: 17, WATER: 18, BREAD: 19 } as const;
 export const NRES = RES.length;
 
-export const JOBS = ['ninguno', 'agricultor', 'pastor', 'cazador', 'pescador', 'leñador', 'minero', 'herrero', 'carpintero', 'albañil', 'artesano', 'comerciante', 'médico', 'cocinero', 'gobernante', 'guardia', 'soldado', 'sacerdote', 'investigador', 'juez', 'funcionario', 'jurista', 'filósofo', 'hechicero', 'aventurero'] as const;
+export const JOBS = ['ninguno', 'agricultor', 'pastor', 'cazador', 'pescador', 'leñador', 'minero', 'herrero', 'carpintero', 'albañil', 'artesano', 'comerciante', 'médico', 'cocinero', 'gobernante', 'guardia', 'soldado', 'sacerdote', 'investigador', 'juez', 'funcionario', 'jurista', 'filósofo', 'hechicero', 'aventurero', 'maestro', 'escriba'] as const;
 export type Job = (typeof JOBS)[number];
 
 /** Ejes de personalidad, 0-100. */
@@ -31,7 +31,7 @@ export interface Drive { k: import('../mind/goals').GoalKind; t: number; a: numb
 export interface Aim { k: import('../mind/goals').GoalKind; t: number; e: number; ok: boolean; s: string; how: string }
 
 export interface Person {
-  /** Volvió por un rito: quién es ahora (entities/brood.ts). */ up?: number; /** Marcha en una hueste que cruza el agua a nado o volando. */ ford?: 1; /** A quién juró servir con las armas quien no es soldado del montón (military/corps.ts). */ oath?: Oath; /** Compañía mercenaria a la que pertenece. */ band?: number; /** Reino que lo tiene prisionero de guerra. */ pow?: number;
+  /** Volvió por un rito: quién es ahora (entities/brood.ts). */ up?: number; /** Marcha en una hueste que cruza el agua a nado o volando. */ ford?: 1; /** A quién juró servir con las armas quien no es soldado del montón (military/corps.ts). */ oath?: Oath; /** Compañía mercenaria a la que pertenece. */ band?: number; /** Reino que lo tiene prisionero de guerra. */ pow?: number; /** Saberes que lleva consigo, de 0 a 100 (lore/arts.ts), y con quién aprende su oficio. */ know?: Record<string, number>; guide?: number;
   id: number; name: string; fam: string; sp: number; /** 0 mujer, 1 varón */ sex: 0 | 1; born: number;
   x: number; y: number;
   mother: number; father: number; spouse: number; children: number[];
@@ -79,7 +79,7 @@ export interface Animal {
 export type Heritage = 'zigurat' | 'tablillas' | 'piramide' | 'casa_vida' | 'acropolis' | 'agora' | 'memorial' | 'comedor' | 'anfiteatro' | 'acueducto' | 'estupa' | 'pozo_esc' | 'pagoda' | 'examenes' | 'santuario' | 'casa_estudio' | 'apadana' | 'caravasar' | 'gran_salon' | 'arboleda' | 'templo_mayor' | 'calmecac' | 'templo_sol' | 'qollqa' | 'castillo' | 'torii' | 'gran_cupula' | 'gran_bazar';
 export type BuildingType = Heritage | 'casa' | 'almacen' | 'pozo' | 'herreria' | 'templo' | 'mercado' | 'biblioteca' | 'cuartel' | 'puerto' | 'muralla' | 'corral' | 'palacio'
   | 'granero' | 'deposito' | 'armeria' | 'establo' | 'granja' | 'aserradero' | 'horno' | 'taller' | 'molino' | 'taberna' | 'hospital' | 'ayuntamiento' | 'torre' | 'campamento' | 'tribunal' | 'carcel' | 'tesoreria' | 'esc_derecho' | 'academia' | 'torre_arcana'
-  | 'concejo' | 'juzgado' | 'senado' | 'esc_magia' | 'esc_militar' | 'gremio' | 'astillero' | 'casa_avent' | 'banos' | 'teatro' | 'aduana';
+  | 'concejo' | 'juzgado' | 'senado' | 'esc_magia' | 'esc_militar' | 'gremio' | 'astillero' | 'casa_avent' | 'banos' | 'teatro' | 'aduana' | 'escuela' | 'universidad';
 export interface Building { id: number; type: BuildingType; x: number; y: number; set: number; /** 0..need */ prog: number; need: number; hp: number; lvl: number; born: number;
   /** Materiales que todavía faltan llevar a la obra. */ mat: [number, number][];
   /** Recurso que explota un campamento (-1 si no lo es) y lo que tiene acopiado en el lugar. */ res: number; inv: number[]; /** Arquitectura con que se levantó: la cosmovisión del pueblo en ese momento, vacío si es anterior a ella. */ arq: string; /** Dueño, si la vivienda es de alguien. */ own?: number }
@@ -138,6 +138,7 @@ export interface DefState {
   /** Quien manda ordenó la obra; las ruinas se conservan; ya se sacan piedras; ya se contó que sólo quedan ruinas. */ order: boolean; keep: boolean; quarry: boolean; told: boolean;
 }
 export interface Settlement {
+  /** Enseñanza y saberes que se ejercen (lore/). */ edu: import('../lore/types').Edu;
   /** Cuentas económicas (econ/). */ eco: import('../econ/types').TownEcon;
   /** Vida marítima: barco en la grada, encargo de quien juega, último día de bloqueo, botados y perdidos. */ sea: { slip: ShipKind | ''; want: ShipKind | ''; block: number; built: number; lost: number };
   /** Escuela filosófica que sigue la academia (law/schools.ts), vacío si no hay. */ thought: string; /** Escuela (Org) que la enseña. */ school?: number; /** Corriente jurídica de su escuela de derecho (law/thought.ts). */ juris: string; /** Escuela de juristas (Org) que tiene la cátedra. */ bench?: number; /** Condiciones de trabajo. */ work: Work; /** Usos que la gente repite (law/usage.ts). */ usage: Usage[];
@@ -191,6 +192,7 @@ export interface Bat { t: number; plan: Plan; fix: boolean; /** Lo que cree que 
   /** Plan enemigo que creen haber reconocido, veces que cambiaron de plan, si la maniobra salió mal y dónde quieren plantarse. */ read?: Plan; swap?: number; botch?: boolean; at?: { x: number; y: number }; /** La trampa ya se cerró. */ sprung?: boolean }
 export interface Mil { /** Doctrina, la anterior que todavía pesa, reforma en marcha, prioridad y tipo de ejército. */ doc: string; mix: string; docT: number; reform: { to: string; t: number; until: number; why: string } | null; bent: Bent; sys: string; /** Victorias y derrotas en la memoria del Estado Mayor. */ lore: { t: number; win: boolean; doc: string; foe: number }[]; gen: number; /** Formaciones (`f12`) y clases de tropa (`r:tramperos`) aprendidas de otros; planes probados: veces y victorias. */ arts: string[]; book: Record<string, [number, number]>; /** Estrategia de la guerra en curso. */ war: { way: Way; t: number; why: string; fix?: boolean; score: number } | null; plot: { head: number; in: number[]; t: number; heat: number; why: string; sure?: boolean; /** Hecho secreto que la abrió. */ ev?: number } | null; /** Último golpe o conjura descubierta; última paga extraordinaria. */ last: number; relief: number; hist: { t: number; s: string }[] }
 export interface Kingdom {
+  /** Qué sabe hacer su gente, qué olvidó y qué guarda en secreto (lore/). */ wis: import('../lore/types').Wisdom;
   /** Economía del reino (econ/). */ eco: import('../econ/types').RealmEcon;
   id: number; name: string; /** Índice de la paleta o, desde 0x1000000, un color propio (kcol). */ color: number; /** Bandera elegida a mano: diseño, segundo color y figura (render/art/flag.ts). */ flag?: { p: number; c: number; e: number }; sp: number; founded: number; dead: number;
   ruler: number; base: string; rulers: { id: number; from: number; to: number; /** Casa que reinaba. */ h?: number }[]; dynasty: string; /** Casa reinante; 0 si el mando no se hereda. */ house: number; /** Quiénes reclaman el trono. */ claims: Claim[]; soc: Social;
@@ -247,7 +249,7 @@ export interface State {
   units: Unit[]; bands: Band[]; camps: Camp[]; /** Batallas mandadas, ganadas y perdidas, y sorpresas sufridas por cada jefe. */ brass: Record<number, number[]>;
   machines: Machine[]; armies: Army[]; battles: Battle[]; wars: War[]; expeditions: Expedition[]; diseases: Disease[];
   storms: Storm[]; droughts: Drought[]; fires: number[]; lava: { i: number; t: number }[];
-  press: Press; events: HistEvent[]; routes: Route[]; drops: Drop[]; creatures: Creature[]; parties: Party[]; ships: Ship[]; fleets: Fleet[]; orgs: Org[]; /** Obras jurídicas (juris/works.ts). */ texts: import('../juris/types').Work[]; contracts: Contract[]; houses: House[]; lairs: Lair[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
+  press: Press; events: HistEvent[]; routes: Route[]; drops: Drop[]; creatures: Creature[]; parties: Party[]; ships: Ship[]; fleets: Fleet[]; orgs: Org[]; /** Obras jurídicas (juris/works.ts). */ texts: import('../juris/types').Work[]; /** Mejoras ideadas en el mundo (lore/finds.ts). */ finds: import('../lore/types').Find[]; contracts: Contract[]; houses: House[]; lairs: Lair[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
   /** Anomalía climática global (°C) y su objetivo de largo plazo. */
   climate: number; climateGoal: number; /** Reglas del mundo que el jugador apagó (divine/realm.ts, NORMS). */ off: string[];
   wildlife: number[]; extinct: number[];
@@ -259,11 +261,11 @@ export interface State {
 
 /** Los campos opcionales de una persona, siempre en el mismo orden. Darles lugar al nacer mantiene igual la forma interna de todos los objetos: sin esto el motor de JavaScript lee cada persona mucho más despacio. */
 export function roomy(p: Person): Person {
-  p.items = p.items; p.bleed = p.bleed; p.creed = p.creed; p.jur = p.jur; p.adv = p.adv; p.gen = p.gen; p.sk = p.sk; p.bent = p.bent; p.body = p.body; p.fight = p.fight; p.helm = p.helm; p.limb = p.limb; p.wear = p.wear; p.ench = p.ench; p.alt = p.alt; p.nick = p.nick; p.look = p.look; p.ink = p.ink; p.up = p.up; p.ford = p.ford; p.oath = p.oath; p.band = p.band; p.pow = p.pow; return p;
+  p.items = p.items; p.bleed = p.bleed; p.creed = p.creed; p.jur = p.jur; p.adv = p.adv; p.gen = p.gen; p.sk = p.sk; p.bent = p.bent; p.body = p.body; p.fight = p.fight; p.helm = p.helm; p.limb = p.limb; p.wear = p.wear; p.ench = p.ench; p.alt = p.alt; p.nick = p.nick; p.look = p.look; p.ink = p.ink; p.up = p.up; p.ford = p.ford; p.oath = p.oath; p.band = p.band; p.pow = p.pow; p.know = p.know; p.guide = p.guide; return p;
 }
 /** Al cargar: los opcionales vuelven al final, en su orden, así guardar y seguir da lo mismo que seguir sin guardar. */
 /** Una pelea siempre lleva sus campos en el mismo orden: guardar y abrir no altera nada. */
 export const fightOf = (f: Fight): Fight => ({ foe: f.foe, to: f.to, t: f.t, last: f.last, why: f.why, wind: f.wind, guard: f.guard, gt: f.gt, until: f.until, open: f.open, feint: f.feint, flee: f.flee, first: f.first });
 /** Lo mismo para el estado del cuerpo. */
 export const bodyShape = (b: Body): Body => ({ w: b.w, sta: b.sta, ko: b.ko, down: b.down, fx: b.fx, won: b.won, lost: b.lost, fled: b.fled });
-export function reshape(p: Person): Person { const { items, bleed, creed, jur, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, up, ford, oath, band, pow, ...core } = p; return { ...core, items, bleed, creed, jur, adv, gen, sk, bent, body: body && bodyShape(body), fight: fight && fightOf(fight), helm, limb, wear, ench, alt, nick, look, ink, up, ford, oath: oath && { k: oath.k, to: oath.to }, band, pow }; }
+export function reshape(p: Person): Person { const { items, bleed, creed, jur, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, up, ford, oath, band, pow, know, guide, ...core } = p; return { ...core, items, bleed, creed, jur, adv, gen, sk, bent, body: body && bodyShape(body), fight: fight && fightOf(fight), helm, limb, wear, ench, alt, nick, look, ink, up, ford, oath: oath && { k: oath.k, to: oath.to }, band, pow, know, guide }; }

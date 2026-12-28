@@ -358,6 +358,8 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       case 'riot': if (t?.kind === 'asentamiento') { this.order({ k: 'agitar', s: t.id, cause: id }, 'Casi nadie sale a la calle.'); this.drawBody(true); } break;
       case 'prin': if (t?.kind === 'reino') { this.order({ k: 'principio', r: t.id, id, on: b.dataset.n === '1' }); this.drawBody(true); } break;
       case 'concepto': if (t?.kind === 'reino') { this.order({ k: 'concepto', r: t.id, id, v: +b.dataset.n! }); this.drawBody(true); } break;
+      case 'saber-tab': this.ps.lore = id as 'libros'; this.drawBody(true); this.w.body.scrollTop = 0; break;
+      case 'saber': { const d = b.dataset; this.order(id === 'foco' || id === 'inspirar' ? { k: 'saber', op: id, s: +d.s!, id: d.i! } : id === 'rumbo' || id === 'secreto' ? { k: 'saber', op: id, r: +d.r!, id: d.i!, on: d.n === '1' } : { k: 'saber', op: id as 'quemar', r: +d.r!, w: +d.n! }); this.drawBody(true); break; }
       case 'obra': this.order({ k: 'obra', id: +id, op: b.dataset.i === 'hallar' ? 'hallar' : 'perder', s: +b.dataset.n! }); this.drawBody(true); break;
       case 'fueros': if (t?.kind === 'reino') { this.order({ k: 'fueros', r: t.id }); this.drawBody(true); } break;
       case 'usage': if (t?.kind === 'asentamiento') { this.order({ k: 'costumbre', s: t.id, id, v: +b.dataset.n! }); this.drawBody(true); } break;

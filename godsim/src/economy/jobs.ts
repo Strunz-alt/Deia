@@ -1,3 +1,6 @@
+import { mastered } from '../lore/arts';
+import { lesson, lore } from '../lore/index';
+import { PAGES, desk } from '../lore/tomes';
 import { offered } from '../econ/market';
 import { SCARCE, wildNow } from '../ai/animals';
 import { remember } from '../mind/memory';
@@ -39,13 +42,13 @@ import { reap, rent, shareOut } from '../law/property';
 import { accrue, collect, collector, handIn, hasTaxes, owesLoad, startRemit, taxPoint, toCollect } from '../law/taxes';
 
 /** Subtareas de 'trabajar' (campo `a` de la tarea). */
-export const W = { GATHER: 1, SOW: 2, HARVEST: 3, CHOP: 4, MINE: 5, SMITH: 6, STUDY: 7, PRIEST: 8, BRICK: 9, DRILL: 10, FISH: 11, WATER: 12, COOK: 13, SMELT: 14, SAW: 15, WEAVE: 16, HEAL: 17, HERD: 18, RULE: 19, PICK: 20, CART: 21, GUARD: 22, EXPLORE: 23, HAUL: 24, TAX: 25, INQUIRE: 26, JUDGE: 27, ROAD: 28, SHOUT: 29 } as const;
-export const WORK_NAMES: Record<number, string> = { 29: 'protesta', 1: 'recoge frutos', 2: 'siembra', 3: 'cosecha', 4: 'tala un árbol', 5: 'pica la roca', 6: 'forja', 7: 'estudia', 8: 'oficia el culto', 9: 'cuece ladrillos', 10: 'entrena', 11: 'pesca', 12: 'saca agua', 13: 'amasa y hornea', 14: 'funde mineral', 15: 'asierra tablas', 16: 'cose ropa', 17: 'atiende a un enfermo', 18: 'cuida el ganado', 19: 'gobierna', 20: 'recoge bienes del suelo', 21: 'carga la carretilla', 22: 'monta guardia', 23: 'explora', 24: 'lleva lo que carga', 25: 'lleva o cobra impuestos', 26: 'investiga un delito', 27: 'juzga una causa', 28: 'repara caminos' };
+export const W = { GATHER: 1, SOW: 2, HARVEST: 3, CHOP: 4, MINE: 5, SMITH: 6, STUDY: 7, PRIEST: 8, BRICK: 9, DRILL: 10, FISH: 11, WATER: 12, COOK: 13, SMELT: 14, SAW: 15, WEAVE: 16, HEAL: 17, HERD: 18, RULE: 19, PICK: 20, CART: 21, GUARD: 22, EXPLORE: 23, HAUL: 24, TAX: 25, INQUIRE: 26, JUDGE: 27, ROAD: 28, SHOUT: 29, TEACH: 30, COPY: 31 } as const;
+export const WORK_NAMES: Record<number, string> = { 29: 'protesta', 30: 'da clase', 31: 'copia un libro', 1: 'recoge frutos', 2: 'siembra', 3: 'cosecha', 4: 'tala un árbol', 5: 'pica la roca', 6: 'forja', 7: 'estudia', 8: 'oficia el culto', 9: 'cuece ladrillos', 10: 'entrena', 11: 'pesca', 12: 'saca agua', 13: 'amasa y hornea', 14: 'funde mineral', 15: 'asierra tablas', 16: 'cose ropa', 17: 'atiende a un enfermo', 18: 'cuida el ganado', 19: 'gobierna', 20: 'recoge bienes del suelo', 21: 'carga la carretilla', 22: 'monta guardia', 23: 'explora', 24: 'lleva lo que carga', 25: 'lleva o cobra impuestos', 26: 'investiga un delito', 27: 'juzga una causa', 28: 'repara caminos' };
 /** Fases de 'trabajar' y 'construir'. */
 export const PH = { GO: 0, WORK: 1, HAUL: 2, PICK: 3, UNLOAD: 4, FETCH: 5, SITE: 6 } as const;
 
 // ------------------------------------------------------------------ rendimiento
-export const JOB_SKILL: Partial<Record<Job, number>> = { agricultor: S.FIELD, pastor: S.FIELD, pescador: S.FIELD, leñador: S.CRAFT, minero: S.CRAFT, 'albañil': S.CRAFT, herrero: S.CRAFT, carpintero: S.CRAFT, artesano: S.CRAFT, cocinero: S.CRAFT, cazador: S.COMBAT, comerciante: S.TRADE, 'médico': S.LORE, gobernante: S.LEAD, guardia: S.COMBAT, soldado: S.COMBAT, sacerdote: S.LORE, investigador: S.LORE, juez: S.LORE, funcionario: S.LORE, jurista: S.LORE, 'filósofo': S.LORE, hechicero: S.LORE, aventurero: S.COMBAT };
+export const JOB_SKILL: Partial<Record<Job, number>> = { agricultor: S.FIELD, pastor: S.FIELD, pescador: S.FIELD, leñador: S.CRAFT, minero: S.CRAFT, 'albañil': S.CRAFT, herrero: S.CRAFT, carpintero: S.CRAFT, artesano: S.CRAFT, cocinero: S.CRAFT, cazador: S.COMBAT, comerciante: S.TRADE, 'médico': S.LORE, gobernante: S.LEAD, guardia: S.COMBAT, soldado: S.COMBAT, sacerdote: S.LORE, investigador: S.LORE, juez: S.LORE, funcionario: S.LORE, jurista: S.LORE, 'filósofo': S.LORE, hechicero: S.LORE, aventurero: S.COMBAT, maestro: S.LORE, escriba: S.LORE };
 const LEVELS: [number, string][] = [[1500, 'maestro'], [500, 'oficial'], [120, 'aprendiz'], [0, 'novato']];
 export const levelOf = (p: Person, j: Job = p.job): string => LEVELS.find(([n]) => (p.xp[j] ?? 0) >= n)![1];
 export const elder = (sim: Sim, p: Person) => sim.age(p) > SPECIES[p.sp].life * 0.82;
@@ -56,7 +59,7 @@ const HEAVY = new Set<string>(['minero', 'leñador', 'albañil', 'agricultor', '
 export const brawn = (p: Person): number => (p.sp && HEAVY.has(p.job) ? Math.max(0.85, Math.min(1.55, 1 + (SPECIES[p.sp].str - 10) * 0.032)) : 1);
 const CRAFTS = new Set<string>(['herrero', 'carpintero', 'artesano']);
 export function pace(sim: Sim, p: Person, k: number, spend = true): number {
-  let f = (1 + p.skills[k] / 130) * (0.85 + 0.35 * Math.min(1, (p.xp[p.job] ?? 0) / 1200)); if (p.body) f *= 0.55 + grip(p) * 0.45; if (p.job === 'herrero') f *= 1 + sk(p, 'herreria') / 600;
+  let f = (1 + p.skills[k] / 130) * mastered(p) * (0.85 + 0.35 * Math.min(1, (p.xp[p.job] ?? 0) / 1200)); if (p.body) f *= 0.55 + grip(p) * 0.45; if (p.job === 'herrero') f *= 1 + sk(p, 'herreria') / 600;
   if (p.tool > 0) { if (spend) p.tool--; f *= hasTech(sim.kingOf(p), 'acero') ? 1.55 : 1.35; }
   // Rinde según el capital por trabajador, la obra pública y las ganas de trabajar (econ/town.ts), y según la ley y las condiciones de trabajo.
   const s = sim.sett(p.set); if (s) {
@@ -187,6 +190,8 @@ export function startWork(sim: Sim, p: Person, s: Settlement): void {
     case 'jurista': case 'filósofo': { const l = nearestBuilding(sim, s, p.job === 'jurista' ? 'esc_derecho' : 'academia', p.x, p.y) ?? nearestBuilding(sim, s, 'biblioteca', p.x, p.y); if (at(sim, p, l ? sim.idx(l.x, l.y) : center, W.STUDY, 14)) return; break; }
     case 'hechicero': { const l = nearestBuilding(sim, s, 'torre_arcana', p.x, p.y) ?? nearestBuilding(sim, s, 'esc_magia', p.x, p.y) ?? nearestBuilding(sim, s, 'biblioteca', p.x, p.y); if (at(sim, p, l ? sim.idx(l.x, l.y) : center, W.STUDY, 14)) return; break; }
     case 'investigador': { const l = nearestBuilding(sim, s, 'biblioteca', p.x, p.y); if (at(sim, p, l ? sim.idx(l.x, l.y) : center, W.STUDY, 14)) return; break; }
+    case 'maestro': { const l = hasBuilding(sim, s, 'universidad') && p.id % 2 ? hasBuilding(sim, s, 'universidad') : hasBuilding(sim, s, 'escuela') ?? hasBuilding(sim, s, 'universidad'); if (l && at(sim, p, sim.idx(l.x, l.y), W.TEACH, 10)) return; if (at(sim, p, center, W.STUDY, 14)) return; break; }
+    case 'escriba': { const l = desk(sim, s); if (l && at(sim, p, sim.idx(l.x, l.y), W.COPY, 12)) return; if (at(sim, p, center, W.STUDY, 14)) return; break; }
     case 'juez': if (hearing(sim, p, s)) return; { const [x, y] = courtroom(sim, s, sim.king(s.kingdom)!); if (at(sim, p, sim.idx(x, y), W.STUDY, 12)) return; break; }
     case 'funcionario': if (levyRound(sim, p, s)) return; { const [x, y] = taxPoint(sim, s, p); if (at(sim, p, sim.idx(x, y), W.RULE, 12)) return; break; }
     case 'sacerdote': { if (s.judges.includes(p.id) && hearing(sim, p, s)) return; const t = nearestBuilding(sim, s, 'templo', p.x, p.y); if (at(sim, p, t ? sim.idx(t.x, t.y) : center, W.PRIEST, 14)) return; break; }
@@ -302,7 +307,7 @@ function yieldWork(sim: Sim, p: Person, t: Task, s: Settlement): 'mas' | 'suelo'
     }
     case W.HEAL: {
       const q = sim.person(t.id); learn(sim, p, S.LORE, 5); if (!q || q.dead || Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) > 3) return 'fin';
-      const med = sk(p, 'medicina'); if (q.body || q.bleed) treat(sim, p, q, med * (hasBuilding(sim, s, 'hospital') ? 1.4 : 1)); practice(sim, p, 'medicina', 0.8); const f = (0.2 + p.skills[S.LORE] / 280 + med / 400) * (hasTech(k, 'medicina') ? 1.4 : 0.8) * (hasBuilding(sim, s, 'hospital') ? 1.6 : 1); q.hp = Math.min(maxLife(q), q.hp + 20 * (1 + f)); if (q.sick && rng.chance(f)) { q.immune.push(q.sick); if (q.immune.length > 8) q.immune.shift(); q.sick = 0; sim.bio(q, `Un médico de ${s.name} le salvó la vida.`); remember(sim, q, 'favor', { a: p, s: 'los cuidados que le salvaron la vida', f: 1.2 }); p.fame = Math.min(40, p.fame + 1); } return 'fin';
+      const med = sk(p, 'medicina'); if (q.body || q.bleed) treat(sim, p, q, med * (hasBuilding(sim, s, 'hospital') ? 1.4 : 1)); practice(sim, p, 'medicina', 0.8); const f = (0.2 + p.skills[S.LORE] / 280 + med / 400) * mastered(p) * (hasTech(k, 'medicina') ? 1.4 : 0.8) * (hasBuilding(sim, s, 'hospital') ? 1.6 : 1); q.hp = Math.min(maxLife(q), q.hp + 20 * (1 + f)); if (q.sick && rng.chance(f)) { q.immune.push(q.sick); if (q.immune.length > 8) q.immune.shift(); q.sick = 0; sim.bio(q, `Un médico de ${s.name} le salvó la vida.`); remember(sim, q, 'favor', { a: p, s: 'los cuidados que le salvaron la vida', f: 1.2 }); p.fame = Math.min(40, p.fame + 1); } return 'fin';
     }
     case W.TAX: if (k) collect(sim, p, s, k); learn(sim, p, S.LORE, 4); return 'fin';
     case W.INQUIRE: { const c = sim.docket(s.id).find((q) => q.id === t.id); if (c && k) probe(sim, c, s, k, p); learn(sim, p, S.LORE, 6); return 'fin'; }
@@ -311,10 +316,12 @@ function yieldWork(sim: Sim, p: Person, t: Task, s: Settlement): 'mas' | 'suelo'
     case W.HERD: return shear(sim, p, t, s);
     case W.RULE: learn(sim, p, S.LEAD, 14); s.loyalty = Math.min(100, s.loyalty + 0.25 + p.skills[S.LEAD] / 300); return 'fin';
     case W.GUARD: { learn(sim, p, S.COMBAT, 5); for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (inMap(w, p.x + dx, p.y + dy)) { const j = sim.idx(p.x + dx, p.y + dy); if (w.fire[j] > 1) w.fire[j] = 1; } return 'fin'; }
+    case W.TEACH: lesson(sim, p, s); learn(sim, p, S.LORE, 10); return 'fin';
+    case W.COPY: s.edu.pages = Math.min(PAGES * 3, s.edu.pages + (0.7 + lore(p, 'escritura') / 160) * mastered(p)); learn(sim, p, S.LORE, 12); return 'fin';
     case W.STUDY: {
       if (!k) return 'fin';
       const lib = hasBuilding(sim, s, 'biblioteca');
-      let n = (p.job === 'médico' || p.job === 'juez' || p.job === 'jurista' || p.job === 'hechicero' ? 0.3 : p.job === 'filósofo' ? 0.6 * (s.thought === 'naturalista' ? 1.5 : 1) * (has(k, 'catedra_libre') ? 1.5 : 1) : 0.85) * (1 + p.skills[S.LORE] / 100) * (0.7 + p.pers[P.CUR] / 160) * (lib ? 1.8 : 1) * (hasTech(k, 'escritura') ? 1.5 : 1) * (hasTech(k, 'matematicas') ? 1.3 : 1) * (hasTech(k, 'imprenta') ? 2 : 1);
+      let n = (p.job === 'médico' || p.job === 'juez' || p.job === 'jurista' || p.job === 'hechicero' ? 0.3 : p.job === 'filósofo' ? 0.6 * (s.thought === 'naturalista' ? 1.5 : 1) * (has(k, 'catedra_libre') ? 1.5 : 1) : 0.85) * (1 + p.skills[S.LORE] / 100) * (0.7 + p.pers[P.CUR] / 160) * (lib ? 1.8 : 1) * (hasTech(k, 'escritura') ? 1.5 : 1) * (hasTech(k, 'matematicas') ? 1.3 : 1) * (hasTech(k, 'imprenta') ? 2 : 1) * mastered(p);
       if (sim.culture(s.culture)?.values.includes('erudita')) n *= 1.2; if (sim.religion(s.religion)?.virtue === 'sabiduría') n *= 1.15;
       k.know += n; k.knowTotal += n; learn(sim, p, S.LORE, 14); p.fame = Math.min(35, p.fame + (rng.chance(0.03) ? 1 : 0)); return 'fin';
     }

@@ -1,3 +1,5 @@
+import { discover, missing, recoverable, wisdomMonth } from '../lore/realm';
+import { blankWis } from '../lore/types';
 import { PEOPLE } from '../culture/peoples';
 import { COSMO } from '../culture/cosmos';
 import { blankRealm } from '../econ/types';
@@ -50,7 +52,7 @@ export function createKingdom(sim: Sim, founder: Person, s: Settlement, gov: Gov
   const used = new Set(sim.livingKings().map((q) => q.color)); let color = 0; while (used.has(color)) color++;
   const k: Kingdom = {
     id: (sim.st.kingdoms.at(-1)?.id ?? 0) + 1, name: GOVS[gov].name(s.name), color, sp: founder.sp, founded: sim.tick, dead: 0, ruler: 0, base: s.name, rulers: [], dynasty: founder.fam, house: 0, claims: [], soc: blankSocial(), capital: s.id, gov,
-    legit: 62, treasury: 0, eco: blankRealm(), legal: blankLegal(), culture: s.culture, religion: s.religion, techs: from ? { ...from.techs } : {}, research: '', know: 0, knowTotal: from ? from.knowTotal : 0,
+    legit: 62, treasury: 0, eco: blankRealm(), legal: blankLegal(), culture: s.culture, religion: s.religion, techs: from ? { ...from.techs } : {}, wis: { ...blankWis(), keep: from ? Object.fromEntries(Object.keys(from.techs).map((t) => [t, sim.tick])) : {} }, research: '', know: 0, knowTotal: from ? from.knowTotal : 0,
     rel: {}, overlord: 0, tributeTo: 0, tributeUntil: 0, exhaustion: 0, pop: s.pop, peak: s.pop, army: 0, stats: [], mil: blankMil(),
   };
   // Quien se separa conserva las leyes que ya tenía.
@@ -171,7 +173,7 @@ export function kingdomMonth(sim: Sim, k: Kingdom): void {
   if (has(k, 'corso')) privateer(sim, k);
   // Saber: trabajo de investigadores (se suma en jobs.ts) + experiencia cotidiana.
   const gain = k.pop * 0.013 * (has(k, 'mecenazgo') ? 1.6 : 1) + (hasTech(k, 'imprenta') ? k.pop * 0.02 : 0); k.know += gain; k.knowTotal += gain;
-  research(sim, k);
+  wisdomMonth(sim, k); research(sim, k);
 
   const lead = ruler ? ruler.skills[S.LEAD] : 0, hungry = setts.reduce((a, s) => a + s.hungry * s.pop, 0) / Math.max(1, k.pop);
   const goal = 36 + lead * 0.35 + GOVS[k.gov].legit + (hasTech(k, 'filosofia') ? 6 : 0) + (hasBuilding(sim, cap, 'palacio') ? 9 : 0) + (hasBuilding(sim, cap, 'senado') ? 5 : 0) + Math.min(12, boon(sim, cap, 'legit')) + (backing(k) - 55) * 0.3 + (k.legal.trust - 50) * 0.2 - Math.min(10, k.legal.crime * k.legal.impunity * 3) - Math.max(0, k.legal.burden - 0.15) * 40 - (c.deficit > 0.4 ? 4 : 0) + (k.religion && ruler?.religion === k.religion ? 6 : -4) - hungry * 0.5 - k.exhaustion * 0.22 + (ruler?.traits.includes('carismático') ? 8 : 0) + (ruler?.traits.includes('bendito') ? 10 : 0);
@@ -198,22 +200,22 @@ export function seize(sim: Sim, k: Kingdom, ruler: Person, plot: Person, fac: Fa
 const BRANCH_LIKES: Record<string, TechBranch> = { mercantil: 'Oficios', artesana: 'Oficios', agraria: 'Sustento', erudita: 'Saber', contemplativa: 'Saber', guerrera: 'Guerra', belicosa: 'Guerra', silvana: 'Sustento', marinera: 'Oficios', nómada: 'Guerra' };
 function research(sim: Sim, k: Kingdom): void {
   if (!k.research || k.techs[k.research] !== undefined) {
-    const opts = available(k); if (!opts.length) { k.research = ''; return; }
+    const opts = available(k).filter((t) => !missing(sim, k, t)); if (!opts.length) { k.research = ''; return; }
     const val = sim.culture(k.culture)?.values ?? [], hungry = sim.livingSetts(k.id).some((s) => s.hungry > 15), war = atWarAny(sim, k.id);
     k.research = best(opts, (t) => 60 - t.cost * 0.06 + (val.some((v) => BRANCH_LIKES[v] === t.branch) ? 16 : 0) + (t.branch === 'Sustento' && hungry ? 40 : 0) + (t.branch === 'Guerra' && war ? 26 : 0) + (t.id === 'agricultura' ? 45 : 0) + sim.rng.next() * 26)!.id;
   }
   const t = TECH_BY_ID[k.research], cost = techCost(sim, k, k.research);
   if (k.know < cost) return;
-  k.know -= cost; k.techs[t.id] = sim.tick; k.research = '';
+  k.know -= cost; k.techs[t.id] = sim.tick; k.research = ''; const back = !!k.wis.gone[t.id];
   const first = !sim.st.kingdoms.some((o) => o !== k && o.techs[t.id] !== undefined);
-  const sage = best(subjects(sim, k).filter((p) => p.job === 'investigador'), (p) => p.skills[S.LORE] + p.pers[P.CUR] * 0.3);
+  const sage = best(subjects(sim, k).filter((p) => p.job === 'investigador'), (p) => p.skills[S.LORE] + p.pers[P.CUR] * 0.3); discover(sim, k, t.id, sage);
   if (sage) { sage.fame += 14; sim.bio(sage, `Sus estudios dieron a ${k.name} el dominio de: ${t.name}.`); }
-  sim.log('tecnologia', `${k.name} domina ${t.name}${sage ? ` gracias a ${fullName(sage)}` : ''}${first ? '. Es el primer pueblo del mundo en lograrlo' : ''}.`, first ? 3 : 2, { k: [k.id], set: k.capital, who: sage ? [sage.id] : [] });
+  sim.log('tecnologia', `${k.name} ${back ? 'vuelve a dominar' : 'domina'} ${t.name}${sage ? ` gracias a ${fullName(sage)}` : ''}${first ? '. Es el primer pueblo del mundo en lograrlo' : ''}.`, first ? 3 : 2, { k: [k.id], set: k.capital, who: sage ? [sage.id] : [] });
 }
 /** Costo efectivo: aprender de vecinos que ya lo saben es más barato. */
 export function techCost(sim: Sim, k: Kingdom, id: string): number {
-  let c = TECH_BY_ID[id].cost; const known = Object.keys(k.rel).filter((o) => k.rel[+o].met && k.rel[+o].op > -30 && sim.king(+o)?.techs[id] !== undefined).length;
-  return Math.round(c * Math.max(0.5, 1 - known * 0.17));
+  let c = TECH_BY_ID[id].cost; const known = Object.keys(k.rel).filter((o) => k.rel[+o].met && k.rel[+o].op > -30 && sim.king(+o)?.techs[id] !== undefined && !sim.king(+o)!.wis.secret.includes(id)).length;
+  return Math.round(c * Math.max(0.5, 1 - known * 0.17) * (k.wis.gone[id] ? (recoverable(sim, k, id) ? 0.3 : 0.6) : 1));
 }
 
 /** El sacerdocio domina la vida pública. */
