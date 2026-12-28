@@ -17,6 +17,7 @@ import { SPECIES } from '../entities/species';
 import { hasTech } from '../politics/tech';
 import { fightStep, soldierStep } from '../politics/war';
 import { sallyStep } from '../siege/machines';
+import { holderOf } from '../military/captives';
 import type { Sim } from '../sim/sim';
 import { P, R, type Person, type Settlement, type Task, type TaskKind } from '../sim/state';
 import { B, isDeepWater, isFresh } from '../world/biomes';
@@ -76,10 +77,10 @@ export function updatePerson(sim: Sim, p: Person): void {
 
 /** Encierro: va a la celda o adonde lo retienen y vive de la ración que le llega. */
 function confined(sim: Sim, p: Person, s?: Settlement): void {
-  const t = p.task; if (!s || (p.jail <= sim.tick && p.held <= sim.tick)) { if (p.jail && t?.k === 'preso') sim.bio(p, 'Cumplió su condena y salió de la cárcel.'); p.jail = 0; p.held = 0; p.task = null; p.path = null; return; }
-  if (!t || (t.k !== 'preso' && t.k !== 'retenido')) { const b = sim.ofType(s, 'carcel').find((q) => q.lvl); p.task = mkTask(p.jail > sim.tick ? 'preso' : 'retenido', b?.x ?? s.x, b?.y ?? s.y); p.path = null; return; }
+  const t = p.task; if (!s || (p.jail <= sim.tick && p.held <= sim.tick)) { if (p.jail && t?.k === 'preso') sim.bio(p, 'Cumplió su condena y salió de la cárcel.'); p.jail = 0; p.held = 0; p.pow = undefined; p.task = null; p.path = null; return; }
+  if (!t || (t.k !== 'preso' && t.k !== 'retenido')) { const at = holderOf(sim, p) ?? s, b = sim.ofType(at, 'carcel').find((q) => q.lvl); p.task = mkTask(p.jail > sim.tick ? 'preso' : 'retenido', b?.x ?? at.x, b?.y ?? at.y); p.path = null; return; }
   if (p.x !== t.x || p.y !== t.y) { if (!p.path && !goTo(sim, p, t.x, t.y)) { p.x = t.x; p.y = t.y; } walk(sim, p, 0.8); }
-  if (p.hunger > 60 || p.thirst > 60) { refresh(p, s); if (p.thirst > 60) p.thirst = 30; } if (p.energy < 90) p.energy++;
+  if (p.hunger > 60 || p.thirst > 60) { refresh(p, holderOf(sim, p) ?? s); if (p.thirst > 60) p.thirst = 30; } if (p.energy < 90) p.energy++;
 }
 
 function escapeWater(sim: Sim, p: Person): void {

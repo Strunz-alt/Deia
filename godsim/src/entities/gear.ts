@@ -4,7 +4,7 @@ import { AT, edge, grip } from './body';
 import { mastery, sk } from './practice';
 import { hasBuilding } from '../economy/buildings';
 import { take } from '../economy/storage';
-import { formFx } from '../military/battle';
+import { formFx } from '../military/forms';
 import { RIPE } from '../culture/cosmos';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
@@ -17,7 +17,9 @@ export const METAL = ['madera', 'hierro', 'acero'];
 export const armName = (p: Person): string => (p.weapon ? `${ARMS[p.arm].name.toLowerCase()}${ARMS[p.arm].mat ? (p.weapon > 1 ? ' de gran factura' : '') : ` de ${METAL[p.weapon]}`}` : p.arm === A.baston ? 'bastón arcano' : '');
 export const gearList = (p: Person): string[] => [armName(p), p.armor ? suitOf(p).name.toLowerCase() : '', p.shield ? 'escudo' : ''].filter(Boolean);
 export const ranged = (p: Person): boolean => ARMS[p.arm].reach > 2;
-export const cavalry = (p: Person): boolean => p.unit === 2 && !!p.army;
+/** Va a caballo, o es mitad caballo. */
+export const cavalry = (p: Person): boolean => (p.unit === 2 || p.sp === HOOF) && !!p.army;
+const HOOF = SPECIES.findIndex((d) => d.key === 'centauro');
 
 /** Cuánto vale alguien en una pelea. Lo usan los golpes de Estado, las rebeliones, los duelos y las cacerías. */
 export const force = (p: Person): number => 8 + p.skills[S.COMBAT] * 0.5 + (p.weapon ? p.weapon * 10 * ARMS[p.arm].dmg : 0) + p.armor * 4 + p.shield * 3 + Math.min(10, p.kills * 0.6) + p.hp * 0.1;
@@ -83,20 +85,8 @@ export function arm(sim: Sim, p: Person, s: Settlement, lvl: 'todo' | 'arma' = '
 /** Desgasta el arma: una maza de hierro dura mucho más que un filo de pedernal. Devuelve true si se quebró. */
 export function dull(p: Person, n: number): boolean { p.wear = (p.wear ?? 0) + (n * (2.4 - p.weapon * 0.6)) / ARMS[p.arm].dur; return p.wear >= 100; }
 
-/** Formaciones. Las elige quien manda, según a quién tenga delante y cuánto sepa. */
-export const FORMS = [
-  { id: 'linea', name: 'Línea', desc: 'Sin ventajas ni flancos débiles.' },
-  { id: 'muro', name: 'Muro de escudos', desc: 'Quien lleva escudo recibe un 30 % menos, y la mitad si son flechas. Todos pegan un 12 % menos.' },
-  { id: 'cuna', name: 'Cuña', desc: 'Pega un 20 % más y recibe un 10 % más. La caballería la aprovecha el doble.' },
-  { id: 'abierto', name: 'Orden abierto', desc: 'Las flechas aciertan un 35 % menos y los tiradores propios pegan un 12 % más. Los jinetes la destrozan.' },
-  { id: 'erizo', name: 'Erizo de picas', desc: 'Los jinetes enemigos pegan la mitad y los piqueros un 25 % más. Es blanco fácil para las flechas.' },
-  { id: 'columna', name: 'Columna', desc: 'La más rápida para marchar. Sorprendida así, pega un 15 % menos y recibe un 15 % más.' },
-  { id: 'cuadro', name: 'Cuadro', desc: 'Mira hacia los cuatro lados: no tiene flancos y los jinetes le hacen casi la mitad de daño.' },
-  { id: 'falange', name: 'Falange', desc: 'De frente recibe un 40 % menos. De costado o en suelo quebrado se deshace y no puede girar.' },
-  { id: 'testudo', name: 'Testudo', desc: 'Escudos por todos lados: las flechas casi no entran. Avanza muy lento y pega poco.' },
-  { id: 'escalon', name: 'Orden escalonado', desc: 'Filas corridas hacia un costado: el flanco sufre la mitad.' },
-  { id: 'hostigar', name: 'Hostigamiento', desc: 'Sueltos, tirando y corriéndose. Los jinetes la castigan.' },
-];
+/** Las formaciones viven en military/forms.ts; las elige quien manda, según a quién tenga delante y cuánto sepa. */
+export { FORMS } from '../military/forms';
 export function chooseForm(sim: Sim, a: Army, gen: Person, men: Person[]): number {
   const know = gen.skills[S.LEAD] * 0.6 + gen.skills[S.COMBAT] * 0.3 + (hasTech(sim.king(a.kingdom), 'estrategia') ? 25 : 0); if (know < 16) return 0;
   let bow = 0, cav = 0, n = 0; sim.pgrid.near(gen.x, gen.y, 14, (q) => { if (q.dead) return; const b = q.army ? sim.st.armies.find((x) => x.id === q.army)?.kingdom : q.task?.k === 'defender' ? sim.sett(q.set)?.kingdom : 0; if (!b || !sim.atWar(b, a.kingdom)) return; n++; if (ranged(q)) bow++; if (cavalry(q)) cav++; });

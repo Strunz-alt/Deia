@@ -11,6 +11,9 @@ import { fact, has } from '../law/legal';
 import type { Sim } from '../sim/sim';
 import { P, S, type Army, type Kingdom, type Mil, type Person, type Settlement } from '../sim/state';
 import { above, unitsMonth } from '../military/units';
+import { corpsMonth, oathSide } from '../military/corps';
+import { policyMonth } from '../military/policy';
+import { musterDays } from '../military/service';
 import { reformMonth } from '../military/reform';
 import { civilWar, seize } from './kingdom';
 
@@ -22,7 +25,7 @@ import { civilWar, seize } from './kingdom';
 export const RANKS = ['soldado', 'sargento', 'capitán', 'comandante de plaza', 'general'];
 export const rankName = (p: Person): string => (p.sex ? RANKS[p.rank] : ['soldado', 'sargenta', 'capitana', 'comandante de plaza', 'general'][p.rank]);
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
-export const blankMil = (): Mil => ({ doc: '', mix: '', docT: 0, reform: null, bent: 'equilibrio', sys: '', lore: [], gen: 0, plot: null, last: 0, relief: 0, hist: [] });
+export const blankMil = (): Mil => ({ doc: '', mix: '', docT: 0, reform: null, bent: 'equilibrio', sys: '', lore: [], gen: 0, arts: [], book: {}, war: null, plot: null, last: 0, relief: 0, hist: [] });
 const act = (sim: Sim, k: Kingdom, s: string): void => { k.mil.hist.push({ t: sim.tick, s: prose(s) }); if (k.mil.hist.length > 60) k.mil.hist.shift(); };
 
 // ------------------------------------------------------------------ quiénes son
@@ -84,7 +87,7 @@ export type Side = 1 | 0 | -1;
 export function sides(sim: Sim, k: Kingdom, head: Person, sworn: number[], l = troops(sim, k)): Map<number, Side> {
   const out = new Map<number, Side>([[head.id, 1]]), by = new Map(l.map((p) => [p.id, p])), order = [...l].sort((a, b) => b.rank - a.rank || a.id - b.id);
   for (const p of order) {
-    if (p === head) continue; if (sworn.includes(p.id)) { out.set(p.id, 1); continue; }
+    if (p === head) continue; if (sworn.includes(p.id)) { out.set(p.id, 1); continue; } { const o = oathSide(sim, k, p, head); if (o) { out.set(p.id, o); continue; } }
     const f = fealty(sim, k, p); let b = by.get(p.boss), bs = b && out.get(b.id); if (!b || (p.rank >= 3 && b.id !== head.id)) { b = head; bs = 1; }
     // Si el superior se alza, pesa el apego contra la lealtad. Si defiende al gobierno, sólo desobedece quien ya no le debe nada.
     const v = bs === 1 ? bond(p, b) - f * 0.8 : bs === 0 ? 8 - f * 0.45 : 14 - f - bond(p, b) * 0.25; out.set(p.id, v > 0 ? 1 : v > -9 ? 0 : -1);
@@ -105,7 +108,7 @@ export function odds(sim: Sim, k: Kingdom, head: Person, sworn: number[]): Odds 
 
 // ------------------------------------------------------------------ vida mensual
 export function militaryMonth(sim: Sim, k: Kingdom): void {
-  const m = k.mil, { rng } = sim; musterRoll(sim, k); reformMonth(sim, k); unitsMonth(sim, k); const r = sim.person(k.ruler), fac = k.legal.fac.find((f) => f.k === 'militares'); if (!r) { m.plot = null; return; }
+  const m = k.mil, { rng } = sim; musterRoll(sim, k); reformMonth(sim, k); corpsMonth(sim, k); unitsMonth(sim, k); policyMonth(sim, k); for (const s of sim.livingSetts(k.id)) musterDays(sim, k, s); const r = sim.person(k.ruler), fac = k.legal.fac.find((f) => f.k === 'militares'); if (!r) { m.plot = null; return; }
   const off = troops(sim, k).filter((p) => p.rank >= 2), all = off.map((p) => [p, fealty(sim, k, p)] as [Person, number]), mean = all.length ? all.reduce((a, [p, f]) => a + f * p.rank, 0) / all.reduce((a, [p]) => a + p.rank, 0) : 60;
   if (mean < 38 && k.treasury > 8 && sim.tick - m.relief > TPY / 2) bonus(sim, k);
   if (sim.st.off.includes('rebeliones')) { m.plot = null; return; }

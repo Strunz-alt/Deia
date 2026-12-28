@@ -1,3 +1,4 @@
+import { levy } from './forces';
 import { raceBox } from './race';
 import { townEconomy } from './econ';
 import { loreBox } from './mind';
@@ -61,7 +62,7 @@ function overview(sim: Sim, s: Settlement): string {
   ${sec('Necesidades', s.needs.map(([t, v]) => bar(t, v, 100, v > 60)).join('') || '<p class="mute">Nada urgente.</p>')}
   ${open ? sec('Lo próximo', `<p>${esc(open.t)}${open.lack.length ? `. Falta juntar ${costText(open.lack)}.` : ': espera que se libere mano de obra.'}</p>`) : ''}
   ${sec('Población', `<dl>${row('Adultos', `${c.adults}, ${c.elders} de ellos ancianos`)}${row('Niños', String(c.children))}${row('Trabajan', String(c.active + c.military))}${row('Disponibles', String(c.idle))}${row('Dependientes', String(c.children + c.elders))}</dl>` + bar('Vivienda', Math.min(s.pop, s.housing), Math.max(1, s.pop), s.housing < s.pop * 0.8) + bar('Densidad', Math.round((s.pop / comfort) * 100), 200, s.pop > comfort * 1.3) + bar('Lealtad', s.loyalty, 100, s.loyalty < 30))}
-  ${sec('Defensa', `<dl>${row('Guardias', String(sim.mem(s.id).filter((p) => !p.dead && p.job === 'guardia').length))}${row('Soldados', String(sim.mem(s.id).filter((p) => !p.dead && p.job === 'soldado').length))}${row('En campaña', String(c.mobilized))}${row('Milicia posible', String(c.militia))}${row('Arsenal', `${Math.floor(s.stock[R.WEAPONS])} armas, ${Math.floor(s.stock[R.ARMOR])} armaduras`)}</dl>` + (s.wallsMax ? bar('Murallas', s.walls, s.wallsMax, s.walls < s.wallsMax * 0.4) : ''))}`;
+  ${sec('Defensa', `<dl>${row('Guardias', String(sim.mem(s.id).filter((p) => !p.dead && p.job === 'guardia').length))}${row('Soldados', String(sim.mem(s.id).filter((p) => !p.dead && p.job === 'soldado').length))}${row('En campaña', String(c.mobilized))}${row('Arsenal', `${Math.floor(s.stock[R.WEAPONS])} armas, ${Math.floor(s.stock[R.ARMOR])} armaduras`)}</dl>${levy(sim, s)}` + (s.wallsMax ? bar('Murallas', s.walls, s.wallsMax, s.walls < s.wallsMax * 0.4) : ''))}`;
 }
 
 function labour(sim: Sim, s: Settlement): string {

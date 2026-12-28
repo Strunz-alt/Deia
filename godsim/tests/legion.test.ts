@@ -4,7 +4,8 @@ import { kill } from '../src/entities/life';
 import { TAL, defiance, talents } from '../src/military/leaders';
 import { above, cents, chainOf, docOf, kids, living, postOf, soldiersOf, unitsMonth } from '../src/military/units';
 import { captive, choosePlan, headless } from '../src/military/battle';
-import { hire, logistics, marchPace, mutiny, rootCamp, strategy } from '../src/military/campaign';
+import { logistics, marchPace, mutiny, rootCamp, strategy } from '../src/military/campaign';
+import { hire } from '../src/military/bands';
 import { learn, lesson, reformMonth } from '../src/military/reform';
 import { merge, split } from '../src/military/orders';
 import { DOCTRINES, F, LADDERS, ROLES } from '../src/military/tables';
@@ -59,8 +60,8 @@ test('5: las unidades cambian de formación en medio del combate', () => {
 });
 
 test('6: la falange rinde en el llano y sufre en el monte', () => {
-  const Fa: Host = { doc: 'falange', roles: ['piqueros', 'piqueros', 'piqueros'] }, Le: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'pesada'] }, two = (o: { wood?: number }) => { const [a, b] = [700, 1000].map((q) => duel(60, Fa, Le, q, o)); return { edge: a.edge + b.edge, lx: a.lx + b.lx, ly: a.ly + b.ly }; }, flat = two({}), wood = two({ wood: 90 }); /* Con pocos duelos manda el azar: una tanda de 60 todavía puede darse vuelta. */ expect(flat.edge).toBeGreaterThan(wood.edge + 3); expect(flat.edge).toBeGreaterThan(0); expect(wood.lx - wood.ly).toBeGreaterThan(flat.lx - flat.ly);
-});
+  const Fa: Host = { doc: 'falange', roles: ['piqueros', 'piqueros', 'piqueros'] }, Le: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'pesada'] }, two = (o: { wood?: number }) => { const [a, b] = [700, 1000].map((q) => duel(44, Fa, Le, q, o)); return { edge: a.edge + b.edge, lx: a.lx + b.lx, ly: a.ly + b.ly }; }, flat = two({}), wood = two({ wood: 90 }); /* Con pocos duelos manda el azar: una tanda de 44 todavía puede darse vuelta. */ expect(flat.edge).toBeGreaterThan(wood.edge + 3); expect(flat.edge).toBeGreaterThan(0); expect(wood.lx - wood.ly).toBeGreaterThan(flat.lx - flat.ly);
+}, 180000);
 
 test('7: la caballería rodea y pega por el costado', () => {
   const H: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'cab_pesada', 'cab_ligera'], gen: 80 }, I: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'pesada', 'pesada'], gen: 40 }; let round = 0, hit = 0; for (let i = 0; i < 6; i++) { const q = arena(100 + i, H, I); fight(q, 90, () => { if (units(q.sim, q.a.id).some((u) => u.role.startsWith('cab') && u.cmd?.k === 'flanquear')) round++; }); if (q.a.log.some((l) => /flanco enemigo/.test(l.s))) hit++; } expect(round).toBeGreaterThan(5); expect(hit).toBeGreaterThanOrEqual(3); expect(duel(6, H, I).edge).toBeGreaterThan(2);

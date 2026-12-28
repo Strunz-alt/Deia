@@ -1,7 +1,7 @@
 import { yieldGates } from '../siege/walls';
 import { TPY } from '../core/calendar';
 import { AT, attrBase, needsCare, treat } from '../entities/body';
-import { ranged } from '../entities/gear';
+import { cavalry, ranged } from '../entities/gear';
 import { fullName, relate } from '../entities/life';
 import { foundSettlement } from '../economy/expansion';
 import { take } from '../economy/storage';
@@ -15,10 +15,12 @@ import type { Sim } from '../sim/sim';
 import { P, R, S, type Army, type Camp, type Kingdom, type Person, type Settlement, type Unit, type War } from '../sim/state';
 import { B, isFresh, walkable } from '../world/biomes';
 import { inMap } from '../world/world';
+import { skyAt } from './sky';
+import { payBands } from './bands';
 import { meet } from './orders';
 import { TAL, friction, officers, talents, temper } from './leaders';
-import { ROLE, type Goal } from './tables';
-import { clamp, docOf, living, note, present } from './units';
+import { ROLE, WAYS, type Goal } from './tables';
+import { clamp, docOf, living, present } from './units';
 
 /** La campaña: qué se busca, qué se sabe del enemigo, con qué se come y se tira, dónde se duerme y hasta cuándo aguanta la tropa. */
 const cheb = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -36,7 +38,7 @@ export function strategy(sim: Sim, k: Kingdom, w: War, target: Settlement, gen: 
     ['correria', 0.12 + (d.id === 'guerrilla' || d.id === 'estepa' ? 0.4 : 0) + (r < 0.7 ? 0.35 : 0) + (rich ? 0 : 0.2) + (d.id === 'tribal' ? 0.12 : 0) - (has(k, 'derecho_guerra') ? 0.4 : 0) - (wall ? 0.45 : 0), r < 0.7 ? 'son muy pocos para tomarla, pero alcanzan para vaciarle los campos' : 'el reino necesita comida y el enemigo la tiene'],
     ['campal', known ? 0.32 + (n / Math.max(1, est) - 1) * 0.5 + (t[0] - 50) / 250 : -1, 'el ejército enemigo está cerca y vencerlo abre todas las puertas'],
     ['corte', known && known.food < known.men.length * 2.5 ? 0.3 + (T[TAL.LOG] - 40) / 200 + (d.id === 'guerrilla' ? 0.25 : 0) : -1, 'el enemigo come de lo que le mandan: sin convoyes se deshace solo'],
-  ]; const lean = k.mil.bent; for (const q of l) { if (q[1] > -1) q[1] += sim.rng.bell() * 0.12 + (lean === 'ataque' && (q[0] === 'asalto' || q[0] === 'campal') ? 0.12 : lean === 'defensa' && q[0] !== 'asalto' ? 0.1 : 0); } l.sort((a, b) => b[1] - a[1]); return { goal: l[0][0], why: l[0][2] };
+  ]; const lean = k.mil.bent; for (const q of l) { if (q[1] > -1) q[1] += (k.mil.war ? WAYS[k.mil.war.way].goals[q[0]] ?? 0 : 0) + sim.rng.bell() * 0.12 + (lean === 'ataque' && (q[0] === 'asalto' || q[0] === 'campal') ? 0.12 : lean === 'defensa' && q[0] !== 'asalto' ? 0.1 : 0); } l.sort((a, b) => b[1] - a[1]); return { goal: l[0][0], why: l[0][2] };
 }
 /** Cambia el objetivo en marcha: quien juega o quien manda. */
 export function setGoal(sim: Sim, a: Army, goal: Goal, why: string): void { a.goal = goal; a.why = why; if (goal !== 'campal' && goal !== 'corte' && !a.aid) a.post = undefined; const g = sim.person(a.general); if (g) g.path = null; tell(sim, a, `Nuevo objetivo: ${why}.`); }
@@ -45,15 +47,20 @@ export function setGoal(sim: Sim, a: Army, goal: Goal, why: string): void { a.go
 export function kit(a: Army, base: Settlement, men: Person[]): void { const bows = men.filter(ranged).length, wood = take(base, R.WOOD, Math.min(base.stock[R.WOOD] * 0.3, bows * 0.5)); a.ammo = Math.round(bows * 6 + wood * 22); a.med = Math.round(4 + take(base, R.CLOTH, Math.min(base.stock[R.CLOTH] * 0.3, men.length * 0.08)) * 6); }
 /** Paso de la columna: manda el más lento, pesan el hambre y el camino abierto. */
 export const marchPace = (a: Army, units: Unit[]): number => { let v = 1.3; for (const u of units) v = Math.min(v, ROLE[u.role]?.pace ?? 1); return (units.length ? v : 1) * (a.dry > 5 ? 0.82 : 1) * (a.engine > 2 ? 0.82 : a.engine ? 0.9 : 1); };
+/** El barro, la nieve y la tormenta frenan a cualquiera. */
+export const skyPace = (sim: Sim, a: Army): number => { const g = sim.person(a.general); return g ? skyAt(sim, g.x, g.y).pace : 1; };
 
 // ------------------------------------------------------------------ exploración
 /** Busca al ejército enemigo más cercano. Lo que se sabe envejece, y quien explora mal cuenta mal. */
 export function recon(sim: Sim, a: Army, gen: Person, units: Unit[]): void {
-  const T = talents(sim, gen), sc = craft(units, 'vista'), eye = units.length ? Math.max(0, ...units.map((u) => sim.units.get(sim.units.get(u.up)?.up ?? 0)?.staff[0] ?? 0).map((id) => { const p = sim.person(id); return p && p.army === a.id ? attrBase(p, AT.PER) / 12 : 0; })) : 0, reach = 14 + sc.length * 7 + eye + T[TAL.REC] / 12;
+  const T = talents(sim, gen), sc = craft(units, 'vista'), eye = units.length ? Math.max(0, ...units.map((u) => sim.units.get(sim.units.get(u.up)?.up ?? 0)?.staff[0] ?? 0).map((id) => { const p = sim.person(id); return p && p.army === a.id ? attrBase(p, AT.PER) / 12 : 0; })) : 0, reach = (14 + sc.length * 7 + eye + T[TAL.REC] / 12) * skyAt(sim, gen.x, gen.y).see;
   let best: Army | undefined, bd = reach; for (const o of sim.st.armies) if (o !== a && sim.atWar(o.kingdom, a.kingdom)) { const g = sim.person(o.general); if (!g) continue; const hide = sim.w.trees[sim.idx(g.x, g.y)] > 100 ? 0.55 : 1, d = cheb(g, gen) / hide; if (d < bd) { bd = d; best = o; } }
   if (!best) { if (a.eyes && (sim.tick - a.eyes.t > 60 || !sim.st.armies.some((o) => o.id === a.eyes!.id))) a.eyes = null; return; }
   const g = sim.person(best.general)!, err = (1 - T[TAL.REC] / 120) * (sc.length ? 0.4 : 1) * (0.3 + bd / reach), n = Math.max(1, Math.round(best.men.length * (1 + sim.rng.bell() * err))); if (a.eyes?.id !== best.id) { const e = n / best.men.length; tell(sim, a, `${sc.length ? 'Los exploradores' : 'Unos pastores'} avisan de una hueste de ${sim.king(best.kingdom)?.name ?? 'el enemigo'}: unos ${n}.`); if (e > 1.4 || e < 0.6) tell(sim, a, 'El informe resultará equivocado.'); }
-  a.eyes = { id: best.id, n, t: sim.tick, x: g.x, y: g.y };
+  // Con gente que mire de cerca se sabe también de qué están hechos y qué hay detrás.
+  const seen = sc.length > 0 || bd < 9; let bow = 0, cav = 0; if (seen) { for (const id of best.men) { const p = sim.person(id); if (p) { if (ranged(p)) bow++; if (cavalry(p)) cav++; } } const m = best.men.length, fuzz = () => 1 + sim.rng.bell() * err; bow = Math.max(0, Math.min(1, (bow / m) * fuzz())); cav = Math.max(0, Math.min(1, (cav / m) * fuzz())); }
+  if (seen && a.eyes?.bow === undefined) tell(sim, a, `Lo que alcanzan a ver: ${cav > 0.3 ? 'muchos jinetes' : cav > 0.08 ? 'algunos jinetes' : 'casi todos a pie'}${bow > 0.35 ? ', tiradores de sobra' : bow > 0.1 ? ', algunos tiradores' : ''}.`);
+  a.eyes = { id: best.id, n, t: sim.tick, x: g.x, y: g.y, ...(seen ? { bow, cav } : a.eyes?.id === best.id && a.eyes.bow !== undefined ? { bow: a.eyes.bow, cav: a.eyes.cav } : {}) };
 }
 /** Persigue el objetivo cuando no es una ciudad: ir por el ejército enemigo o ponerse en su camino de víveres. */
 export function chase(sim: Sim, a: Army, gen: Person): void {
@@ -104,7 +111,7 @@ export function logistics(sim: Sim, a: Army, k: Kingdom, gen: Person, men: Perso
   if (a.dry > 5) { for (const u of units) { u.disc = clamp(u.disc - 0.8); u.fat = clamp(u.fat + 4); } if (rng.chance(0.3)) for (const p of men) if (rng.chance(0.08)) p.wear = Math.min(95, (p.wear ?? 0) + 12); }
   // Desertores: los que menos quieren al reino se van primero, y más si nadie los cuida.
   if ((a.dry > 5 || a.morale < 34) && !led(sim, a)) { let n = 0; for (const u of units) { const l = present(sim, u); if (l.length < 4) continue; for (const p of l) if (p.id !== a.general && p.id !== u.lead && p.loyal + u.coh * 0.4 + u.disc * 0.2 < 46 + a.dry * 0.8 && rng.chance(0.1)) { quit(p); n++; } if (n) u.coh = clamp(u.coh - 1); } if (n) { a.men = a.men.filter((id) => sim.person(id)?.army === a.id); tell(sim, a, `Desertan ${n} en la noche.`); } }
-  if (sim.tick % 10 < 5) for (const u of units) if (u.role === 'mercenarios') { const l = present(sim, u), cost = l.length * 0.08; if (k.treasury >= cost) { k.treasury -= cost; for (const p of l) p.gold += 0.08; } else { tell(sim, a, `${u.name} no cobró y se va.`); note(sim, u, `Abandona a ${k.name}: no le pagaron.`); for (const p of l) quit(p); a.men = a.men.filter((id) => sim.person(id)?.army === a.id); sim.log('guerra', `${u.name} abandona la hueste de ${k.name}: no cobró.`, 2, { k: [k.id], x: gen.x, y: gen.y }); } }
+  if (sim.tick % 10 < 5) payBands(sim, a, k, gen, units, (t) => tell(sim, a, t));
   if (a.state === 'marcha' || a.state === 'asedio') mutiny(sim, a, k, gen, men);
 }
 const quit = (p: Person): void => { p.army = 0; p.unit = 0; p.path = null; p.task = null; };
@@ -116,12 +123,6 @@ export function mutiny(sim: Sim, a: Army, k: Kingdom, gen: Person, men: Person[]
   if (head && gen !== ruler && friction(head, gen) > 12) { quit(gen); a.men = a.men.filter((id) => id !== gen.id); a.general = head.id; a.morale = Math.min(100, a.morale + 14); relate(gen, head.id, -50); gen.loyal = clamp(gen.loyal - 10); tell(sim, a, `Motín por ${why}: ${fullName(head)} depone a ${fullName(gen)} y toma el mando.`); sim.bio(gen, `Su propia tropa ${gen.sex ? 'lo' : 'la'} depuso en campaña.`); sim.log('rebelion', `Motín en la hueste de ${k.name} por ${why}: ${fullName(head)} depone a ${fullName(gen)}.`, 3, { k: [k.id], who: [head.id, gen.id], x: head.x, y: head.y }); return 'depuesto'; }
   tell(sim, a, `Motín por ${why}: la tropa se niega a seguir y da media vuelta.`); sim.log('rebelion', `La hueste de ${k.name} se amotina por ${why} y vuelve a casa sin permiso.`, 3, { k: [k.id], who: [gen.id], x: gen.x, y: gen.y }); retreat(sim, a, ''); k.legit = clamp(k.legit - 3); return 'vuelta';
 }
-/** Contrata gente de armas de reinos neutrales. Cobran al entrar y todos los meses. */
-export function hire(sim: Sim, k: Kingdom, base: Settlement, want: number): Person[] {
-  const n = Math.min(want, 16, Math.floor(k.treasury / 2.5)); if (n < 5) return []; const l = sim.st.people.filter((p) => { if (p.dead || p.army || p.exp || p.party || p.master || p.preg || p.sick || p.hp < 70 || p.skills[S.COMBAT] < 14 || !sim.adult(p) || p.jail > sim.tick || p.rank || p.office || Math.hypot(p.x - base.x, p.y - base.y) > 60) return false; if (!['ninguno', 'aventurero', 'cazador', 'guardia'].includes(p.job)) return false; const o = sim.kingOf(p); return !!o && o !== k && !sim.atWar(o.id, k.id) && o.ruler !== p.id; }).sort((x, y) => y.skills[S.COMBAT] - x.skills[S.COMBAT] || x.id - y.id).slice(0, n); if (l.length < 5) return [];
-  for (const p of l) { k.treasury -= 1; p.gold += 1; } return l;
-}
-
 /** Un día de campaña. */
 export function campaignDay(sim: Sim, a: Army, k: Kingdom, gen: Person, men: Person[], units: Unit[]): void { if (sim.tick % 5 === (a.id + 2) % 5) { recon(sim, a, gen, units); chase(sim, a, gen); } campDay(sim, a, k, gen, men, units); pave(sim, a, k, gen, men, units); if (!a.bat) meet(sim, a); }
 /** Plaza rodeada: sin entrar ni salir, el hambre abre las puertas. Devuelve true si se rinde. */

@@ -327,7 +327,7 @@ function yieldWork(sim: Sim, p: Person, t: Task, s: Settlement): 'mas' | 'suelo'
       }
       return 'fin';
     }
-    case W.DRILL: learn(sim, p, S.COMBAT, 10); if (hasBuilding(sim, s, 'cuartel')) learn(sim, p, S.COMBAT); if (rng.chance(0.1)) learn(sim, p, S.LEAD); return 'fin';
+    case W.DRILL: if (p.job !== 'soldado' && p.job !== 'guardia') { learn(sim, p, S.COMBAT); practice(sim, p, 'instruccion', hasBuilding(sim, s, 'cuartel') ? 3 : 2); return 'fin'; } learn(sim, p, S.COMBAT, 10); if (hasBuilding(sim, s, 'cuartel')) learn(sim, p, S.COMBAT); if (rng.chance(0.1)) learn(sim, p, S.LEAD); return 'fin';
   }
   return 'fin';
 }

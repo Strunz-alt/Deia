@@ -1,6 +1,7 @@
 import { hired, wallTasks } from '../siege/fortify';
 import { patrols } from '../siege/shelter';
 import { calling } from '../mind/goals';
+import { standingFor } from '../military/service';
 import { standing } from '../politics/defense';
 import { cradle } from '../culture/ancient';
 import { magicOn } from '../magic/spells';
@@ -82,8 +83,8 @@ export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, 
   const aggr = ruler ? ruler.pers[P.AGR] : 50, fed = Math.max(0.25, Math.min(1, fy / 0.5));
   const edge = has(k, 'fronteras') && onBorder(sim, s), draft = rate(k, 'serv_militar'), cap = s.id === k.capital;
   j.guardia = A > 14 ? Math.max(1, Math.round(A * (0.035 + (alarm ? 0.035 : 0) + (war ? 0.01 : 0) + (edge ? 0.012 : 0) + Math.min(0.015, k.legal.crime * 0.001)))) + patrols(s) : 0;
-  j.soldado = A > 18 ? Math.max(0, Math.round(A * ((war ? 0.14 : standing(sim, s, k)) + (aggr - 50) / 1500 + (val.includes('guerrera') ? 0.03 : 0) + (s.escort ? 0.02 : 0) + (edge ? 0.015 : 0)) * fed)) : 0;
-  if (draft && A > 14) j.soldado = Math.max(j.soldado, Math.round(A * draft * Math.max(0.5, fed)));
+  { const extra = (aggr - 50) / 1500 + (val.includes('guerrera') ? 0.03 : 0); j.soldado = A > 5 ? Math.max(0, standingFor(sim, k, s, A, Math.max(0, (war ? 0.14 : standing(sim, s, k)) + extra + (s.escort ? 0.02 : 0) + (edge ? 0.015 : 0)) * fed, Math.max(0, (war ? 0.1 : 0.045) + extra))) : 0; }
+  if (draft && A > 8) j.soldado = Math.max(j.soldado, Math.round(A * draft * Math.max(0.5, fed)));
   // Recaudar, registrar y transportar necesita gente dedicada a eso.
   j.funcionario = A > 18 && hasTaxes(under(sim, s)) ? Math.max(1, Math.round(A * (0.008 + (cap ? 0.004 : 0) + (has(k, 'auditoria') ? 0.004 : 0) + (k.legal.load > k.legal.cap ? 0.004 : 0)))) : 0;
   return j;
@@ -96,6 +97,8 @@ export function assignJobs(sim: Sim, s: Settlement, adults: Person[]): void {
     if (p.id === k.ruler || (p.id === s.mayor && full)) { setJob(sim, p, 'gobernante'); continue; } if (p.job === 'gobernante') setJob(sim, p, 'ninguno');
     if (p.army || p.exp || p.jail > sim.tick || p.held > sim.tick) continue; if (p.office === 'juez') { setJob(sim, p, 'juez'); continue; } if (p.job === 'juez') setJob(sim, p, 'ninguno');
     if (p.forced > sim.tick) { setJob(sim, p, s.ores.length && p.id % 2 ? 'minero' : 'leñador'); continue; } if (!mayHold(k, p, p.job)) setJob(sim, p, 'ninguno');
+    // Quien juró servicio de armas no entra en el reparto; la guardia y las plazas cuentan como tropa del reino, la mesnada y las órdenes no.
+    if (p.oath) { setJob(sim, p, 'soldado'); if (p.oath.k === 'real' || p.oath.k === 'plaza') set.set('soldado', (set.get('soldado') ?? 0) + 1); continue; }
     // Al oficio que fijó el jugador no lo toca el reparto.
     if (p.fix) { setJob(sim, p, p.fix); set.set(p.fix, (set.get(p.fix) ?? 0) + 1); continue; }
     if (p.party) { setJob(sim, p, 'aventurero'); continue; } if (p.magic && mayHold(k, p, 'hechicero') && magicOn(sim) && (!has(k, 'magia_prohib') || p.magic === 'sombra')) { setJob(sim, p, 'hechicero'); continue; } if (p.job === 'hechicero') setJob(sim, p, 'ninguno');

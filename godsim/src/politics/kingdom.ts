@@ -27,7 +27,7 @@ import { P, R, S, type Government, type Kingdom, type Person, type Settlement, b
 import { diplomacyYear, power, relOf } from './diplomacy';
 import { TECH_BY_ID, available, hasTech, type TechBranch } from './tech';
 import { endWarsOf, startWar } from './war';
-import { fealty, garrison } from './command';
+import { fealty, blankMil, garrison } from './command';
 
 export const GOVS: Record<Government, { name: (b: string) => string; m: string; f: string; legit: number; reach: number; label: string }> = {
   tribu: { name: (b) => `Tribu de ${b}`, m: 'Cacique', f: 'Cacica', legit: 6, reach: 0.6, label: 'Tribu' },
@@ -51,7 +51,7 @@ export function createKingdom(sim: Sim, founder: Person, s: Settlement, gov: Gov
   const k: Kingdom = {
     id: (sim.st.kingdoms.at(-1)?.id ?? 0) + 1, name: GOVS[gov].name(s.name), color, sp: founder.sp, founded: sim.tick, dead: 0, ruler: 0, base: s.name, rulers: [], dynasty: founder.fam, house: 0, claims: [], soc: blankSocial(), capital: s.id, gov,
     legit: 62, treasury: 0, eco: blankRealm(), legal: blankLegal(), culture: s.culture, religion: s.religion, techs: from ? { ...from.techs } : {}, research: '', know: 0, knowTotal: from ? from.knowTotal : 0,
-    rel: {}, overlord: 0, tributeTo: 0, tributeUntil: 0, exhaustion: 0, pop: s.pop, peak: s.pop, army: 0, stats: [], mil: { doc: '', mix: '', docT: 0, reform: null, bent: 'equilibrio', sys: '', lore: [], gen: 0, plot: null, last: 0, relief: 0, hist: [] },
+    rel: {}, overlord: 0, tributeTo: 0, tributeUntil: 0, exhaustion: 0, pop: s.pop, peak: s.pop, army: 0, stats: [], mil: blankMil(),
   };
   // Quien se separa conserva las leyes que ya tenía.
   if (from) k.legal.laws = active(from).map((l) => ({ ...l, ex: [...l.ex] }));

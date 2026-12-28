@@ -67,11 +67,12 @@ function land(sim: Sim, a: Army, q: Ship): void {
 /** Un día de cruce: cargar, navegar, desembarcar, volver por el resto. */
 export function crossDay(sim: Sim, a: Army, k: Kingdom, men: Person[]): void {
   const c = a.sea!, to = lab(sim, c.dx, c.dy), l = convoy(sim, a), on = new Set<number>(); for (const q of l) { q.men = (q.men ?? []).filter((id) => { const p = sim.person(id); return !!p && !p.dead && p.army === a.id; }); for (const id of q.men) on.add(id); }
-  const shore = men.filter((p) => !on.has(p.id) && lab(sim, p.x, p.y) !== to), done = men.length - on.size - shore.length;
+  const shore = men.filter((p) => !on.has(p.id) && lab(sim, p.x, p.y) !== to), prow = (p: Person) => (p.id === a.general ? 2 : sim.squad.get(p.id)?.role === 'marina' ? 1 : 0), done = men.length - on.size - shore.length;
   if (!l.length) { // Sin barcos no hay cruce: quien quedó en su tierra vuelve a casa y quien ya cruzó sigue la campaña.
     a.sea = null; a.since = sim.tick; if (done && shore.length && a.state !== 'retirada') { for (const p of shore) { p.army = 0; p.unit = 0; p.path = null; p.task = null; } tell(sim, a, `Sin barcos, ${shore.length} quedaron en la otra orilla.`); } else tell(sim, a, 'Se quedaron sin barcos para cruzar.'); return;
   }
-  const dock = l.filter((q) => q.leg === 'carga'), cap = SHIPS.galera.cap;
+  // En el primer barco van quien manda y la gente de cubierta: la playa hay que ganarla.
+  shore.sort((p, q) => prow(q) - prow(p)); const dock = l.filter((q) => q.leg === 'carga'), cap = SHIPS.galera.cap;
   for (const q of dock) { const s = c.port ? sim.sett(c.port) : undefined; if (s && blockaded(sim, s)) continue; for (const p of shore) { if (q.men!.length >= cap) break; if (on.has(p.id) || cheb(p.x, p.y, c.x, c.y) > 1) continue; q.men!.push(p.id); on.add(p.id); p.x = q.x; p.y = q.y; p.path = null; p.charge = 0; } }
   const left = shore.filter((p) => !on.has(p.id)).length, late = sim.tick - c.load > WAIT;
   if (dock.length && (late || (!l.some((q) => q.leg === 'acude') && (!left || dock.every((q) => q.men!.length >= cap))))) {

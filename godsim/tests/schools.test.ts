@@ -22,7 +22,7 @@ test('sin escuela de derecho no hay leyes complejas; con ella, sí, y la ciudad 
 });
 test('el código de leyes alivia la administración', () => { const sim = legalCase('republica'), k = sim.livingKings()[0]; const a = load(sim, k); enact(sim, k, 'codificacion'); const b = load(sim, k); expect(b).toBeLessThan(a); repeal(sim, k, 'codificacion', 'prueba'); expect(load(sim, k)).toBeCloseTo(a); });
 test('la academia adopta una corriente y cada una cambia a la gente', () => {
-  const sim = legalCase('republica'), k = sim.livingKings().sort((a, b) => b.pop - a.pop)[0], s = sim.sett(k.capital)!; run(sim, 150); expect(THOUGHTS.some((t) => t.id === s.thought)).toBe(true);
+  const sim = legalCase('republica'), k = sim.livingKings().sort((a, b) => b.pop - a.pop)[0], s = sim.sett(k.capital)!; run(sim, 300); expect(THOUGHTS.some((t) => t.id === s.thought)).toBe(true);
   const ad = sim.mem(s.id).filter((p) => !p.dead && sim.adult(p)); for (const p of ad) { p.happy = 20; p.pers[P.COU] = p.pers[P.LOY] = 95; p.pers[P.AGR] = 5; } // Gente de temple estoico: la academia no cambia de escuela.
   s.thought = 'estoica'; for (let i = 0; i < 5 && s.thought === 'estoica'; i++) schoolMonth(sim, s, k, ad); expect(ad.reduce((a, p) => a + p.happy, 0) / ad.length).toBeGreaterThan(20.5);
 });

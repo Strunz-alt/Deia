@@ -175,5 +175,10 @@ export function migrate(st: State): State {
     // La versión 24 trae las razas: cuán apto es cada lugar para quienes viven en él y cuánto comen. Las cuatro de antes siguen siendo las mismas.
     for (const s of st.settlements) { s.fit ??= {}; s.mouths ??= 1; } st.version = 24;
   }
+  if (st.version === 24) {
+    // La versión 25 trae el servicio de armas, las compañías mercenarias, las mesnadas, los prisioneros y la estrategia de cada guerra.
+    st.bands ??= []; for (const k of st.kingdoms) { k.mil.arts ??= []; k.mil.book ??= {}; k.mil.war ??= null; } for (const u of st.units) { u.corps ??= ''; u.own ??= 0; }
+    st.version = 25;
+  }
   return st;
 }

@@ -1,4 +1,4 @@
-import type { Bent, Goal, OrderKind, Plan } from '../military/tables';
+import type { Bent, Goal, OrderKind, Plan, Way } from '../military/tables';
 import type { Harm } from '../myth/bestiary';
 import type { WorldData } from '../world/world';
 import type { Case, City, Debt, Legal, Parcel, Usage, Work } from '../law/types';
@@ -31,7 +31,7 @@ export interface Drive { k: import('../mind/goals').GoalKind; t: number; a: numb
 export interface Aim { k: import('../mind/goals').GoalKind; t: number; e: number; ok: boolean; s: string; how: string }
 
 export interface Person {
-  /** Volvió por un rito: quién es ahora (entities/brood.ts). */ up?: number; /** Marcha en una hueste que cruza el agua a nado o volando. */ ford?: 1;
+  /** Volvió por un rito: quién es ahora (entities/brood.ts). */ up?: number; /** Marcha en una hueste que cruza el agua a nado o volando. */ ford?: 1; /** A quién juró servir con las armas quien no es soldado del montón (military/corps.ts). */ oath?: Oath; /** Compañía mercenaria a la que pertenece. */ band?: number; /** Reino que lo tiene prisionero de guerra. */ pow?: number;
   id: number; name: string; fam: string; sp: number; /** 0 mujer, 1 varón */ sex: 0 | 1; born: number;
   x: number; y: number;
   mother: number; father: number; spouse: number; children: number[];
@@ -121,7 +121,7 @@ export interface Ship { id: number; kind: ShipKind; name: string; set: number; x
 /** Cruce de una hueste (sea/crossing.ts): puerto y casilla donde embarca, agua donde espera el barco, playa donde baja y ruta entre las dos. */
 export interface Crossing { port: number; x: number; y: number; wx: number; wy: number; dx: number; dy: number; way: number[]; since: number; load: number; trips: number; lost: number; beached?: boolean }
 /** Flota de guerra (sea/fleets.ts). Su gente lleva `exp` = id de la flota. */
-export interface Fleet { id: number; kingdom: number; from: number; lead: number; men: number[]; goal: 'embarque' | 'bloqueo' | 'caza' | 'monstruo' | 'volver'; then: 'bloqueo' | 'caza' | 'monstruo'; aim: number; x: number; y: number; since: number; food: number; size0: number; sunk: number; prizes: number; fight: number }
+export interface Fleet { id: number; kingdom: number; from: number; lead: number; men: number[]; goal: 'embarque' | 'bloqueo' | 'caza' | 'monstruo' | 'escolta' | 'emboscada' | 'volver'; then: 'bloqueo' | 'caza' | 'monstruo' | 'escolta' | 'emboscada'; aim: number; x: number; y: number; since: number; food: number; size0: number; sunk: number; prizes: number; fight: number }
 
 /** Recinto: tramos, cuáles son puerta, de qué es cada uno (siege/forts.ts, 0 sin levantar), en qué día se levantó y la superficie que encierra, en pares [desde, cuántos]. */
 export interface Ring { t: number[]; g: number[]; k: number[]; y: number[]; a: number[] }
@@ -171,9 +171,14 @@ export interface Relation { op: number; war: number; truce: number; ally: boolea
 /** Mando de las armas de un reino. `plot`: conjura en marcha, con quienes juraron y qué la mueve; `sure`: no se echa atrás. */
 /** Orden en camino o en curso de una unidad: llega el día `due`, si llega. */
 export interface Order { k: OrderKind; x: number; y: number; due: number; /** Se perdió el mensaje. */ lost: boolean }
+/** `to`: la casa, la fe, el reino o la plaza a la que se debe. */
+export interface Oath { k: 'mesnada' | 'orden' | 'real' | 'plaza'; to: number }
+/** Compañía mercenaria (military/bands.ts): gente de carne y hueso que pelea por contrato y se acuerda de quién pagó. */
+export interface Band { id: number; name: string; born: number; dead: number; lead: number; men: number[]; seat: number; /** Fama, y lo que saben hacer juntos, 0 a 100. */ rep: number; xp: number; disc: number; coh: number;
+  /** Contrato: reino, guerra, monedas por persona y por mes, desde y hasta cuándo, meses que le deben. */ boss: number; war: number; fee: number; from: number; until: number; owed: number; /** Reinos con los que no vuelve a tratar. */ shun: number[]; fights: number; wins: number; idle: number; log: { t: number; s: string }[] }
 /** Unidad militar con vida propia (military/units.ts): 0 centuria, 1 cohorte, 2 legión. Sólo la centuria tiene gente; las demás la suman por `up`. */
 export interface Unit {
-  id: number; kingdom: number; kind: 0 | 1 | 2; up: number; num: number; name: string; role: string; set: number; born: number; dead: number;
+  id: number; kingdom: number; kind: 0 | 1 | 2; up: number; num: number; name: string; role: string; set: number; born: number; dead: number; /** Cuerpo aparte ('' si es tropa común; 'banda' si es una compañía contratada) y de quién es. */ corps: '' | Oath['k'] | 'banda'; own: number;
   lead: number; aide: number; sign: number; /** Quien juega eligió a quien manda. */ leadFix: boolean; /** Formación que fijó quien juega; -1 si decide su jefe. */ formFix: number; /** Plana mayor de la legión: explorador, intendente, ingeniero y médico. */ staff: number[]; men: number[]; /** Milicia que se convoca y se disuelve. */ levy: boolean;
   /** Experiencia, disciplina, cohesión, ánimo, cansancio y orden de la formación, 0 a 100. */ xp: number; disc: number; coh: number; mor: number; fat: number; ord: number; rep: number;
   trad: string[]; log: { t: number; s: string }[]; fights: number; wins: number; lost: number; fresh: number;
@@ -182,8 +187,9 @@ export interface Unit {
 /** Campamento o puesto militar en el mapa. */
 export interface Camp { id: number; kingdom: number; name: string; x: number; y: number; lvl: number; prog: number; born: number; last: number; dead: number; by: number }
 /** Batalla en curso vista desde un ejército. */
-export interface Bat { t: number; plan: Plan; fix: boolean; /** Lo que cree que tiene enfrente y hacia dónde está. */ foe: number; est: number; x: number; y: number; fx: number; fy: number; last: number; turn: number; n0: number }
-export interface Mil { /** Doctrina, la anterior que todavía pesa, reforma en marcha, prioridad y tipo de ejército. */ doc: string; mix: string; docT: number; reform: { to: string; t: number; until: number; why: string } | null; bent: Bent; sys: string; /** Victorias y derrotas en la memoria del Estado Mayor. */ lore: { t: number; win: boolean; doc: string; foe: number }[]; gen: number; plot: { head: number; in: number[]; t: number; heat: number; why: string; sure?: boolean; /** Hecho secreto que la abrió. */ ev?: number } | null; /** Último golpe o conjura descubierta; última paga extraordinaria. */ last: number; relief: number; hist: { t: number; s: string }[] }
+export interface Bat { t: number; plan: Plan; fix: boolean; /** Lo que cree que tiene enfrente y hacia dónde está. */ foe: number; est: number; x: number; y: number; fx: number; fy: number; last: number; turn: number; n0: number;
+  /** Plan enemigo que creen haber reconocido, veces que cambiaron de plan, si la maniobra salió mal y dónde quieren plantarse. */ read?: Plan; swap?: number; botch?: boolean; at?: { x: number; y: number }; /** La trampa ya se cerró. */ sprung?: boolean }
+export interface Mil { /** Doctrina, la anterior que todavía pesa, reforma en marcha, prioridad y tipo de ejército. */ doc: string; mix: string; docT: number; reform: { to: string; t: number; until: number; why: string } | null; bent: Bent; sys: string; /** Victorias y derrotas en la memoria del Estado Mayor. */ lore: { t: number; win: boolean; doc: string; foe: number }[]; gen: number; /** Formaciones (`f12`) y clases de tropa (`r:tramperos`) aprendidas de otros; planes probados: veces y victorias. */ arts: string[]; book: Record<string, [number, number]>; /** Estrategia de la guerra en curso. */ war: { way: Way; t: number; why: string; fix?: boolean; score: number } | null; plot: { head: number; in: number[]; t: number; heat: number; why: string; sure?: boolean; /** Hecho secreto que la abrió. */ ev?: number } | null; /** Último golpe o conjura descubierta; última paga extraordinaria. */ last: number; relief: number; hist: { t: number; s: string }[] }
 export interface Kingdom {
   /** Economía del reino (econ/). */ eco: import('../econ/types').RealmEcon;
   id: number; name: string; /** Índice de la paleta o, desde 0x1000000, un color propio (kcol). */ color: number; /** Bandera elegida a mano: diseño, segundo color y figura (render/art/flag.ts). */ flag?: { p: number; c: number; e: number }; sp: number; founded: number; dead: number;
@@ -199,7 +205,7 @@ export interface Religion { id: number; name: string; parent: number; born: numb
 
 /** `golpe`: desobedece y marcha sobre su propia capital. */
 export type ArmyState = 'reunion' | 'marcha' | 'asedio' | 'retirada' | 'golpe';
-export interface Army { id: number; kingdom: number; /** Cruce en marcha, o nada. */ sea?: Crossing | null; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Peso de las máquinas que lleva (siege/engines.ts), 0 si no tiene. */ engine: number; /** Tramo de la muralla que la hueste entera decidió romper; -1 si todavía no eligió. */ mark: number; /** Contra qué pega, si quien manda lo fijó. */ focus?: 'puerta' | 'muralla'; /** Formación (FORMS). */ form: number; /** Ya hubo duelo de capitanes en este combate. */ duel: number; /** Campaña (military/campaign.ts): objetivo y por qué, último informe del enemigo, flechas, vendas, días sin comer, campamento y parte de guerra. */ goal: Goal; why: string; eyes: { id: number; n: number; t: number; x: number; y: number } | null; ammo: number; med: number; dry: number; camp: number; bat: Bat | null; orderly: boolean; log: { t: number; s: string }[]; /** Punto del mapa que le ordenaron ocupar. */ post?: { x: number; y: number }; /** Formación impuesta por quien juega. */ formFix?: number; /** Ciudad propia sitiada que va a socorrer. */ aid?: number }
+export interface Army { id: number; kingdom: number; /** Cruce en marcha, o nada. */ sea?: Crossing | null; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Peso de las máquinas que lleva (siege/engines.ts), 0 si no tiene. */ engine: number; /** Tramo de la muralla que la hueste entera decidió romper; -1 si todavía no eligió. */ mark: number; /** Contra qué pega, si quien manda lo fijó. */ focus?: 'puerta' | 'muralla'; /** Formación (FORMS). */ form: number; /** Ya hubo duelo de capitanes en este combate. */ duel: number; /** Campaña (military/campaign.ts): objetivo y por qué, último informe del enemigo, flechas, vendas, días sin comer, campamento y parte de guerra. */ goal: Goal; why: string; eyes: { id: number; n: number; t: number; x: number; y: number; /** Lo que creen que es: parte de tiradores y de jinetes. */ bow?: number; cav?: number } | null; /** Último plan de batalla. */ last?: Plan; /** Prometió no saquear la plaza que se le rindió. */ mercy?: 1; ammo: number; med: number; dry: number; camp: number; bat: Bat | null; orderly: boolean; log: { t: number; s: string }[]; /** Punto del mapa que le ordenaron ocupar. */ post?: { x: number; y: number }; /** Formación impuesta por quien juega. */ formFix?: number; /** Ciudad propia sitiada que va a socorrer. */ aid?: number }
 /** Máquina de guerra (siege/engines.ts, `e` es su clase). `work`: jornadas que faltan para armarla; `aim`: tramo de muralla que ataca; `dock`: tramo donde una torre tendió el puente; `left`: día en que quedó abandonada. */
 export interface Machine { id: number; e: number; k: number; army: number; set: number; x: number; y: number; hp: number; work: number; crew: number[]; cd: number; aim: number; dock: number; born: number; left: number; hits: number }
 export interface Battle { id: number; war: number; x: number; y: number; name: string; start: number; last: number; lossA: number; lossD: number; winner: number; closed: boolean; /** Unidades que pelearon. */ units: number[]; /** Lo que decidió el día. */ acts: { t: number; s: string }[] }
@@ -238,7 +244,7 @@ export interface State {
   w: WorldData;
   people: Person[]; graves: Person[]; animals: Animal[]; buildings: Building[];
   settlements: Settlement[]; kingdoms: Kingdom[]; cultures: Culture[]; religions: Religion[];
-  units: Unit[]; camps: Camp[]; /** Batallas mandadas, ganadas y perdidas, y sorpresas sufridas por cada jefe. */ brass: Record<number, number[]>;
+  units: Unit[]; bands: Band[]; camps: Camp[]; /** Batallas mandadas, ganadas y perdidas, y sorpresas sufridas por cada jefe. */ brass: Record<number, number[]>;
   machines: Machine[]; armies: Army[]; battles: Battle[]; wars: War[]; expeditions: Expedition[]; diseases: Disease[];
   storms: Storm[]; droughts: Drought[]; fires: number[]; lava: { i: number; t: number }[];
   press: Press; events: HistEvent[]; routes: Route[]; drops: Drop[]; creatures: Creature[]; parties: Party[]; ships: Ship[]; fleets: Fleet[]; orgs: Org[]; /** Obras jurídicas (juris/works.ts). */ texts: import('../juris/types').Work[]; contracts: Contract[]; houses: House[]; lairs: Lair[]; ruins: Ruin[]; cases: Case[]; debts: Debt[];
@@ -253,11 +259,11 @@ export interface State {
 
 /** Los campos opcionales de una persona, siempre en el mismo orden. Darles lugar al nacer mantiene igual la forma interna de todos los objetos: sin esto el motor de JavaScript lee cada persona mucho más despacio. */
 export function roomy(p: Person): Person {
-  p.items = p.items; p.bleed = p.bleed; p.creed = p.creed; p.jur = p.jur; p.adv = p.adv; p.gen = p.gen; p.sk = p.sk; p.bent = p.bent; p.body = p.body; p.fight = p.fight; p.helm = p.helm; p.limb = p.limb; p.wear = p.wear; p.ench = p.ench; p.alt = p.alt; p.nick = p.nick; p.look = p.look; p.ink = p.ink; p.up = p.up; p.ford = p.ford; return p;
+  p.items = p.items; p.bleed = p.bleed; p.creed = p.creed; p.jur = p.jur; p.adv = p.adv; p.gen = p.gen; p.sk = p.sk; p.bent = p.bent; p.body = p.body; p.fight = p.fight; p.helm = p.helm; p.limb = p.limb; p.wear = p.wear; p.ench = p.ench; p.alt = p.alt; p.nick = p.nick; p.look = p.look; p.ink = p.ink; p.up = p.up; p.ford = p.ford; p.oath = p.oath; p.band = p.band; p.pow = p.pow; return p;
 }
 /** Al cargar: los opcionales vuelven al final, en su orden, así guardar y seguir da lo mismo que seguir sin guardar. */
 /** Una pelea siempre lleva sus campos en el mismo orden: guardar y abrir no altera nada. */
 export const fightOf = (f: Fight): Fight => ({ foe: f.foe, to: f.to, t: f.t, last: f.last, why: f.why, wind: f.wind, guard: f.guard, gt: f.gt, until: f.until, open: f.open, feint: f.feint, flee: f.flee, first: f.first });
 /** Lo mismo para el estado del cuerpo. */
 export const bodyShape = (b: Body): Body => ({ w: b.w, sta: b.sta, ko: b.ko, down: b.down, fx: b.fx, won: b.won, lost: b.lost, fled: b.fled });
-export function reshape(p: Person): Person { const { items, bleed, creed, jur, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, up, ford, ...core } = p; return { ...core, items, bleed, creed, jur, adv, gen, sk, bent, body: body && bodyShape(body), fight: fight && fightOf(fight), helm, limb, wear, ench, alt, nick, look, ink, up, ford }; }
+export function reshape(p: Person): Person { const { items, bleed, creed, jur, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, up, ford, oath, band, pow, ...core } = p; return { ...core, items, bleed, creed, jur, adv, gen, sk, bent, body: body && bodyShape(body), fight: fight && fightOf(fight), helm, limb, wear, ench, alt, nick, look, ink, up, ford, oath: oath && { k: oath.k, to: oath.to }, band, pow }; }

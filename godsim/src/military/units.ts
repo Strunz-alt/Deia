@@ -3,15 +3,19 @@ import { RIPE } from '../culture/cosmos';
 import { fullName } from '../entities/life';
 import { A, ARMS, arsenalOf } from '../entities/gear';
 import type { Fam } from '../entities/arsenal';
-import { ANIMALS } from '../entities/species';
+import { ANIMALS, SPECIES } from '../entities/species';
 import { prose } from '../history/prose';
+import { hasBuilding } from '../economy/buildings';
 import { has } from '../law/legal';
 import { garrison } from '../politics/command';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import { P, S, type Army, type Kingdom, type Person, type Settlement, type Unit } from '../sim/state';
 import { talents, TAL } from './leaders';
-import { DOC, ROLE, SIZE, ladder, type Doctrine, type Kind, type Ladder } from './tables';
+import { bandOf, debrief } from './bands';
+import { corpsUnits } from './corps';
+import { drilled } from './service';
+import { DOC, ROLE, ROLES, SIZE, baseRole, ladder, type Doctrine, type Kind, type Ladder } from './tables';
 
 /**
  * Unidades permanentes. La centuria tiene gente; la cohorte junta centurias y la legión, cohortes.
@@ -44,22 +48,33 @@ export function honour(sim: Sim, u: Unit, id: string, why: string): void { if (u
 export function raise(sim: Sim, k: Kingdom, kind: Kind, s: Settlement, role: string, levy = false): Unit {
   const L = ladderOf(sim, k), same = sim.st.units.filter((u) => u.kingdom === k.id && u.kind === kind && u.levy === levy), num = same.reduce((m, u) => Math.max(m, u.num), 0) + 1, town = sim.st.units.filter((u) => u.levy && u.set === s.id).length;
   const name = levy ? `Milicia de ${s.name}${town ? ` ${roman(town + 1)}` : ''}` : kind === 2 ? `${cap(L.units[3])} ${roman(num)} de ${s.name}` : kind ? `${cap(L.units[2])} ${roman(num)}` : `${cap(L.units[1])} ${roman(num)} de ${s.name}`;
-  const u: Unit = { id: sim.id(), kingdom: k.id, kind, up: 0, num, name, role, set: s.id, born: sim.tick, dead: 0, lead: 0, aide: 0, sign: 0, leadFix: false, formFix: -1, staff: [], men: [], levy, xp: 5, disc: 25, coh: 20, mor: 60, fat: 0, ord: 60, rep: 30, trad: [], log: [], fights: 0, wins: 0, lost: 0, fresh: 0, army: 0, form: 0, x: 0, y: 0, fx: 0, fy: 1, cmd: null, next: null, n0: 0, hold: 0 };
+  const u: Unit = { id: sim.id(), kingdom: k.id, kind, up: 0, num, name, role, set: s.id, born: sim.tick, dead: 0, corps: '', own: 0, lead: 0, aide: 0, sign: 0, leadFix: false, formFix: -1, staff: [], men: [], levy, xp: 5, disc: 25, coh: 20, mor: 60, fat: 0, ord: 60, rep: 30, trad: [], log: [], fights: 0, wins: 0, lost: 0, fresh: 0, army: 0, form: 0, x: 0, y: 0, fx: 0, fy: 1, cmd: null, next: null, n0: 0, hold: 0 };
   sim.st.units.push(u); sim.units.set(u.id, u); note(sim, u, levy ? `Los vecinos de ${s.name} se juntan en armas.` : `Se forma en ${s.name}.`); return u;
 }
 export function dissolve(sim: Sim, u: Unit, why: string): void { note(sim, u, why); u.dead = sim.tick; for (const id of u.men) if (sim.squad.get(id) === u) sim.squad.delete(id); u.men = []; u.army = 0; u.up = 0; u.cmd = u.next = null; }
 /** Suma gente nueva. Los reclutas rebajan lo que la unidad sabía. */
 export function enrol(sim: Sim, u: Unit, p: Person): void {
-  const old = sim.squad.get(p.id); if (old === u) return; if (old) old.men = old.men.filter((id) => id !== p.id); const n = u.men.length, mine = Math.min(100, (p.xp.soldado ?? 0) / 12 + p.kills * 4);
-  if (n) { u.xp = (u.xp * n + mine) / (n + 1); u.coh = (u.coh * n + (old ? 35 : 15)) / (n + 1); u.disc = (u.disc * n + 20 + mine * 0.4) / (n + 1); } else { u.xp = Math.max(u.xp, mine); }
+  const old = sim.squad.get(p.id); if (old === u) return; if (old) old.men = old.men.filter((id) => id !== p.id); const n = u.men.length, mine = Math.min(100, (p.xp.soldado ?? 0) / 12 + p.kills * 4), art = drilled(p);
+  if (n) { u.xp = (u.xp * n + mine) / (n + 1); u.coh = (u.coh * n + (old ? 35 : 15)) / (n + 1); u.disc = (u.disc * n + 18 + mine * 0.3 + art * 0.35) / (n + 1); } else { u.xp = Math.max(u.xp, mine); u.disc = Math.max(u.disc, 18 + mine * 0.3 + art * 0.35); }
   u.men.push(p.id); u.fresh++; sim.squad.set(p.id, u);
 }
 
 /** Qué clase de tropa le falta al reino según su doctrina y lo que sabe hacer. */
-export function roleFor(sim: Sim, k: Kingdom, skip?: Unit): string {
+export function roleFor(sim: Sim, k: Kingdom, skip?: Unit, s?: Settlement): string {
   const d = docOf(k), have = living(sim, k.id).filter((u) => !u.kind && !u.levy && u !== skip), n = have.length + 1; let best = 'lanceros', bv = -1e9;
-  for (const [id, share] of [...d.mix, ...(mixOf(k)?.mix ?? []).map(([r, v]) => [r, v * 0.3] as [string, number])]) { const r = ROLE[id]; if (id === 'milicia' ? d.id !== 'tribal' : r.tech && !hasTech(k, r.tech)) continue; if (r.unit === 2 && !mounts(sim, k)) continue; const v = share * n - have.filter((u) => u.role === id).length; if (v > bv + 1e-9) { bv = v; best = id; } }
-  return best;
+  // Un puerto que ya sostiene otra unidad forma gente de cubierta.
+  if (s && hasTech(k, 'armada') && hasBuilding(sim, s, 'puerto') && have.some((u) => u.set === s.id) && !have.some((u) => u.set === s.id && u.role === 'marina')) return 'marina';
+  for (const [id, share] of [...d.mix, ...(mixOf(k)?.mix ?? []).map(([r, v]) => [r, v * 0.3] as [string, number])]) { const r = ROLE[id]; if (id === 'milicia' ? d.id !== 'tribal' : r.tech && !hasTech(k, r.tech)) continue; if (r.unit === 2 && !mounts(sim, k)) continue; const v = share * n - have.filter((u) => baseRole(u.role) === id).length; if (v > bv + 1e-9) { bv = v; best = id; } }
+  return kinRole(sim, k, best, have);
+}
+/** Cada pueblo hace a su modo la tropa que le toca: su clase propia, o una ajena que aprendió. No todas: por cada dos propias queda una de las comunes, así conviven. */
+export function kinRole(sim: Sim, k: Kingdom, base: string, have: Unit[]): string {
+  const key = SPECIES[sim.person(k.ruler)?.sp ?? k.sp].key, same = have.filter((u) => baseRole(u.role) === base), mine = same.filter((u) => u.role !== base).length; if (same.length && mine >= Math.ceil((same.length + 1) * 0.67)) return base;
+  const l = ROLES.filter((r) => r.like === base && (r.kin!.includes(key) || k.mil.arts.includes(`r:${r.id}`)) && (!r.tech || hasTech(k, r.tech))); return l.length ? l[(same.length + k.id) % l.length].id : base;
+}
+/** Con qué se presenta un vecino cuando lo llaman: a la manera de su gente, si la tiene, o como milicia. */
+function folkRole(sim: Sim, k: Kingdom, p: Person): string {
+  if (docOf(k).drill > 78 || p.sk === undefined && !SPECIES[p.sp]) return 'milicia'; const key = SPECIES[p.sp].key, l = ROLES.filter((r) => r.folk && r.kin!.includes(key)); if (!l.length) return 'milicia'; const far = p.job === 'cazador' || (p.sk?.arcos ?? 0) > 20 || p.id % 4 === 0; return (l.find((r) => (r.unit === 1) === far) ?? l[0]).id;
 }
 export const mounts = (sim: Sim, k: Kingdom): number => { let n = 0; for (const x of sim.st.animals) if (x.owner && x.hp > 0 && ANIMALS[x.sp].tame === 'montura' && sim.setts.get(x.owner)?.kingdom === k.id) n++; return n; };
 
@@ -98,15 +113,17 @@ export function unitsMonth(sim: Sim, k: Kingdom): void {
     else if (u.levy && !u.army && u.men.length) { for (const id of u.men) sim.squad.delete(id); u.men = []; }
   }
   for (const s of setts) {
-    const pros = garrison(sim, k, s), L = U.filter((u) => !u.dead && !u.kind && !u.levy && u.set === s.id), loose = pros.filter((p) => !sim.squad.get(p.id) && !p.army).sort((a, b) => b.rank - a.rank || a.id - b.id);
+    corpsUnits(sim, k, s, U); const pros = garrison(sim, k, s), L = U.filter((u) => !u.dead && !u.kind && !u.levy && !u.corps && u.set === s.id), loose = pros.filter((p) => !sim.squad.get(p.id) && !p.army && !p.oath).sort((a, b) => b.rank - a.rank || a.id - b.id);
     for (const p of loose) {
       let u: Unit | undefined = L.filter((q) => q.men.length < SIZE.cent && !q.army).sort((a, b) => a.men.length - b.men.length || a.id - b.id)[0];
-      if (!u) { if (L.length && loose.length - loose.indexOf(p) < 4) break; if (!L.length && pros.length < 3) break; u = raise(sim, k, 0, s, roleFor(sim, k)); L.push(u); U.push(u); } enrol(sim, u, p);
+      if (!u) { if (L.length && loose.length - loose.indexOf(p) < 4) break; if (!L.length && pros.length < 3) break; u = raise(sim, k, 0, s, roleFor(sim, k, undefined, s)); L.push(u); U.push(u); } enrol(sim, u, p);
     }
     // Lo que queda de una centuria deshecha completa a otra de la misma plaza.
     const small = L.filter((u) => !u.army && u.men.length < 4); for (const u of small) { const to = L.find((q) => q !== u && !q.dead && !q.army && q.men.length >= 4 && q.men.length + u.men.length <= SIZE.cent); if (to) { for (const id of [...u.men]) enrol(sim, to, sim.person(id)!); dissolve(sim, u, `Se disuelve: los que quedaban pasan a ${to.name}.`); } else if (!u.men.length) dissolve(sim, u, 'Se disuelve: no le queda nadie.'); }
   }
   tiers(sim, k); const taken = new Set<number>(), all = living(sim, k.id); for (const u of [...all].sort((a, b) => b.kind - a.kind || a.id - b.id)) if (!u.army || u.kind) command(sim, k, u, taken, u.kind ? soldiersOf(sim, u) : undefined);
+  // Ascenso: la unidad de infantería que más ganó pasa a ser la de los campeones. Una sola, y sólo donde hay con quién compararla.
+  { const l = all.filter((u) => !u.kind && !u.levy && !u.army && !u.corps); if (l.length >= 3 && !l.some((u) => u.role === 'campeones')) { const u = l.filter((q) => q.wins >= 3 && q.xp >= 60 && ROLE[q.role]?.unit === 0).sort((a, b) => b.wins - a.wins || b.xp - a.xp || a.id - b.id)[0]; if (u) { note(sim, u, `Ganó ${u.wins} batallas: desde hoy va adelante de todos, con paga de campeones.`); u.role = 'campeones'; u.rep = clamp(u.rep + 10); } } }
   const paid = k.treasury > 0 ? 1 : 0.7, law = has(k, 'instruccion') ? 10 : 0; for (const u of all) if (!u.kind && !u.army) drill(sim, k, u, d, paid, law);
   for (const u of all) if (u.kind) { const l = cents(sim, u), n = l.length || 1; u.xp = l.reduce((a, c) => a + c.xp, 0) / n; u.disc = l.reduce((a, c) => a + c.disc, 0) / n; u.coh = l.reduce((a, c) => a + c.coh, 0) / n; u.mor = l.reduce((a, c) => a + c.mor, 0) / n; u.rep = Math.max(u.rep, l.reduce((a, c) => a + c.rep, 0) / n); }
   prune(sim);
@@ -137,9 +154,11 @@ export function deploy(sim: Sim, a: Army, k: Kingdom, men: Person[]): void {
     let u = sim.squad.get(p.id); if (u && (u.dead || u.kingdom !== k.id)) { u.men = u.men.filter((id) => id !== p.id); sim.squad.delete(p.id); u = undefined; } if (u && u.army === a.id) continue; if (u && !u.levy && !u.army) { u.army = a.id; mine.push(u); join.add(u); continue; }
     if (p.job === 'soldado' && sim.kingOf(p) === k && !u) { odd.push(p); continue; } if (p.id === a.general && p.job !== 'soldado') continue; odd.push(p);
   }
+  const crowd = new Map<string, number>(), folk = new Map<number, string>(); for (const p of odd) if (p.job !== 'soldado' && !p.band && sim.kingOf(p) === k) { const r = folkRole(sim, k, p); folk.set(p.id, r); crowd.set(`${p.set}${r}`, (crowd.get(`${p.set}${r}`) ?? 0) + 1); }
   for (const p of odd) {
-    const own = sim.kingOf(p) === k, s = sim.sett(own ? p.set : a.from) ?? sim.sett(k.capital); if (!s) continue; const role = !own ? 'mercenarios' : p.job !== 'soldado' && p.civ === 0 && p.set && mine.some((u) => u.role === 'auxiliares') ? 'auxiliares' : 'milicia', levy = p.job !== 'soldado' || !own;
-    let u = mine.find((q) => q.levy === levy && (levy ? q.role === role : true) && q.set === s.id && q.men.length < SIZE.cent) ?? (levy ? living(sim, k.id).find((q) => q.levy && !q.kind && q.role === role && !q.army && q.set === s.id) : undefined) ?? (men.length < 16 ? mine[0] : undefined);
+    const band = bandOf(sim, p.band); if (band && band.boss === k.id) { let u = mine.find((q) => q.corps === 'banda' && q.own === band.id); const s = sim.sett(a.from) ?? sim.sett(k.capital); if (!s) continue; if (!u) { u = raise(sim, k, 0, s, 'mercenarios', true); u.corps = 'banda'; u.own = band.id; u.name = band.name[0].toUpperCase() + band.name.slice(1); u.army = a.id; mine.push(u); join.add(u); } enrol(sim, u, p); u.xp = band.xp; u.disc = band.disc; u.coh = band.coh; u.lead ||= band.lead; continue; }
+    const own = sim.kingOf(p) === k, s = sim.sett(own ? p.set : a.from) ?? sim.sett(k.capital); if (!s) continue; const role = !own ? 'mercenarios' : p.job !== 'soldado' && p.civ === 0 && p.set && mine.some((u) => u.role === 'auxiliares') ? 'auxiliares' : (crowd.get(`${p.set}${folk.get(p.id)}`) ?? 0) >= 4 ? folk.get(p.id)! : 'milicia', levy = p.job !== 'soldado' || !own;
+    let u = mine.find((q) => q.levy === levy && (levy ? q.role === role : true) && !q.corps && q.set === s.id && q.men.length < SIZE.cent) ?? (levy ? living(sim, k.id).find((q) => q.levy && !q.kind && q.role === role && !q.army && q.set === s.id) : undefined) ?? (men.length < 16 ? mine[0] : undefined);
     if (!u) { u = raise(sim, k, 0, s, levy ? role : roleFor(sim, k), levy); if (role === 'mercenarios') { u.name = `Compañía franca de ${s.name}`; u.disc = 45; u.coh = 40; } } if (u.army !== a.id) { u.army = a.id; mine.push(u); join.add(u); } enrol(sim, u, p);
   }
   const taken = new Set<number>([a.general]); tiers(sim, k); for (const u of join) { u.n0 = present(sim, u).length; u.mor = clamp(u.mor * 0.4 + a.morale * 0.6); u.ord = clamp(40 + u.disc * 0.5); u.form = 5; u.cmd = u.next = null; } for (const u of mine) command(sim, k, u, taken, present(sim, u));
@@ -155,7 +174,7 @@ export function keepUnits(sim: Sim, a: Army, k: Kingdom): Unit[] {
   return mine;
 }
 function fallen(sim: Sim, u: Unit): void { const n = u.men.length; u.army = 0; u.cmd = u.next = null; if (u.levy) { u.men = []; return; } if (!n) { sim.log('batalla', `${u.name} deja de existir: cayó hasta el último.`, 2, { k: [u.kingdom], set: u.set }); dissolve(sim, u, 'Aniquilada: no volvió nadie.'); } }
-export function stand(sim: Sim, a: Army): void { for (const u of sim.st.units) if (u.army === a.id) { const l = present(sim, u).length; u.army = 0; u.cmd = u.next = null; u.fat = 0; if (l && u.n0 && u.fights) { const gone = u.n0 - l; if (gone > 0) note(sim, u, `Vuelve a casa con ${gone} ${gone === 1 ? 'baja' : 'bajas'} en la campaña.`); } if (u.levy) { for (const id of u.men) if (sim.squad.get(id) === u) sim.squad.delete(id); u.men = []; } u.n0 = 0; } }
+export function stand(sim: Sim, a: Army): void { for (const u of sim.st.units) if (u.army === a.id) { const l = present(sim, u).length; u.army = 0; u.cmd = u.next = null; u.fat = 0; if (l && u.n0 && u.fights) { const gone = u.n0 - l; if (gone > 0) note(sim, u, `Vuelve a casa con ${gone} ${gone === 1 ? 'baja' : 'bajas'} en la campaña.`); } if (u.levy) { for (const id of u.men) if (sim.squad.get(id) === u) sim.squad.delete(id); u.men = []; if (u.corps === 'banda') { debrief(sim, u); dissolve(sim, u, 'Vuelve a ser su propia compañía.'); } } u.n0 = 0; } }
 
 /** Escalones por encima de una centuria: cohorte y legión. */
 export const chainOf = (sim: Sim, u: Unit): Unit[] => { const c = sim.units.get(u.up), l = c && sim.units.get(c.up); return [c, l].filter((q): q is Unit => !!q && !q.dead); };
@@ -173,10 +192,10 @@ export function postOf(sim: Sim, p: Person): { unit: Unit; title: string } | und
 
 /** Le da a cada uno el arma que pide su clase de tropa, si el reino la sabe hacer. */
 export function outfit(sim: Sim, k: Kingdom, p: Person, u: Unit | undefined): void {
-  if (!u || !p.weapon || !(u.role in FIXED)) return; const c = cosmosOf(sim, k), right = (i: number) => FIXED[u.role].includes(ARMS[i].fam) && (p.unit !== 2 || ARMS[i].reach < 2 || ARMS[i].reach > 2);
+  const fam = u && (FIXED[u.role] ?? FIXED[baseRole(u.role)]); if (!u || !p.weapon || !fam) return; const c = cosmosOf(sim, k), right = (i: number) => fam.includes(ARMS[i].fam) && (p.unit !== 2 || ARMS[i].reach < 2 || ARMS[i].reach > 2);
   // Quien ya trae de su pueblo algo que sirve para el puesto lo conserva; si no, se busca en el arsenal de su cultura y recién después en lo común.
   if (right(p.arm) && ARMS[p.arm].id !== 'garrote') { if (ARMS[p.arm].two) p.shield = 0; return; } const mine = arsenalOf(sim, p, k).filter(right); if (mine.length) { p.arm = mine[p.id % mine.length]; if (ARMS[p.arm].two) p.shield = 0; return; }
   for (const id of ROLE[u.role].arms) { const w = ARMS[A[id]]; if ((w.tech && !hasTech(k, w.tech)) || (w.cult && w.cult !== c)) continue; if ((p.unit === 1) !== (w.reach > 2) && p.unit !== 2) continue; p.arm = A[id]; if (w.two) p.shield = 0; return; }
 }
 /** Clases de tropa que piden una familia de armas. */
-const FIXED: Record<string, Fam[]> = { lanceros: ['lanza', 'asta'], piqueros: ['asta'], hostigadores: ['honda', 'jabalina', 'arco'], arqueros: ['arco', 'honda'], ballesteros: ['ballesta'], cab_ligera: ['lanza', 'espada', 'hacha'], cab_arquera: ['arco'], carros: ['lanza', 'arco', 'jabalina'] };
+const FIXED: Record<string, Fam[]> = { lanceros: ['lanza', 'asta'], piqueros: ['asta'], hostigadores: ['honda', 'jabalina', 'arco'], arqueros: ['arco', 'honda'], ballesteros: ['ballesta'], cab_ligera: ['lanza', 'espada', 'hacha'], cab_arquera: ['arco'], carros: ['lanza', 'arco', 'jabalina'], hacheros: ['hacha'], honderos: ['honda'], mazos: ['maza', 'martillo', 'hacha'], embestidores: ['hacha', 'maza', 'martillo'], galope: ['lanza', 'arco'], alados: ['jabalina', 'arco', 'honda'], cienagueros: ['jabalina', 'honda', 'arco', 'lanza'], tramperos: ['honda', 'arco'], ojeadores: ['honda', 'arco'], bloques: ['maza', 'martillo'], rompelineas: ['hacha', 'espada'] };

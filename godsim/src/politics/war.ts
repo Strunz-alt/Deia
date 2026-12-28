@@ -30,10 +30,14 @@ import { arrive, cohesion, column, superior } from './command';
 import { kingdomFall } from './kingdom';
 import { hasTech } from './tech';
 import { aftermath, battleDay, bled, edgeOf, headless, leash, place, surprise } from '../military/battle';
-import { campaignDay, campsMonth, hire, kit, logistics, marchPace, reserves, rootCamp, shelter, setGoal, starve, strategy, tell } from '../military/campaign';
+import { campaignDay, campsMonth, kit, logistics, marchPace, reserves, rootCamp, shelter, setGoal, skyPace, starve, strategy, tell } from '../military/campaign';
 import { TAL, talents } from '../military/leaders';
 import { lesson } from '../military/reform';
 import { ROLE } from '../military/tables';
+import { bandsMonth, hire } from '../military/bands';
+import { captivesMonth, seize } from '../military/captives';
+import { parley, wayOf } from '../military/policy';
+import { ban, drilled, fit } from '../military/service';
 import { deploy, honour, keepUnits, outfit, stand } from '../military/units';
 import { has } from '../law/legal';
 import { onConquest, spoils } from '../law/empire';
@@ -81,8 +85,8 @@ export function warMonth(sim: Sim): void {
     for (const id of [...w.a, ...w.d]) {
       const k = sim.king(id)!; if (k.dead) continue;
       k.exhaustion += 0.85; const foes = w.a.includes(id) ? w.d : w.a;
-      const out = st.armies.filter((a) => a.kingdom === id).length, bent = k.mil.bent === 'ataque' ? 1.3 : k.mil.bent === 'defensa' ? 0.6 : 1; // Con tropa de sobra se abre otro frente.
-      if ((!out || (out < (k.mil.bent === 'ataque' ? 3 : 2) && k.exhaustion < 50 && reserves(sim, k) >= 48)) && k.exhaustion < 85 && sim.rng.chance((w.a[0] === id ? 0.5 : 0.28) * bent)) muster(sim, k, w, foes);
+      const out = st.armies.filter((a) => a.kingdom === id).length, way = wayOf(k), bent = (k.mil.bent === 'ataque' ? 1.3 : k.mil.bent === 'defensa' ? 0.6 : 1) * (0.4 + way.out * 0.6); // Con tropa de sobra se abre otro frente.
+      if ((!out || (out < Math.max(way.hosts, k.mil.bent === 'ataque' ? 3 : 2) && k.exhaustion < 50 && reserves(sim, k) >= (way.hosts > 2 ? 14 : 40))) && k.exhaustion < 85 && sim.rng.chance((w.a[0] === id ? 0.5 : 0.28) * bent)) muster(sim, k, w, foes);
     }
     const last = w.battles.length ? st.battles.find((b) => b.id === w.battles[w.battles.length - 1])?.last ?? w.start : w.start;
     const stale = sim.tick - Math.max(last, w.start) > TPY * 4, ex = Math.max(A.exhaustion, D.exhaustion), both = Math.min(A.exhaustion, D.exhaustion);
@@ -90,7 +94,7 @@ export function warMonth(sim: Sim): void {
     if (st.armies.some((a) => a.war === w.id && taking(sim, a))) continue; // Con una plaza a punto de caer nadie firma nada.
     if ((ex > 75 && sim.rng.chance(0.12)) || (both > 45 && sim.rng.chance(0.07)) || (stale && sim.rng.chance(0.12)) || ex > 130) makePeace(sim, w);
   }
-  supply(sim); campsMonth(sim);
+  supply(sim); campsMonth(sim); captivesMonth(sim); bandsMonth(sim);
   if (st.wars.length > 400) st.wars = st.wars.filter((w, i) => !w.end || i > st.wars.length - 300);
 }
 
@@ -104,30 +108,30 @@ export function muster(sim: Sim, k: Kingdom, w: War, foes: number[], aid?: Settl
   const amph = setts.every((s) => { const l = Object.keys(s.fit); return l.length > 0 && l.every((q) => SPECIES[+q].swim || SPECIES[+q].fly); });
   const target = aid ?? pickTarget(sim, k, base.x, base.y, foes, hulls > 0 || amph); if (!target) return null;
   const over = sim.regions()[sim.idx(target.x, target.y)] !== sim.regions()[sim.idx(base.x, base.y)]; if (over && !hulls && !amph) return null;
-  const levy = has(k, 'leva_extra') ? 0.24 : 0.13, reach = has(k, 'recl_imperial') ? 1e9 : 45, men: Person[] = [];
+  const reach = has(k, 'recl_imperial') ? 1e9 : 45, men: Person[] = [], home = !!aid || sim.livingSetts(k.id).some((s) => sim.tick - s.alarm < TPY / 2), from: [Settlement, number][] = [];
   for (const s of setts) {
     if (Math.hypot(s.x - base.x, s.y - base.y) > reach) continue;
-    const m = sim.mem(s.id).filter((p) => !p.dead && !p.army && !p.exp && p.hp > 55 && !p.sick && !p.preg && sim.adult(p) && sim.age(p) < SPECIES[p.sp].life * 0.7 && p.id !== k.ruler && !p.master && p.jail <= sim.tick && p.held <= sim.tick && p.office !== 'juez');
-    const sol = m.filter((p) => p.job === 'soldado'); sol.sort((a, b) => b.rank - a.rank || a.id - b.id); men.push(...sol.slice(0, Math.ceil(sol.length * (1 - Math.min(0.9, reserve(s) * (aid ? 0.6 : 1) * (k.mil.bent === 'ataque' ? 0.6 : k.mil.bent === 'defensa' ? 1.5 : 1)))))); // Una parte se queda a cuidar la plaza.
+    const had = men.length, m = sim.mem(s.id).filter((p) => !p.army && fit(sim, p));
+    const sol = m.filter((p) => p.job === 'soldado' && p.oath?.k !== 'plaza' && (p.oath?.k !== 'real' || !!aid || sim.person(k.ruler)?.army)); sol.sort((a, b) => b.rank - a.rank || a.id - b.id); men.push(...sol.slice(0, Math.ceil(sol.length * (1 - Math.min(0.9, reserve(s) * (aid ? 0.6 : 1) * wayOf(k).stay * (k.mil.bent === 'ataque' ? 0.6 : k.mil.bent === 'defensa' ? 1.5 : 1)))))); // Una parte se queda a cuidar la plaza.
      if (magicOn(sim)) men.push(...m.filter((p) => p.magic && p.job !== 'soldado' && p.job !== 'aventurero').slice(0, 8));
-    men.push(...m.filter((p) => p.job !== 'soldado' && p.pers[P.COU] > 40).sort((a, b) => b.pers[P.COU] + b.skills[S.COMBAT] - a.pers[P.COU] - a.skills[S.COMBAT] || a.id - b.id).slice(0, Math.floor(s.adults * levy * (s.fort ? 0.6 : 1))));
+    { const b = ban(sim, k, s, home).list; men.push(...b.slice(0, Math.ceil(b.length * (s.fort ? 0.6 : 1))).filter((p) => !men.includes(p))); } from.push([s, men.length - had]);
   }
-  if (men.length < 6) return null; const paid = !over && k.treasury > 25 && men.length < target.adults * 0.6 ? hire(sim, k, base, Math.ceil(target.adults * 0.6 - men.length)) : []; men.push(...paid);
-  // Nadie moviliza más gente de la que puede alimentar.
-  men.length = Math.min(men.length, 240, 90 + Math.floor(k.pop / 10), Math.floor(base.stock[R.FOOD] * 0.5), over && !amph ? hulls * 4 : 1e9); if (men.length < 6) return null;
+  if (men.length < 6) return null; const paid = !over && k.treasury > 8 && men.length < target.adults * 0.6 ? hire(sim, k, base, Math.ceil(target.adults * 0.6 - men.length)) : []; men.push(...paid);
+  // Nadie moviliza más gente de la que puede alimentar: cada pueblo aporta víveres para los suyos. Si hay que dejar a alguien, se quedan los que menos saben.
+  { const rank = (p: Person) => (p.job === 'soldado' ? 1000 + p.rank * 100 : p.magic ? 900 : 0) + drilled(p) + p.skills[S.COMBAT] * 0.5, max = Math.min(300, Math.floor(from.reduce((n, [s]) => n + s.stock[R.FOOD] * 0.4, 0)), over && !amph ? hulls * 4 : 1e9); if (men.length > max) { men.sort((a, b) => rank(b) - rank(a) || a.id - b.id); men.length = max; } } if (men.length < 6) return null;
   const ruler = sim.person(k.ruler);
   // Un gobernante temerario marcha al frente, con todo lo que eso arriesga.
   if (ruler && !ruler.army && sim.adult(ruler) && ruler.pers[P.COU] + ruler.pers[P.AGR] > 135 && ruler.hp > 60) men.push(ruler);
   const gen = men.includes(ruler!) ? ruler! : men.reduce((a, b) => (b.rank * 400 + b.skills[S.LEAD] * 1.5 + b.skills[S.COMBAT] > a.rank * 400 + a.skills[S.LEAD] * 1.5 + a.skills[S.COMBAT] ? b : a)); // Manda el de más grado; entre iguales, el más capaz.
   const a: Army = { id: sim.id(), kingdom: k.id, war: w.id, general: gen.id, from: base.id, target: target.id, state: 'reunion', men: column(men).map((p) => p.id), start: sim.tick, since: sim.tick, morale: 0, food: 0, battle: 0, lastFight: 0, size0: men.length, ambushed: false, engine: 0, mark: -1, form: 5, duel: 0, goal: aid ? 'socorro' : 'asalto', why: aid ? `hay que romper el cerco de ${aid.name}` : '', eyes: null, ammo: 0, med: 0, dry: 0, camp: 0, bat: null, orderly: false, log: [] }; if (aid) { const f = sim.st.armies.find((q) => q.target === aid.id && q.state === 'asedio'), g = f && sim.person(f.general); a.aid = aid.id; a.post = { x: g?.x ?? aid.x, y: g?.y ?? aid.y }; }
   a.morale = Math.min(100, 48 + cohesion(men) + gen.skills[S.LEAD] * 0.3 + (hasTech(k, 'estrategia') ? 10 : 0) + (sim.religion(k.religion)?.virtue === 'guerra' ? 8 : 0) + (k.legit - 50) * 0.15);
-  a.food = take(base, R.FOOD, Math.min(base.stock[R.FOOD] * 0.4, men.length * 2.2));
+  a.food = 0; for (const [s] of from) a.food += take(s, R.FOOD, Math.min(s.stock[R.FOOD] * 0.3, men.length * 2.2 - a.food)); // Primero la base; después, los demás.
   if (target.walls > 0 && !aid) buildTrain(sim, a, k, base);
   const mounts = hasTech(k, 'equitacion') ? sim.st.animals.filter((x) => x.owner && !x.rider && x.hp > 0 && ANIMALS[x.sp].tame === 'montura' && sim.setts.get(x.owner)?.kingdom === k.id) : [];
   if (!aid) Object.assign(a, strategy(sim, k, w, target, gen, men.length, a.engine)); for (const p of men) { p.army = a.id; if (amph && !paid.includes(p)) p.ford = 1; else p.ford = undefined; } deploy(sim, a, k, men); const hired = new Set(paid);
   men.forEach((p, i) => {
     dropAll(sim, p); p.task = null; p.path = null; p.cd = 0; const u = sim.squad.get(p.id), role = u && u.role !== 'milicia' && !hired.has(p) ? ROLE[u.role] : undefined;
-    p.unit = hired.has(p) ? (ranged(p) ? 1 : 0) : role && role.unit !== 0 ? (role.unit !== 2 ? role.unit : mounts.length ? ((mounts.pop()!.rider = p.id), 2) : u!.role === 'cab_arquera' ? 1 : 0) : role ? (hasTech(k, 'acero') && p.skills[S.COMBAT] > 55 ? 3 : 0) : hasTech(k, 'acero') && p.skills[S.COMBAT] > 55 ? 3 : mounts.length > 0 && p.skills[S.COMBAT] > 18 ? ((mounts.pop()!.rider = p.id), 2) : hasTech(k, 'arqueria') && (i % 3 === 0 || (p.sp === 1 && i % 2 === 0)) ? 1 : 0;
+    p.unit = hired.has(p) ? (ranged(p) ? 1 : 0) : role && role.unit !== 0 ? (role.unit !== 2 ? role.unit : mounts.length ? ((mounts.pop()!.rider = p.id), 2) : u!.role === 'cab_arquera' ? 1 : 0) : role ? (hasTech(k, 'acero') && p.skills[S.COMBAT] > 55 ? 3 : 0) : hasTech(k, 'acero') && p.skills[S.COMBAT] > 55 ? 3 : u?.levy && ROLE[u.role]?.unit === 1 ? 1 : mounts.length > 0 && SPECIES[p.sp].key !== 'centauro' && p.skills[S.COMBAT] > 18 ? ((mounts.pop()!.rider = p.id), 2) : hasTech(k, 'arqueria') && (i % 3 === 0 || (p.sp === 1 && i % 2 === 0)) ? 1 : 0;
     if (!hired.has(p)) { arm(sim, p, sim.sett(p.set) ?? base); outfit(sim, k, p, u); } p.charge = 0;
     if (p.bio.length < 45) sim.bio(p, `Marchó a la ${w.name}${p === gen ? ', al mando de la hueste' : ''}.`);
   });
@@ -204,7 +208,7 @@ export function updateArmies(sim: Sim): void {
       else if (sim.tick - a.since > TPY * 2) retreat(sim, a, '');
     } else if (a.state === 'asedio') {
       if (!t || !sim.atWar(t.kingdom, a.kingdom) || (led(sim, a) && Math.max(Math.abs(gen.x - t.x), Math.abs(gen.y - t.y)) > Math.max(11, t.wallsMax > 0 ? span(t) + 5 : 0))) { a.state = 'marcha'; a.since = sim.tick; continue; }
-      t.alarm = sim.tick; const held = !!taking(sim, a); if (!held) a.morale -= (sim.tick - a.since > 60 ? 0.14 : 0.05) * (1 - shelter(sim, a) * 0.22); // Un sitio largo cansa.
+      t.alarm = sim.tick; if (parley(sim, a, t) && a.state !== 'asedio') continue; const held = !!taking(sim, a); if (!held) a.morale -= (sim.tick - a.since > 60 ? 0.14 : 0.05) * (1 - shelter(sim, a) * 0.22); // Un sitio largo cansa.
       else if (a.food < men.length) a.food += take(t, R.FOOD, Math.min(t.stock[R.FOOD] * 0.1, men.length * 0.3)); // Quien ya está adentro come de los graneros de la ciudad.
       const near8 = (p: Person) => Math.max(Math.abs(p.x - t.x), Math.abs(p.y - t.y)) < 8, shut = sealed(sim, t), foot = t.walls > 0 ? men.filter((p) => gap(sim, t, p) <= 2) : [], close = shut ? foot : men.filter(near8);
       if (a.goal === 'correria' && sim.tick - a.since > 20 && !led(sim, a)) { if (grip(t, guards(sim, t).length, close.length, holdMen(t), shut) !== 'dentro') { raid(sim, a, t, k); continue; } setGoal(sim, a, 'asalto', `nadie les cierra el paso en ${t.name}, así que se quedan a tomarla`); } if (a.goal === 'cerco' && !shut && t.walls > 0 && !led(sim, a)) setGoal(sim, a, 'asalto', `la muralla de ${t.name} está abierta y no hay por qué esperar`); const ring = a.goal === 'cerco' && shut; if (ring) { siegeDay(sim, a, t, []); starve(sim, a, t, men.filter((p) => gap(sim, t, p) <= 6).length); } else siegeDay(sim, a, t, t.walls > 0 ? foot : close);
@@ -301,7 +305,7 @@ export function soldierStep(sim: Sim, p: Person): void {
 const isArcher = (_sim: Sim, p: Person, _kid: number) => ranged(p);
 /** Paso de una hueste, calculado una vez por día. */
 const STRIDE = new WeakMap<Army, [number, number]>();
-const stride = (sim: Sim, a: Army): number => { const c = STRIDE.get(a); if (c && c[0] === sim.tick) return c[1]; const v = marchPace(a, sim.st.units.filter((u) => u.army === a.id && !u.kind)); STRIDE.set(a, [sim.tick, v]); return v; };
+const stride = (sim: Sim, a: Army): number => { const c = STRIDE.get(a); if (c && c[0] === sim.tick) return c[1]; const v = marchPace(a, sim.st.units.filter((u) => u.army === a.id && !u.kind)) * skyPace(sim, a); STRIDE.set(a, [sim.tick, v]); return v; };
 const hostOf = (sim: Sim, p: Person): Army | undefined => (p.army ? sim.st.armies.find((x) => x.id === p.army) : undefined);
 const common = (l: number[]): number => { const n = new Map<number, number>(); let b = l[0]; for (const f of l) { n.set(f, (n.get(f) ?? 0) + 1); if (n.get(f)! > n.get(b)!) b = f; } return b; };
 /** Antes de que choquen las líneas, los dos jefes pueden medirse a solas. El resultado pesa en el ánimo de todos. Quien juega sólo pelea si desafía (`dare`). */
@@ -346,6 +350,8 @@ export function strike(sim: Sim, p: Person, f: Person, mult: number): void {
   if (p.skills[S.COMBAT] < 100 && rng.chance(0.18)) p.skills[S.COMBAT]++;
   if (!rng.chance(hit)) return;
   const dmg = SPECIES[p.sp].str * bl.dmg * (p.arm === A.daga ? mult : 1) * (1 + p.skills[S.COMBAT] / 120) * (p.unit === 3 ? 1.35 : 1) * (p.traits.includes('fortachón') ? 1.1 : 1) * (hasTech(sim.king(kf), 'acero') ? 0.9 : 1) * rng.float(0.6, 1.25) * mult;
+  // Quien huye y ya no da más, tira el arma antes que la vida.
+  if (f.army && f.hp < 45 && !archer && bat && sim.squad.get(f.id)?.cmd?.k === 'huir' && ka !== kf && sim.king(ka) && rng.chance(0.3)) { const u = sim.squad.get(f.id); if (hf) hf.men = hf.men.filter((id) => id !== f.id); if (u) { u.men = u.men.filter((id) => id !== f.id); sim.squad.delete(f.id); } if (seize(sim, [f], sim.king(ka)!)) return; }
   hurt(sim, f, dmg, archer ? (ARMS[p.arm].fam === 'ballesta' ? 'un virote en batalla' : 'una flecha en batalla') : 'heridas de batalla', p.id);
   practice(sim, p, armSkill(p.arm), 0.3); if (p.weapon && dull(p, 0.5)) disarm(sim, p); if (!f.dead) injure(sim, f, dmg, woundKind(p), 'una batalla');
   if (f.dead) toll(sim, p, f);
@@ -398,13 +404,13 @@ function conquer(sim: Sim, a: Army, s: Settlement, gen: Person, w: War): void {
   s.capProg = 0; w.score += (sideA ? 1 : -1) * 22; gen.fame += 14; sim.bio(gen, `Tomó ${s.name} para ${win.name}.`); ordeal(sim, a.men.map((id) => sim.person(id)).filter((p): p is Person => !!p), 'toma', { set: s }); remember(sim, gen, 'ascenso', { s: `tomó ${s.name} al mando de una hueste` });
   const food = s.stock[R.FOOD] * 0.4, gold = s.stock[R.GOLD] * 0.5; s.stock[R.FOOD] -= food; a.food += food; s.stock[R.GOLD] -= gold; spoils(win, a.men.map((id) => sim.person(id)).filter((p): p is Person => !!p), gold);
   a.morale = Math.min(100, a.morale + 14); relOf(old, win.id).grudge += 26; old.legit = clamp(old.legit - 9); win.legit = clamp(win.legit + 5); old.exhaustion += 12;
-  const pop = sim.mem(s.id).filter((p) => !p.dead), cruel = gen.pers[P.AGR] > 72;
+  const pop = sim.mem(s.id).filter((p) => !p.dead), cruel = gen.pers[P.AGR] > 72 && !a.mercy;
   const refuge = sim.livingSetts(old.id).filter((q) => q !== s).sort((x, y) => Math.hypot(x.x - s.x, x.y - s.y) - Math.hypot(y.x - s.x, y.y - s.y))[0];
   let slain = 0, fled = 0; const lost: Person[] = []; for (const p of pop) if (!p.army) remember(sim, p, 'conquista', { k: win, set: s });
   for (const p of pop) {
     if (p.army) { p.set = refuge?.id ?? 0; p.home = 0; continue; }
     if (p.id === old.ruler && rng.chance(0.4)) { kill(sim, p, 'ejecución', gen.id); slain++; continue; }
-    if (rng.chance((cruel ? 0.22 : 0.05) * (1 - knows(win, 'guerra_justa') * 0.5))) { kill(sim, p, 'saqueo'); lost.push(p); slain++; }
+    if (!a.mercy && rng.chance((cruel ? 0.22 : 0.05) * (1 - knows(win, 'guerra_justa') * 0.5))) { kill(sim, p, 'saqueo'); lost.push(p); slain++; }
     else if (refuge && rng.chance(0.3)) { p.set = refuge.id; p.home = 0; p.path = null; p.job = 'ninguno'; p.task = { k: 'migrar', x: refuge.x, y: refuge.y, ph: 0, t: 0, id: refuge.id, a: 0, b: 0 }; sim.bio(p, `Huyó de ${s.name}, tomada por ${win.name}.`); fled++; }
     else { p.loyal = Math.max(5, p.loyal - 30); p.happy = Math.max(5, p.happy - 25); if (rng.chance(0.4)) sim.bio(p, `Vivió la caída de ${s.name} en manos de ${win.name}.`); }
   }

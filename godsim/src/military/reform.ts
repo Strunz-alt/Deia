@@ -7,7 +7,9 @@ import { TECH_BY_ID, hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import type { Army, Battle, Kingdom } from '../sim/state';
 import { TAL, talents } from './leaders';
-import { DOC, DOCTRINES } from './tables';
+import { known } from './battle';
+import { FORMS } from './forms';
+import { DOC, DOCTRINES, NEEDS, PLANS, ROLE, type Plan } from './tables';
 import { clamp, cosmosOf, docOf, living, mixOf, note, roleFor } from './units';
 
 /** Cómo cambia la manera de pelear de un reino: qué puede adoptar, cuánto tarda y qué lo empuja a hacerlo. */
@@ -35,6 +37,8 @@ export function adopt(sim: Sim, k: Kingdom, id: string, quiet = false): void {
 export function reformMonth(sim: Sim, k: Kingdom): void {
   const m = k.mil; if (!DOC[m.doc]) { m.doc = natural(sim, k); m.docT = sim.tick; }
   if (m.reform) { if (sim.tick >= m.reform.until) adopt(sim, k, m.reform.to); } else if (sim.rng.chance(0.12)) learn(sim, k);
+  // También se aprende en paz, de quien comercia o es aliado y pelea mejor.
+  if (sim.rng.chance(0.01)) { const o = sim.livingKings().find((q) => q !== k && (k.rel[q.id]?.ally || k.rel[q.id]?.trade) && docOf(q).drill > docOf(k).drill); if (o) borrow(sim, k, o, 1.5); }
   const sys = armySystem(sim, k); if (sys !== m.sys) { if (m.sys) { const e = `El ejército de ${k.name} pasa a ser otra cosa: ${SYSTEMS[sys][0].toLowerCase()}.`; mark(sim, k, e); fact(sim, k, 'gobierno', prose(e)); } m.sys = sys; }
   m.lore = m.lore.filter((l) => sim.tick - l.t < TPY * 15).slice(-12);
 }
@@ -47,9 +51,15 @@ export function learn(sim: Sim, k: Kingdom): boolean {
   }
   if (d.id === 'tribal') { const n = natural(sim, k); if (n !== 'tribal' && !docLock(sim, k, n)) return startReform(sim, k, n, 'la hueste vecinal ya no alcanza para un reino que creció'); } return false;
 }
+/** Copia del otro una sola cosa: una formación, una clase de tropa que se puede enseñar o una maniobra. Lo que depende del cuerpo no se aprende. */
 /** Lo que un reino recuerda de cada batalla, con quién fue y cómo peleaba. */
+export function borrow(sim: Sim, k: Kingdom, from: Kingdom, weight: number, sure = false): string {
+  const g = sim.person(k.mil.gen) ?? sim.person(k.ruler); if (!g || k.mil.arts.length >= 12) return ''; const ada = talents(sim, g)[TAL.ADA] / 100, last = sim.st.armies.find((a) => a.kingdom === from.id)?.last;
+  const have = new Set([...docOf(k).forms, ...(mixOf(k)?.forms ?? [])].map((f) => `f${f}`)), l = [...known(from).filter((f) => f > 0 && f !== 5 && !FORMS[f].kin).map((f) => `f${f}`), ...living(sim, from.id).filter((u) => ROLE[u.role]?.lend).map((u) => `r:${u.role}`), ...(last && NEEDS[last] ? [`p:${last}`] : [])].filter((q, i, a) => !have.has(q) && !k.mil.arts.includes(q) && a.indexOf(q) === i); if (!l.length || (!sure && !sim.rng.chance(weight * (0.06 + ada * 0.3)))) return '';
+  const q = sim.rng.pick(l); k.mil.arts.push(q); const what = q[0] === 'f' ? `a formar en ${FORMS[+q.slice(1)].say}` : q[0] === 'r' ? `a armar ${ROLE[q.slice(2)].name.toLowerCase()}` : `una maniobra: ${PLANS[q.slice(2) as Plan][0].toLowerCase()}`; const e = sim.log('guerra', `${k.name} aprende de ${from.name} ${what}.`, 2, { k: [k.id, from.id], set: k.capital }); mark(sim, k, e.s); return q;
+}
 export function lesson(sim: Sim, b: Battle, winner: Kingdom, loser: Kingdom): void {
-  if (b.lossA + b.lossD < 6) return; winner.mil.lore.push({ t: sim.tick, win: true, doc: docOf(loser).id, foe: loser.id }); loser.mil.lore.push({ t: sim.tick, win: false, doc: docOf(winner).id, foe: winner.id });
+  if (b.lossA + b.lossD < 6) return; borrow(sim, loser, winner, 1); borrow(sim, winner, loser, 0.35); winner.mil.lore.push({ t: sim.tick, win: true, doc: docOf(loser).id, foe: loser.id }); loser.mil.lore.push({ t: sim.tick, win: false, doc: docOf(winner).id, foe: winner.id });
 }
 
 // ------------------------------------------------------------------ institución militar

@@ -70,7 +70,7 @@ describe('vida de cada raza', () => {
     for (const [k, ok] of [['triton', true], ['arpia', true], ['espectro', true], ['enano', false], ['centauro', false]] as [string, boolean][]) { sim.send({ k: 'gente', x: 8, y: 12, sp: sp(k), n: 1 }); sim.flush(); const p = sim.st.people.at(-1)!; expect(goTo(sim, p, 32, 12), k).toBe(ok); p.army = 5; p.path = null; expect(goTo(sim, p, 32, 12), k).toBe(false); if (ok) { p.ford = 1; expect(goTo(sim, p, 32, 12), k).toBe(true); } }
   });
   it('un pueblo de nadadores edifica casas en el agua y ninguno más lo hace', () => {
-    const sim = genesis(opts('agua'), [sp('sirenido')]); run(sim, 120 * 2); const s = sim.livingSetts()[0]; let wet = 0; for (let y = s.y - 6; y <= s.y + 6; y++) for (let x = s.x - 6; x <= s.x + 6; x++) { const i = sim.idx(x, y); if (sim.w.bld[i] || (x === s.x && y === s.y)) continue; sim.w.owner[i] = s.id; sim.w.biome[i] = x > s.x ? B.SEA : B.PLAINS; }
+    const sim = genesis(opts('agua'), [sp('sirenido')]); run(sim, 120 * 2); const s = sim.livingSetts()[0]; let wet = 0; for (let y = s.y - 6; y <= s.y + 6; y++) for (let x = s.x - 6; x <= s.x + 6; x++) { const i = sim.idx(x, y); if (sim.w.bld[i] || (x === s.x && y === s.y)) continue; sim.w.owner[i] = s.id; sim.w.biome[i] = x !== s.x ? B.SEA : B.PLAINS; }
     const tries = (): number => { let n = 0; for (let k = 0; k < 60; k++) { const i = findSite(sim, s, 'casa'); if (i >= 0 && isDeepWater(sim.w.biome[i])) n++; } return n; }; wet = tries(); expect(wet).toBeGreaterThan(0); s.fit[0] = 0.8; expect(tries()).toBe(0);
   });
 });
