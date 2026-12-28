@@ -139,7 +139,7 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - Un campamento se vuelve pueblo sólo si termina la guerra con la hueste ahí, a 18 casillas o más de cualquier otro.
 
 - Las mesnadas, las órdenes y la guardia siguen siendo raras en mundos de menos de 100 personas por reino.
-- El arca paga mejor a la tropa, pero no agranda las huestes: su tamaño lo sigue fijando la gente que se puede llamar. En una guerra de más de dos años el excedente se agota y vuelven los atrasos.
+- El tamaño de una hueste lo sigue fijando la población: con soldada llega a casi seis de cada diez adultos del pueblo, y ése es el techo. Para verlas más grandes hace falta más gente (opción «Gente de cada una» al crear el mundo). En una guerra de más de dos años el excedente se agota y vuelven los atrasos.
 - Los mercenarios se contratan poco: hacen falta cinco personas de armas sin ocupación cerca.
 - El grano que cobra una hueste en campaña se le anota en su casa: no viaja con ella.
 - En batalla campal la mejor maniobra en promedio es mantener la posición. No le gana a todas (en el llano empata con el flanco) y no toma ciudades.
@@ -209,6 +209,8 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
    4e. [x] **Razas fantásticas** (`docs/pedidos/razas.md`) **y varias culturas por raza** (`docs/pedidos/culturas.md`): 45 razas en cinco familias con cuerpo, dieta, descendencia, clima y movimiento propios; 141 culturas con tendencia de gobierno, leyes, oficios, armas, defensa y arquitectura; 370 armas y 178 armaduras; casas en el agua, huestes que cruzan a nado o volando, ciudades mixtas; configuración del mundo por raza, frecuencia, cantidad y cercanía. Falta: edificio mayor y adornos de calle propios para cada cultura nueva (levantan los comunes con su muro y su techo) y unidades militares con nombre propio (va en 4f).
    4f. [x] **Sistema militar integral** (`docs/pedidos/militar.md`, detalle en `docs/militar-auditoria.md`): cuatro formas de ir a la guerra según la sociedad, censo militar, reserva e instrucción; mesnadas, órdenes, guardia y destacamentos pagados por quien los sostiene; compañías mercenarias; prisioneros; 21 formaciones y 17 maniobras que piden oficio y pueden fallar; clima y suelo; ocho estrategias de guerra; aprendizaje de lo ajeno; acecho y escolta en el mar.
    4f-bis. [x] **Arca de guerra**: los pueblos con comida de sobra aportan grano para la tropa (donativo, contribución por ley, fondo militar o sostén de la guarnición); se paga con oro y, si falta, con grano; reinos en desventaja contratan mercenarios.
+   4f-ter. [x] **Huestes más grandes**: soldada que paga el arca o adelanta el granero del pueblo, contingentes de vasallos y aliados bajo un mismo mando, y mundos que nacen con 16, 40 u 80 personas por civilización.
+   4f-quater. [x] **Suelo y mapa pintados**: tonos planos, relieve en escalones, orillas redondeadas y agua por profundidad, igual de cerca que de lejos.
 5. [ ] **Conocimiento, educación, ideologías y religión**: saber que vive en personas y libros, se copia, se censura y se pierde. Es lo que sigue.
 6. [ ] **Regiones, fronteras y capacidad estatal**.
 7. [ ] **Infraestructura, rutas y economía regional**.

@@ -1,6 +1,6 @@
 import { hashSeed } from '../core/rng';
 import { CLANS, SPECIES, type Clan } from '../entities/races';
-import { FREQ, SPREADS, uncanny, type Peopling, type Spread } from '../sim/peopling';
+import { BANDS, FREQ, SPREADS, uncanny, type Peopling, type Spread } from '../sim/peopling';
 import type { Shape } from '../world/worldgen';
 import type { SaveMeta } from '../persistence/storage';
 import { CASES } from '../sim/cases';
@@ -26,7 +26,7 @@ export const newWorldHtml = (cancel: boolean) => `<form id="new-form"><h2>Mundo 
 ${(Object.keys(CLANS) as Clan[]).map((c, n) => `<details${n ? '' : ' open'}><summary>${CLANS[c]}<span data-clan="${c}"></span></summary><div class="rg">${SPECIES.map((s, i) => (s.clan === c ? `<div class="race"><label title="${esc(s.desc)}"><input type="checkbox" name="sp" data-c="${c}" value="${i}"${FIRST.includes(i) ? ' checked' : ''}> ${s.plural}</label><select name="f${i}" aria-label="Frecuencia de ${esc(s.plural)}">${FREQ.map(([v, t]) => `<option value="${v}"${v === 1 ? ' selected' : ''}>${t}</option>`).join('')}</select></div>` : '')).join('')}</div></details>`).join('')}
 <label class="line"><input type="checkbox" name="uncanny" checked> Permitir razas sobrenaturales <small>muertos que vuelven, seres construidos, hadas, linajes de otros planos</small></label>
 <label>Civilizaciones iniciales <output>6</output><input type="range" name="civs" min="0" max="24" value="6" data-unit=""></label>
-<div class="seg">${SPREADS.map(([v, n, d], i) => `<label title="${d}"><input type="radio" name="spread" value="${v}"${i ? '' : ' checked'}><span>${n}</span></label>`).join('')}</div><small>Con menos civilizaciones que razas, entran las más frecuentes. Con una sola raza, el mundo entero es suyo. En cero, poblás a mano desde Vida.</small></fieldset>
+<div class="seg">${SPREADS.map(([v, n, d], i) => `<label title="${d}"><input type="radio" name="spread" value="${v}"${i ? '' : ' checked'}><span>${n}</span></label>`).join('')}</div><h4>Gente de cada una</h4><div class="seg">${BANDS.map(([v, n, d]) => `<label title="${d}"><input type="radio" name="band" value="${v}"${v === 40 ? ' checked' : ''}><span>${n}<small>${v} personas</small></span></label>`).join('')}</div><small>Con menos civilizaciones que razas, entran las más frecuentes. Con una sola raza, el mundo entero es suyo. En cero, poblás a mano desde Vida.</small></fieldset>
 <fieldset><legend>O empezar en el valle de prueba</legend><div class="seg">${[100, 500, 2000, 10000].map((n) => `<button type="button" data-act="valley" data-id="${n}">${n.toLocaleString('es-AR')} hab.</button>`).join('')}</div><small>Un pueblo ya formado entre un bosque, una mina, una cantera, un río y tierra fértil, para mirar la economía de cerca. Con 10.000 habitantes el tiempo corre más lento.</small></fieldset>
 <fieldset><legend>O mirar un reino con sus leyes</legend><div class="seg cases">${CASES.map((c) => `<button type="button" data-act="case" data-id="${c.id}" title="${esc(c.desc)}">${c.name}<small>${c.pop.toLocaleString('es-AR')} hab.</small></button>`).join('')}</div><small>Cada uno arranca con su gobierno, sus impuestos y sus problemas. Lo que pase después lo deciden ellos.</small></fieldset>
 <footer>${cancel ? '<button type="button" data-act="close">Cancelar</button>' : ''}<button class="go">Crear mundo</button></footer></form>`;
@@ -37,7 +37,7 @@ const FIRST = [0, 1, 2, 3, 21, 34];
 export function raceCount(): void { for (const e of document.querySelectorAll<HTMLElement>('#dlg [data-clan]')) { const l = [...document.querySelectorAll<HTMLInputElement>(`#dlg [data-c=${e.dataset.clan}]`)]; e.textContent = `${l.filter((q) => q.checked).length} de ${l.length}`; } }
 function peopling(d: FormData): { species: number[]; how: Peopling } {
   const species = d.getAll('sp').map(Number).filter((i) => d.get('uncanny') || !uncanny(i)), civs = Number(d.get('civs')), weight: Record<number, number> = {}; for (const i of species) weight[i] = Number(d.get('f' + i) ?? 1);
-  return { species: civs ? species : [], how: { civs, weight, spread: (d.get('spread') as Spread) ?? 'apartadas' } };
+  return { species: civs ? species : [], how: { civs, weight, spread: (d.get('spread') as Spread) ?? 'apartadas', band: +(d.get('band') ?? 40) } };
 }
 export function readNewWorld(f: HTMLFormElement): NewWorld {
   const d = new FormData(f), s = (k: string) => String(d.get(k) ?? ''), [, w, h] = SIZES[+s('size')], seed = s('seed').trim() || randomSeed();

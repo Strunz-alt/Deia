@@ -11,6 +11,7 @@ import type { Sim } from '../sim/sim';
 import { TPY } from '../core/calendar';
 import { R, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { alive, crew } from './bands';
+import { SOLDADA } from './service';
 import { extraCost } from './campaign';
 import { KEEP_PAY } from './corps';
 
@@ -74,6 +75,13 @@ const pocketFrom = (sim: Sim, s: Settlement, k: Kingdom, n: number): void => { i
 export function grainSale(sim: Sim, s: Settlement, k: Kingdom): void {
   const c = chestOf(sim, k); if (c.goal <= 0 || k.treasury * GOLD > c.up.total * 6 + 40) return; let free = s.fisc[R.FOOD] - payrollOf(sim, s) * 3; if (free < 1) return;
   for (const p of sim.mem(s.id)) { if (free < 0.5) break; if (p.dead || p.master || p.army || p.gold < 0.2 || p.grain > 3 || !sim.adult(p)) continue; const unit = s.eco.nom / GOLD, n = Math.min(4 - p.grain, free, (p.gold * 0.5) / unit); if (n < 0.2) continue; p.grain += n; s.fisc[R.FOOD] -= n; free -= n; p.gold -= n * unit; if (s.id === k.capital) k.treasury += n * unit; else s.fisc[R.GOLD] += n * unit; }
+}
+/** Cuántas soldadas puede pagar hoy un pueblo: con `gold` del arca o con un adelanto de grano de su propio granero, sin tocar lo que hace falta hasta la cosecha. */
+export const hands = (sim: Sim, k: Kingdom, s: Settlement, gold = Math.max(0, purse(sim, k) - 2) * 0.5): number => Math.floor(gold / SOLDADA.gold) + Math.floor((surplus(s, 2) * 0.15) / (SOLDADA.gold * GOLD));
+/** Paga la soldada al salir: el arca si puede; si no, el granero del pueblo se la adelanta a la familia. Falso si no hay con qué. */
+export function enlist(sim: Sim, k: Kingdom, p: Person): boolean {
+  if (purse(sim, k) > 2 && disburse(sim, k, [p], SOLDADA.gold, 'soldada')) return true; const s = sim.sett(p.set), n = SOLDADA.gold * GOLD; if (!s || surplus(s, 2) < n) return false;
+  s.stock[R.FOOD] -= n; p.grain += n; p.inc += n; return true;
 }
 /** Cuántos soldados de oficio puede sostener respecto de lo común: con el arca vacía se achica, con el arca llena y peligro crece. */
 export function means(sim: Sim, k: Kingdom): number { const c = chestOf(sim, k); if (c.up.total < 0.2) return 1; if (c.months < 2) return 0.85; return c.alert ? Math.min(1.35, 1 + Math.max(0, c.months - 5) * 0.04) : Math.min(1.1, 1 + Math.max(0, c.months - 9) * 0.02); }

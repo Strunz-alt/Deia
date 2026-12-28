@@ -39,9 +39,11 @@ const small = (sim: Sim, p: Person): boolean => p.children.some((id) => { const 
 /** Oficios que no pueden vaciarse: de ellos come el pueblo entero. */
 const KEEP: Record<string, number> = { agricultor: 0.6, pescador: 0.6, pastor: 0.5, cazador: 0.8, 'médico': 0.34, herrero: 0.5 };
 
-export interface Ban { /** A cuántos se puede llamar hoy y la gente, en el orden en que iría. */ n: number; list: Person[]; share: number; parts: [string, number][] }
+/** Enganche de campaña: oro para cada uno al salir, qué parte más de los aptos puede atraer y desde qué riqueza deja de interesar, en grano. */
+export const SOLDADA = { gold: 0.08, share: 0.14, poor: 12 };
+export interface Ban { /** A cuántos se puede llamar hoy y la gente, en el orden en que iría. */ n: number; list: Person[]; /** De ellos, quienes van por la soldada y no por deber. */ paid: Person[]; share: number; parts: [string, number][] }
 /** Llamado a las armas de un pueblo. `home`: la guerra está en su propia tierra. Cada freno sale de algo medido: despensa, cosecha, ánimo y cansancio. */
-export function ban(sim: Sim, k: Kingdom, s: Settlement, home = false): Ban {
+export function ban(sim: Sim, k: Kingdom, s: Settlement, home = false, /** Cuántas soldadas puede pagar el arca además de quienes van por deber. */ hire = 0): Ban {
   const soc = society(sim, k), fy = foodYears(s), month = monthOf(sim.tick), reap = month >= 6 && month <= 8 && fy < 1.2, law = rate(k, 'serv_militar'), parts: [string, number][] = [[SOCIETY[soc].name, SOCIETY[soc].call]]; let share = SOCIETY[soc].call;
   const add = (t: string, v: number) => { if (v) { parts.push([t, v]); share += v; } }, times = (t: string, f: number) => { if (Math.abs(f - 1) < 0.015) return; parts.push([t, share * (f - 1)]); share *= f; };
   add('Servicio obligatorio', law ? 0.05 + law * 0.4 : 0); add('Leva extraordinaria', has(k, 'leva_extra') ? 0.12 : 0); add('Cultura guerrera', sim.culture(s.culture)?.values.some((v) => v === 'guerrera' || v === 'belicosa') ? 0.05 : 0);
@@ -52,7 +54,11 @@ export function ban(sim: Sim, k: Kingdom, s: Settlement, home = false): Ban {
   for (const p of able.sort((a, b) => V.get(b.id)! - V.get(a.id)! || a.id - b.id)) {
     if (out.length >= n) break; if (!will(p)) continue; if (small(sim, p)) { const q = p.spouse ? sim.person(p.spouse) : undefined; if (!q || q.dead || q.army || took.has(q.id)) continue; } // Nadie deja solos a sus hijos chicos.
     const cap = KEEP[p.job]; if (cap !== undefined && (gone[p.job] ?? 0) + 1 > Math.max(size[p.job] > 1 ? 1 : 0, Math.floor(size[p.job] * (1 - cap) + (home ? size[p.job] * 0.25 : 0)))) continue; gone[p.job] = (gone[p.job] ?? 0) + 1; took.add(p.id); out.push(p);
-  } return { n: out.length, list: out, share, parts };
+  }
+  // Soldada: después de los que van por deber, el arca tienta a los que tienen poco. Valen los mismos cuidados: nadie deja chicos solos ni vacía un oficio, y con la despensa corta no se paga a nadie para irse.
+  const paid: Person[] = [], room = hire > 0 && fy > 0.5 && !reap ? Math.min(hire, Math.floor(able.length * Math.min(SOLDADA.share, 0.62 - share))) : 0;
+  if (room > 0) for (const p of able.filter((q) => !took.has(q.id) && q.grain + q.gold * 20 < SOLDADA.poor && !small(sim, q) && q.pers[P.COU] > 22).sort((a, b) => a.grain + a.gold * 20 - b.grain - b.gold * 20 || a.id - b.id)) { if (paid.length >= room) break; const cap = KEEP[p.job]; if (cap !== undefined && (gone[p.job] ?? 0) + 1 > Math.floor(size[p.job] * (1 - cap))) continue; gone[p.job] = (gone[p.job] ?? 0) + 1; took.add(p.id); paid.push(p); }
+  if (paid.length) parts.push(['Soldada', paid.length / Math.max(1, able.length)]); out.push(...paid); return { n: out.length, list: out, paid, share, parts };
 }
 
 export interface Roll { pop: number; adults: number; fit: number; soldiers: number; guards: number; /** Aptos que ya saben formar. */ reserve: number; /** A cuántos llamaría hoy. */ call: number; away: number; hired: number }

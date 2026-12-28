@@ -2,11 +2,11 @@ import { B } from '../world/biomes';
 
 /** [base, sombra, luz] por bioma, en #rrggbb. */
 export const GROUND: Record<number, [string, string, string]> = {
-  [B.DEEP]: ['#2f6fd0', '#2a66c4', '#3a7bdb'], [B.SEA]: ['#4a9bea', '#4392e2', '#58a8f1'], [B.LAKE]: ['#4fb0ee', '#47a6e6', '#62bdf5'], [B.RIVER]: ['#5bbcf2', '#50b1ea', '#74cbf8'],
-  [B.BEACH]: ['#fbe3a0', '#f3d78c', '#fff0bd'], [B.PLAINS]: ['#8fd14f', '#83c645', '#a0dc5f'], [B.SAVANNA]: ['#e3c957', '#d8bc4a', '#eed770'], [B.FOREST]: ['#66b944', '#5bad3d', '#77c652'],
-  [B.JUNGLE]: ['#35a04c', '#2e9445', '#45b05a'], [B.DESERT]: ['#fccf76', '#f4c263', '#ffdd92'], [B.TUNDRA]: ['#b4cfa8', '#a8c49c', '#c3dbb8'], [B.TAIGA]: ['#62b387', '#58a77c', '#76c398'],
-  [B.SNOW]: ['#f4faff', '#e3effa', '#ffffff'], [B.SWAMP]: ['#7f9b4a', '#738f41', '#8fab58'], [B.HILLS]: ['#b5cc5c', '#a6be4f', '#c6da72'], [B.MOUNTAIN]: ['#a9a5b8', '#9894aa', '#bebacb'],
-  [B.PEAK]: ['#e6ecf7', '#cfd8ea', '#ffffff'], [B.VOLCANO]: ['#6a4a58', '#5a3c4a', '#7e5a69'], [B.LAVA]: ['#ff7a2e', '#f0551f', '#ffd23f'], [B.WASTE]: ['#a78a76', '#987b68', '#b89c88'],
+  [B.DEEP]: ['#2f66bd', '#2a5db0', '#376fc8'], [B.SEA]: ['#4289d8', '#3b7ecd', '#549fe3'], [B.LAKE]: ['#479ede', '#3f93d4', '#5bb0e8'], [B.RIVER]: ['#4fa6e2', '#4599d8', '#6bbbec'],
+  [B.BEACH]: ['#f0d997', '#e6cb84', '#f8e6b0'], [B.PLAINS]: ['#86b944', '#7bae3d', '#93c44f'], [B.SAVANNA]: ['#cdb351', '#c1a647', '#d9c162'], [B.FOREST]: ['#5f9e3e', '#569338', '#6caa47'],
+  [B.JUNGLE]: ['#3b8a42', '#347e3b', '#47974c'], [B.DESERT]: ['#ecc577', '#e2b868', '#f5d28a'], [B.TUNDRA]: ['#a9b893', '#9dac88', '#b7c5a2'], [B.TAIGA]: ['#558f6b', '#4c8461', '#629b77'],
+  [B.SNOW]: ['#eaf2fb', '#d8e5f3', '#f8fcff'], [B.SWAMP]: ['#6f8544', '#637a3f', '#7d924f'], [B.HILLS]: ['#9bb350', '#8fa748', '#a9c05d'], [B.MOUNTAIN]: ['#8f8c97', '#82808b', '#9e9ba6'],
+  [B.PEAK]: ['#dbe5f1', '#c7d4e4', '#f2f7fd'], [B.VOLCANO]: ['#5d4751', '#523d47', '#6b545e'], [B.LAVA]: ['#f0702a', '#dc5420', '#ffc83f'], [B.WASTE]: ['#9c8069', '#8f745e', '#ac9079'],
 };
 /** Colores de reino: distinguibles entre sí y sobre el terreno. */
 export const KCOL = ['#d8433b', '#3b6fd8', '#f0b429', '#8e4fd0', '#17a398', '#ee7b30', '#e25fa8', '#5b6472', '#7ec23f', '#7a3e1d', '#59c3e8', '#b01e5b', '#2f7d4f', '#c9a0f0', '#ffe26b', '#1e2f6b'];

@@ -6,11 +6,11 @@ import { known } from '../military/battle';
 import { captivesOf, lostBy } from '../military/captives';
 import { CORPS, corpsOf, corpsWhy } from '../military/corps';
 import { FORMS } from '../military/forms';
-import { SOCIETY, ban, drilled, roll, rollOf, society, type Roll } from '../military/service';
+import { SOCIETY, SOLDADA, ban, drilled, roll, rollOf, society, type Roll } from '../military/service';
 import { POSTS, callLock, postLock, warOf } from '../military/orders';
 import { ORDERS, PLANS, ROLE, WAYS, baseRole, type Plan, type Way } from '../military/tables';
 import { docOf, present } from '../military/units';
-import { AID, aidOf, chestOf, purse, share, surplus } from '../military/chest';
+import { AID, aidOf, chestOf, hands, purse, share, surplus } from '../military/chest';
 import { extraCost } from '../military/campaign';
 import type { Sim } from '../sim/sim';
 import type { Army, Band, Kingdom, Person, Settlement, Unit } from '../sim/state';
@@ -32,8 +32,8 @@ export function census(sim: Sim, k: Kingdom): string {
 }
 /** Por qué un pueblo puede llamar a tantos y no a más. */
 export function levy(sim: Sim, s: Settlement): string {
-  const k = sim.king(s.kingdom); if (!k) return ''; const r = roll(sim, s), b = ban(sim, k, s, sim.tick - s.alarm < 60);
-  return `<dl>${row('Aptos', `${r.fit} de ${r.adults} adultos`)}${row('Reserva instruida', String(r.reserve))}${row('Puede llamar', `${b.n}, ${Math.round(b.share * 100)} de cada 100 aptos`)}</dl><details class="fold" data-key="ban-${s.id}"><summary>De dónde sale ese número<span>${Math.round(b.share * 100)} %</span></summary><dl>${b.parts.map(([t, v]) => row(t, `${v > 0 ? '+' : ''}${Math.round(v * 100)}`)).join('')}</dl></details>`;
+  const k = sim.king(s.kingdom); if (!k) return ''; const r = roll(sim, s), b = ban(sim, k, s, sim.tick - s.alarm < 60, hands(sim, k, s));
+  return `<dl>${row('Aptos', `${r.fit} de ${r.adults} adultos`)}${row('Reserva instruida', String(r.reserve))}${row('Puede llamar', `${b.n - b.paid.length}, ${Math.round(b.share * 100)} de cada 100 aptos`)}${row('Irían por la soldada', b.paid.length ? `${b.paid.length} más, a ${(SOLDADA.gold * GOLD).toFixed(1).replace('.', ',')} de grano cada uno` : 'nadie: no hay con qué pagar o están en plena cosecha')}</dl><details class="fold" data-key="ban-${s.id}"><summary>De dónde sale ese número<span>${Math.round(b.share * 100)} %</span></summary><dl>${b.parts.map(([t, v]) => row(t, `${v > 0 ? '+' : ''}${Math.round(v * 100)}`)).join('')}</dl></details>`;
 }
 /** Cómo encara la guerra y cómo cambiarlo. */
 export function strategy(sim: Sim, k: Kingdom): string {

@@ -29,7 +29,7 @@ import { CAUSE_TEXT, makePeace, meetKingdoms, relOf } from './diplomacy';
 import { arrive, cohesion, column, superior } from './command';
 import { kingdomFall } from './kingdom';
 import { hasTech } from './tech';
-import { purse } from '../military/chest';
+import { enlist, hands, purse } from '../military/chest';
 import { aftermath, battleDay, bled, edgeOf, headless, leash, place, surprise } from '../military/battle';
 import { campaignDay, campsMonth, kit, logistics, marchPace, reserves, rootCamp, shelter, setGoal, skyPace, starve, strategy, tell } from '../military/campaign';
 import { TAL, talents } from '../military/leaders';
@@ -38,7 +38,7 @@ import { ROLE } from '../military/tables';
 import { bandsMonth, hire, pledged } from '../military/bands';
 import { captivesMonth, seize } from '../military/captives';
 import { parley, wayOf } from '../military/policy';
-import { ban, drilled, fit } from '../military/service';
+import { ban, drilled, fit, SOLDADA } from '../military/service';
 import { deploy, honour, keepUnits, outfit, stand } from '../military/units';
 import { has } from '../law/legal';
 import { onConquest, spoils } from '../law/empire';
@@ -100,6 +100,14 @@ export function warMonth(sim: Sim): void {
 }
 
 // ================================================================== ejércitos
+/** Parte de su llamado que manda quien no encabeza la guerra: el vasallo está obligado, el aliado cumple. */
+const CONTINGENT = { vassal: 0.6, ally: 0.4 };
+function contingents(sim: Sim, k: Kingdom, w: War, base: Settlement): [Settlement, Person[]][] {
+  const out: [Settlement, Person[]][] = []; for (const id of w.a.includes(k.id) ? w.a : w.d) {
+    const o = sim.king(id); if (!o || o.dead || o === k || sim.st.player?.id === o.ruler) continue; const f = o.overlord === k.id ? CONTINGENT.vassal : CONTINGENT.ally, rg = sim.regions();
+    for (const s of sim.livingSetts(o.id)) { if (Math.hypot(s.x - base.x, s.y - base.y) > 45 || rg[sim.idx(s.x, s.y)] !== rg[sim.idx(base.x, base.y)] || sim.tick - s.alarm < TPY / 2 || s.riot) continue; const m = sim.mem(s.id).filter((p) => p.job === 'soldado' && !p.army && !p.oath && fit(sim, p)).sort((a, b) => b.rank - a.rank || a.id - b.id), b = ban(sim, o, s).list, l = [...m.slice(0, Math.floor(m.length * f)), ...b.slice(0, Math.floor(b.length * f))]; if (l.length) out.push([s, l]); }
+  } return out;
+}
 /** Recluta soldados y civiles, los arma con lo que haya en los depósitos y fija un objetivo. */
 export function muster(sim: Sim, k: Kingdom, w: War, foes: number[], aid?: Settlement): Army | null {
   const setts = sim.livingSetts(k.id).filter((s) => sim.tick - s.alarm > 20); if (!setts.length) return null;
@@ -109,17 +117,21 @@ export function muster(sim: Sim, k: Kingdom, w: War, foes: number[], aid?: Settl
   const amph = setts.every((s) => { const l = Object.keys(s.fit); return l.length > 0 && l.every((q) => SPECIES[+q].swim || SPECIES[+q].fly); });
   const target = aid ?? pickTarget(sim, k, base.x, base.y, foes, hulls > 0 || amph); if (!target) return null;
   const over = sim.regions()[sim.idx(target.x, target.y)] !== sim.regions()[sim.idx(base.x, base.y)]; if (over && !hulls && !amph) return null;
-  const reach = has(k, 'recl_imperial') ? 1e9 : 45, men: Person[] = [], home = !!aid || sim.livingSetts(k.id).some((s) => sim.tick - s.alarm < TPY / 2), from: [Settlement, number][] = [];
+  const reach = has(k, 'recl_imperial') ? 1e9 : 45, men: Person[] = [], home = !!aid || sim.livingSetts(k.id).some((s) => sim.tick - s.alarm < TPY / 2), from: [Settlement, number][] = []; let wages = Math.max(0, purse(sim, k) - 2) * 0.5; const eager = new Set<Person>(); // Hasta media arca libre en soldadas.
   for (const s of setts) {
     if (Math.hypot(s.x - base.x, s.y - base.y) > reach) continue;
     const had = men.length, m = sim.mem(s.id).filter((p) => !p.army && fit(sim, p));
     const sol = m.filter((p) => p.job === 'soldado' && p.oath?.k !== 'plaza' && (p.oath?.k !== 'real' || !!aid || sim.person(k.ruler)?.army)); sol.sort((a, b) => b.rank - a.rank || a.id - b.id); men.push(...sol.slice(0, Math.ceil(sol.length * (1 - Math.min(0.9, reserve(s) * (aid ? 0.6 : 1) * wayOf(k).stay * (k.mil.bent === 'ataque' ? 0.6 : k.mil.bent === 'defensa' ? 1.5 : 1)))))); // Una parte se queda a cuidar la plaza.
      if (magicOn(sim)) men.push(...m.filter((p) => p.magic && p.job !== 'soldado' && p.job !== 'aventurero').slice(0, 8));
-    { const b = ban(sim, k, s, home).list; men.push(...b.slice(0, Math.ceil(b.length * (s.fort ? 0.6 : 1))).filter((p) => !men.includes(p))); } from.push([s, men.length - had]);
+    { const q = ban(sim, k, s, home, hands(sim, k, s, wages)), b = q.list, go = b.slice(0, Math.ceil(b.length * (s.fort ? 0.6 : 1))).filter((p) => !men.includes(p)); men.push(...go); for (const p of go) if (q.paid.includes(p)) { eager.add(p); wages = Math.max(0, wages - SOLDADA.gold); } } from.push([s, men.length - had]);
   }
+  // Quien encabeza la guerra marcha con los suyos y con los contingentes de sus vasallos y aliados cercanos: gente y víveres salen de cada pueblo.
+  const sent = !over && k.id === (w.a.includes(k.id) ? w.a : w.d)[0] && men.length >= 6 ? contingents(sim, k, w, base) : []; for (const [s, l] of sent) { men.push(...l); from.push([s, l.length]); }
   if (men.length < 6) return null; const paid = over ? [] : pledged(sim, k, base).filter((p) => !men.includes(p)); men.push(...paid); if (!over && purse(sim, k) > 2 && men.length < target.adults * 0.6) { const l = hire(sim, k, base, Math.ceil(target.adults * 0.6 - men.length)).filter((p) => !men.includes(p)); paid.push(...l); men.push(...l); }
   // Nadie moviliza más gente de la que puede alimentar: cada pueblo aporta víveres para los suyos. Si hay que dejar a alguien, se quedan los que menos saben.
-  { const rank = (p: Person) => (p.job === 'soldado' ? 1000 + p.rank * 100 : p.magic || p.band ? 900 : 0) + drilled(p) + p.skills[S.COMBAT] * 0.5, max = Math.min(300, Math.floor(from.reduce((n, [s]) => n + s.stock[R.FOOD] * 0.4, 0)), over && !amph ? hulls * 4 : 1e9); if (men.length > max) { men.sort((a, b) => rank(b) - rank(a) || a.id - b.id); men.length = max; } } if (men.length < 6) return null;
+  { const rank = (p: Person) => (p.job === 'soldado' ? 1000 + p.rank * 100 : p.magic || p.band ? 900 : 0) + drilled(p) + p.skills[S.COMBAT] * 0.5, max = Math.min(300, Math.floor(from.reduce((n, [s]) => n + s.stock[R.FOOD] * 0.4, 0)), over && !amph ? hulls * 4 : 1e9); if (men.length > max) { men.sort((a, b) => rank(b) - rank(a) || a.id - b.id); men.length = max; } }
+  // La soldada se cobra al salir. Si al final no alcanza, quien iba por ella se queda en su casa.
+  const signed = men.length < 6 ? [] : men.filter((p) => eager.has(p) && enlist(sim, k, p)), took = new Set(signed); if (eager.size) men.splice(0, men.length, ...men.filter((p) => !eager.has(p) || took.has(p))); if (men.length < 6) return null;
   const ruler = sim.person(k.ruler);
   // Un gobernante temerario marcha al frente, con todo lo que eso arriesga.
   if (ruler && !ruler.army && sim.adult(ruler) && ruler.pers[P.COU] + ruler.pers[P.AGR] > 135 && ruler.hp > 60) men.push(ruler);
@@ -137,7 +149,7 @@ export function muster(sim: Sim, k: Kingdom, w: War, foes: number[], aid?: Settl
     if (p.bio.length < 45) sim.bio(p, `Marchó a la ${w.name}${p === gen ? ', al mando de la hueste' : ''}.`);
   });
   kit(a, base, men); gen.fame += 8; sim.st.armies.push(a); tell(sim, a, `${fullName(gen)} sale de ${base.name} con ${men.length}. Lo que busca: ${a.why}.`);
-  sim.log('guerra', `${k.name} reúne ${men.length} combatientes en ${base.name}, al mando de ${fullName(gen)}. ${aid ? `Van a romper el cerco de ${target.name}` : `Su objetivo: ${target.name}`}.${paid.length ? ` Con ellos van ${paid.length} mercenarios.` : ''}`, 2, { k: [k.id, target.kingdom], set: base.id, who: [gen.id] });
+  sim.log('guerra', `${k.name} reúne ${men.length} combatientes en ${base.name}, al mando de ${fullName(gen)}. ${aid ? `Van a romper el cerco de ${target.name}` : `Su objetivo: ${target.name}`}.${signed.length ? ` ${signed.length} van por la soldada.` : ''}${sent.length ? ` Se suman ${sent.reduce((n, [, l]) => n + l.length, 0)} de ${[...new Set(sent.map(([s]) => sim.king(s.kingdom)!.name))].join(' y ')}.` : ''}${paid.length ? ` Con ellos van ${paid.length} mercenarios.` : ''}`, 2, { k: [k.id, target.kingdom], set: base.id, who: [gen.id] });
   return a;
 }
 

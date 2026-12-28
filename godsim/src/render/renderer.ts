@@ -31,7 +31,7 @@ import { Borders, enemies } from './borders';
 import { cloth, standard } from './art/flag';
 import { span } from '../politics/ring';
 import { FINE, FLAG, FLAG_OWN, SMOKE, unit, animalSprite, bannerSprite, boatSprite, galleySprite, skiffSprite, buildingSprite, cloudSprite, flameSprite, personSprite, small, puff, shadowSprite, slashSprite, treeSprite, wallSprite } from './sprites';
-import { average, glint } from './ground';
+import { glint } from './ground';
 import { TS, Terrain, treeV, treeX, treeY } from './terrain';
 
 export interface Pick { kind: 'persona' | 'animal' | 'criatura' | 'guarida' | 'edificio' | 'maquina' | 'barco' | 'asentamiento' | 'tile'; id: number }
@@ -83,7 +83,7 @@ export class Renderer {
   private rich = true;
   /** Figuras ya dibujadas en cada casilla en este cuadro (cuadro × 8 + cuántas). */
   private heap = new Float64Array(0);
-  /** Color de lo que queda fuera del mapa. */ private abyss = average(0)?.[0] ?? GROUND[0][0];
+  /** Color de lo que queda fuera del mapa. */ private abyss = GROUND[0][0];
   private row(y: number) { const i = Math.max(0, Math.round(y)); return (this.rows[i] ??= []); }
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 

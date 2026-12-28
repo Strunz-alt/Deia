@@ -2,12 +2,12 @@ import { Rng, hashSeed } from '../core/rng';
 import { siteScore } from '../economy/expansion';
 import { SPECIES } from '../entities/species';
 import { fitness } from '../entities/adapt';
-import { roster, type Peopling } from './peopling';
+import { bandSize, roster, type Peopling } from './peopling';
 import { Sim } from './sim';
 import type { GenOptions } from '../world/worldgen';
 
 /** Cuánto vale, en puntos de sitio, cada tile de separación entre pueblos fundadores. */
-const APART = 0.7, APART_MAX = 70, TRIES = 700, FOUNDERS = 16;
+const APART = 0.7, APART_MAX = 70, TRIES = 700;
 
 /** Elige cunas aptas y alejadas entre sí. Usa un azar propio derivado de la semilla: no altera el de la simulación. */
 export function cradles(sim: Sim, species: number[], near = false): { sp: number; x: number; y: number }[] {
@@ -28,11 +28,11 @@ export function cradles(sim: Sim, species: number[], near = false): { sp: number
 
 /** Mundo nuevo con sus pueblos fundadores ya colocados. */
 export function genesis(o: GenOptions & { name: string; popCap: number }, species: number[], how: Peopling = {}): Sim {
-  const sim = Sim.create(o), list = roster(o.seed, species, how), mixed = how.spread === 'mezcladas' && species.length > 1;
+  const sim = Sim.create(o), list = roster(o.seed, species, how), mixed = how.spread === 'mezcladas' && species.length > 1, band = bandSize(how, list.length, o.popCap);
   // En una ciudad mezclada la segunda raza es la que mejor se lleva con ese lugar.
   for (const c of cradles(sim, list, how.spread === 'vecinas')) {
     const mate = mixed ? species.filter((q) => q !== c.sp).map((q) => [q, fitness(sim, q, c.x, c.y)] as const).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0] : -1;
-    sim.send({ k: 'gente', x: c.x, y: c.y, sp: c.sp, n: mixed ? FOUNDERS * 0.625 : FOUNDERS }); if (mixed) sim.send({ k: 'gente', x: c.x, y: c.y, sp: mate, n: FOUNDERS * 0.5 });
+    sim.send({ k: 'gente', x: c.x, y: c.y, sp: c.sp, n: mixed ? Math.round(band * 0.625) : band }); if (mixed) sim.send({ k: 'gente', x: c.x, y: c.y, sp: mate, n: Math.round(band * 0.5) });
   }
   sim.flush(); return sim;
 }
