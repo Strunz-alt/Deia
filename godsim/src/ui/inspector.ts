@@ -21,6 +21,7 @@ import { BUILDINGS, HOUSE_CAP, buildingName, maxHp, supplied, working } from '..
 import { PH, WORK_NAMES } from '../economy/jobs';
 import { stateOf } from '../economy/status';
 import { armies } from './army';
+import { shipSheet } from './port';
 import { hostSheet, unitSheet } from './legion';
 import { eventSheet, mediumSheet } from './news';
 import { town, type TownTab } from './town';
@@ -106,7 +107,7 @@ export function inspect(sim: Sim, s: Pick | Sheet, tab: TownTab = 'resumen', law
   if (s.kind === 'reino') { const k = sim.king(s.id); return k ? kingdom(sim, k, law) : ''; }
   if (s.kind === 'casa') return houseSheet(sim, s.id); if (s.kind === 'hecho') return eventSheet(sim, s.id); if (s.kind === 'medio') return mediumSheet(sim, s.id);
   if (s.kind === 'religion') return religion(sim, s.id); if (s.kind === 'cultura') return cultureSheet(sim, s.id);
-  if (s.kind === 'unidad') return unitSheet(sim, s.id); if (s.kind === 'hueste') return hostSheet(sim, s.id); if (s.kind === 'maquina') return machineSheet(sim, s.id);
+  if (s.kind === 'unidad') return unitSheet(sim, s.id); if (s.kind === 'hueste') return hostSheet(sim, s.id); if (s.kind === 'maquina') return machineSheet(sim, s.id); if (s.kind === 'barco') return shipSheet(sim, s.id);
   if (s.kind === 'org') return orgSheet(sim, s.id); if (s.kind === 'guarida') return lairSheet(sim, s.id);
   if (s.kind === 'criatura') {
     const c = sim.st.creatures.find((q) => q.id === s.id); if (!c) return '<p>La criatura ya no está en este mundo.</p>'; const d = MYTHS[c.sp], t = c.goal === 'ataque' ? sim.sett(c.aim) : undefined, b = c.boss ? sim.person(c.boss) : undefined, hunters = sim.st.parties.filter((q) => q.goal === 'cazar' && q.aim === c.id), op = (o: string, n: string, i: string) => `<button data-act="beast" data-id="${o}">${ico(i)}${n}</button>`;

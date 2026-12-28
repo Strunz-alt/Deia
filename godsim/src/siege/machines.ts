@@ -88,6 +88,7 @@ const hands = (sim: Sim, m: Machine, r = 1): Person[] => m.crew.map((id) => sim.
 
 /** El día del tren de sitio: lo arrastra su gente en la marcha y trabaja durante el asedio. */
 export function trainDay(sim: Sim, a: Army, k: Kingdom, men: Person[]): void {
+  if (a.sea && a.sea.trips) return; // Van desarmadas en la bodega.
   const l = trainOf(sim, a).filter((m) => m.hp > 0); if (!l.length) { a.engine = 0; if (a.state === 'asedio') improvise(sim, a, k); return; } if ((sim.tick + a.id) % 4 === 0 || l.some((m) => !m.crew.length)) manCrew(sim, a, l, men); a.engine = strength(l);
   const t = a.state === 'asedio' ? sim.sett(a.target) : undefined;
   if (!t) { for (const m of l) { m.dock = -1; m.aim = -1; const h = hands(sim, m, 3); if (h.length * 2 >= def(m).crew || (h.length && h.length === m.crew.length)) { m.x = h[0].x; m.y = h[0].y; } } return; }

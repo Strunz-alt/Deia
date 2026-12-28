@@ -263,7 +263,13 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 
 - Cada barco es un objeto con dueño, casco y posición. `person` → `holder` → `sim.sailing` dice quién lo usa; el índice se rehace al cargar.
 - `goTo` con `sail` lleva a la gente al muelle y de ahí al agua. Sin barco nadie entra en aguas profundas; lo verifica `tests/sea.test.ts`.
-- `sea/fleets.ts` maneja bloqueos, caza, monstruos y regreso; las tropas reservan barcos con `reserveShips`.
+- `sea/fleets.ts` maneja bloqueos, caza, monstruos y regreso; sólo partidas y expediciones usan `reserveShips`.
+- `sea/tiers.ts` (tabla de niveles y topes, sin dependencias) y `sea/ports.ts`: todo barco que entra al registro de una ciudad (botado, apresado o mudado) pasa por `room`; sin amarra, `launch` devuelve `null`, `adopt` busca otro puerto propio y si no hay se desguaza o se hunde.
+- `sea/demand.ts` decide cuántos barcos necesita cada ciudad y por qué (`needs`: hambre y pescadores, puertos con quien comerciar, guerra y amenazas). `portProject` convierte lo que no entra en una obra de ampliación; `growLock`/`enlarge` son la orden de quien juega.
+- `sea/crossing.ts` mueve ejércitos por mar. `Army.sea` guarda puerto, playa y ruta; cada galera lleva `leg` (acude, carga, ida, vuelta, regreso), `men` y `gear`. `updateArmies` llama a `crossDay` y, mientras dure, no corre otra lógica de la hueste; `soldierStep` llama a `crossStep`. Ningún otro camino embarca soldados: `goTo` no los sube a un barco.
+- Mantenimiento cada 30 días por barco (`SHIPS[k].keep`); impago dos meses seguidos, el casco pierde 3 % por mes.
+- La pesca embarcada sale a `grounds` (bancos más ricos dentro del alcance del puerto); el comercio por mar usa `voyage`, de muelle a muelle, y también sirve entre dos puertos de la misma costa.
+- Sin leña cerca el pueblo planta y cuida su propio monte (`green`) y puede levantar un campamento de leñadores con piedra: antes una ciudad grande podía quedar trabada en cero.
 
 ## Reinos en manos del jugador
 

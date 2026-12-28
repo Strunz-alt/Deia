@@ -1,6 +1,7 @@
 import { trace } from '../politics/ring';
 import { cosmosOf } from '../culture/culture';
 import { HERITAGE, HERITAGES, boonText } from './heritage';
+import { PORTS } from '../sea/tiers';
 import { launch, shipReady } from '../sea/ships';
 import { wallHp } from '../politics/defense';
 import { ruled } from '../law/types';
@@ -34,7 +35,7 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
   taller: { name: 'Taller de artesanos', cost: [[R.WOOD, 22], [R.STONE, 5]], need: 45, hp: 70, rustic: true, desc: 'Convierte lana y cuero en ropa.' },
   molino: { name: 'Molino y panadería', cost: [[R.WOOD, 25], [R.STONE, 20]], need: 60, hp: 90, tech: 'almacenaje', desc: 'Los cocineros convierten grano en pan, que rinde un 40 % más.' },
   mercado: { name: 'Mercado', cost: [[R.WOOD, 35], [R.STONE, 25]], need: 60, hp: 80, tech: 'comercio', desc: 'Base de los comerciantes y sus caravanas.' },
-  puerto: { name: 'Puerto', cost: [[R.WOOD, 30], [R.PLANKS, 10]], need: 70, hp: 100, tech: 'navegacion', desc: 'Pesca embarcada y salida al mar.' },
+  puerto: { name: 'Puerto', cost: PORTS[1].cost, need: PORTS[1].need, hp: 100, tech: 'navegacion', desc: 'Pesca embarcada, comercio por mar y, desde el nivel 2, galeras y transporte de tropa.' },
   astillero: { name: 'Astillero', cost: [[R.WOOD, 36], [R.STONE, 8], [R.PLANKS, 10]], need: 80, hp: 100, tech: 'navegacion', desc: 'Arma barcas, mercantes y galeras. Los materiales se llevan a pie hasta la grada.' },
   casa_avent: { name: 'Casa de aventureros', fem: true, cost: [[R.WOOD, 26], [R.STONE, 14], [R.PLANKS, 6]], need: 70, hp: 100, tech: 'comercio', rustic: true, desc: 'Sede del gremio de aventureros: tablón de encargos, cura para los heridos y práctica para los novatos.' },
   taberna: { name: 'Taberna', fem: true, cost: [[R.WOOD, 20], [R.STONE, 10], [R.PLANKS, 5]], need: 45, hp: 70, tech: 'comercio', rustic: true, desc: 'Mejora el ánimo del pueblo y sirve pan.' },
@@ -150,7 +151,8 @@ export function planBuilding(sim: Sim, s: Settlement, type: BuildingType): Build
   const i = findSite(sim, s, type); return i < 0 ? null : place(sim, s, type, i, cost);
 }
 export function planCamp(sim: Sim, s: Settlement, i: number, res: number): Building | null {
-  const cost = BUILDINGS.campamento.cost; if (lacking(sim, s, cost).length || sim.w.bld[i]) return null;
+  // Sin madera ni para el campamento de leñadores, el puesto se levanta con piedra: si no, el pueblo nunca saldría de la escasez.
+  const cost: Cost = res === R.WOOD && lacking(sim, s, BUILDINGS.campamento.cost).length ? [[R.STONE, 10]] : BUILDINGS.campamento.cost; if (lacking(sim, s, cost).length || sim.w.bld[i]) return null;
   const b = place(sim, s, 'campamento', i, cost, res), w = sim.w;
   for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (inMap(w, b.x + dx, b.y + dy)) { const j = sim.idx(b.x + dx, b.y + dy); if (!w.owner[j]) { w.owner[j] = s.id; sim.touch(j); } }
   return b;
@@ -168,6 +170,7 @@ export function finishBuilding(sim: Sim, b: Building): void {
   const s = sim.sett(b.set); if (!s) return; if (b.lvl > 1) b.arq = cosmosOf(sim, s)?.id ?? b.arq; refreshStores(sim, s); const d = BUILDINGS[b.type];
   if (b.type === 'muralla') { s.wallsMax = wallHp(b.lvl); s.walls = s.wallsMax; s.breached = false; s.holes = []; trace(sim, s); sim.log('economia', `${s.name} ${b.lvl > 2 ? 'refuerza sus murallas con puertas fortificadas' : b.lvl > 1 ? 'cambia la empalizada por una muralla de piedra' : 'se rodea con una empalizada'}.`, 2, { set: s.id }); }
   else if (b.type === 'puerto' && b.lvl === 1) { launch(sim, s, 'barca', true); sim.log('economia', `${s.name} termina su puerto y echa al agua su primera barca.`, 2, { set: s.id, x: b.x, y: b.y }); }
+  else if (b.type === 'puerto') { b.born = sim.tick; sim.log('economia', `${s.name} amplía su muelle: ya es un ${PORTS[Math.min(3, b.lvl)].name.toLowerCase()}${b.lvl === 2 ? ' y puede embarcar tropa' : ''}.`, 2, { set: s.id, x: b.x, y: b.y }); }
   else if (b.type === 'palacio') sim.log('economia', `Se inaugura el palacio de ${s.name}.`, 3, { set: s.id });
   else if (b.type in HERITAGE) sim.log('cultura', `${s.name} ${HERITAGE[b.type as Heritage].great ? 'inaugura su gran obra' : 'termina'}: ${d.fem ? 'una' : 'un'} ${d.name.toLowerCase()}, como manda la tradición ${cosmosOf(sim, s)?.id === HERITAGE[b.type as Heritage].cult ? 'de su gente' : 'de otra tierra'}.`, HERITAGE[b.type as Heritage].great ? 3 : 2, { set: s.id, x: b.x, y: b.y });
   else if (b.type === 'campamento') sim.log('economia', `${s.name} abre un puesto lejano: ${buildingName(b).toLowerCase()}.`, 1, { x: b.x, y: b.y, set: s.id });

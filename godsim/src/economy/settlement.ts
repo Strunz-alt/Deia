@@ -1,3 +1,5 @@
+import { inMap } from '../world/world';
+import { shortage } from './jobs';
 import { loreYear, memoirs } from '../mind/memory';
 import { ornamentMonth } from '../culture/ornaments';
 import { wallsMonth } from '../siege/walls';
@@ -113,9 +115,9 @@ function fieldsMonth(sim: Sim, s: Settlement): void {
   }
 }
 
-/** Donde la ley manda reponer lo talado, crecen árboles nuevos en los baldíos del pueblo. */
+/** Se repone lo talado: porque la ley lo manda o porque ya no queda leña cerca y el pueblo planta un monte propio en sus baldíos. Cada árbol tarda en crecer lo suyo. */
 function green(sim: Sim, s: Settlement, k: Kingdom): void {
-  const law = hasIn(sim, s, 'reforestar'), n = law ? 14 : holds(k, 'precaucion') ? 4 : 0, w = sim.w, r = s.radius; for (let t = 0; t < n; t++) { const x = s.x + sim.rng.range(-r, r), y = s.y + sim.rng.range(-r, r); if (x < 0 || y < 0 || x >= w.w || y >= w.h) continue; const i = sim.idx(x, y); if (w.owner[i] !== s.id || w.trees[i] > 90 || BIOMES[w.biome[i]].trees < 60 || w.crop[i] || w.bld[i] || w.road[i] || w.oreN[i]) continue; w.trees[i] = Math.min(100, w.trees[i] + 45); sim.touch(i); }
+  const law = hasIn(sim, s, 'reforestar'), bare = s.pop > 25 && s.near.trees.length < 10 && shortage(s, R.WOOD) > 0.3, n = (law ? 14 : holds(k, 'precaucion') ? 4 : 0) + (bare ? Math.min(12, 3 + Math.floor(s.pop / 40)) : 0), w = sim.w, r = s.radius; for (let t = 0; t < n; t++) { const x = s.x + sim.rng.range(-r, r), y = s.y + sim.rng.range(-r, r); if (x < 0 || y < 0 || x >= w.w || y >= w.h) continue; let i = sim.idx(x, y); if (bare && !w.trees[i]) for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (inMap(w, x + u, y + v)) { const j = sim.idx(x + u, y + v); if (w.trees[j] >= 40 && w.trees[j] < 100) i = j; } /* antes que plantar otro, se cuida el retoño que ya está */ if (w.owner[i] !== s.id || w.trees[i] > 99 || BIOMES[w.biome[i]].trees < (bare ? 10 : 60) || w.crop[i] || w.bld[i] || w.road[i] || w.oreN[i]) continue; w.trees[i] = Math.min(100, w.trees[i] + 45); sim.touch(i); }
 }
 
 /** Reparte viviendas por núcleo familiar. */

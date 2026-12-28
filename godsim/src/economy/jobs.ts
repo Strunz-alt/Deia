@@ -19,7 +19,8 @@ import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import { P, R, S, type Animal, type Building, type BuildingType, type Drop, type Job, type Person, type Settlement, type Task } from '../sim/state';
 import { isDeepWater, walkable } from '../world/biomes';
-import { freeShips } from '../sea/ships';
+import { PORTS, portLevel } from '../sea/ports';
+import { blockaded, freeShips, pier, waters } from '../sea/ships';
 import { PER_BERRY, PER_FISH, PER_WOOD } from '../world/deposits';
 import { ORE, inMap } from '../world/world';
 import { droughtAt } from '../world/environment';
@@ -225,9 +226,20 @@ export function nextField(sim: Sim, s: Settlement, p: Person, canSow: boolean): 
   }
   return best;
 }
+/** Bodega de un pesquero. */
+const HOLD = 26;
+/** La casilla con más peces a tiro de red. */
+function richest(sim: Sim, i: number): number { const w = sim.w, x = i % w.w, y = (i / w.w) | 0; let b = i; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (inMap(w, x + u, y + v)) { const j = sim.idx(x + u, y + v); if (isDeepWater(w.biome[j]) && w.fish[j] > w.fish[b]) b = j; } return b; }
+/** Bancos de pesca del puerto, del más rico al más pobre. */
+export function grounds(sim: Sim, s: Settlement): number[] {
+  const p = pier(sim, s), lvl = portLevel(sim, s), out: [number, number][] = [], w = sim.w; if (p && lvl) { const r = PORTS[lvl].reach, sea = waters(sim), mine = sea[sim.idx(p.x, p.y)]; for (let y = p.y - r; y <= p.y + r; y += 2) for (let x = p.x - r; x <= p.x + r; x += 2) { if (!inMap(w, x, y)) continue; const i = sim.idx(x, y); if (sea[i] !== mine) continue; let n = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (inMap(w, x + u, y + v)) n += w.fish[sim.idx(x + u, y + v)]; if (n > 200) out.push([i, n - Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) * 22]); } }
+  return out.sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 14).map((q) => q[0]);
+}
 export function fish(sim: Sim, p: Person, s: Settlement): boolean {
-  if (full(s, R.FOOD)) return false; const i = findShoal(sim, s, p); if (i < 0) return false; const w = sim.w;
-  if (isDeepWater(w.biome[i]) && hasTech(sim.king(s.kingdom), 'navegacion')) { const b = nearestBuilding(sim, s, 'puerto', i % w.w, (i / w.w) | 0); if (b && cheb(w.w, i, b.x, b.y) <= 9 && (sim.sailing.has(p.id) || freeShips(sim, s, 'barca').length) && at(sim, p, i, W.FISH, days(sim, p, 7, S.FIELD), i)) return true; }
+  if (full(s, R.FOOD)) return false;
+  // Con un pesquero libre se sale al banco más rico que alcanza el puerto; sin barco, se pesca desde la orilla.
+  if (hasTech(sim.king(s.kingdom), 'navegacion') && !blockaded(sim, s) && (sim.sailing.get(p.id)?.[0]?.kind === 'barca' || freeShips(sim, s, 'barca').length)) for (const g of grounds(sim, s)) if (!sim.claimed(g) && at(sim, p, g, W.FISH, days(sim, p, 6, S.FIELD), g)) return true;
+  const i = findShoal(sim, s, p); if (i < 0) return false;
   const j = bankOf(sim, i, sim.regions()[sim.idx(s.x, s.y)]); if (j < 0) return false; if (j !== i) sim.claim(i); return at(sim, p, j, W.FISH, days(sim, p, 8, S.FIELD), i);
 }
 export function gather(sim: Sim, p: Person, s: Settlement): void {
@@ -247,7 +259,10 @@ function yieldWork(sim: Sim, p: Person, t: Task, s: Settlement): 'mas' | 'suelo'
       if (p.carryN < 7 && ++t.b < 3) { const j = findBush(sim, s, p), b = t.b; if (j >= 0 && cheb(w.w, j, p.x, p.y) < 7 && at(sim, p, j, W.GATHER, days(sim, p, 5, S.FIELD, true))) { p.task!.b = b; return 'mas'; } } return 'fin';
     }
     case W.FISH: {
-      const j = t.id || i, boat = isDeepWater(w.biome[i]), n = Math.min((boat ? 8 : 4) * (hasTech(k, 'redes') ? 1.33 : 1), (w.fish[j] / PER_FISH) * 0.5); w.fish[j] = Math.max(0, w.fish[j] - Math.ceil(n * PER_FISH)); heap(sim, p, R.FOOD, n); learn(sim, p, S.FIELD, 7);
+      const q = isDeepWater(w.biome[i]) ? sim.sailing.get(p.id)?.[0] : undefined, j = q ? richest(sim, i) : t.id || i, n = Math.min((q ? 8 : 4) * (hasTech(k, 'redes') ? 1.33 : 1), (w.fish[j] / PER_FISH) * 0.5); w.fish[j] = Math.max(0, w.fish[j] - Math.ceil(n * PER_FISH)); learn(sim, p, S.FIELD, 7);
+      // A bordo se queda trabajando el banco hasta llenar la bodega o dejarlo pobre; después vuelve a descargar.
+      if (q) { load(p, R.FOOD, n); q.fish += n; if (++t.b < 6 && (p.carry === R.FOOD ? p.carryN : 0) < HOLD && w.fish[richest(sim, i)] > 24) { t.ph = PH.WORK; t.t = days(sim, p, 6, S.FIELD); return 'mas'; } return 'fin'; }
+      heap(sim, p, R.FOOD, n);
       if (++t.b < 3 && p.carryN < 7 && w.fish[j] > 30) { t.ph = PH.WORK; t.t = days(sim, p, 7, S.FIELD); return 'mas'; } return 'fin';
     }
     case W.SOW: case W.HARVEST: {

@@ -103,7 +103,7 @@ export const oreDistance = (sim: Sim, s: Settlement, res: number): number => { l
  * Devuelve true si comenzó la obra.
  */
 export function outpost(sim: Sim, s: Settlement, res: number): boolean {
-  const w = sim.w, all = buildingsOf(sim, s, 'campamento'); if (all.length >= 1 + Math.floor(s.pop / 70) || all.some((b) => b.res === res && b.lvl === 0)) return false;
+  const w = sim.w, all = buildingsOf(sim, s, 'campamento'); if (all.length >= 1 + Math.floor(s.pop / 70) + (res === R.WOOD && !all.some((b) => b.res === res) ? 1 : 0) || all.some((b) => b.res === res && b.lvl === 0)) return false;
   const reg = sim.regions(), home = reg[sim.idx(s.x, s.y)], lim = 34; let bi = -1, bs = 0;
   const value = (i: number): number => {
     if (reg[i] !== home || w.bld[i] || w.biome[i] === B.RIVER || isDeepWater(w.biome[i]) || w.flood[i] || w.crop[i]) return 0; const own = w.owner[i]; if (own && own !== s.id) return 0;

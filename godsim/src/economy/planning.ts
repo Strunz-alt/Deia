@@ -9,6 +9,8 @@ import { NRES, R, type BuildingType, type Settlement } from '../sim/state';
 import { coastal } from '../world/world';
 import { BUILDINGS, buildingName, buildingsOf, costOf, destroyBuilding, findFields, lacking, planBuilding, upgrade, working, type Cost } from './buildings';
 import { foodYears } from './labor';
+import { portProject } from '../sea/demand';
+import { shipsOf } from '../sea/ships';
 import { shortage, herdCap, mineable, unknownNeeds } from './jobs';
 import { campLoad, knows, oreDistance, outpost, riskAt } from './sources';
 import { full } from './storage';
@@ -24,7 +26,7 @@ export function setGoals(sim: Sim, s: Settlement): void {
   const k = sim.king(s.kingdom), war = atWarAny(sim, s.kingdom), m = metal(sim, s), c = hasTech(k, 'construccion'), A = s.adults, P = s.pop, g = s.goal, has = (t: BuildingType) => s.bld.some((id) => { const b = sim.buildings.get(id); return b?.type === t && b.lvl > 0; });
   let arms = 0; for (const p of sim.mem(s.id)) if (p.job === 'soldado' || p.job === 'guardia') arms++;
   g.fill(0);
-  g[R.FOOD] = 20 + P * 1.6; g[R.WATER] = 10 + P * 0.35; g[R.WOOD] = 26 + P * 0.35; g[R.STONE] = 12 + P * 0.25; g[R.CLAY] = c ? 8 + P * 0.06 : 0; g[R.MATS] = c ? 6 + P * 0.1 : 0; g[R.PLANKS] = c ? 8 + P * 0.1 : 0;
+  g[R.FOOD] = 20 + P * 1.6; g[R.WATER] = 10 + P * 0.35; g[R.WOOD] = 26 + P * 0.35 + (coastal(sim.w, s.x, s.y, 9) ? shipsOf(sim, s).length * 3 : 0); g[R.STONE] = 12 + P * 0.25; g[R.CLAY] = c ? 8 + P * 0.06 : 0; g[R.MATS] = c ? 6 + P * 0.1 : 0; g[R.PLANKS] = c ? 8 + P * 0.1 : 0;
   g[R.IRON] = m ? 8 + A * 0.1 : 0; g[R.COAL] = m ? 6 + A * 0.1 : 0; g[R.COPPER] = m ? 5 + A * 0.05 : 0; g[R.TIN] = m ? 2 + A * 0.02 : 0; g[R.INGOTS] = m ? 6 + A * 0.08 : 0; g[R.TOOLS] = 2 + A * 0.22;
   g[R.WEAPONS] = 1 + arms * 0.4 + A * (war ? 0.3 : 0.05); g[R.ARMOR] = m ? 1 + arms * (war ? 0.5 : 0.25) : 0; g[R.LEATHER] = 3 + P * 0.05; g[R.WOOL] = 3 + P * 0.05; g[R.CLOTH] = 2 + A * 0.18; g[R.GOLD] = 2 + P * 0.12; g[R.BREAD] = has('molino') ? P * 0.5 : 0;
   if (war && c && (has('cuartel') || has('taller'))) { g[R.PLANKS] += 14 + P * 0.05; g[R.LEATHER] += arms * 0.2; } // Arietes, escudos y corazas de cuero.
@@ -95,6 +97,7 @@ export function planWorks(sim: Sim, s: Settlement): void {
   const peril = threat(sim, s, k) * 34 + (front ? 12 : 0) + (s.fort ? 40 : 0) + (s.id === k.capital ? 6 : 0); add('muralla', P > 22 && !count('muralla') ? 20 + peril : 0); add('palacio', s.id === k.capital && P > 70 && !count('palacio') ? 21 : 0);
   const wall = all.find((b) => b.type === 'muralla' && !working(b) && b.lvl > 0 && b.lvl < 3); if (wall && P > 34 && hasTech(k, wall.lvl === 1 ? 'fortificacion' : 'arquitectura')) { const cost: Cost = wall.lvl === 1 ? [[R.STONE, 45], [R.MATS, 10]] : [[R.STONE, 55], [R.MATS, 20], [R.INGOTS, 6]]; list.push({ t: wall.lvl === 1 ? 'Muralla de piedra' : 'Puertas fortificadas', score: 16 + peril, cost, run: () => (upgrade(sim, wall, cost, 180), true) }); }
 
+  { const p = portProject(sim, s, k); if (p) list.push(p); }
   list.sort((a, b) => b.score - a.score || (a.t < b.t ? -1 : 1));
   // Sólo se reserva material para una obra que puede completarse: esperar tablas sin aserradero trabaría todo.
   const done = (t: BuildingType) => all.some((b) => b.type === t && b.lvl), makes = (r: number) => (r === R.PLANKS ? done('aserradero') : r === R.MATS ? done('horno') : r === R.INGOTS || r === R.TOOLS || r === R.WEAPONS ? done('horno') || done('herreria') : r === R.CLAY || r === R.IRON || r === R.GOLD ? knows(sim, s, r) : true);

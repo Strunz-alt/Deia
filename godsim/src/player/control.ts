@@ -3,6 +3,7 @@ import { AT, edge, maxLife, out } from '../entities/body';
 import { practice } from '../entities/practice';
 import { guard } from './fight';
 import { act, mkTask, refresh, satisfy } from '../ai/people';
+import { crossStep, planCrossing } from '../sea/crossing';
 import { follow, goTo, stepToward, walk } from '../ai/move';
 import { feedNear, touch } from './touch';
 import { ASSIGNABLE } from '../economy/labor';
@@ -67,12 +68,15 @@ export function playerDay(sim: Sim, p: Person): boolean {
   const sail = hasTech(sim.kingOf(p), 'navegacion'), fast = !!a.run && sta(p) > 6, pace = (p.army ? 0.85 : 1.25) * (fast ? 1.6 : 1), puff = () => { if (fast) { spend(p, 3.6); practice(sim, p, 'velocidad', 0.03); if (sta(p) <= 6) say(sim, 'Te quedaste sin aliento.', false); } };
   // Si lo atacan mientras no hace otra cosa urgente, se planta.
   if (p.fight && p.fight.foe && !a.foe && !p.fight.flee && a.duel !== p.fight.foe) { const q = sim.person(p.fight.foe); if (q) { a.duel = q.id; a.cds.defensa = q.id; say(sim, `${fullName(q)} te ataca${p.fight.why ? `: ${p.fight.why}` : ''}.`, false); if (!a.dx && !a.dy && !a.goal) { halt(p, a); a.foe = { on: 'persona', id: q.id }; } } }
+  // En pleno cruce del mar va con su hueste: camina al muelle, y a bordo lo lleva el barco.
+  if (h?.sea && (!sim.regions()[sim.idx(p.x, p.y)] || (!a.dx && !a.dy && !a.foe))) { a.dx = a.dy = 0; crossStep(sim, p, h); return true; }
   if (a.dx || a.dy) { if (p.task) halt(p, a); p.path = null; puff(); stepToward(sim, p, p.x + a.dx, p.y + a.dy, pace); return true; }
   if (a.foe) { chase(sim, p, a); return true; }
   if (a.still) { stillDay(sim, p, a, s); return true; }
   if (p.task) { const t = p.task; act(sim, p, t, s); if (!p.dead && !p.task) ended(sim, p, a, t); return true; }
   if (a.goal) {
     if (h && h.state !== 'retirada' && fightStep(sim, p, h.kingdom, 1)) return true;
+    if (h && boss) { const r = sim.regions(), x = r[sim.idx(p.x, p.y)], y = r[sim.idx(a.goal.x, a.goal.y)]; if (x && y && x !== y) { const no = planCrossing(sim, h, a.goal.x, a.goal.y); say(sim, no ? `No se puede cruzar el mar: ${no}.` : 'La hueste va a embarcar.', !no); if (no) a.goal = null; return true; } }
     if (!p.path) { if (dist(p, a.goal.x, a.goal.y) === 0) { a.goal = null; return true; } if (!goTo(sim, p, a.goal.x, a.goal.y, sail)) { say(sim, 'No hay camino hasta ahí.', false); a.goal = null; return true; } }
     puff(); const r = walk(sim, p, pace); if (r) { a.goal = r < 0 ? a.goal : null; p.path = null; } return true;
   }

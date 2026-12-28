@@ -1,3 +1,4 @@
+import { portOf } from '../sea/ports';
 import { COSMO } from '../culture/cosmos';
 import { assignJobs } from '../economy/labor';
 import { arm } from '../entities/gear';
@@ -95,7 +96,7 @@ export function legalCase(id: string, seed = 4242): Sim {
     }
     case 'estrecho': {
       open(valley(300, { seed, name: 'Dos orillas', room: 3, strait: true, popCap: 1000 })); const [x, y] = site(sim!, s!.x + STRAIT * 2, s!.y), o = populate(sim!, x, y, 260, 0); claimLand(sim!, o);
-      const mine = s!; for (const t of [mine, o]) { const q = sim!.king(t.kingdom)!; for (const e of ['navegacion', 'armada', 'redes']) q.techs[e] = 0; order(sim!, q, t === mine ? 'republica' : 'monarquia', ['prop_privada', 'del_personas', 'publicidad'], []); t.quota.pescador = 12; t.quota.soldado = 14; t.stock[R.PLANKS] += 40; build(sim!, t, [['puerto', 1], ['astillero', 1], ['mercado', 1], ['cuartel', 1], ['academia', 1]]); for (const e of ['barca', 'barca', 'barca', 'mercante', 'mercante', 'galera'] as const) launch(sim!, t, e, true); assignJobs(sim!, t, sim!.mem(t.id).filter((p) => sim!.adult(p))); }
+      const mine = s!; for (const t of [mine, o]) { const q = sim!.king(t.kingdom)!; for (const e of ['navegacion', 'armada', 'redes']) q.techs[e] = 0; order(sim!, q, t === mine ? 'republica' : 'monarquia', ['prop_privada', 'del_personas', 'publicidad'], []); t.quota.pescador = 12; t.quota.soldado = 14; t.stock[R.PLANKS] += 40; build(sim!, t, [['puerto', 1], ['astillero', 1], ['mercado', 1], ['cuartel', 1], ['academia', 1]]); portOf(sim!, t)!.lvl = 2; for (const e of ['barca', 'barca', 'barca', 'mercante', 'mercante', 'galera'] as const) launch(sim!, t, e, true); assignJobs(sim!, t, sim!.mem(t.id).filter((p) => sim!.adult(p))); }
       for (const [a, b] of [[s!, o], [o, s!]]) sim!.king(a.kingdom)!.rel[b.kingdom] = { op: 5, war: 0, truce: 0, ally: false, trade: true, grudge: 0, met: 1 }; break;
     }
     default: open(go(100)); order(sim!, k!, 'monarquia', ['prop_comunal', ['t_cosechas', 0.1]], ['jueces_desig']); break;

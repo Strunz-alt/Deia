@@ -8,7 +8,7 @@ import { barred, gap, inside, sealed, span } from './ring';
 import { abandon, buildTrain, crewStep, escort, machinesDay, massOn, park, pelt, storm, trainDay } from '../siege/machines';
 import { tally } from '../siege/walls';
 import { aidStep, holdDays, holdMen, reserve, siegeDay } from './defense';
-import { capacity, fleetAt, reserveShips } from '../sea/ships';
+import { crossDay, crossStep, lift, maroon, planCrossing } from '../sea/crossing';
 import { led, manual, say } from '../player/me';
 import { fightBeast } from '../myth/creatures';
 import { battleCast, magicOn } from '../magic/spells';
@@ -99,8 +99,9 @@ export function warMonth(sim: Sim): void {
 export function muster(sim: Sim, k: Kingdom, w: War, foes: number[], aid?: Settlement): Army | null {
   const setts = sim.livingSetts(k.id).filter((s) => sim.tick - s.alarm > 20); if (!setts.length) return null;
   const base = setts.find((s) => s.id === k.capital) ?? setts.reduce((a, b) => (b.adults > a.adults ? b : a));
-  const target = aid ?? pickTarget(sim, k, base.x, base.y, foes, capacity(fleetAt(sim, k, sim.regions()[sim.idx(base.x, base.y)])) >= 12); if (!target) return null;
-  const over = sim.regions()[sim.idx(target.x, target.y)] !== sim.regions()[sim.idx(base.x, base.y)], hulls = over ? fleetAt(sim, k, sim.regions()[sim.idx(base.x, base.y)]) : []; if (over && capacity(hulls) < 6) return null;
+  const hulls = lift(sim, k, sim.regions()[sim.idx(base.x, base.y)]); // Tropa que cabe en las galeras libres de esa costa.
+  const target = aid ?? pickTarget(sim, k, base.x, base.y, foes, hulls > 0); if (!target) return null;
+  const over = sim.regions()[sim.idx(target.x, target.y)] !== sim.regions()[sim.idx(base.x, base.y)]; if (over && !hulls) return null;
   const levy = has(k, 'leva_extra') ? 0.24 : 0.13, reach = has(k, 'recl_imperial') ? 1e9 : 45, men: Person[] = [];
   for (const s of setts) {
     if (Math.hypot(s.x - base.x, s.y - base.y) > reach) continue;
@@ -111,7 +112,7 @@ export function muster(sim: Sim, k: Kingdom, w: War, foes: number[], aid?: Settl
   }
   if (men.length < 6) return null; const paid = !over && k.treasury > 25 && men.length < target.adults * 0.6 ? hire(sim, k, base, Math.ceil(target.adults * 0.6 - men.length)) : []; men.push(...paid);
   // Nadie moviliza más gente de la que puede alimentar.
-  men.length = Math.min(men.length, 240, 90 + Math.floor(k.pop / 10), Math.floor(base.stock[R.FOOD] * 0.5), over ? capacity(hulls) - 1 : 1e9); if (men.length < 6) return null;
+  men.length = Math.min(men.length, 240, 90 + Math.floor(k.pop / 10), Math.floor(base.stock[R.FOOD] * 0.5), over ? hulls * 4 : 1e9); if (men.length < 6) return null;
   const ruler = sim.person(k.ruler);
   // Un gobernante temerario marcha al frente, con todo lo que eso arriesga.
   if (ruler && !ruler.army && sim.adult(ruler) && ruler.pers[P.COU] + ruler.pers[P.AGR] > 135 && ruler.hp > 60) men.push(ruler);
@@ -119,8 +120,6 @@ export function muster(sim: Sim, k: Kingdom, w: War, foes: number[], aid?: Settl
   const a: Army = { id: sim.id(), kingdom: k.id, war: w.id, general: gen.id, from: base.id, target: target.id, state: 'reunion', men: column(men).map((p) => p.id), start: sim.tick, since: sim.tick, morale: 0, food: 0, battle: 0, lastFight: 0, size0: men.length, ambushed: false, engine: 0, mark: -1, form: 5, duel: 0, goal: aid ? 'socorro' : 'asalto', why: aid ? `hay que romper el cerco de ${aid.name}` : '', eyes: null, ammo: 0, med: 0, dry: 0, camp: 0, bat: null, orderly: false, log: [] }; if (aid) { const f = sim.st.armies.find((q) => q.target === aid.id && q.state === 'asedio'), g = f && sim.person(f.general); a.aid = aid.id; a.post = { x: g?.x ?? aid.x, y: g?.y ?? aid.y }; }
   a.morale = Math.min(100, 48 + cohesion(men) + gen.skills[S.LEAD] * 0.3 + (hasTech(k, 'estrategia') ? 10 : 0) + (sim.religion(k.religion)?.virtue === 'guerra' ? 8 : 0) + (k.legit - 50) * 0.15);
   a.food = take(base, R.FOOD, Math.min(base.stock[R.FOOD] * 0.4, men.length * 2.2));
-  // Para cruzar el mar hacen falta barcos de verdad: se llevan los que alcancen para la tropa.
-  if (over) reserveShips(sim, a.id, hulls, men.length);
   if (target.walls > 0 && !aid) buildTrain(sim, a, k, base);
   const mounts = hasTech(k, 'equitacion') ? sim.st.animals.filter((x) => x.owner && !x.rider && x.hp > 0 && ANIMALS[x.sp].tame === 'montura' && sim.setts.get(x.owner)?.kingdom === k.id) : [];
   if (!aid) Object.assign(a, strategy(sim, k, w, target, gen, men.length, a.engine)); for (const p of men) p.army = a.id; deploy(sim, a, k, men); const hired = new Set(paid);
@@ -148,7 +147,7 @@ export function disbandArmy(sim: Sim, a: Army): void {
   const home = sim.sett(a.from) ?? sim.sett(sim.king(a.kingdom)?.capital ?? 0), men = new Set(a.men);
   if (a.state === 'retirada') park(sim, a, home); else abandon(sim, a);
   for (const id of a.men) {
-    const p = sim.person(id); if (!p) continue; if (p.id === a.men[0]) stand(sim, a); p.army = 0; p.unit = 0; p.charge = 0; p.path = null; p.task = null;
+    const p = sim.person(id); if (!p) continue; if (p.id === a.men[0]) stand(sim, a); p.army = 0; p.unit = 0; p.charge = 0; p.path = null; p.task = null; maroon(sim, p, sim.king(a.kingdom), home);
     if (laden(p) && home && Math.max(Math.abs(p.x - home.x), Math.abs(p.y - home.y)) < 10) for (const [r, n] of unload(p)) put(sim, home, r, n, p.x, p.y, false); // Botín.
   }
   for (const h of sim.st.animals) if (h.rider && men.has(h.rider)) h.rider = 0;
@@ -180,6 +179,7 @@ export function updateArmies(sim: Sim): void {
       const eat = units.length ? units.reduce((x, u) => x + (ROLE[u.role]?.eat ?? 1), 0) / units.length : 1, fed = feedGroup(men, a, eat * (1.1 - talents(sim, gen)[TAL.LOG] / 400)); if (!fed) a.morale -= 1.4; else if (a.morale < 60) a.morale += 0.08;
       if (a.state !== 'reunion') { logistics(sim, a, k, gen, men, units, fed); if (gen.army !== a.id || !a.men.length) continue; men = a.men.map((id) => sim.person(id)!); }
     }
+    if (a.sea) { crossDay(sim, a, k, men); if (a.sea) continue; }
     if (a.state === 'golpe') { const c = sim.sett(k.capital); if (!c || gen.id === k.ruler) { a.state = 'retirada'; a.since = sim.tick; k.mil.plot = null; } else { a.target = c.id; if (Math.max(Math.abs(gen.x - c.x), Math.abs(gen.y - c.y)) <= 4 || sim.tick - a.since > TPY) arrive(sim, k, a); } continue; }
     { const t0 = a.state === 'asedio' ? sim.sett(a.target) : undefined; battleDay(sim, a, k, gen, units, t0); if (a.state !== 'reunion' && a.state !== 'retirada') campaignDay(sim, a, k, gen, men, units); }
     trainDay(sim, a, k, men);
@@ -269,6 +269,7 @@ export function soldierStep(sim: Sim, p: Person): void {
   const a = sim.st.armies.find((q) => q.id === p.army); if (!a) { p.army = 0; p.unit = 0; return; }
   const gen = sim.person(a.general), t = sim.sett(a.target), home = sim.sett(a.from) ?? sim.sett(sim.king(a.kingdom)!.capital);
   p.thirst = Math.min(p.thirst, 40); if (p.magic && p.mana < p.gift) p.mana += 0.35 * (1 + edge(p, AT.SAB));
+  if (a.sea) { crossStep(sim, p, a); return; }
   if (a.state === 'reunion') { if (home && Math.max(Math.abs(p.x - home.x), Math.abs(p.y - home.y)) > 2) { if (!p.path && !goTo(sim, p, home.x, home.y)) { p.army = 0; return; } walk(sim, p); } return; }
   const m = sim.crews.get(p.id); if (m && m.army === a.id && crewStep(sim, p, a, m, t)) return;
   if (a.bat && a.state !== 'retirada' && a.state !== 'golpe') { // Desplegados: cada uno en su lugar, a la distancia que permite la orden de su unidad.
@@ -284,7 +285,9 @@ export function soldierStep(sim: Sim, p: Person): void {
       if (gap(sim, t, p) > (a.goal === 'cerco' ? 3 + (p.id % 3) : 1 + (p.id % 2))) { if (p.path) { if (walk(sim, p) < 0) p.path = null; } else if (!stepToward(sim, p, t.x, t.y) && (sim.tick + p.id) % 6 === 0) goTo(sim, p, t.x, t.y, true); } else p.path = null; return; }
     const ring = 1 + (p.id % 3); if (Math.max(Math.abs(p.x - t.x), Math.abs(p.y - t.y)) > ring) { if (p.path) walk(sim, p); else if (!stepToward(sim, p, t.x, t.y)) goTo(sim, p, t.x, t.y, true); } return; }
   const dst = a.state === 'retirada' ? home : a.state === 'marcha' && a.post ? a.post : t; if (!dst) return; if (dst === a.post && Math.max(Math.abs(p.x - dst.x), Math.abs(p.y - dst.y)) <= 1) return;
-  if (!p.path && !goTo(sim, p, dst.x, dst.y, hasTech(sim.king(a.kingdom), 'navegacion')) ) { if (a.state === 'retirada') disbandArmy(sim, a); else if (a.state === 'golpe') { a.state = 'retirada'; a.since = sim.tick; } else retreat(sim, a, ''); return; }
+  // Al otro lado del mar sólo se llega en galeras: se busca un puerto y se cruza. En plena retirada se espera en la costa a que vengan.
+  { const r = sim.regions(), here = r[sim.idx(p.x, p.y)], there = r[sim.idx(dst.x, dst.y)]; if (here && there && here !== there) { if ((sim.tick + a.id) % 4) return; const no = planCrossing(sim, a, dst.x, dst.y); if (no && a.state !== 'retirada' && sim.tick - a.since > 80) { tell(sim, a, `No pueden cruzar el mar: ${no}.`); if (a.state === 'golpe') { a.state = 'retirada'; a.since = sim.tick; } else retreat(sim, a, ''); } return; } }
+  if (!p.path && !goTo(sim, p, dst.x, dst.y)) { if (a.state === 'retirada') disbandArmy(sim, a); else if (a.state === 'golpe') { a.state = 'retirada'; a.since = sim.tick; } else retreat(sim, a, ''); return; }
   // Una ciudad amurallada en medio del camino: no se la cruza, se la sitia.
   if (p.path && a.state === 'marcha' && !a.post) { const c = barred(sim, p, p.path[p.pi]); if (c && c !== t) { a.target = c.id; p.path = null; return; } }
   // El general espera a los rezagados.

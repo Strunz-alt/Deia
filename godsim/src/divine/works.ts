@@ -51,7 +51,7 @@ export function raise(sim: Sim, c: Extract<WorkCommand, { k: 'alzar' }>): void {
   if (raiseLock(sim, c.t, c.x, c.y)) return; const s = townFor(sim, c.x, c.y)!, w = sim.w, i = sim.idx(c.x, c.y);
   if (!w.owner[i] || w.owner[i] === NOMAN) land(sim, s, c.x, c.y, 1); if (w.crop[i]) s.fields = s.fields.filter((f) => f !== i);
   const b = place(sim, s, c.t, i, c.done ? [] : costOf(sim, s, c.t), c.t === 'campamento' ? campRes(sim, c.x, c.y) : -1); if (c.arq in COSMO) b.arq = c.arq; if (!c.done) return;
-  b.prog = b.need; const top = c.t === 'casa' || c.t === 'muralla' ? Math.max(1, Math.min(3, Math.round(c.lvl) || 1)) : 1; for (let n = 0; n < top; n++) finishBuilding(sim, b); if (c.arq in COSMO) b.arq = c.arq;
+  b.prog = b.need; const top = c.t === 'casa' || c.t === 'muralla' || c.t === 'puerto' ? Math.max(1, Math.min(3, Math.round(c.lvl) || 1)) : 1; for (let n = 0; n < top; n++) finishBuilding(sim, b); if (c.arq in COSMO) b.arq = c.arq;
   sim.fx.push({ k: 'humo', x: c.x, y: c.y }); refreshStores(sim, s);
 }
 /** Pone tiles a nombre de una ciudad, también si eran de otra, y recuerda hasta dónde llega. */
@@ -72,7 +72,7 @@ function rework(sim: Sim, c: Extract<WorkCommand, { k: 'reformar' }>): void {
     if (c.op === 'estilo') { b.arq = c.arq && c.arq in COSMO ? c.arq : sim.culture(s.culture)?.cosmos ?? ''; sim.touch(sim.idx(b.x, b.y)); }
     else if (c.op === 'arreglar') { if (b.lvl) b.hp = maxHp(b); if (b.type === 'muralla' && b.lvl) { s.walls = s.wallsMax; s.breached = false; s.holes = []; } }
     else if (working(b)) { for (const [r, n] of b.mat) sim.owe(s.id, r, -n); b.mat = []; b.prog = b.need; finishBuilding(sim, b); }
-    else if (c.op === 'subir' && (b.type === 'casa' || b.type === 'muralla') && b.lvl < 3) finishBuilding(sim, b);
+    else if (c.op === 'subir' && (b.type === 'casa' || b.type === 'muralla' || b.type === 'puerto') && b.lvl < 3) finishBuilding(sim, b);
   }
   for (const s of town) refreshStores(sim, s);
 }
@@ -92,7 +92,7 @@ function teach(sim: Sim, a: Settlement, b: Settlement): void {
   sim.log('cultura', `${b.name} adopta las costumbres del ${c.name}, llegadas de ${a.name}. Desde ahora construye a su manera.`, 3, { set: b.id, k: [b.kingdom] });
 }
 function supply(sim: Sim, s: Settlement, op: Extract<WorkCommand, { k: 'surtir' }>['op']): void {
-  if (op === 'barco') { launch(sim, s, 'mercante'); return; }
+  if (op === 'barco') { if (!launch(sim, s, 'mercante')) launch(sim, s, 'barca'); return; }
   if (op === 'hijos') { let n = 0; for (const p of sim.mem(s.id)) { const q = p.sex ? undefined : sim.person(p.spouse); if (p.dead || p.preg || !q || q.dead || q.sex === p.sex || sim.age(p) < SPECIES[p.sp].adult || sim.age(p) > SPECIES[p.sp].fertEnd) continue; p.preg = sim.tick + 60 + sim.rng.int(60); p.pregBy = q.id; n++; } sim.log('milagro', n ? `En ${s.name} esperan un hijo ${n} ${n === 1 ? 'familia' : 'familias'} al mismo tiempo.` : `En ${s.name} no hay parejas en edad de tener hijos.`, n ? 2 : 1, { set: s.id }); return; }
   refreshStores(sim, s); for (let r = 0; r < NRES; r++) s.stock[r] = op === 'llenar' ? Math.max(s.stock[r], s.cap[r] * 0.9) : s.stock[r] * 0.1;
   sim.log('milagro', op === 'llenar' ? `Los depósitos de ${s.name} amanecen llenos.` : `Los depósitos de ${s.name} amanecen casi vacíos y nadie vio a los ladrones.`, 2, { set: s.id });

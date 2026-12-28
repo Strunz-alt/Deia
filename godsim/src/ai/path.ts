@@ -64,7 +64,7 @@ export function findPath(w: WorldData, x0: number, y0: number, x1: number, y1: n
       if (!dx && !dy) continue;
       const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
       const j = ny * W + nx; if (closed[j] === run) continue;
-      let c = stepCost(w, j, boat, climb); if (c >= 99) continue; if (avoid) c += avoid(j);
+      let c = stepCost(w, j, boat, climb); if (c >= 99) continue; if (avoid) { c += avoid(j); if (c >= 1e5) continue; }
       const ng = g[i] + c * (dx && dy ? 1.41 : 1);
       if (stamp[j] !== run || ng < g[j]) { stamp[j] = run; g[j] = ng; from[j] = i; push(ng + h(j), j); }
     }

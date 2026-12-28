@@ -1,7 +1,7 @@
 import { remember } from '../mind/memory';
 import { manual } from '../player/me';
 import { TPY } from '../core/calendar';
-import { capacity, fleetAt, reserveShips } from '../sea/ships';
+import { capacity, fleetAt, reserveShips, sendHome } from '../sea/ships';
 import { fullName } from '../entities/life';
 import { placeName } from '../entities/names';
 import { SPECIES } from '../entities/species';
@@ -152,7 +152,7 @@ export function updateExpeditions(sim: Sim): void {
       const k = sim.king(e.kingdom);
       if (siteScore(sim, lead.sp, lead.x, lead.y) < 0 || !sim.adult(lead)) { disband(sim, men); continue; }
       const s = foundSettlement(sim, lead.x, lead.y, lead, k && !k.dead ? k.id : 0, e.from);
-      for (const q of sim.sailing.get(e.id) ?? []) { q.set = s.id; q.use = 0; } sim.sailing.delete(e.id); s.stock[0] += e.food; for (const p of men) for (const [r, n] of unload(p)) put(sim, s, r, n, p.x, p.y, false);
+      for (const q of [...(sim.sailing.get(e.id) ?? [])]) sendHome(sim, q); s.stock[0] += e.food; for (const p of men) for (const [r, n] of unload(p)) put(sim, s, r, n, p.x, p.y, false);
       for (const p of men) { p.set = s.id; p.exp = 0; p.home = 0; p.path = null; if (p !== lead) sim.bio(p, `Fue parte de la fundación de ${s.name}.`); }
     }
   }

@@ -8,8 +8,10 @@ import { blankMil } from '../politics/command';
 import { TPY } from '../core/calendar';
 import { COSMOS } from '../culture/cosmos';
 import { VERSION } from '../sim/sim';
+import { PORTS } from '../sea/ports';
 import { ANIMALS } from '../entities/species';
 import { NRES, type State, blankSocial } from '../sim/state';
+import { isDeepWater } from '../world/biomes';
 import { enrich } from '../world/deposits';
 import { computeRegions } from '../world/world';
 import { LAW } from '../law/catalog';
@@ -89,7 +91,7 @@ export function migrate(st: State): State {
   }
   if (st.version === 11) {
     // La versión 12 trae barcos de verdad: cada puerto que ya existía conserva los suyos, y quien estaba cruzando el mar sigue a bordo.
-    st.orgs ??= []; st.contracts ??= []; st.lairs ??= []; st.ships ??= []; st.fleets ??= []; const id = () => st.nextId++; const add = (s: { id: number; x: number; y: number }, kind: 'barca' | 'mercante', use = 0) => st.ships.push({ id: id(), kind, name: kind === 'barca' ? 'Gaviota' : 'Fortuna', set: s.id, x: s.x, y: s.y, lx: s.x, ly: s.y, hp: kind === 'barca' ? 40 : 90, born: st.tick, use, out: false, since: st.tick });
+    st.orgs ??= []; st.contracts ??= []; st.lairs ??= []; st.ships ??= []; st.fleets ??= []; const id = () => st.nextId++; const add = (s: { id: number; x: number; y: number }, kind: 'barca' | 'mercante', use = 0) => st.ships.push({ id: id(), kind, name: kind === 'barca' ? 'Gaviota' : 'Fortuna', set: s.id, x: s.x, y: s.y, lx: s.x, ly: s.y, hp: kind === 'barca' ? 40 : 90, born: st.tick, use, out: false, since: st.tick, trips: 0, gain: 0, fish: 0, wins: 0, idle: 0 });
     for (const s of st.settlements) { s.sea ??= blankEconomy().sea; if (!s.dead && st.buildings.some((b) => b.set === s.id && b.type === 'puerto' && b.lvl)) { add(s, 'barca'); add(s, 'barca'); add(s, 'mercante'); } }
     const reg = computeRegions(st.w), at = (x: number, y: number) => reg[y * st.w.w + x], home = (sid: number) => st.settlements.find((s) => s.id === sid);
     for (const a of st.armies) { const s = home(a.from); if (s && a.men.some((m) => { const p = st.people.find((q) => q.id === m); return p && at(p.x, p.y) !== at(s.x, s.y); })) for (let n = 0; n < a.men.length; n += 24) add(s, 'mercante', a.id); }
@@ -139,6 +141,14 @@ export function migrate(st: State): State {
     for (const p of [...st.people, ...st.graves]) p.suit ??= 0; for (const c of st.cultures) c.know ??= []; st.press.hush ??= false; for (const m of st.press.media) m.told ??= []; for (const a of st.armies) a.mark ??= -1;
     for (const s of st.settlements) { s.yard ??= []; const f = s.wallsMax > 0 ? s.walls / s.wallsMax : 1; if (f > 0 && f < 0.95 && s.ring.t.length) { const by = new Map(s.holes.map((h) => [h.i, h.hp])); s.holes = s.ring.t.map((i) => ({ i, hp: Math.min(by.get(i) ?? 1e9, fullHp(s, i) * f) })); } else if (f > 0) tally(s); }
     st.version = 20;
+  }
+  if (st.version === 20) {
+    // La versión 21 trae niveles de puerto con tope de barcos: cada puerto sube al nivel que pide la flota que ya tenía y lo que sobra se desguaza.
+    for (const q of st.ships) { q.trips ??= 0; q.gain ??= 0; q.fish ??= 0; q.wins ??= 0; q.idle ??= 0; }
+    for (const s of st.settlements) { const l = st.ships.filter((q) => q.set === s.id), n = (k: string) => l.filter((q) => q.kind === k).length, b = st.buildings.find((q) => q.set === s.id && q.type === 'puerto' && q.lvl > 0); if (b) while (b.lvl < 3 && (['galera', 'mercante', 'barca'] as const).some((k) => n(k) > PORTS[b.lvl].cap[k])) b.lvl++; const cap = PORTS[b ? b.lvl : 0].cap; for (const k of ['galera', 'mercante', 'barca'] as const) { let over = n(k) - cap[k]; for (const q of l) if (over > 0 && q.kind === k && !q.use) { st.ships = st.ships.filter((o) => o !== q); over--; } } }
+    // Una hueste que iba por el agua vuelve a su pueblo y sus barcos quedan en puerto: el cruce ahora se hace por tandas.
+    for (const a of st.armies) { const l = st.ships.filter((q) => q.use === a.id); a.sea = null; if (!l.length) continue; for (const q of l) { q.use = 0; q.out = true; q.leg = 'regreso'; q.way = []; q.wi = 0; } const h = st.settlements.find((s) => s.id === a.from); if (h) for (const p of st.people) if (p.army === a.id && isDeepWater(st.w.biome[p.y * st.w.w + p.x])) { p.x = h.x; p.y = h.y; p.path = null; } }
+    st.version = 21;
   }
   return st;
 }
