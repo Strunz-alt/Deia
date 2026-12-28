@@ -17,11 +17,11 @@ export const blankPress = (): Press => ({ hush: false, media: [], news: [], read
 export interface Trade { name: string; desc: string; every: number; reach: number; cost: number; cats: Cat[] | null; style: string }
 export const MEDIA: Record<MediumKind, Trade> = {
   pregon: { name: 'Pregonero', desc: 'Una voz en la plaza. No hace falta saber leer, pero no llega lejos.', every: 20, reach: 12, cost: 0.01, cats: null, style: 'anuncio' },
-  boletin: { name: 'Boletín oficial', desc: 'Lo que el gobierno quiere que se sepa, con sello.', every: 30, reach: 80, cost: 0.06, cats: ['politica', 'derecho', 'economia', 'militar'], style: 'comunicado' },
-  cronica: { name: 'Crónica real', desc: 'La versión de palacio, escrita para que dure.', every: TPY, reach: 60, cost: 0.2, cats: ['politica', 'militar', 'cultura', 'sociedad'], style: 'reportaje' },
+  boletin: { name: 'Boletín oficial', desc: 'Lo que el gobierno quiere que se sepa, con sello.', every: 30, reach: 80, cost: 0.06, cats: ['politica', 'diplomacia', 'derecho', 'economia', 'militar'], style: 'comunicado' },
+  cronica: { name: 'Crónica real', desc: 'La versión de palacio, escrita para que dure.', every: TPY, reach: 60, cost: 0.2, cats: ['politica', 'diplomacia', 'militar', 'cultura', 'religion', 'sociedad'], style: 'reportaje' },
   parte: { name: 'Parte militar', desc: 'Noticias del frente, contadas por el Estado Mayor.', every: 20, reach: 70, cost: 0.05, cats: ['militar'], style: 'cronica_guerra' },
-  hoja: { name: 'Hoja religiosa', desc: 'El mundo visto desde el templo.', every: 40, reach: 45, cost: 0.03, cats: ['cultura', 'sociedad', 'mundo', 'politica'], style: 'breve' },
-  gaceta: { name: 'Gaceta comercial', desc: 'Precios, rutas, impuestos y quiebras.', every: 30, reach: 90, cost: 0.05, cats: ['economia', 'politica', 'derecho', 'aventura'], style: 'desarrollada' },
+  hoja: { name: 'Hoja religiosa', desc: 'El mundo visto desde el templo.', every: 40, reach: 45, cost: 0.03, cats: ['cultura', 'religion', 'sociedad', 'mundo', 'politica', 'diplomacia'], style: 'breve' },
+  gaceta: { name: 'Gaceta comercial', desc: 'Precios, rutas, impuestos y quiebras.', every: 30, reach: 90, cost: 0.05, cats: ['economia', 'politica', 'diplomacia', 'derecho', 'aventura'], style: 'desarrollada' },
   cronista: { name: 'Cronista independiente', desc: 'Una persona que escribe lo que ve y no le debe nada a nadie.', every: 50, reach: 50, cost: 0.02, cats: null, style: 'desarrollada' },
   periodico: { name: 'Periódico', desc: 'Con imprenta: tirada grande, varias plumas y lectores en todo el reino.', every: 10, reach: 140, cost: 0.12, cats: null, style: 'desarrollada' },
   informantes: { name: 'Red de informantes', desc: 'Viajeros y mercaderes que traen lo que se dice en otros reinos.', every: 40, reach: 200, cost: 0.04, cats: null, style: 'rumor' },

@@ -10,18 +10,20 @@ export interface InputHost {
   panned(): void;
   key(k: string): boolean;
   /** Rumbo del teclado; true si lo toma el personaje en vez de la cámara. */ steer(dx: number, dy: number): boolean;
+  /** Dedo apoyado sin mover: ficha rápida. */ hold(sx: number, sy: number): void;
   /** Botón derecho: mirar qué hay ahí. */ look(sx: number, sy: number): void;
 }
 const PAN_KEYS: Record<string, [number, number]> = { w: [0, 1], a: [1, 0], s: [0, -1], d: [-1, 0], arrowup: [0, 1], arrowleft: [1, 0], arrowdown: [0, -1], arrowright: [-1, 0] };
 
 /** Traduce ratón, tacto y teclado a intenciones; no sabe nada de la simulación. */
 export class Input {
-  private pts = new Map<number, { x: number; y: number }>(); private mode: '' | 'pan' | 'paint' | 'pinch' = ''; private moved = 0; private keys = new Set<string>();
+  private pts = new Map<number, { x: number; y: number }>(); /** Hay un trazo en curso. */ get painting(): boolean { return this.mode === 'paint'; } private mode: '' | 'pan' | 'paint' | 'pinch' = ''; private moved = 0; private keys = new Set<string>(); private wait = 0;
   constructor(c: HTMLCanvasElement, private h: InputHost) {
     const at = (e: { clientX: number; clientY: number }) => { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     c.addEventListener('pointerdown', (e) => {
-      (document.activeElement as HTMLElement | null)?.blur?.(); const p = at(e); try { c.setPointerCapture(e.pointerId); } catch { /* puntero ya liberado */ } this.pts.set(e.pointerId, p); this.moved = 0;
+      (document.activeElement as HTMLElement | null)?.blur?.(); const p = at(e); try { c.setPointerCapture(e.pointerId); } catch { /* puntero ya liberado */ } this.pts.set(e.pointerId, p); this.moved = 0; clearTimeout(this.wait);
+      if (this.pts.size === 1 && e.pointerType === 'touch' && !h.armed()) this.wait = window.setTimeout(() => { if (this.pts.size === 1 && this.moved <= 8) { h.hold(p.x, p.y); this.moved = 99; } }, 420);
       if (this.pts.size === 2) { if (this.mode === 'paint') h.release(); this.mode = 'pinch'; return; }
       if (h.armed() && e.button === 0) { this.mode = 'paint'; if (e.pointerType === 'mouse') h.stroke(p.x, p.y, true); else h.hover(p.x, p.y, true); } else this.mode = 'pan';
     });
@@ -35,7 +37,7 @@ export class Input {
       this.pts.set(e.pointerId, p);
     });
     const up = (e: PointerEvent) => {
-      const p = this.pts.get(e.pointerId); if (!p) return; this.pts.delete(e.pointerId);
+      const p = this.pts.get(e.pointerId); if (!p) return; clearTimeout(this.wait); this.pts.delete(e.pointerId);
       if (e.type === 'pointerup' && this.moved <= 8) { if (e.button === 2) h.look(p.x, p.y); else if (this.mode === 'pan' && e.button === 0) h.tap(p.x, p.y); else if (this.mode === 'paint' && e.pointerType !== 'mouse') h.stroke(p.x, p.y, true); }
       if (this.mode === 'paint') h.release();
       if (!this.pts.size) this.mode = ''; else { this.mode = 'pan'; this.moved = 99; }

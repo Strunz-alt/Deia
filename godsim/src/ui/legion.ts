@@ -17,7 +17,7 @@ import { hero, kingLink, settLink, who } from './inspector';
 
 /** El Ejército visto por dentro: huestes en campaña, unidades permanentes, doctrina y dotes de cada jefe. */
 const mute = (t: string) => `<p class="mute">${t}</p>`, cap = (t: string) => t[0].toUpperCase() + t.slice(1), low = (t: string) => t[0].toLowerCase() + t.slice(1), n0 = (v: number) => String(Math.round(v));
-const STATE: Record<Army['state'], string> = { reunion: 'Se reúne en', marcha: 'Marcha hacia', asedio: 'Sitia', retirada: 'Vuelve a', golpe: 'Marcha contra' };
+export const STATE: Record<Army['state'], string> = { reunion: 'Se reúne en', marcha: 'Marcha hacia', asedio: 'Sitia', retirada: 'Vuelve a', golpe: 'Marcha contra' };
 const act = (op: string, id: number, text: string, o: { n?: number; v?: string } = {}) => `<button data-act="tropa" data-id="${id}" data-op="${op}"${o.n !== undefined ? ` data-n="${o.n}"` : ''}${o.v !== undefined ? ` data-v="${o.v}"` : ''}>${esc(text)}</button>`;
 const pick = (op: string, id: number, label: string, opts: [string | number, string, string?][], cur: string | number, by: 'n' | 'v') => `<label class="kv"><dt>${esc(label)}</dt><dd><select data-tropa="${op}" data-id="${id}" data-by="${by}">${opts.map(([v, t, off]) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}${off ? ' disabled' : ''}>${esc(t)}${off ? ` (${esc(off)})` : ''}</option>`).join('')}</select></dd></label>`;
 const annals = (l: { t: number; s: string }[], n = 30) => (l.length ? `<ol class="bio">${[...l].reverse().slice(0, n).map((h) => `<li><time>${yearOf(h.t)}</time>${esc(h.s)}</li>`).join('')}</ol>` : mute('Nada todavía.'));

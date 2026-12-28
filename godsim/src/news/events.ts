@@ -8,9 +8,9 @@ import { quote } from './quotes';
  * El registro de hechos (`st.events`) es uno solo. Acá se completa cada hecho en el momento en que ocurre:
  * a qué proceso pertenece, qué lo produjo, cuánto pesa, si alguien lo sabe y cómo se llamaban los implicados.
  */
-export type Cat = 'politica' | 'derecho' | 'militar' | 'economia' | 'cultura' | 'sociedad' | 'aventura' | 'mundo';
-export const CATS: Record<Cat, [string, string]> = { politica: ['Política', 'reinos'], derecho: ['Derecho y justicia', 'normas'], militar: ['Guerra', 'guerras'], economia: ['Economía', 'oro'], cultura: ['Religión y cultura', 'credos'], sociedad: ['Sociedad', 'poblacion'], aventura: ['Aventuras', 'aventura'], mundo: ['Naturaleza y prodigios', 'desastres'] };
-const CAT: Record<EventType, Cat> = { linaje: 'sociedad', fundacion: 'sociedad', reino: 'politica', coronacion: 'politica', guerra: 'militar', batalla: 'militar', tratado: 'politica', asesinato: 'politica', rebelion: 'politica', tecnologia: 'cultura', epidemia: 'sociedad', catastrofe: 'mundo', migracion: 'sociedad', caida: 'politica', extincion: 'mundo', religion: 'cultura', cultura: 'cultura', muerte: 'sociedad', economia: 'economia', milagro: 'mundo', ley: 'derecho', justicia: 'derecho', magia: 'aventura', criatura: 'aventura' };
+export type Cat = 'politica' | 'diplomacia' | 'derecho' | 'militar' | 'economia' | 'religion' | 'cultura' | 'sociedad' | 'aventura' | 'mundo';
+export const CATS: Record<Cat, [string, string]> = { politica: ['Política', 'reinos'], diplomacia: ['Diplomacia', 'alianza'], derecho: ['Derecho y justicia', 'normas'], militar: ['Guerra', 'guerras'], economia: ['Economía', 'oro'], religion: ['Religión', 'credos'], cultura: ['Cultura', 'cultura'], sociedad: ['Sociedad', 'poblacion'], aventura: ['Aventuras', 'aventura'], mundo: ['Naturaleza y prodigios', 'desastres'] };
+const CAT: Record<EventType, Cat> = { linaje: 'sociedad', fundacion: 'sociedad', reino: 'politica', coronacion: 'politica', guerra: 'militar', batalla: 'militar', tratado: 'diplomacia', asesinato: 'politica', rebelion: 'politica', tecnologia: 'cultura', epidemia: 'sociedad', catastrofe: 'mundo', migracion: 'sociedad', caida: 'politica', extincion: 'mundo', religion: 'religion', cultura: 'cultura', muerte: 'sociedad', economia: 'economia', milagro: 'mundo', ley: 'derecho', justicia: 'derecho', magia: 'aventura', criatura: 'aventura' };
 export const catOf = (e: HistEvent): Cat => (e.th?.[0] === 'r' ? 'sociedad' : CAT[e.type]);
 export const LEVELS = ['', 'Menor', 'Regional', 'Importante', 'Extraordinaria'];
 

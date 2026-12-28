@@ -33,7 +33,7 @@ import { average, glint } from './ground';
 import { TS, Terrain, treeV, treeX, treeY } from './terrain';
 
 export interface Pick { kind: 'persona' | 'animal' | 'criatura' | 'guarida' | 'edificio' | 'maquina' | 'barco' | 'asentamiento' | 'tile'; id: number }
-export interface Brush { x: number; y: number; r: number; color: string; /** Lo que se va a colocar, a media tinta. */ ghost?: HTMLCanvasElement }
+export interface Brush { x: number; y: number; r: number; color: string; /** Lo que se va a colocar, a media tinta. */ ghost?: HTMLCanvasElement; /** Acá no se puede usar. */ no?: boolean; /** Color de lo que va a quedar pintado. */ tint?: string }
 /** Posición suavizada y gestos: `go` 0-1 cuánto camina, `ph` fase del paso, `age` desde que se lo ve, `hit` y `atk` golpes recién recibidos y dados (s). */
 interface Pos { x: number; y: number; face: number; go: number; ph: number; seen: number; age: number; hp: number; cd: number; hit: number; atk: number }
 /** Alguien que acaba de morir: cae, queda un momento y se desvanece. */
@@ -71,6 +71,7 @@ export class Renderer {
   /** Primer elegido de una herramienta de dos pasos. */ from: { x: number; y: number } | null = null;
   /** Persona con la que se juega, con lo que está señalando. */ mark: { id: number; auto: boolean; range: { r: number; color: string } | null; goal: { x: number; y: number } | null; foe: { on: string; id: number } | null; crowd: number } | null = null;
   private borders: Borders; private rings = new Map<number, { t: number; r: Ring }>(); /** Ciudad bajo el puntero, para resaltar sus guerras de lejos. */ hoverTown = 0;
+  /** Lugares donde la herramienta en la mano puede actuar. */ aims: { x: number; y: number }[] = []; /** Hechos recién ocurridos: dónde, hasta cuándo se marcan y con qué color. */ pings: { x: number; y: number; until: number; color: string }[] = [];
   selected: Pick | null = null; brush: Brush | null = null; clock = 20;
   private cx: CanvasRenderingContext2D; private pos = new Map<number, Pos>(); private apos = new Map<number, Pos>(); private mpos = new Map<number, Pos>(); private epos = new Map<number, Pos>(); private live: Live[] = []; private frame = 0; private dpr = 1; private run = true;
   private vis: Seen[] = []; private avis: { a: Animal; q: Pos; x: number; y: number; s: HTMLCanvasElement; sc: number }[] = []; private bodies: Body[] = []; private falls: Fall[] = []; private sprout = new Map<number, number>(); private built = new Map<number, Built>(); private chopped = new Set<number>();
@@ -180,7 +181,7 @@ export class Renderer {
     if (this.frame % 240 === 0) { for (const [id, b] of this.built) if (this.frame - b.seen > 600) this.built.delete(id); for (const m of [this.pos, this.apos, this.mpos, this.epos]) for (const [id, q] of m) if (this.frame - q.seen > 120) m.delete(id); }
 
     this.fires(inV, now); this.effects(dt); if (this.weather) { this.storms(now, dt); for (const f of this.sky) f(); this.sky.length = 0; }
-    this.selection(now); if (z > 0.3) this.hosts(now); if (this.mark) this.drawMark(now); if (this.bonds) this.drawBonds(now); if (this.brush) this.drawBrush(); if (this.from) this.drawFrom(now);
+    this.selection(now); if (z > 0.3) this.hosts(now); if (this.mark) this.drawMark(now); if (this.bonds) this.drawBonds(now); if (this.aims.length) this.drawAims(now); if (this.pings.length) this.drawPings(now); if (this.brush) this.drawBrush(); if (this.from) this.drawFrom(now);
     cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (this.night) this.darkness(X, Y); if (this.labels) this.names();
   }
@@ -415,7 +416,11 @@ export class Renderer {
     const { cx, from: f, brush: b } = this; if (!f) return; const z = Math.max(1, 1.8 / this.cam.z), x = f.x * TS + 4, y = f.y * TS + 4; cx.strokeStyle = '#fff7da'; cx.lineWidth = 2 * z; cx.beginPath(); cx.arc(x, y, (10 + (this.calm ? 0 : Math.sin(now / 200))) * z, 0, 7); cx.stroke();
     if (b) { cx.setLineDash([5 * z, 4 * z]); cx.beginPath(); cx.moveTo(x, y); cx.lineTo(b.x * TS + 4, b.y * TS + 4); cx.stroke(); cx.setLineDash([]); }
   }
-  private drawBrush(): void { const { cx, brush: b } = this; if (!b) return; if (b.ghost) { const W = b.ghost.width * FINE, H = b.ghost.height * FINE; cx.globalAlpha = 0.72; cx.drawImage(b.ghost, b.x * TS + 4 - W / 2, b.y * TS + 9 - H, W, H); cx.globalAlpha = 1; } cx.strokeStyle = b.color; cx.lineWidth = Math.max(1, 1.6 / this.cam.z); cx.beginPath(); cx.arc(b.x * TS + 4, b.y * TS + 4, (b.r + 0.5) * TS, 0, 7); cx.stroke(); cx.globalAlpha = 0.14; cx.fillStyle = b.color; cx.fill(); cx.globalAlpha = 1; }
+  /** Destinos posibles: un anillo punteado sobre cada uno. */
+  private drawAims(now: number): void { const { cx } = this, z = Math.max(1, 1.6 / this.cam.z); cx.strokeStyle = '#8ff0c8'; cx.lineWidth = 1.6 * z; cx.setLineDash([4 * z, 3 * z]); cx.lineDashOffset = this.calm ? 0 : -now / 90; for (const q of this.aims) { cx.beginPath(); cx.arc(q.x * TS + 4, q.y * TS + 4, 13 * z, 0, 7); cx.stroke(); } cx.setLineDash([]); cx.lineDashOffset = 0; }
+  /** Dónde acaba de pasar algo importante. */
+  private drawPings(now: number): void { this.pings = this.pings.filter((q) => q.until > now); const { cx } = this, z = 1 / this.cam.z; for (const q of this.pings) { const f = this.calm ? 0.4 : (now % 1400) / 1400, x = q.x * TS + 4, y = q.y * TS + 4; cx.strokeStyle = q.color; cx.lineWidth = 3 * z; cx.globalAlpha = 1 - f; cx.beginPath(); cx.arc(x, y, (10 + f * 26) * z, 0, 7); cx.stroke(); cx.globalAlpha = 1; cx.fillStyle = '#fff'; cx.fillRect(x - 5 * z, y - 5 * z, 10 * z, 10 * z); cx.fillStyle = q.color; cx.fillRect(x - 3.5 * z, y - 3.5 * z, 7 * z, 7 * z); } }
+  private drawBrush(): void { const { cx, brush: b } = this; if (!b) return; if (b.ghost) { const W = b.ghost.width * FINE, H = b.ghost.height * FINE; cx.globalAlpha = 0.72; cx.drawImage(b.ghost, b.x * TS + 4 - W / 2, b.y * TS + 9 - H, W, H); cx.globalAlpha = 1; } const tone = b.no ? '#e23b2e' : b.color; if (b.r > 0 && b.r < 25) { cx.globalAlpha = 0.24; cx.fillStyle = b.tint && !b.no ? b.tint : tone; for (let y = -b.r; y <= b.r; y++) for (let x = -b.r; x <= b.r; x++) if (Math.sqrt(x * x + y * y) <= b.r + 0.4) cx.fillRect((b.x + x) * TS, (b.y + y) * TS, TS, TS); cx.globalAlpha = 1; } cx.strokeStyle = tone; cx.lineWidth = Math.max(1, 1.6 / this.cam.z); cx.beginPath(); cx.arc(b.x * TS + 4, b.y * TS + 4, (b.r + 0.5) * TS, 0, 7); cx.stroke(); if (!b.r) { cx.globalAlpha = 0.14; cx.fillStyle = tone; cx.fill(); cx.globalAlpha = 1; } if (b.no) { const q = (b.r + 0.5) * TS * 0.7, X = b.x * TS + 4, Y = b.y * TS + 4; cx.beginPath(); cx.moveTo(X - q, Y - q); cx.lineTo(X + q, Y + q); cx.stroke(); } }
 
   /** Noche ambiental: un ciclo de 120 s de reloj real (los días simulados son demasiado breves para verse). */
   get dark(): number { const t = this.clock / 120; return Math.max(0, Math.min(1, (Math.cos((t - 0.8) * 6.283) - 0.35) * 1.9)); }

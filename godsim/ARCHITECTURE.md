@@ -305,9 +305,15 @@ Regla: ninguna política toca un resultado. Toca una variable (tasa, capital, mo
 ## Interfaz
 
 - `ui/tema.css` se genera con `art/interfaz/gris_blanco.py` a partir de la hoja original.
-- `ui/bar.ts` arma la barra de poderes: ocho pestañas y una bandeja de casilleros. No hay otro menú.
+- `ui/ventanas.css`, que se carga al final, sólo reparte el espacio (ventanas, ficha al pasar, buscador, leyenda, tamaños). Colores y marcos salen siempre de `tema.css`.
+- `ui/catalog.ts` es la lista de categorías, subcategorías y herramientas esenciales. Una herramienta nueva se suma ahí; `tests/ui.test.ts` falla si falta o si está repetida. `ui/bar.ts` la dibuja.
+- `ui/prefs.ts` guarda las preferencias de quien juega en el navegador (`godsim.interfaz`): modo, tamaño, demora de la ficha, favoritas, recientes, orden, teclas. Nunca entran en la partida.
+- **Ficha al pasar el cursor**: `ui/glance.ts` lee la simulación y devuelve datos (`Glance`), sin tocarla; `ui/hover.ts` decide cuándo aparece, cuándo se amplía y dónde. Hay un solo elemento, se rehace cuando cambia la entidad o cada tanto, y no se calcula nada de lo que no se mira.
+- **Antes de actuar**: `ui/aim.ts` anticipa destinos válidos, motivo por el que no se puede y a cuánta gente alcanza. Un poder de `RUINOUS` que alcanza a alguien pide confirmación.
+- **Ventanas**: `ui/window.ts`. Hay dos (`#side` y `#side2`): se mueven a izquierda, centro o derecha, se achican, y al fijar una lo siguiente se abre en la otra. Volver repone pestaña y altura. `App.w` es la ventana en uso.
+- `ui/find.ts` busca poderes, ventanas, capas, lugares y personas; `ui/compare.ts` ordena ciudades y reinos; `ui/settings.ts` es la pantalla de ajustes.
 - `ui/tools.ts` define cada herramienta. Las hay de pincel (`cast`), de señalar una o dos cosas (`steps` y `run`) y de agarrar y soltar (`grab`).
-- Las ventanas se abren en el centro (`#side`). Tomar una herramienta cierra la ventana y abrir una ventana suelta la herramienta.
+- Las fichas se abren a un costado y los paneles grandes en el centro; se elige en Ajustes.
 - `ui/icons.ts` dibuja por código los íconos, los escudos de los reinos y los retratos, que son las mismas figuras del mapa. En las pruebas, sin documento, devuelve imágenes vacías.
 - Las herramientas políticas encienden la capa de fronteras y los vínculos entre capitales, y al soltarlas vuelve la vista anterior.
 

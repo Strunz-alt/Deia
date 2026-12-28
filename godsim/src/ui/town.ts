@@ -33,7 +33,7 @@ import { COSMO } from '../culture/cosmos';
 import { hero, kingLink, relg, settLink, who } from './inspector';
 
 export type TownTab = 'resumen' | 'trabajo' | 'economia' | 'obras' | 'gente' | 'gobierno' | 'instituciones' | 'jerarquia' | 'pueblo' | 'ejercito';
-const TABS: [TownTab, string][] = [['instituciones', 'Instituciones'], ['resumen', 'Resumen'], ['gobierno', 'Gobierno'], ['jerarquia', 'Jerarquía'], ['pueblo', 'Revueltas'], ['ejercito', 'Ejército'], ['trabajo', 'Trabajo'], ['economia', 'Economía'], ['obras', 'Obras'], ['gente', 'Gente']];
+const TABS: [TownTab, string][] = [['resumen', 'Resumen'], ['instituciones', 'Instituciones'], ['gobierno', 'Gobierno'], ['jerarquia', 'Jerarquía'], ['pueblo', 'Revueltas'], ['ejercito', 'Ejército'], ['trabajo', 'Trabajo'], ['economia', 'Economía'], ['obras', 'Obras'], ['gente', 'Gente']];
 const TAB_ICON: Record<TownTab, string> = { resumen: 'ciudades', gobierno: 'normas', instituciones: 'instituciones', jerarquia: 'escudo', pueblo: 'golpe', ejercito: 'general', trabajo: 'martillo', economia: 'oro', obras: 'casa', gente: 'familia' };
 const n1 = (v: number) => (Math.abs(v) < 0.005 ? '0' : Math.abs(v) < 1 ? v.toFixed(2).replace('.', ',') : Math.abs(v) < 10 ? v.toFixed(1).replace('.', ',') : String(Math.round(v)));
 const costText = (l: [number, number][]) => l.map(([r, n]) => `${good(r)}${n1(Math.ceil(n * 10) / 10)} de ${RES[r].toLowerCase()}`).join(', ');
@@ -49,7 +49,7 @@ export function town(sim: Sim, id: number, tab: TownTab, area: OrgArea = 'todo')
 }
 
 /** Lectura corta de cómo anda la economía. */
-function mood(s: Settlement): string {
+export function mood(s: Settlement): string {
   const d = foodDays(s); if (d < 20 || s.hungry > 25) return '<span class="warn">en crisis de subsistencia</span>'; if (s.crises.length) return '<span class="warn">bajo presión</span>';
   const lack = [R.WOOD, R.STONE, R.TOOLS].filter((r) => shortage(s, r) > 0.7).length; return lack > 1 ? 'con carencias' : d > 90 && !lack ? 'próspera' : 'estable';
 }

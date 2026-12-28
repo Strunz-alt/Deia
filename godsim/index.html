@@ -7,6 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/src/ui/style.css">
 <link rel="stylesheet" href="/src/ui/tema.css">
+<link rel="stylesheet" href="/src/ui/ventanas.css">
 </head>
 <body>
 <canvas id="map" aria-label="Mapa del mundo"></canvas>
@@ -15,14 +16,20 @@
   <div id="speed" role="group" aria-label="Velocidad"></div>
   <dl id="counts"></dl>
 </header>
-<aside id="side" role="dialog" aria-label="Ventana" hidden><div id="side-head"><button id="back" data-act="back" hidden>Volver</button><b id="side-title"></b><div id="controls"></div><button id="spot" data-act="spot" hidden>Ver en el mapa</button><button id="edit" data-act="edit" aria-pressed="false" hidden>Editar</button><button data-act="close-side" aria-label="Cerrar ventana" class="x">×</button></div><div id="side-body" tabindex="-1"></div></aside>
+<aside id="side" role="dialog" aria-label="Ventana" hidden></aside>
+<aside id="side2" role="dialog" aria-label="Segunda ventana" hidden></aside>
 <canvas id="mini" aria-label="Minimapa"></canvas>
 <nav id="bar" aria-label="Barra de poderes">
-  <div id="hint" hidden><img id="hint-img" alt=""><p><b id="hint-name"></b><span id="hint-text" role="status"></span></p><label id="size" hidden>Radio <input type="range" min="0" max="24"><output></output></label><button data-act="drop" aria-label="Soltar la herramienta" class="x">×</button></div>
+  <div id="find" class="menu" role="search" hidden></div>
+  <div id="ask" role="alertdialog" aria-label="Confirmar" hidden></div>
+  <div id="hint" hidden><img id="hint-img" alt=""><p><b id="hint-name"></b><span id="hint-text" role="status"></span></p><label id="size" hidden>Radio <input type="range" min="0" max="24"><output></output></label><button data-act="star" id="star" class="x" aria-pressed="false" aria-label="Poner en A mano" title="Poner en A mano">★</button><button data-act="drop" aria-label="Soltar la herramienta" class="x">×</button></div>
   <div id="play" hidden></div><div id="groups" role="group" aria-label="Pestañas"></div><div id="tray" hidden></div>
 </nav>
 <div id="pad" role="img" aria-label="Cruceta para caminar"><i></i><i></i><i></i><i></i></div>
 <div id="feed" aria-live="polite"></div>
+<div id="legend" class="menu" hidden></div>
+<div id="glance" role="tooltip" hidden></div>
+<div id="slotmenu" class="menu" role="dialog" aria-label="Opciones del poder" hidden></div>
 <div id="toast" role="status" hidden></div>
 <div id="busy" hidden><p>Modelando la tierra…</p></div>
 <dialog id="dlg"></dialog>
