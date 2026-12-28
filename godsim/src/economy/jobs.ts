@@ -1,3 +1,4 @@
+import { SCARCE, wildNow } from '../ai/animals';
 import { remember } from '../mind/memory';
 import { mend } from '../siege/walls';
 import { practice, sk } from '../entities/practice';
@@ -414,11 +415,11 @@ function carcass(sim: Sim, p: Person, sp: number): void { const m = ANIMALS[sp].
 // ------------------------------------------------------------------ caza
 export function hunt(sim: Sim, p: Person, s: Settlement): void {
   const m = monthOf(sim.tick); if (m >= 2 && m < 7 && hasIn(sim, s, 'veda')) return gather(sim, p, s); const taboo = sim.religion(p.religion)?.taboo === 'cazar'; let best = 0, bs = 0;
-  const own = sim.herd(s.id), horses = own.filter((a) => ANIMALS[a.sp].tame === 'montura').length, tameG = hasTech(sim.king(s.kingdom), 'domesticacion') && own.length - horses < herdCap(sim, s), tameM = horses < mountCap(sim, s);
+  const wild = wildNow(sim), own = sim.herd(s.id), horses = own.filter((a) => ANIMALS[a.sp].tame === 'montura').length, tameG = hasTech(sim.king(s.kingdom), 'domesticacion') && own.length - horses < herdCap(sim, s), tameM = horses < mountCap(sim, s);
   const wantTame = (sp: number) => (ANIMALS[sp].tame === 'montura' ? tameM : ANIMALS[sp].tame !== '' && tameG);
   if (!taboo || tameG || tameM) sim.agrid.near(s.x, s.y, s.radius + 9, (a, d) => {
-    if (a.hp <= 0 || a.owner) return; const def = ANIMALS[a.sp], tame = wantTame(a.sp); if ((taboo || full(s, R.FOOD)) && !tame) return;
-    const sc = def.meat * 4 - d * 1.2 - def.dmg * 0.8 + (tame ? 30 : 0) + (def.diet === 'c' && d < 7 ? 14 : 0) + (sim.st.wildlife[a.sp] < 22 ? -30 : 24) - Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)); if (sc > bs) { bs = sc; best = a.id; }
+    if (a.hp <= 0 || a.owner || wild.n[a.sp] < SCARCE) return; const def = ANIMALS[a.sp], tame = wantTame(a.sp); if ((taboo || full(s, R.FOOD)) && !tame) return;
+    const sc = def.meat * 4 - d * 1.2 - def.dmg * 0.8 + (tame ? 30 : 0) + (def.diet === 'c' && d < 7 ? 14 : 0) + (wild.n[a.sp] < wild.q[a.sp] * 0.6 ? -30 : 24) - Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)); if (sc > bs) { bs = sc; best = a.id; }
   });
   if (best) { const a = sim.animals.get(best)!; if (sim.regions()[sim.idx(a.x, a.y)] === sim.regions()[sim.idx(p.x, p.y)]) { p.task = mkTask('cazar', a.x, a.y, 70, best, wantTame(a.sp) ? 1 : 0); return; } }
   gather(sim, p, s);

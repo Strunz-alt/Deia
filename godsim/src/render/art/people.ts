@@ -1,5 +1,7 @@
 import { cut, realm, slug } from './atlas';
 import type { Job } from '../../sim/state';
+import { SUITS } from '../../entities/arsenal';
+import { armoured } from './arsenal';
 import { FINE, canvas, fine, memo, muted, outline, tone, trim, type Cx } from './base';
 
 /** Color de la ropa de cada oficio: telas teñidas con lo que hay, sin colores puros. */
@@ -92,6 +94,11 @@ function dressed(sp: number, job: Job, sex: number, look: number, frame: number,
   const g = guise(sp, look), body = cut(`cuerpo_${FOLK[sp]}_${kid ? 'ninez' : sex ? 'hombre' : 'mujer'}`, frame, g); if (!body) return null;
   const [c, x] = canvas(body.width, body.height); x.drawImage(body, 0, 0); const own = soldier ? 'soldado' : slug(job), wear = kid ? null : cut(`ropa_${own}_${FOLK[sp]}`, frame, [...g, ...realm(kc)]); if (wear) x.drawImage(wear, 0, 0); return fine(trim(c));
 }
-export function personSprite(sp: number, job: Job, sex: number, look: number, frame: number, kid: boolean, kcolor: string, soldier: boolean): HTMLCanvasElement {
-  return memo(`p${sp}|${job}|${sex}|${look & 3}|${frame}|${kid ? 1 : 0}|${kcolor}|${soldier ? 1 : 0}`, () => { const own = dressed(sp, job, sex, look, frame, kid, kcolor, soldier); if (own) return own; const [c, x] = canvas(X * 2, F); figure(x, sp, job, sex, look, frame, kid, kcolor, soldier); return fine(trim(outline(c, 0.7)), FINE * 0.88); });
+export function personSprite(sp: number, job: Job, sex: number, look: number, frame: number, kid: boolean, kcolor: string, soldier: boolean, suit = 0, helm = false): HTMLCanvasElement {
+  return memo(`p${sp}|${job}|${sex}|${look & 3}|${frame}|${kid ? 1 : 0}|${kcolor}|${soldier ? 1 : 0}|${suit}|${helm ? 1 : 0}`, () => {
+    // Con armadura propia de su cultura, la coraza y el casco se pintan sobre el cuerpo desnudo de uniforme.
+    const S = SUITS[suit], put = (c: HTMLCanvasElement) => (suit && S ? armoured(c, S.look, S.cls, muted(kcolor, 0.3), helm || S.cls > 1) : c);
+    const own = dressed(sp, suit ? 'ninguno' : job, sex, look, frame, kid, kcolor, soldier && !suit); if (own) return suit ? fine(put(own)) : own;
+    const [c, x] = canvas(X * 2, F); figure(x, sp, suit ? 'ninguno' : job, sex, look, frame, kid, kcolor, soldier && !suit); return fine(trim(put(outline(c, 0.7))), FINE * 0.88);
+  });
 }

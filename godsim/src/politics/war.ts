@@ -5,7 +5,8 @@ import { armSkill, practice } from '../entities/practice';
 import { AT, disarm, edge, injure } from '../entities/body';
 import { firm, grip, guards, open, taking } from './line';
 import { barred, gap, inside, sealed, span } from './ring';
-import { abandon, buildTrain, crewStep, escort, machinesDay, park, pelt, storm, trainDay } from '../siege/machines';
+import { abandon, buildTrain, crewStep, escort, machinesDay, massOn, park, pelt, storm, trainDay } from '../siege/machines';
+import { tally } from '../siege/walls';
 import { aidStep, holdDays, holdMen, reserve, siegeDay } from './defense';
 import { capacity, fleetAt, reserveShips } from '../sea/ships';
 import { led, manual, say } from '../player/me';
@@ -20,7 +21,7 @@ import { P, R, S, type Army, type Battle, type Kingdom, type Person, type Settle
 import { B, isDeepWater } from '../world/biomes';
 import { leaveRuin, releaseLand } from '../economy/expansion';
 import { campLoad } from '../economy/sources';
-import { A, ARMORS, ARMS, arm, blow, chooseForm, loot as strip, ranged } from '../entities/gear';
+import { A, ARMS, arm, blow, chooseForm, dull, loot as strip, ranged, suitOf } from '../entities/gear';
 import { carryCap, dropAll, laden, load, put, take, unload } from '../economy/storage';
 import { startConvoy } from '../economy/trade';
 import { buildingsOf, burnBuilding } from '../economy/buildings';
@@ -115,7 +116,7 @@ export function muster(sim: Sim, k: Kingdom, w: War, foes: number[], aid?: Settl
   // Un gobernante temerario marcha al frente, con todo lo que eso arriesga.
   if (ruler && !ruler.army && sim.adult(ruler) && ruler.pers[P.COU] + ruler.pers[P.AGR] > 135 && ruler.hp > 60) men.push(ruler);
   const gen = men.includes(ruler!) ? ruler! : men.reduce((a, b) => (b.rank * 400 + b.skills[S.LEAD] * 1.5 + b.skills[S.COMBAT] > a.rank * 400 + a.skills[S.LEAD] * 1.5 + a.skills[S.COMBAT] ? b : a)); // Manda el de más grado; entre iguales, el más capaz.
-  const a: Army = { id: sim.id(), kingdom: k.id, war: w.id, general: gen.id, from: base.id, target: target.id, state: 'reunion', men: column(men).map((p) => p.id), start: sim.tick, since: sim.tick, morale: 0, food: 0, battle: 0, lastFight: 0, size0: men.length, ambushed: false, engine: 0, form: 5, duel: 0, goal: aid ? 'socorro' : 'asalto', why: aid ? `hay que romper el cerco de ${aid.name}` : '', eyes: null, ammo: 0, med: 0, dry: 0, camp: 0, bat: null, orderly: false, log: [] }; if (aid) { const f = sim.st.armies.find((q) => q.target === aid.id && q.state === 'asedio'), g = f && sim.person(f.general); a.aid = aid.id; a.post = { x: g?.x ?? aid.x, y: g?.y ?? aid.y }; }
+  const a: Army = { id: sim.id(), kingdom: k.id, war: w.id, general: gen.id, from: base.id, target: target.id, state: 'reunion', men: column(men).map((p) => p.id), start: sim.tick, since: sim.tick, morale: 0, food: 0, battle: 0, lastFight: 0, size0: men.length, ambushed: false, engine: 0, mark: -1, form: 5, duel: 0, goal: aid ? 'socorro' : 'asalto', why: aid ? `hay que romper el cerco de ${aid.name}` : '', eyes: null, ammo: 0, med: 0, dry: 0, camp: 0, bat: null, orderly: false, log: [] }; if (aid) { const f = sim.st.armies.find((q) => q.target === aid.id && q.state === 'asedio'), g = f && sim.person(f.general); a.aid = aid.id; a.post = { x: g?.x ?? aid.x, y: g?.y ?? aid.y }; }
   a.morale = Math.min(100, 48 + cohesion(men) + gen.skills[S.LEAD] * 0.3 + (hasTech(k, 'estrategia') ? 10 : 0) + (sim.religion(k.religion)?.virtue === 'guerra' ? 8 : 0) + (k.legit - 50) * 0.15);
   a.food = take(base, R.FOOD, Math.min(base.stock[R.FOOD] * 0.4, men.length * 2.2));
   // Para cruzar el mar hacen falta barcos de verdad: se llevan los que alcancen para la tropa.
@@ -279,7 +280,7 @@ export function soldierStep(sim: Sim, p: Person): void {
   if (a.state !== 'retirada' && (sim.tick - a.lastFight < 12 || (sim.tick + p.id) % 2) && fightStep(sim, p, a.kingdom, a.state === 'marcha' ? (p === gen ? 2 : 5) : 9, undefined, a.state === 'asedio' ? t : undefined)) return; p.charge = 0; if (sim.st.creatures.length && fightBeast(sim, p, 4)) return;
   if (gen && gen !== p && a.state !== 'asedio') { const lead = sim.person(superior(sim, a, p.id)); follow(sim, p, lead && lead !== p && !lead.dead ? lead : gen, 1 + (p.id % 3)); return; }
   if (a.state === 'asedio' && t) { if (t.walls > 0 && a.goal !== 'cerco' && !sealed(sim, t)) { storm(sim, p, t); return; } if (t.walls > 0) { // Se rodea la muralla: algunos en la primera fila, el resto detrás.
-      if (escort(sim, p, a)) return;
+      if (escort(sim, p, a) || massOn(sim, p, a, t)) return;
       if (gap(sim, t, p) > (a.goal === 'cerco' ? 3 + (p.id % 3) : 1 + (p.id % 2))) { if (p.path) { if (walk(sim, p) < 0) p.path = null; } else if (!stepToward(sim, p, t.x, t.y) && (sim.tick + p.id) % 6 === 0) goTo(sim, p, t.x, t.y, true); } else p.path = null; return; }
     const ring = 1 + (p.id % 3); if (Math.max(Math.abs(p.x - t.x), Math.abs(p.y - t.y)) > ring) { if (p.path) walk(sim, p); else if (!stepToward(sim, p, t.x, t.y)) goTo(sim, p, t.x, t.y, true); } return; }
   const dst = a.state === 'retirada' ? home : a.state === 'marcha' && a.post ? a.post : t; if (!dst) return; if (dst === a.post && Math.max(Math.abs(p.x - dst.x), Math.abs(p.y - dst.y)) <= 1) return;
@@ -324,7 +325,7 @@ export function fightStep(sim: Sim, p: Person, kid: number, range: number, home?
   if (bd <= reach) { if (p.cd <= 0) { strike(sim, p, f, dry ? 0.5 : walled && reach === 4 ? 0.6 : 1); p.cd = Math.max(1, (p.sp === 1 ? 2 : 3) + ARMS[p.arm].slow); if (bd > 2) sim.fx.push({ k: 'flecha', x: p.x, y: p.y, x2: f.x, y2: f.y }); } return true; }
   if (walled) return true; // Tras la muralla se resiste, no se sale.
   if (siege && siege.walls > 0 && inside(sim, siege, f) && !inside(sim, siege, p)) return false;
-  if (!stepToward(sim, p, f.x, f.y, 1.1 * ARMORS[p.armor].slow)) return false;
+  if (!stepToward(sim, p, f.x, f.y, 1.1 * suitOf(p).slow)) return false;
   return true;
 }
 
@@ -340,8 +341,8 @@ export function strike(sim: Sim, p: Person, f: Person, mult: number): void {
   if (p.skills[S.COMBAT] < 100 && rng.chance(0.18)) p.skills[S.COMBAT]++;
   if (!rng.chance(hit)) return;
   const dmg = SPECIES[p.sp].str * bl.dmg * (p.arm === A.daga ? mult : 1) * (1 + p.skills[S.COMBAT] / 120) * (p.unit === 3 ? 1.35 : 1) * (p.traits.includes('fortachón') ? 1.1 : 1) * (hasTech(sim.king(kf), 'acero') ? 0.9 : 1) * rng.float(0.6, 1.25) * mult;
-  hurt(sim, f, dmg, archer ? (p.arm === A.ballesta ? 'un virote en batalla' : 'una flecha en batalla') : 'heridas de batalla', p.id);
-  practice(sim, p, armSkill(p.arm), 0.3); if (p.weapon) { p.wear = (p.wear ?? 0) + 0.5 * (2.4 - p.weapon * 0.6); if (p.wear >= 100) disarm(sim, p); } if (!f.dead) injure(sim, f, dmg, woundKind(p), 'una batalla');
+  hurt(sim, f, dmg, archer ? (ARMS[p.arm].fam === 'ballesta' ? 'un virote en batalla' : 'una flecha en batalla') : 'heridas de batalla', p.id);
+  practice(sim, p, armSkill(p.arm), 0.3); if (p.weapon && dull(p, 0.5)) disarm(sim, p); if (!f.dead) injure(sim, f, dmg, woundKind(p), 'una batalla');
   if (f.dead) toll(sim, p, f);
 }
 /** Cuenta una baja: botín, marcador de la guerra, hartazgo y moral. */
@@ -408,7 +409,7 @@ function conquer(sim: Sim, a: Army, s: Settlement, gen: Person, w: War): void {
     s.dead = sim.tick; loot(sim, s, a); leaveRuin(sim, s); releaseLand(sim, s);
     sim.log('caida', `${win.name} arrasa ${s.name} hasta los cimientos. ${slain} muertos; los demás se dispersan.`, 5, { set: s.id, k: [win.id, old.id], who: [gen.id] });
   } else {
-    loot(sim, s, a); s.quota = {}; onConquest(sim, win, old, s, a, cruel); s.kingdom = win.id; s.conquered = sim.tick; s.loyalty = 45; s.walls = s.wallsMax * 0.2; s.alarm = -999;
+    loot(sim, s, a); s.quota = {}; onConquest(sim, win, old, s, a, cruel); s.kingdom = win.id; s.conquered = sim.tick; s.loyalty = 45; tally(s); s.alarm = -999;
     for (let y = -s.radius; y <= s.radius; y++) for (let x = -s.radius; x <= s.radius; x++) { const xx = s.x + x, yy = s.y + y; if (xx >= 0 && yy >= 0 && xx < sim.w.w && yy < sim.w.h) sim.touch(sim.idx(xx, yy)); }
     sim.log('guerra', `${win.name} conquista ${s.name}, que era de ${old.name}. ${slain} muertos en el saqueo${fled ? ` y ${fled} refugiados` : ''}.`, 4, { set: s.id, k: [win.id, old.id], who: [gen.id] });
   }

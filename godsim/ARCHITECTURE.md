@@ -210,6 +210,16 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - **Quien juega** (`player/fight.ts`): las mismas reglas con otra mano. La acción de pegar se llama `pegar`; `golpe` es el golpe de Estado. Una prueba impide que dos acciones compartan identificador.
 - **Forma de `Person`**: los campos opcionales se vacían con `= undefined`, nunca con `delete`, y se declaran en `roomy()`/`reshape()` (`sim/state.ts`). Un campo opcional nuevo va también ahí: si las personas tienen formas internas distintas, el día cuesta un 40 % más.
 
+### Arsenal de cada cultura
+
+- `entities/arsenal.ts` es la tabla: `ARMS` (armas con familia, golpe, daño, materiales y técnica) y `SUITS` (armaduras). `armsOf` y `suitsOf` dan las de una cultura. `Person.arm` y `Person.suit` guardan cuál lleva cada uno; `weapon` y `armor` siguen siendo el nivel.
+- `render/art/arsenal.ts` dibuja cada arma y pinta la armadura sobre la silueta de cualquier especie. Toda arma nueva necesita su dibujo: lo verifica `tests/update.test.ts`.
+
+### Población y fauna
+
+- `life.recovery` reúne lo que acelera o frena los nacimientos: gente perdida, casas libres, hambre, peste y sitio.
+- `ai/animals.ts` reparte un cupo por especie (`wildQuota`). Por debajo de `SCARCE` ejemplares nadie la caza.
+
 ## Escuelas y dificultad de las leyes
 
 `law/tiers.ts` da a cada ley y ordenanza una dificultad de 1 a 3 y calcula el lugar que tiene un reino (`realmRoom`) o una ciudad (`cityRoom`) según su escuela de derecho y sus juristas. `possible` mira los requisitos de siempre; `allowed` suma el lugar. Quien legisla dentro del mundo usa `allowed`; la orden del jugador usa `possible`. `law/schools.ts` lleva las corrientes filosóficas (`THOUGHTS`) y sus efectos mensuales.
@@ -266,6 +276,7 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 
 ## Interfaz
 
+- `ui/tema.css` se genera con `art/interfaz/gris_blanco.py` a partir de la hoja original.
 - `ui/bar.ts` arma la barra de poderes: ocho pestañas y una bandeja de casilleros. No hay otro menú.
 - `ui/tools.ts` define cada herramienta. Las hay de pincel (`cast`), de señalar una o dos cosas (`steps` y `run`) y de agarrar y soltar (`grab`).
 - Las ventanas se abren en el centro (`#side`). Tomar una herramienta cierra la ventana y abrir una ventana suelta la herramienta.

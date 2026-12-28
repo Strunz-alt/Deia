@@ -1,6 +1,6 @@
 import { AT } from './attrs';
 import { attrBase, edge, has, psy } from './body';
-import { ARMS } from './gear';
+import { ARMS, type Fam } from './arsenal';
 import { SPECIES } from './species';
 import type { Sim } from '../sim/sim';
 import { S, type Job, type Person, type Settlement } from '../sim/state';
@@ -25,8 +25,8 @@ export function practice(sim: Sim, p: Person, id: string, n = 1): void {
   const v = sk(p, id), top = cap(p, id); if (v >= top) return;
   const g = n * Math.pow(1 - v / top, 1.15) * (1 + edge(p, AT.INT) + (psy(p, 'disciplina') - 50) / 220) * (has(p, 'talentoso') ? 1.33 : has(p, 'torpe') ? 0.7 : 1) * (slow(sim, p) ? 0.5 : 1); if (g <= 0) return; (p.sk ??= {})[id] = Math.round((v + g) * 100) / 100;
 }
-const CLASS: Record<string, string> = { espada: 'espadas', jopesh: 'espadas', xifos: 'espadas', gladio: 'espadas', tachi: 'espadas', yatagan: 'espadas', macuahuitl: 'espadas', mandoble: 'espadas', hacha: 'hachas', hacha_pico: 'hachas', francisca: 'hachas', daga: 'dagas', arco: 'arcos', ballesta: 'arcos', honda: 'arcos', arco_recurvo: 'arcos', lanza: 'lanzas', pica: 'lanzas', alabarda: 'lanzas', dori: 'lanzas', ge: 'lanzas', lanza_cab: 'lanzas' };
-export const armSkill = (arm: number): string => CLASS[ARMS[arm].id] ?? 'mazas';
+const CLASS: Record<Fam, string> = { espada: 'espadas', hacha: 'hachas', daga: 'dagas', arco: 'arcos', ballesta: 'arcos', honda: 'arcos', jabalina: 'lanzas', lanza: 'lanzas', asta: 'lanzas', maza: 'mazas', martillo: 'mazas' };
+export const armSkill = (arm: number): string => CLASS[ARMS[arm].fam];
 /** Manejo del arma que empuña. */
 export const mastery = (p: Person): number => sk(p, armSkill(p.arm));
 

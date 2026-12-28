@@ -2,7 +2,9 @@ import { TPY } from '../core/calendar';
 import { hasBuilding } from '../economy/buildings';
 import { HERITAGE, heritageOf } from '../economy/heritage';
 import { foodYears } from '../economy/labor';
+import { ARMS, armsOf } from '../entities/arsenal';
 import { SPECIES } from '../entities/species';
+import { hasTech } from '../politics/tech';
 import { LAW } from '../law/catalog';
 import { lawSchool } from '../law/tiers';
 import type { Sim } from '../sim/sim';
@@ -50,10 +52,16 @@ const legacy = (sim: Sim, c: Culture): number => { let n = 0; for (const s of si
 export function culturesYear(sim: Sim): void {
   for (const c of sim.st.cultures) {
     const d = deeds(sim, c), q = COSMO[c.cosmos]; if (!d || !q) continue; const was = c.ripe; c.ripe = Math.min(100, c.ripe + pull(c, d) + legacy(sim, c)); const s = sim.livingSetts().filter((t) => t.culture === c.id).sort((a, b) => b.pop - a.pop || a.id - b.id)[0], say = (t: string, imp: number) => sim.log('cultura', t, imp, { set: s.id, k: [s.kingdom] });
+    if (c.ripe >= RIPE.arma && c.know.length < 3 && sim.rng.chance(0.12)) borrow(sim, c, s, say);
     if (was < RIPE.arma && c.ripe >= RIPE.arma) say(`En ${s.name} se forjan las primeras armas propias del ${c.name}: ${ARM_PLURAL[q.arm]}.`, 2);
     if (was < RIPE.ley && c.ripe >= RIPE.ley) { if (!c.values.includes(q.value)) c.values = [...c.values, q.value]; say(`El ${c.name} ya tiene derecho propio, de raíz ${q.adj}: empieza a hablarse de «${LAW[q.laws[0]].name}».`, 3); }
     if (was < RIPE.apogeo && c.ripe >= RIPE.apogeo) say(`El ${c.name} vive su apogeo. Sus juristas proponen «${LAW[q.laws[1]].name}».`, 3);
   }
+}
+/** El trato enseña: con quien se comercia, o con quien se comparte reino, se aprende a hacer un arma ajena. */
+function borrow(sim: Sim, c: Culture, s: Settlement, say: (t: string, imp: number) => void): void {
+  const k = sim.king(s.kingdom); if (!k) return; const near = new Set<number>(); for (const t of sim.livingSetts()) { const r = k.rel[t.kingdom]; if (t.culture !== c.id && (t.kingdom === k.id || (r?.met && r.trade))) near.add(t.culture); }
+  for (const id of near) { const o = sim.culture(id); if (!o || o.cosmos === c.cosmos || o.ripe < RIPE.ley) continue; const l = armsOf(o.cosmos).filter((i) => !c.know.includes(i) && (!ARMS[i].tech || hasTech(k, ARMS[i].tech!))); if (!l.length) continue; const i = sim.rng.pick(l); c.know = [...c.know, i]; say(`En ${s.name} aprenden de la gente ${COSMO[o.cosmos].adj} a hacer y usar ${ARMS[i].fem ? 'la' : 'el'} ${ARMS[i].name.toLowerCase()}.`, 2); return; }
 }
 export const ARM_PLURAL: Record<string, string> = { hacha_pico: 'hachas de pico', jopesh: 'jopesh', dori: 'doris', xifos: 'xifos', gladio: 'gladios', gada: 'gadas', ge: 'ge', honda: 'hondas', arco_recurvo: 'arcos recurvos', francisca: 'franciscas', macuahuitl: 'macuahuitl', chaska: 'mazas estrelladas', tachi: 'tachis', yatagan: 'yataganes' };
 

@@ -3,10 +3,13 @@ import { FINE } from './base';
 import type { Person } from '../../sim/state';
 import { ARMS } from '../../entities/gear';
 
+import { SUITS } from '../../entities/arsenal';
+import { ARSENAL, dummy, type Q } from './arsenal';
+
 const INK = '#2f262b', WOOD = '#6d4f34', GOLD = '#c9a24a', METAL = ['#8f6b42', '#a9b0b8', '#d5dade'];
-type Q = (x: number, y: number, w: number, h: number, c: string) => void;
 /** Cada arma dibujada de pie, con el puño en (0,0) y hacia arriba. Contorno oscuro y dos tonos, como el resto. */
 const DRAW: Record<string, (q: Q, m: string) => void> = {
+  ...ARSENAL,
   garrote: (q) => { q(-0.8, -5, 1.6, 6, INK); q(-0.45, -4.7, 0.9, 5.4, WOOD); q(-0.9, -5.2, 1.8, 2, WOOD); },
   lanza: (q, m) => { q(-0.55, -8.6, 1.1, 11, INK); q(-0.3, -7, 0.6, 9, WOOD); q(-0.9, -9.4, 1.8, 2.6, INK); q(-0.5, -9, 1, 2, m); },
   espada: (q, m) => { q(-0.85, -6.4, 1.7, 6, INK); q(-0.45, -6, 0.9, 5, m); q(-1.4, -1.4, 2.8, 0.8, GOLD); q(-0.35, -0.6, 0.7, 1.4, WOOD); },
@@ -39,13 +42,21 @@ const shown = new Map<string, HTMLCanvasElement>();
 export function armSprite(id: string): HTMLCanvasElement {
   const own = cut(`arma_${id}_ficha`); if (own) return own;
   const old = shown.get(id); if (old) return old;
-  const c = document.createElement('canvas'); c.width = c.height = 32; const cx = c.getContext('2d')!, two = ARMS.find((a) => a.id === id)!.reach === 2, k = two ? 1.7 : id === 'arco_recurvo' ? 2.4 : 2.7; cx.translate(two ? 14 : 13, two ? 25 : id === 'arco_recurvo' ? 18 : 26); cx.scale(k, k); DRAW[id]((x, y, w, h, col) => { cx.fillStyle = col; cx.fillRect(x, y, w, h); }, METAL[2]); shown.set(id, c); return c;
+  // La escala sale del propio dibujo: se mide primero y se centra después.
+  let x0 = 99, y0 = 99, x1 = -99, y1 = -99; DRAW[id]((x, y, w, h) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + w); y1 = Math.max(y1, y + h); }, METAL[2]);
+  // Se dibuja grande y derecho, y se muestrea en diagonal: queda con los mismos píxeles limpios que las fichas de la hoja.
+  const N = 40, K = 16, L = Math.max(x1 - x0, (y1 - y0)) + 1, big = document.createElement('canvas'); big.width = big.height = Math.ceil(L * K); const bx = big.getContext('2d', { willReadFrequently: true })!; bx.translate(big.width / 2 - ((x0 + x1) / 2) * K, big.height / 2 - ((y0 + y1) / 2) * K); bx.scale(K, K); DRAW[id]((x, y, w, h, col) => { bx.fillStyle = col; bx.fillRect(x, y, w, h); }, METAL[2]);
+  const src = bx.getImageData(0, 0, big.width, big.height), c = document.createElement('canvas'); c.width = c.height = N; const cx = c.getContext('2d')!, im = cx.createImageData(N, N), sp = Math.max((x1 - x0 + y1 - y0) * 0.72, 6) * K / N, r = Math.SQRT1_2;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = (i - N / 2 + 0.5) * sp, v = (j - N / 2 + 0.5) * sp, X = Math.floor(big.width / 2 + (u + v) * r), Y = Math.floor(big.height / 2 + (v - u) * r); if (X < 0 || Y < 0 || X >= big.width || Y >= big.height) continue; const q = (Y * big.width + X) * 4; if (src.data[q + 3] < 110) continue; for (let n = 0; n < 3; n++) im.data[(j * N + i) * 4 + n] = src.data[q + n]; im.data[(j * N + i) * 4 + 3] = 255; }
+  cx.putImageData(im, 0, 0); shown.set(id, c); return c;
 }
+/** Una armadura sola, sobre un maniquí. */
+export const suitSprite = (i: number): HTMLCanvasElement => { const k = 's' + i, old = shown.get(k); if (old) return old; const c = dummy(SUITS[i].look, SUITS[i].cls); shown.set(k, c); return c; };
 /** Cuánto baja el arma respecto del puño, en píxeles de mundo: el arco se toma del medio y las astas, a un tercio. */
 const GRIP: Record<string, number> = { arco: 4, arco_recurvo: 4, ballesta: 3, lanza: 4, lanza_cab: 4, pica: 5, alabarda: 4, ge: 4, baston: 3.5, dori: 4 };
 /** Dibuja lo que alguien lleva en las manos. `sw` va de 0 (quieto) a 1 (en mitad del golpe). `k` es hacia dónde mira. */
 export function drawArms(cx: CanvasRenderingContext2D, p: Person, x: number, y: number, k: number, sw: number, col: string): void {
   const a = ARMS[p.arm], q: Q = (X, Y, w, h, c) => { cx.fillStyle = c; cx.fillRect(X, Y, w, h); };
   const own = cut('arma_' + a.id); if (p.shield) { const e = cut('escudo', 0, realm(col)); if (e) cx.drawImage(e, x - 2.6 * k - e.width * FINE / 2, y - 5.4, e.width * FINE, e.height * FINE); else { const s = x - 2.4 * k; q(s - 1.4, y - 4.4, 2.8, 3.5, INK); q(s - 1.05, y - 4.05, 2.1, 2.4, col); q(s - 0.7, y - 1.65, 1.4, 0.5, col); q(s - 0.4, y - 3.4, 0.8, 1, GOLD); } }
-  cx.save(); cx.translate(x + 2.7 * k, y - 2.4); if (own) cx.scale(k, 1); else cx.scale(k * 0.74, 0.74); if (sw > 0 && a.reach < 3) cx.rotate(a.reach === 2 || a.id === 'lanza' || a.id === 'lanza_cab' || a.id === 'gladio' ? 1.35 : -0.5 + sw * 2); if (own) cx.drawImage(own, -own.width * FINE / 2, -own.height * FINE + (GRIP[a.id] ?? 1), own.width * FINE, own.height * FINE); else DRAW[a.id](q, METAL[p.weapon]); cx.restore();
+  cx.save(); cx.translate(x + 2.7 * k, y - 2.4); if (own) cx.scale(k, 1); else cx.scale(k * 0.74, 0.74); if (sw > 0 && a.reach < 4) cx.rotate(a.kind === 'punta' ? 1.35 : -0.5 + sw * 2); if (own) cx.drawImage(own, -own.width * FINE / 2, -own.height * FINE + (GRIP[a.id] ?? 1), own.width * FINE, own.height * FINE); else DRAW[a.id](q, METAL[p.weapon]); cx.restore();
 }

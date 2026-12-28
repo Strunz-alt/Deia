@@ -9,6 +9,8 @@ import { burnBuilding, buildingsOf } from '../economy/buildings';
 import { dropAll, load, take, unload } from '../economy/storage';
 import { hasTech } from '../politics/tech';
 import { atWarAny } from '../politics/kingdom';
+import { wallLevel } from '../politics/defense';
+import { gateHp, hitPart, ringNow } from '../siege/walls';
 import type { Sim } from '../sim/sim';
 import { P, R, S, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { cash, has, hasIn, isSlave, transfer, type Lawful } from './legal';
@@ -53,7 +55,7 @@ const DEEDS: Record<string, (sim: Sim, p: Person, s: Settlement, k: Kingdom, q: 
   abigeato: (sim, p, s) => { const a = sim.herd(s.id).find((q) => q.hp > 0 && !q.rider && ANIMALS[q.sp].tame === 'ganado' && Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) < 25); if (!a) return null; a.hp = 0; p.grain += ANIMALS[a.sp].meat; return { x: a.x, y: a.y, loss: ANIMALS[a.sp].meat }; },
   usurpacion: (sim, p, s) => { const L = s.parcels.filter((q) => q.o > 0 && q.o !== p.id && q.o !== p.spouse); if (!L.length) return null; const q = sim.rng.pick(L), v = sim.person(q.o); if (!v || v.pers[P.COU] > p.pers[P.COU] + 20) return null; q.o = p.id; q.by = 'usurpación'; q.t = sim.tick; relate(v, p.id, -50); return { victim: v.id, x: v.x, y: v.y, ref: q.b, loss: 12 }; },
   falsedad: (sim, p, s, k) => { if (!hasTech(k, 'escritura') || p.skills[S.LORE] < 20) return null; const q = s.parcels.find((o) => o.o === -1 || o.o === 0); if (!q) return null; q.o = p.id; q.by = 'título falso'; q.t = sim.tick; return { x: s.x, y: s.y, ref: q.b, loss: 12 }; },
-  traicion: (sim, _p, s, k) => { if (!atWarAny(sim, k.id) || !s.wallsMax) return null; s.walls *= 0.8; return { x: s.x, y: s.y, note: 'abrió un portillo al enemigo' }; },
+  traicion: (sim, _p, s, k) => { if (!atWarAny(sim, k.id) || !s.wallsMax) return null; { const g = ringNow(sim, s).g; if (g.length) hitPart(sim, s, g[sim.rng.int(g.length)], gateHp(wallLevel(s)) * 0.6); } return { x: s.x, y: s.y, note: 'abrió un portillo al enemigo' }; },
   desercion: (_sim, p, s) => { if (p.job !== 'soldado') return null; p.job = 'ninguno'; p.task = null; p.path = null; return { x: s.x, y: s.y }; },
   espionaje: (sim, p, s, k) => { const o = sim.st.kingdoms.find((q) => !q.dead && q !== k && q.culture === p.culture && k.rel[q.id]?.met); if (!o) return null; const n = Math.min(12, k.know * 0.15); o.know += n; o.knowTotal += n; return { x: s.x, y: s.y, note: `llevó saberes a ${o.name}` }; },
   viajeros: (sim, p, _s, k) => { if (has(k, 'prot_mercad') && sim.rng.chance(0.6)) return null; const v = caravan(sim, p); if (!v) return null; let n = 0; for (const [r, m] of unload(v)) { n += m; if (r === R.FOOD || r === R.BREAD) p.grain += m; else load(p, r, m); } hurt(sim, v, 10, 'un asalto en el camino', p.id); relate(v, p.id, -50); return { victim: v.id, x: v.x, y: v.y, loss: n }; },

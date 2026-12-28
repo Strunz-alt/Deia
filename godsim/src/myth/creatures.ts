@@ -3,7 +3,7 @@ import { manual } from '../player/me';
 import { MOVES, crit, guardOf, knock, pauseOf, pop, resistMagic, spend, sta, type MoveDef } from '../combat/duel';
 import { AT, bodyOf, down, edge, gain, grip, has as marked, injure, maxLife, mobility, out, rollZone, under } from '../entities/body';
 import { findPath } from '../ai/path';
-import { ARMORS, ARMS, ranged } from '../entities/gear';
+import { ARMS, ranged, suitOf } from '../entities/gear';
 import { fullName, hurt } from '../entities/life';
 import { SPECIES } from '../entities/species';
 import { buildingsOf, burnBuilding } from '../economy/buildings';
@@ -20,6 +20,8 @@ import { bonus, rollLoot, stow } from '../entities/items';
 import { SHIPS, sink } from '../sea/ships';
 import { lairOf, lordFalls } from './lairs';
 import { credit } from '../orgs/guilds';
+import { sealed } from '../politics/ring';
+import { hitPart, nearestPart } from '../siege/walls';
 
 const far = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 export const mythsOn = (sim: Sim): boolean => !sim.st.off.includes('criaturas');
@@ -62,8 +64,7 @@ export function go(sim: Sim, c: Creature, x: number, y: number): boolean {
 }
 /** Un jefe aguanta más que otro de su especie. */
 export const maxHpOf = (c: Creature): number => MYTHS[c.sp].hp * (c.lord ? 1.35 : 1);
-const PUNTA = new Set(['lanza', 'daga', 'pica', 'arco', 'ballesta', 'lanza_cab', 'dori', 'gladio', 'arco_recurvo', 'hacha_pico']), GOLPE = new Set(['garrote', 'maza', 'baston', 'gada', 'honda', 'chaska']);
-export const harmOf = (p: Person): Harm => { const a = ARMS[p.arm].id; return PUNTA.has(a) ? 'punta' : GOLPE.has(a) || !p.weapon ? 'golpe' : 'corte'; };
+export const harmOf = (p: Person): Harm => { const k = ARMS[p.arm].kind; return !p.weapon ? 'golpe' : k === 'tiro' ? 'punta' : k; };
 /** Cuánto daño entra según el tipo: la especie resiste o sufre, y un jefe tiene además su punto débil. */
 export const taken = (c: Creature, h: Harm): number => (MYTHS[c.sp].vs?.[h] ?? 1) * (c.lord?.flaw === h ? 1.35 : 1);
 const say = (sim: Sim, c: Creature, text: string, imp: number, s?: Settlement, who: number[] = []) => sim.log('criatura', text, imp, { x: c.x, y: c.y, set: s?.id, k: s ? [s.kingdom] : [], who });
@@ -72,7 +73,7 @@ const say = (sim: Sim, c: Creature, text: string, imp: number, s?: Settlement, w
 function maul(sim: Sim, c: Creature, p: Person, mult = 1): void {
   const d = MYTHS[c.sp], { rng } = sim, t = sim.tick, g = p.fight && (p.fight.until ?? 0) >= t ? p.fight.guard : undefined, helpless = out(sim, p) || down(sim, p); if (p.fight) p.fight.last = t;
   if (!helpless && !rng.chance(0.62 - p.skills[S.COMBAT] / 320 - (p.shield ? 0.07 : 0) - edge(p, AT.DES) * 0.35 - (sk(p, 'esquiva') - p.skills[S.COMBAT] * 0.4) / 380 + (1 - mobility(p)) * 0.25 - (g === 'esquiva' ? 0.5 : 0))) { practice(sim, p, 'esquiva', 0.4); if (g === 'esquiva' && p.fight) { p.fight.open = t + 4; p.fight.until = 0; } if (manual(sim, p.id)) pop(sim, p.x, p.y, 0, 'nada', 'esquiva'); return; }
-  const block = g === 'bloqueo' || (!helpless && !!p.shield && rng.chance(sk(p, 'defensa') / 260)), z = rollZone(sim); let n = d.str * rng.float(0.6, 1.3) * ARMORS[p.armor].keep * (z === 0 && p.helm ? 0.75 : z > 1 && p.limb ? 0.82 : 1) * (1 - Math.min(0.4, bonus(p, 'def'))) * mult * (c.lord ? 1.2 : 1) * (can(c.sp, 'noche') && seasonOf(t) === 3 ? 1.25 : 1) * (block ? 1 - guardOf(p) * 0.8 : 1) * (under(sim, p, 'amparo') ? 0.6 : 1);
+  const block = g === 'bloqueo' || (!helpless && !!p.shield && rng.chance(sk(p, 'defensa') / 260)), z = rollZone(sim); let n = d.str * rng.float(0.6, 1.3) * suitOf(p).keep * (z === 0 && p.helm ? 0.75 : z > 1 && p.limb ? 0.82 : 1) * (1 - Math.min(0.4, bonus(p, 'def'))) * mult * (c.lord ? 1.2 : 1) * (can(c.sp, 'noche') && seasonOf(t) === 3 ? 1.25 : 1) * (block ? 1 - guardOf(p) * 0.8 : 1) * (under(sim, p, 'amparo') ? 0.6 : 1);
   if (block) { practice(sim, p, 'defensa', 0.6); spend(p, 5 + n * 0.3); if (p.fight) p.fight.open = t + 4; } if (c.sp === M.dragon) n *= 1 - resistMagic(p) * 0.5;
   if (can(c.sp, 'drena')) c.hp = Math.min(maxHpOf(c), c.hp + n * 1.5); if (can(c.sp, 'contagia') && rng.chance(0.3)) p.bleed = Math.max(p.bleed ?? 0, 12); else if (n > 24 && rng.chance(0.25)) p.bleed = Math.max(p.bleed ?? 0, 6); if (can(c.sp, 'petrifica') && rng.chance(0.35)) p.cd = Math.max(p.cd, 8);
   hurt(sim, p, n, c.sp === M.dragon ? 'el fuego de un dragón' : `el ataque de ${mythName(c)}`); if (manual(sim, p.id)) pop(sim, p.x, p.y, Math.round(n), 'mal', block ? 'bloqueado' : ''); if (p.dead) { c.kills++; const l = lairOf(sim, c); if (l) l.victims++; if (p.fame > 40) say(sim, c, `${the(c)} mata a ${fullName(p)}.`, 2, sim.sett(p.set), [p.id]); return; }
@@ -148,7 +149,7 @@ function evilDay(sim: Sim, c: Creature, day: boolean): void {
 function raid(sim: Sim, c: Creature, s: Settlement, rank: number): void {
   const { rng } = sim, D = far(c.x, c.y, s.x, s.y); if (sim.tick > c.until) { c.goal = 'huida'; c.aim = 0; c.until = sim.tick + 80; return; } if (D <= Math.min(s.radius + 3, 13)) s.alarm = sim.tick;
   if (D > (MYTHS[c.sp].fly ? 3 : s.walls > 0 ? 4 : 1)) { if (!go(sim, c, s.x, s.y) && rng.chance(0.05)) { const q = findPath(sim.w, c.x, c.y, s.x, s.y); if (!q) { c.goal = 'ronda'; c.aim = 0; } else { const i = q[Math.min(q.length - 1, 6)]; c.x = i % sim.w.w; c.y = (i / sim.w.w) | 0; } } if (rng.chance(0.9)) return; }
-  if (s.walls > 0 && !MYTHS[c.sp].fly) { s.walls = Math.max(0, s.walls - rank * 0.8); return; }
+  if (sealed(sim, s) && !MYTHS[c.sp].fly) { const i = nearestPart(sim, s, c); if (hitPart(sim, s, i, rank * 0.8)) sim.log('batalla', `${mythName(c).replace(/^./, (q) => q.toUpperCase())} abre una brecha en la muralla de ${s.name}.`, 2, { set: s.id }); return; }
   if (c.cd > 0) return; c.cd = rank >= 4 ? 2 : 3; const b = buildingsOf(sim, s).filter((q) => q.lvl && far(q.x, q.y, c.x, c.y) < 6);
   if (rank >= 4 && b.length) { const t = rng.pick(b); if (can(c.sp, 'fuego')) { sim.fx.push({ k: 'fuego', x: c.x, y: c.y, x2: t.x, y2: t.y }); ignite(sim, sim.idx(t.x, t.y)); } burnBuilding(sim, t.id, rank * 9, `el ataque de ${mythName(c)}`); }
   const m = can(c.sp, 'roba') ? 2 : 1, food = Math.min(s.stock[R.FOOD], rank * 2.5 * m), g = Math.min(s.stock[R.GOLD], rank * 0.8 * m); c.hunger = Math.max(0, (c.hunger ?? 0) - food * 6); s.stock[R.FOOD] -= food; s.stock[R.GOLD] -= g; c.gold += g; if (rng.chance(0.09)) { if (rank >= 3) say(sim, c, `${the(c)} asola ${s.name} y se lleva lo que encuentra.`, 2, s); c.goal = 'huida'; c.aim = 0; c.until = sim.tick + 80; }

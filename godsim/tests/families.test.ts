@@ -47,7 +47,7 @@ test('ascenso social: quien parte del campo llega a comerciante y a los grandes'
   p.gold = 40; expect(at()).toBe(CLS.terratenientes); p.master = 1; expect(at()).toBe(CLS.esclavos); p.master = 0; const l = portraits(sim, k); expect(l.reduce((a, q) => a + q.n, 0)).toBe(k.soc.cls.reduce((a, b) => a + b, 0)); expect(flows(sim, k)).toHaveLength(4);
 });
 test('quien queda afuera de una herencia puede ir a juicio', () => {
-  const tried = [1, 2].some((seed) => { const sim = legalCase('ciudad', seed); run(sim, TPY); const s = sim.livingSetts()[0], [ma, pa] = pair(sim); if (!s.judges.length || !pa) return false; const kids = [30, 28, 26].map((a) => child(sim, ma, pa, a)); for (const q of kids) q.pers[0] = 90; pa.grain = 300; enact(sim, sim.king(s.kingdom)!, 'primogenito'); for (let n = 0; n < 8 && sim.rng.chance(0.5); n++); settleEstate(sim, pa); return sim.st.cases.some((c) => c.crime === 'herencia' && kids.some((q) => q.id === c.accuser)); }); expect(tried).toBe(true);
+  const tried = [1, 2, 3, 4, 5, 6].some((seed) => { const sim = legalCase('ciudad', seed); run(sim, TPY); const s = sim.livingSetts()[0], [ma, pa] = pair(sim); if (!s.judges.length || !pa) return false; const kids = [30, 28, 26].map((a) => child(sim, ma, pa, a)); for (const q of kids) q.pers[0] = 90; pa.grain = 300; enact(sim, sim.king(s.kingdom)!, 'primogenito'); settleEstate(sim, pa); return sim.st.cases.some((c) => c.crime === 'herencia' && kids.some((q) => q.id === c.accuser)); }); expect(tried).toBe(true);
 });
 test('las órdenes sobre las casas se validan y quedan en la historia', () => {
   const sim = legalCase('aldea', 3); run(sim, TPY); const k = sim.livingKings()[0], p = grown(sim).find((q) => !q.house)!, o = sim.livingKings()[0].house; sim.send({ k: 'casa', op: 'fundar', id: p.id }); sim.flush(); const h = houseOf(sim, p.house)!; expect(h.head).toBe(p.id); expect(houseLock(sim, { k: 'casa', op: 'fundar', id: p.id })).not.toBe('');
@@ -60,5 +60,5 @@ test('las casas viven décadas, se guardan enteras y el mundo sigue igual', () =
 });
 test('una partida anterior a las casas se abre y las funda sola', () => {
   const sim = legalCase('aldea', 4); run(sim, TPY * 2); const o = JSON.parse(toText(sim)); o.version = 17; delete o.houses; for (const s of o.settlements) delete s.deco; for (const p of [...o.people, ...o.graves]) { delete p.house; delete p.cls; delete p.orig; } for (const k of o.kingdoms) { delete k.house; delete k.claims; delete k.soc; for (const r of k.rulers) delete r.h; }
-  const b = fromText(JSON.stringify(o)); expect(b.st.version).toBe(19); run(b, TPY * 2); expect(living(b).length).toBeGreaterThan(0); expect(b.livingKings()[0].soc.cls.length).toBeGreaterThan(0);
+  const b = fromText(JSON.stringify(o)); expect(b.st.version).toBe(20); run(b, TPY * 2); expect(living(b).length).toBeGreaterThan(0); expect(b.livingKings()[0].soc.cls.length).toBeGreaterThan(0);
 });

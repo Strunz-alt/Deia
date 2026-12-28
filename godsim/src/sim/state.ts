@@ -49,7 +49,7 @@ export interface Person {
   sick: number; sickT: number; immune: number[];
   home: number; preg: number; pregBy: number; exp: number;
   bio: BioEntry[]; title: string; fame: number; kills: number;
-  /** Tipo de arma (entities/gear.ts), escudo, carga ya hecha, don arcano, escuela de magia, maná y partida de aventureros. */ arm: number; shield: number; charge: number; gift: number; magic: string; mana: number; party: number;
+  /** Tipo de arma (entities/gear.ts), escudo, carga ya hecha, don arcano, escuela de magia, maná y partida de aventureros. */ arm: number; /** Hechura de la armadura (SUITS en entities/arsenal.ts), 0 la común. */ suit: number; shield: number; charge: number; gift: number; magic: string; mana: number; party: number;
   dead: number; cause: string;
   // ---- Situación jurídica (law/types.ts, blankCivic) ----
   /** 0 forastero, 1 ciudadano, 2 noble, 3 liberto. */ civ: number; /** Dueño, si es esclavo. */ master: number;
@@ -92,7 +92,7 @@ export interface Creature { id: number; sp: number; x: number; y: number; hx: nu
 /** Guarida: un lugar del mapa con historia, habitantes y tesoro. */
 export interface Lair { id: number; kind: 'cueva' | 'nido' | 'cripta' | 'ruina' | 'torre' | 'laberinto' | 'fosa' | 'campamento'; name: string; x: number; y: number; born: number; sp: number; lord: number; state: 'habitada' | 'limpia' | 'sola'; gold: number; items: Item[]; victims: number; known: number[]; /** Pueblos que le pagan para que no ataque. */ tribute: number[]; log: { t: number; s: string }[]; cleared: number }
 /** Objeto con historia: vive en una persona, una partida, un gremio o una guarida. */
-export interface Item { id: number; n: string; mat: string; fem?: boolean; val: number; w: number; /** Calidad 1-5. */ q: number; dur: number; slot?: Slot; /** Pieza de combate: qué es, material o nivel, desgaste y hechizo. */ g?: { arm: number; lvl: number; wear?: number; ench?: Ench }; eff?: Partial<Record<'atk' | 'def' | 'arc' | 'vida' | 'saber', number>>; from: string; t: number; hist: string[] }
+export interface Item { id: number; n: string; mat: string; fem?: boolean; val: number; w: number; /** Calidad 1-5. */ q: number; dur: number; slot?: Slot; /** Pieza de combate: qué es, material o nivel, desgaste y hechizo. */ g?: { arm: number; lvl: number; /** Hechura de la armadura. */ suit?: number; wear?: number; ench?: Ench }; eff?: Partial<Record<'atk' | 'def' | 'arc' | 'vida' | 'saber', number>>; from: string; t: number; hist: string[] }
 export type Slot = 'amuleto' | 'anillo' | 'poción' | 'libro' | 'arma' | 'armadura' | 'casco' | 'brazales' | 'escudo';
 export type Ench = 'fuego' | 'hielo' | 'rayo' | 'veneno' | 'sangre';
 export interface SideArm { arm: number; weapon: number; wear?: number; ench?: Ench }
@@ -126,7 +126,7 @@ export interface Settlement {
   jobs: Record<string, number>; water: number; dead: number; conquered: number; hungry: number;
   /** Último tick con enemigos cerca. */ alarm: number;
   /** Adornos de calles y plazas (culture/ornaments.ts): dónde, cuál y desde cuándo. */ deco: { i: number; o: string; t: number }[];
-  /** Tradición: lo que el pueblo entero vivió o alguien dejó escrito, y se sigue contando. */ lore: Memory[];
+  /** Tradición: lo que el pueblo entero vivió o alguien dejó escrito, y se sigue contando. */ /** Máquinas de sitio listas en los talleres, por clase (siege/engines.ts). */ yard: number[]; lore: Memory[];
   capProg: number; capBy: number; lastExp: number; origin: number; prod: number[]; cons: number[]; plague: number; left: number; /** Hasta dónde llega el territorio si se amplió a mano más allá de su radio. */ reach?: number;
   /** Alcalde, etapa de desarrollo y cupos de oficio fijados por el jugador. */
   mayor: number; stage: number; quota: Partial<Record<Job, number>>;
@@ -171,12 +171,12 @@ export interface Kingdom {
   exhaustion: number; pop: number; peak: number; army: number; stats: number[][]; mil: Mil;
 }
 
-export interface Culture { id: number; name: string; sp: number; parent: number; born: number; values: string[]; customs: string[]; myth: string; lang: number; /** Cosmovisión (culture/cosmos.ts) y madurez, 0-100. */ cosmos: string; ripe: number }
+export interface Culture { id: number; name: string; sp: number; parent: number; born: number; values: string[]; customs: string[]; myth: string; lang: number; /** Cosmovisión (culture/cosmos.ts) y madurez, 0-100. */ cosmos: string; ripe: number; /** Armas aprendidas de otras culturas (índices de ARMS). */ know: number[] }
 export interface Religion { id: number; name: string; parent: number; born: number; dead: number; founder: number; gods: { name: string; domain: string }[]; virtue: string; taboo: string; rite: string; festival: number; myth: string; color: number; followers: number; peak: number }
 
 /** `golpe`: desobedece y marcha sobre su propia capital. */
 export type ArmyState = 'reunion' | 'marcha' | 'asedio' | 'retirada' | 'golpe';
-export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Peso de las máquinas que lleva (siege/engines.ts), 0 si no tiene. */ engine: number; /** Contra qué tira la artillería. */ focus?: 'puerta' | 'muralla'; /** Formación (FORMS). */ form: number; /** Ya hubo duelo de capitanes en este combate. */ duel: number; /** Campaña (military/campaign.ts): objetivo y por qué, último informe del enemigo, flechas, vendas, días sin comer, campamento y parte de guerra. */ goal: Goal; why: string; eyes: { id: number; n: number; t: number; x: number; y: number } | null; ammo: number; med: number; dry: number; camp: number; bat: Bat | null; orderly: boolean; log: { t: number; s: string }[]; /** Punto del mapa que le ordenaron ocupar. */ post?: { x: number; y: number }; /** Formación impuesta por quien juega. */ formFix?: number; /** Ciudad propia sitiada que va a socorrer. */ aid?: number }
+export interface Army { id: number; kingdom: number; war: number; general: number; from: number; target: number; state: ArmyState; men: number[]; start: number; since: number; morale: number; food: number; battle: number; lastFight: number; size0: number; ambushed: boolean; /** Peso de las máquinas que lleva (siege/engines.ts), 0 si no tiene. */ engine: number; /** Tramo de la muralla que la hueste entera decidió romper; -1 si todavía no eligió. */ mark: number; /** Contra qué pega, si quien manda lo fijó. */ focus?: 'puerta' | 'muralla'; /** Formación (FORMS). */ form: number; /** Ya hubo duelo de capitanes en este combate. */ duel: number; /** Campaña (military/campaign.ts): objetivo y por qué, último informe del enemigo, flechas, vendas, días sin comer, campamento y parte de guerra. */ goal: Goal; why: string; eyes: { id: number; n: number; t: number; x: number; y: number } | null; ammo: number; med: number; dry: number; camp: number; bat: Bat | null; orderly: boolean; log: { t: number; s: string }[]; /** Punto del mapa que le ordenaron ocupar. */ post?: { x: number; y: number }; /** Formación impuesta por quien juega. */ formFix?: number; /** Ciudad propia sitiada que va a socorrer. */ aid?: number }
 /** Máquina de guerra (siege/engines.ts, `e` es su clase). `work`: jornadas que faltan para armarla; `aim`: tramo de muralla que ataca; `dock`: tramo donde una torre tendió el puente; `left`: día en que quedó abandonada. */
 export interface Machine { id: number; e: number; k: number; army: number; set: number; x: number; y: number; hp: number; work: number; crew: number[]; cd: number; aim: number; dock: number; born: number; left: number; hits: number }
 export interface Battle { id: number; war: number; x: number; y: number; name: string; start: number; last: number; lossA: number; lossD: number; winner: number; closed: boolean; /** Unidades que pelearon. */ units: number[]; /** Lo que decidió el día. */ acts: { t: number; s: string }[] }
@@ -202,10 +202,10 @@ export interface HistEvent {
 }
 export type MediumKind = 'pregon' | 'boletin' | 'cronica' | 'parte' | 'hoja' | 'gaceta' | 'cronista' | 'periodico' | 'informantes';
 /** Medio de información. `lean`: de qué lado está, -100 (contra quien gobierna) a 100 (su voz); `far`: reinos adonde llega; `gag`: hasta cuándo lo censuran. */
-export interface Medium { id: number; name: string; kind: MediumKind; set: number; k: number; own: number; ownT: 'corona' | 'concejo' | 'credo' | 'persona'; ownN: string; cash: number; cred: number; lean: number; aud: number; far: number[]; gag: number; born: number; dead: number; last: number; issues: number; wrong: number }
+export interface Medium { id: number; name: string; kind: MediumKind; set: number; k: number; own: number; ownT: 'corona' | 'concejo' | 'credo' | 'persona'; ownN: string; cash: number; cred: number; lean: number; aud: number; far: number[]; gag: number; born: number; dead: number; last: number; issues: number; wrong: number; /** Con las noticias apagadas, lo mínimo para que la opinión pública siga su curso: hecho, día y si lo contó mal. */ told: [number, number, number][] }
 /** Una publicación: qué hecho cuenta, quién y cómo. `ver`: versión distinta de los hechos; `f`: cuánto deforma las cifras de su bando. */
 export interface News { id: number; ev: number; med: number; t: number; sty: string; f: number; ver?: { k: 'oficial' | 'rumor' | 'propaganda'; s: string; ok: boolean } }
-export interface Press { media: Medium[]; news: News[]; /** Desde cuándo quien juega no abre la crónica. */ read: number; note: { on: boolean; min: number; off: string[]; gap: number; /** Pausar el juego ante lo extraordinario. */ stop: boolean }; /** Qué se deja ver: -1 según el modo de juego, 0 todo, o el reino por cuyos ojos se mira. */ eye: number }
+export interface Press { /** Noticias apagadas: el mundo sigue igual, pero no se escribe ni se avisa nada. */ hush: boolean; media: Medium[]; news: News[]; /** Desde cuándo quien juega no abre la crónica. */ read: number; note: { on: boolean; min: number; off: string[]; gap: number; /** Pausar el juego ante lo extraordinario. */ stop: boolean }; /** Qué se deja ver: -1 según el modo de juego, 0 todo, o el reino por cuyos ojos se mira. */ eye: number }
 
 export interface Route { a: number; b: number; n: number; last: number }
 

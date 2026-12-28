@@ -7,11 +7,12 @@ import { ATTRS, PSY, PSY_BASE, attr, autoGenes, psy } from '../entities/body';
 import { SKS, cap as roof, sk } from '../entities/practice';
 import { living } from '../orgs/orgs';
 import { HAIRS, SKINS, lookOf } from './person';
-import { ARMS } from '../entities/gear';
+import { ARMORS, ARMS, SUITS, suitOf } from '../entities/gear';
+import { armText, suitText } from '../entities/kit';
 import { SPECIES } from '../entities/species';
 import { fullName } from '../entities/life';
 import { chiefFit, clerkFit, fullTime, gradeOf } from '../law/city';
-import { COSMOS } from '../culture/cosmos';
+import { COSMO, COSMOS } from '../culture/cosmos';
 import { civName } from '../law/legal';
 import { GOVS, charisma } from '../politics/kingdom';
 import { TECHS } from '../politics/tech';
@@ -68,7 +69,7 @@ function person(sim: Sim, p: Person): string {
   ${sec('Cargos', `<div class="acts">${open.map((o) => `<button data-act="${o.on ? 'unpost' : 'post'}" data-id="${o.q}" data-at="${o.at}" data-n="${p.id}" aria-pressed="${o.on}">${POST_NAMES[o.q]}</button>`).join('')}</div>` + (shut.length ? `<details class="fold" data-key="noposts"><summary>No puede ocupar<span>${shut.length}</span></summary>${shut.map((o) => `<div class="kv"><dt>${POST_NAMES[o.q]}</dt><dd>${cap(o.no)}.</dd></div>`).join('')}</details>` : ''))}
   ${sec('Estado', bars(sim, p, PERSON_BARS) + (p.body?.w.length || p.bleed ? '<div class="acts"><button data-act="ed" data-id="heal" data-n="1">Borrar heridas y cicatrices</button></div>' : ''))}
   ${sim.adult(p) ? sec('Magia', choice('magic', 'Escuela', p.magic, [['', 'Ninguna'], ...MAGIC.map((m) => [m.id, m.name] as [string, string])]) + mute(p.magic ? `En la guerra: ${SCHOOL[p.magic].war} En la ciudad: ${SCHOOL[p.magic].peace}` : 'Elegí una escuela y despierta su don.')) : ''}
-  ${sec('Bienes', choice('arm', 'Tipo de arma', p.arm, ARMS.map((a, i) => [i, a.name] as [number, string])) + nums(sim, p, PERSON_GOODS) + mute(ARMS[p.arm].desc))}`;
+  ${sec('Bienes', choice('arm', 'Tipo de arma', p.arm, ARMS.map((a, i) => [i, a.name] as [number, string])) + choice('alt', 'Segunda arma', p.alt?.arm ?? 0, ARMS.map((a, i) => [i, i ? a.name : 'Ninguna'] as [number, string])) + choice('suit', 'Armadura', p.suit || -p.armor, [[0, 'Ninguna'], ...[1, 2, 3].map((i) => [-i, `${ARMORS[i].name} (común)`] as [number, string]), ...SUITS.map((u, i) => [i, `${u.name} (${COSMO[u.cult!]?.adj ?? ''}, ${['', 'ligera', 'intermedia', 'pesada'][u.cls]})`] as [number, string]).slice(1)]) + nums(sim, p, PERSON_GOODS) + mute(`${ARMS[p.arm].desc} ${armText(ARMS[p.arm])}.`) + (p.armor ? mute(suitText(suitOf(p))) : ''))}`;
 }
 
 // ------------------------------------------------------------------ ciudad

@@ -9,7 +9,7 @@ import { lawSchool } from '../law/tiers';
 import { SCHOOL, awaken } from '../magic/spells';
 import { THOUGHT } from '../law/schools';
 import { COSMO } from '../culture/cosmos';
-import { ARMS } from '../entities/gear';
+import { ARMORS, ARMS, SUITS } from '../entities/gear';
 import { TPY } from '../core/calendar';
 import { setJob } from '../economy/labor';
 import { fullName } from '../entities/life';
@@ -51,7 +51,7 @@ const F = <T,>(name: string, min: number, max: number, get: (o: T) => number, st
 const hpMax = (p: Person) => maxLife(p);
 /** Barras de 0 a 100 de una persona. La salud va en porcentaje de lo que soporta su especie. */
 export const PERSON_BARS: Record<string, Field> = { hp: F<Person>('Salud', 1, 100, (p) => (p.hp / hpMax(p)) * 100), hunger: F<Person>('Hambre', 0, 100, (p) => p.hunger), thirst: F<Person>('Sed', 0, 100, (p) => p.thirst), energy: F<Person>('Energía', 0, 100, (p) => p.energy), happy: F<Person>('Ánimo', 0, 100, (p) => p.happy), loyal: F<Person>('Lealtad al reino', 0, 100, (p) => p.loyal), fame: F<Person>('Fama', 0, 200, (p) => p.fame) };
-export const PERSON_GOODS: Record<string, Field> = { grain: F<Person>('Grano en casa', 0, 9999, (p) => p.grain, 0.1), gold: F<Person>('Oro', 0, 9999, (p) => p.gold, 0.1), due: F<Person>('Impuestos que debe', 0, 9999, (p) => p.due, 0.1), weapon: F<Person>('Arma (0 no, 1 común, 2 acero)', 0, 2, (p) => p.weapon), armor: F<Person>('Armadura (0 no, 1 cuero, 2 malla, 3 placas)', 0, 3, (p) => p.armor), gift: F<Person>('Don arcano', 0, 100, (p) => p.gift), mana: F<Person>('Maná', 0, 100, (p) => p.mana), helm: F<Person>('Casco (0 no, 1 sí)', 0, 1, (p) => p.helm ?? 0), limb: F<Person>('Brazales y grebas (0 no, 1 sí)', 0, 1, (p) => p.limb ?? 0), wear: F<Person>('Desgaste del arma', 0, 100, (p) => p.wear ?? 0), shield: F<Person>('Escudo (0 no, 1 sí)', 0, 1, (p) => p.shield), tool: F<Person>('Herramienta: usos', 0, 500, (p) => p.tool), cloth: F<Person>('Abrigo: meses', 0, 60, (p) => p.cloth) };
+export const PERSON_GOODS: Record<string, Field> = { grain: F<Person>('Grano en casa', 0, 9999, (p) => p.grain, 0.1), gold: F<Person>('Oro', 0, 9999, (p) => p.gold, 0.1), due: F<Person>('Impuestos que debe', 0, 9999, (p) => p.due, 0.1), weapon: F<Person>('Arma (0 no, 1 común, 2 acero)', 0, 2, (p) => p.weapon), armor: F<Person>('Clase de armadura (0 no, 1 ligera, 2 media, 3 pesada)', 0, 3, (p) => p.armor), gift: F<Person>('Don arcano', 0, 100, (p) => p.gift), mana: F<Person>('Maná', 0, 100, (p) => p.mana), helm: F<Person>('Casco (0 no, 1 sí)', 0, 1, (p) => p.helm ?? 0), limb: F<Person>('Brazales y grebas (0 no, 1 sí)', 0, 1, (p) => p.limb ?? 0), wear: F<Person>('Desgaste del arma', 0, 100, (p) => p.wear ?? 0), shield: F<Person>('Escudo (0 no, 1 sí)', 0, 1, (p) => p.shield), tool: F<Person>('Herramienta: usos', 0, 500, (p) => p.tool), cloth: F<Person>('Abrigo: meses', 0, 60, (p) => p.cloth) };
 export const TOWN_FIELDS: Record<string, Field> = { loyalty: F<Settlement>('Lealtad al reino', 0, 100, (s) => s.loyalty), support: F<Settlement>('Apoyo al concejo', 0, 100, (s) => s.city.support), auto: F<Settlement>('Autonomía', 0, 100, (s) => (s.city.charter >= 0 ? s.city.charter : s.city.auto)) };
 export const TOWN_FUNDS: Record<string, Field> = { chest: F<Settlement>('Arcas: grano', 0, 99999, (s) => s.city.chest), coin: F<Settlement>('Arcas: oro', 0, 99999, (s) => s.city.coin), tithe: F<Settlement>('Grano del templo', 0, 99999, (s) => s.tithe) };
 export const KING_BARS: Record<string, Field> = { legit: F<Kingdom>('Legitimidad', 0, 100, (k) => k.legit), stab: F<Kingdom>('Estabilidad', 0, 100, (k) => k.legal.stab), trust: F<Kingdom>('Confianza judicial', 0, 100, (k) => k.legal.trust), corr: F<Kingdom>('Corrupción', 0, 100, (k) => k.legal.corr), exhaustion: F<Kingdom>('Hartazgo bélico', 0, 100, (k) => k.exhaustion) };
@@ -109,6 +109,8 @@ function editPerson(sim: Sim, p: Person, f: string, i: number | string | undefin
     case 'religion': { const r = Number(v); if (!r) p.religion = 0; else if (sim.religion(r) && !sim.religion(r)!.dead) p.religion = r; break; }
     case 'sick': if (!Number(v)) { p.sick = 0; p.sickT = 0; } break;
     case 'magic': { const t = String(v); if (!t) { p.magic = ''; if (p.arm === 11) p.arm = 0; if (p.job === 'hechicero') { p.fix = ''; setJob(sim, p, 'ninguno'); } } else if (SCHOOL[t] && sim.adult(p)) awaken(sim, p, t); break; }
+    case 'suit': { const q = Math.round(Number(v)); if (q < 0 && ARMORS[-q]) { p.armor = -q; p.suit = 0; } else if (q > 0 && SUITS[q]) { p.armor = SUITS[q].cls; p.suit = q; } else if (!q) p.armor = p.suit = 0; break; }
+    case 'alt': { const q = Math.round(Number(v)); if (!q) p.alt = undefined; else if (ARMS[q]) p.alt = { arm: q, weapon: Math.max(1, p.weapon) }; break; }
     case 'arm': { const q = Math.round(Number(v)); if (ARMS[q]) { p.arm = q; if (q && !p.weapon && ARMS[q].id !== 'baston') p.weapon = 1; if (ARMS[q].two) p.shield = 0; } break; }
     case 'job': {
       if (v === '') { p.fix = ''; break; } const j = v as Job; if (!FIXABLE.includes(j) || !sim.adult(p) || p.army || p.exp) break;

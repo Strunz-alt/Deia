@@ -3,6 +3,8 @@ import { SPECIES } from '../entities/species';
 import type { Shape } from '../world/worldgen';
 import type { SaveMeta } from '../persistence/storage';
 import { CASES } from '../sim/cases';
+import type { Sim } from '../sim/sim';
+import { TOGGLES } from './bar';
 import { esc } from './html';
 
 export interface NewWorld { name: string; seed: number; w: number; h: number; shape: Shape; land: number; warmth: number; popCap: number; species: number[] }
@@ -34,6 +36,16 @@ export const savesHtml = (list: SaveMeta[] | null, armed: string) => `<h2>Partid
 <div class="acts"><button data-act="save-new"${list ? '' : ' disabled'}>Guardar en una ranura nueva</button><button data-act="export">Exportar a un archivo</button><button data-act="import">Abrir un archivo</button></div>
 ${list ? list.length ? `<ul class="saves">${list.map((m) => `<li><div><b>${esc(m.name)}</b>${m.auto ? '<em>automática</em>' : ''}<small>Año ${m.year}, ${m.pop} habitantes. ${new Date(m.at).toLocaleString('es')}</small></div><button data-act="load" data-id="${esc(m.id)}">Cargar</button>${m.auto ? '' : `<button data-act="over" data-id="${esc(m.id)}">${armed === 'o' + m.id ? '¿Reemplazar?' : 'Reemplazar'}</button>`}<button data-act="del" data-id="${esc(m.id)}">${armed === 'd' + m.id ? '¿Borrar?' : 'Borrar'}</button></li>`).join('')}</ul>` : '<p class="mute">Todavía no guardaste ninguna partida.</p>' : '<p class="warn">Este navegador no permite guardar aquí. Exportá la partida a un archivo para conservarla.</p>'}
 <footer><button data-act="close">Cerrar</button></footer>`;
+
+/** Menú de configuración: lo que quien juega quiere ver y que le cuenten. Nada de esto cambia lo que pasa en el mundo. */
+export function configHtml(sim: Sim, view: Record<'labels' | 'bonds' | 'night' | 'weather', boolean>): string {
+  const p = sim.st.press, on = !p.hush, sw = (attr: string, v: boolean, t: string, d: string, off = false) => `<button type="button" class="rule" role="switch" ${attr} aria-checked="${v}"${off ? ' disabled' : ''}><span><b>${t}</b><small>${d}</small></span><i></i></button>`;
+  return `<h2>Ajustes</h2>
+<h3>Noticias</h3><div class="deck">${sw(`data-act="nw" data-id="note:todo:${on ? 0 : 1}"`, on, 'Noticias del mundo', on ? 'Los medios publican y los hechos se avisan.' : 'Apagadas: no se escribe ni se avisa nada. Las guerras, los nacimientos y todo lo demás siguen pasando.')}
+${sw(`data-act="nw" data-id="note:on:${p.note.on ? 0 : 1}"`, on && p.note.on, 'Avisos sobre el mapa', 'Cada noticia aparece un momento a un costado.', !on)}${sw(`data-act="nw" data-id="note:stop:${p.note.stop ? 0 : 1}"`, on && p.note.stop, 'Pausar ante lo extraordinario', 'El juego se detiene cuando pasa algo que cambia la historia.', !on)}</div>
+<h3>Mapa</h3><div class="deck">${TOGGLES.map(([k, n, , d]) => sw(`data-toggle="${k}"`, view[k as 'labels'], n, d)).join('')}</div>
+<footer><button data-act="close">Cerrar</button></footer>`;
+}
 
 export const helpHtml = () => `<h2>Cómo se juega</h2>
 <p>Moldeás la tierra, soltás pueblos y animales, y mirás qué historia hacen. Cada persona del mapa tiene necesidades, familia y biografía: tocala para conocerla.</p>

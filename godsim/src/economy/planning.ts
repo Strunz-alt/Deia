@@ -27,6 +27,7 @@ export function setGoals(sim: Sim, s: Settlement): void {
   g[R.FOOD] = 20 + P * 1.6; g[R.WATER] = 10 + P * 0.35; g[R.WOOD] = 26 + P * 0.35; g[R.STONE] = 12 + P * 0.25; g[R.CLAY] = c ? 8 + P * 0.06 : 0; g[R.MATS] = c ? 6 + P * 0.1 : 0; g[R.PLANKS] = c ? 8 + P * 0.1 : 0;
   g[R.IRON] = m ? 8 + A * 0.1 : 0; g[R.COAL] = m ? 6 + A * 0.1 : 0; g[R.COPPER] = m ? 5 + A * 0.05 : 0; g[R.TIN] = m ? 2 + A * 0.02 : 0; g[R.INGOTS] = m ? 6 + A * 0.08 : 0; g[R.TOOLS] = 2 + A * 0.22;
   g[R.WEAPONS] = 1 + arms * 0.4 + A * (war ? 0.3 : 0.05); g[R.ARMOR] = m ? 1 + arms * (war ? 0.5 : 0.25) : 0; g[R.LEATHER] = 3 + P * 0.05; g[R.WOOL] = 3 + P * 0.05; g[R.CLOTH] = 2 + A * 0.18; g[R.GOLD] = 2 + P * 0.12; g[R.BREAD] = has('molino') ? P * 0.5 : 0;
+  if (war && c && (has('cuartel') || has('taller'))) { g[R.PLANKS] += 14 + P * 0.05; g[R.LEATHER] += arms * 0.2; } // Arietes, escudos y corazas de cuero.
   for (const n of s.next.slice(0, 2)) for (const [r, q] of n.lack) g[r] += q * 1.15;
   // Quien no puede comprar no encarga: el consumo de ropa, pan y herramientas sigue al poder de compra.
   for (const r of [R.CLOTH, R.BREAD, R.TOOLS]) g[r] *= s.work.spend;
@@ -63,7 +64,7 @@ export function planWorks(sim: Sim, s: Settlement): void {
   const add = (t: BuildingType, score: number) => { if (score > 0 && can(t) && (t === 'casa' || all.reduce((n, b) => n + (b.type === t && working(b) ? 1 : 0), 0) < 1 + Math.floor(s.pop / 1500))) list.push({ t: BUILDINGS[t].name, score, cost: costOf(sim, s, t), run: () => !!planBuilding(sim, s, t) }); };
   const P = s.pop, war = atWarAny(sim, k.id), front = sim.tick - s.alarm < 1200 || war, sat = (r: number) => s.stock[r] / s.cap[r], mines = s.ores.length > 12, c = hasTech(k, 'construccion');
 
-  let roomy = s.housing; for (const b of all) if (b.type === 'casa' && !b.lvl) roomy += 5; const short = P + 3 - roomy;
+  let roomy = s.housing; for (const b of all) if (b.type === 'casa' && !b.lvl) roomy += 5; const ahead = fy > 0.35 && s.hungry < 10 ? P * 0.08 : 0, short = P + 3 + ahead - roomy; // Con la despensa llena se edifica para los que vienen.
   if (short > 0) {
     const sc = 62 + Math.min(34, (short / P) * 90), tall = hasTech(k, 'arquitectura'), up = c && P > 40 ? all.find((b) => b.type === 'casa' && !working(b) && b.lvl < (tall ? 3 : 2)) : undefined, cost: Cost = up?.lvl === 2 ? [[R.MATS, 10], [R.PLANKS, 6]] : [[R.STONE, 8], [R.PLANKS, 6]];
     if (up) list.push({ t: 'Ampliar viviendas', score: sc + (lacking(sim, s, cost).length ? -14 : 3), cost, run: () => (upgrade(sim, up, cost, 35), true) });

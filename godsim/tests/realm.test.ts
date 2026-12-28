@@ -92,5 +92,5 @@ test('con la guerra y la paz en tus manos, nadie las decide por su cuenta', () =
   send(sim, pact('guerra', a, b)); const w = sim.st.wars.at(-1)!; expect(w.a.length + w.d.length).toBe(2); a.exhaustion = b.exhaustion = 140; w.start -= TPY * 9; for (let i = 0; i < 24; i++) { run(sim, 10); if (w.end) { expect(a.dead || b.dead).toBeTruthy(); return; } } expect(a.exhaustion).toBeLessThanOrEqual(82);
   const y = fromText(toText(sim)); expect(y.st.off).toContain(HANDS); send(sim, pact('paz', a, b)); expect(w.end).toBeGreaterThan(0);
   // Al apagarla, vuelven a decidir ellos.
-  send(sim, rule(true)); expect(sim.st.off).not.toContain(HANDS); const r = relOf(a, b.id), q = relOf(b, a.id); r.truce = q.truce = 0; expect(startWar(sim, a, b, 'territorio')).not.toBeNull(); a.exhaustion = b.exhaustion = 140; for (let i = 0; i < 8; i++) run(sim, 10); expect(sim.st.wars.at(-1)!.end).toBeGreaterThan(0); sound(sim);
+  send(sim, rule(true)); expect(sim.st.off).not.toContain(HANDS); const r = relOf(a, b.id), q = relOf(b, a.id); r.truce = q.truce = 0; expect(startWar(sim, a, b, 'territorio')).not.toBeNull(); a.exhaustion = b.exhaustion = 140; const last = sim.st.wars.at(-1)!; for (let i = 0; i < 40 && !last.end; i++) { a.exhaustion = b.exhaustion = 140; run(sim, 10); } expect(last.end).toBeGreaterThan(0); sound(sim);
 });

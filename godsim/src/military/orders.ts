@@ -69,7 +69,7 @@ export function armsCommand(sim: Sim, c: ArmsCommand): void {
     case 'formar': if (u && u.army && !u.dead) { u.formFix = c.n !== undefined && FORMS[c.n] ? c.n : -1; if (u.formFix >= 0) u.form = u.formFix; } break;
     case 'partir': if (a) split(sim, a); break;
     case 'maquina': if (a && a.state !== 'golpe') fieldBuild(sim, a, c.n ?? 1); break;
-    case 'blanco': if (a && (v === 'puerta' || v === 'muralla')) { a.focus = v; for (const m of trainOf(sim, a)) m.aim = -1; tell(sim, a, `La artillería va a tirar contra ${v === 'puerta' ? 'la puerta' : 'el muro'}.`); } break;
+    case 'blanco': if (a && (v === 'puerta' || v === 'muralla')) { a.focus = v; a.mark = -1; for (const m of trainOf(sim, a)) m.aim = -1; tell(sim, a, `Toda la hueste va a golpear ${v === 'puerta' ? 'la puerta' : 'el muro'}.`); } break;
     case 'balista': { const s = sim.sett(c.id); if (s) turret(sim, s); break; }
     case 'unir': { const b = hostOf(sim, c.n ?? 0); if (a && b && joinable(sim, a).includes(b)) merge(sim, a, b); break; }
   }

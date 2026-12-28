@@ -25,11 +25,16 @@ function lineOf(sim: Sim, s: Settlement): Map<number, [number, number]> {
   if (!foe || !g) return at; const l = guards(sim, s, Math.max(16, span(s))); if (l.length < 3 || (s.walls <= 0 && l.length > foe.men.length * 2)) return at;
   // De dieciséis rumbos, para que la línea no gire con cada paso del enemigo.
   // Con la muralla en pie, la línea se planta donde está la brecha o la máquina que está por abrirla.
-  const W = sim.w.w, hole = s.walls > 0 ? openings(sim, s)[0] : undefined, ram = hole === undefined && s.walls > 0 ? watch(sim, s).find((m) => !lobs(m) && m.aim >= 0) : undefined, key = hole ?? ram?.aim, aim = key === undefined ? undefined : { x: key % W, y: (key / W) | 0 };
-  const ang = aim ? Math.atan2(aim.y - s.y, aim.x - s.x) : (Math.round((Math.atan2(g.y - s.y, g.x - s.x) / Math.PI) * 8) / 8) * Math.PI, fx = Math.cos(ang), fy = Math.sin(ang), wall = s.walls > 0, far = wall ? Math.max(2, rim(sim, s, fx, fy) - 1) : Math.max(2, Math.min(5, Math.hypot(g.x - s.x, g.y - s.y) - 1));
-  const rank = (p: Person) => (p.job === 'soldado' ? 200 : p.job === 'guardia' ? 100 : 0) + p.skills[S.COMBAT], sort = (q: Person[]) => q.sort((a, b) => rank(b) - rank(a) || a.id - b.id), foot = sort(l.filter((p) => !ranged(p))), bows = sort(l.filter(ranged)), wide = Math.max(3, Math.min(11, Math.ceil(foot.length / 2)));
+  const W = sim.w.w, holes = s.walls > 0 ? openings(sim, s).sort((a, b) => cheb(g!, { x: a % W, y: (a / W) | 0 }) - cheb(g!, { x: b % W, y: (b / W) | 0 })) : [], hole = holes[0], ram = hole === undefined && s.walls > 0 ? watch(sim, s).find((m) => !lobs(m) && m.aim >= 0) : undefined, key = hole ?? ram?.aim ?? (s.walls > 0 && foe.mark >= 0 && s.ring.t.includes(foe.mark) ? foe.mark : undefined), aim = key === undefined ? undefined : { x: key % W, y: (key / W) | 0 };
+  const wall = s.walls > 0, base = aim ? Math.atan2(aim.y - s.y, aim.x - s.x) : (Math.round((Math.atan2(g.y - s.y, g.x - s.x) / Math.PI) * 8) / 8) * Math.PI;
+  // Con varias brechas la gente se reparte: la mitad en la que tiene más cerca al enemigo y el resto en las otras dos que siguen, sin contar las pegadas.
+  const angs = [base]; if (aim) for (const h of holes.slice(1)) { const v = Math.atan2(((h / W) | 0) - s.y, (h % W) - s.x); if (angs.length < 3 && l.length >= 6 * (angs.length + 1) && angs.every((q) => Math.abs(Math.atan2(Math.sin(q - v), Math.cos(q - v))) > 0.35)) angs.push(v); }
+  const split = (q: Person[], n: number) => q.filter((_, i) => (angs.length < 2 ? 0 : i % 2 === 0 ? 0 : angs.length < 3 ? 1 : 1 + ((i >> 1) & 1)) === n);
+  const rank = (p: Person) => (p.job === 'soldado' ? 200 : p.job === 'guardia' ? 100 : 0) + p.skills[S.COMBAT], sort = (q: Person[]) => q.sort((a, b) => rank(b) - rank(a) || a.id - b.id), allFoot = sort(l.filter((p) => !ranged(p))), allBows = sort(l.filter(ranged));
+  angs.forEach((ang, n) => {
+  const foot = split(allFoot, n), bows = split(allBows, n), fx = Math.cos(ang), fy = Math.sin(ang), far = wall ? Math.max(2, rim(sim, s, fx, fy) - 1) : Math.max(2, Math.min(5, Math.hypot(g!.x - s.x, g!.y - s.y) - 1)), wide = Math.max(3, Math.min(11, Math.ceil(foot.length / 2)));
   const put = (q: Person[], deep: number) => q.forEach((p, i) => { const c = i % wide, side = (c + 1 >> 1) * (c % 2 ? 1 : -1), row = Math.min(2, Math.floor(i / wide)); let d = deep - row, x = 0, y = 0; const at_ = () => { x = Math.round(s.x + fx * d - fy * side); y = Math.round(s.y + fy * d + fx * side); }; at_(); /* La línea sigue la curva de la muralla. */ while (wall && d > 1 && (!inMap(sim.w, x, y) || !inside(sim, s, { x, y }))) { d--; at_(); } if (!inMap(sim.w, x, y) || !walkable(sim.w.biome[sim.idx(x, y)])) { x = s.x; y = s.y; } at.set(p.id, [x, y]); });
-  put(foot, far); put(bows, far - 2); return at;
+  put(foot, far); put(bows, far - 2); }); return at;
 }
 /** El puesto de alguien en la línea, si hoy hay línea. */
 export const post = (sim: Sim, p: Person, s: Settlement): [number, number] | undefined => lineOf(sim, s).get(p.id);

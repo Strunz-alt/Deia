@@ -1,3 +1,4 @@
+import { yieldGates } from '../siege/walls';
 import { TPY } from '../core/calendar';
 import { AT, attrBase, needsCare, treat } from '../entities/body';
 import { ranged } from '../entities/gear';
@@ -126,6 +127,6 @@ export function campaignDay(sim: Sim, a: Army, k: Kingdom, gen: Person, men: Per
 /** Plaza rodeada: sin entrar ni salir, el hambre abre las puertas. Devuelve true si se rinde. */
 export function starve(sim: Sim, a: Army, t: Settlement, close: number): boolean {
   if (sim.tick % 5 || close < 8) return false; const days = sim.tick - a.since, food = t.stock[R.FOOD] + t.stock[R.BREAD]; t.stock[R.FOOD] *= 0.97; if (days > 130) { setGoal(sim, a, 'asalto', 'el cerco no los rinde y hay que entrar por la fuerza'); return false; }
-  if (days < 25 || !sim.rng.chance((food < t.pop * 0.25 ? 0.3 : food < t.pop * 0.7 ? 0.06 : 0.004) + (t.loyalty < 35 ? 0.05 : 0))) return false; t.walls = 0; t.breached = true; tell(sim, a, `${t.name} abre las puertas después de ${days} días de cerco.`); sim.log('batalla', `${t.name} abre las puertas tras ${days} días de cerco: ya no quedaba qué comer.`, 3, { set: t.id, k: [a.kingdom, t.kingdom], who: [a.general] }); return true;
+  if (days < 25 || !sim.rng.chance((food < t.pop * 0.25 ? 0.3 : food < t.pop * 0.7 ? 0.06 : 0.004) + (t.loyalty < 35 ? 0.05 : 0))) return false; yieldGates(sim, t); tell(sim, a, `${t.name} abre las puertas después de ${days} días de cerco.`); sim.log('batalla', `${t.name} abre las puertas tras ${days} días de cerco: ya no quedaba qué comer.`, 3, { set: t.id, k: [a.kingdom, t.kingdom], who: [a.general] }); return true;
 }
 export const reserves = (sim: Sim, k: Kingdom): number => living(sim, k.id).filter((u) => !u.kind && !u.levy && !u.army).reduce((n, u) => n + u.men.length, 0);

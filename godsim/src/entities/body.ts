@@ -1,4 +1,5 @@
 import { remember } from '../mind/memory';
+import { ARMS, suitOf } from './arsenal';
 import { AT } from './attrs';
 import { practiceMonth } from './practice';
 import { SPECIES } from './species';
@@ -155,7 +156,7 @@ export function bodyMonth(sim: Sim, p: Person, s: Settlement): void {
   if (p.gold > 2 && psy(p, 'generosidad') > 68) for (const r of p.rel) if (r.v > 35) { const o = sim.person(r.id); if (o && !o.dead && o.set === p.set && o.grain < 1 && o.gold < 0.2 && o.hunger > 45) { p.gold -= 0.5; o.gold += 0.5; remember(sim, o, 'favor', { a: p, s: 'ayuda cuando no tenía qué comer', f: s.hungry > 20 ? 1.3 : 1 }); r.v = Math.min(100, r.v + 1); const back = o.rel.find((z) => z.id === p.id); if (back) back.v = Math.min(100, back.v + 8); break; } }
 }
 /** Peso que lleva encima frente a lo que soporta: las piezas de metal cansan y frenan. */
-export const loadOf = (p: Person): number => [0, 6, 13, 22][p.armor] + (p.shield ? 4 : 0) + (p.helm ? 2 : 0) + (p.limb ? 3 : 0) + (p.weapon ? 2.5 : 1) + (p.alt ? 2 : 0) + (p.items?.reduce((n, i) => n + i.w, 0) ?? 0) + p.gold * 0.02 + (p.carry >= 0 ? p.carryN * 1.2 : 0);
+export const loadOf = (p: Person): number => suitOf(p).wt + (p.shield ? 4 : 0) + (p.helm ? 2 : 0) + (p.limb ? 3 : 0) + (p.weapon ? ARMS[p.arm].wt : 1) + (p.alt ? 2 : 0) + (p.items?.reduce((n, i) => n + i.w, 0) ?? 0) + p.gold * 0.02 + (p.carry >= 0 ? p.carryN * 1.2 : 0);
 export const loadMax = (p: Person): number => 24 + attrBase(p, AT.FUE) * 0.45;
 /** Freno por peso, 0,6-1. */
 export const burden = (p: Person): number => { if (!p.armor && !p.items) return 1; const f = loadOf(p) / loadMax(p); return f <= 0.75 ? 1 : Math.max(0.6, 1 - (f - 0.75) * 0.8); };

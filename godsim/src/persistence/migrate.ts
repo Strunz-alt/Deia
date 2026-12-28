@@ -1,5 +1,6 @@
 import { ENGINES } from '../siege/engines';
 import { blankPress } from '../news/press';
+import { fullHp, tally } from '../siege/walls';
 import { wallHp } from '../politics/defense';
 import { blankGear } from '../entities/gear';
 import { blankEconomy } from '../economy/storage';
@@ -132,6 +133,12 @@ export function migrate(st: State): State {
     // La versión 19 trae recuerdos y metas. Nadie recuerda lo que no quedó registrado: la memoria empieza vacía y se llena viviendo.
     for (const s of st.settlements) s.lore ??= []; for (const p of [...st.people, ...st.graves]) { p.mem ??= []; p.goal ??= null; p.aims ??= []; }
     st.version = 19;
+  }
+  if (st.version === 19) {
+    // La versión 20 trae hechuras de armadura, armas aprendidas, máquinas en depósito y murallas que se dañan sólo por tramos: el daño general de antes se reparte entre todos.
+    for (const p of [...st.people, ...st.graves]) p.suit ??= 0; for (const c of st.cultures) c.know ??= []; st.press.hush ??= false; for (const m of st.press.media) m.told ??= []; for (const a of st.armies) a.mark ??= -1;
+    for (const s of st.settlements) { s.yard ??= []; const f = s.wallsMax > 0 ? s.walls / s.wallsMax : 1; if (f > 0 && f < 0.95 && s.ring.t.length) { const by = new Map(s.holes.map((h) => [h.i, h.hp])); s.holes = s.ring.t.map((i) => ({ i, hp: Math.min(by.get(i) ?? 1e9, fullHp(s, i) * f) })); } else if (f > 0) tally(s); }
+    st.version = 20;
   }
   return st;
 }

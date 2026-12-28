@@ -16,7 +16,7 @@ import { Renderer, type Pick } from '../render/renderer';
 import { TS } from '../render/terrain';
 import * as store from '../persistence/storage';
 import { bindCharts } from './charts';
-import { helpHtml, newWorldHtml, randomSeed, readNewWorld, savesHtml, type NewWorld } from './dialogs';
+import { configHtml, helpHtml, newWorldHtml, randomSeed, readNewWorld, savesHtml, type NewWorld } from './dialogs';
 import { $, esc } from './html';
 import { Input } from './input';
 import { inspect } from './inspector';
@@ -189,7 +189,7 @@ export class App {
   /** Avisos: de a uno, el más importante primero; lo menor se junta en un contador que abre la crónica. */
   private seenNews = 0; private pending: HistEvent[] = []; private missed = 0;
   private pumpFeed(now: number): void {
-    const { sim } = this, ev = sim.st.events, nw = sim.st.press.news, cf = sim.st.press.note, eye = eyeOf(sim); if (this.seen === ev.length && this.seenNews === nw.length && (!this.pending.length || now < this.nextFeed)) return; if (this.seen > ev.length) this.seen = ev.length; if (this.seenNews > nw.length) this.seenNews = nw.length;
+    const { sim } = this, ev = sim.st.events, nw = sim.st.press.news, cf = sim.st.press.note, eye = eyeOf(sim); if (sim.st.press.hush) { this.seen = ev.length; this.seenNews = nw.length; this.pending = []; this.missed = 0; if ($('#feed').firstChild) $('#feed').textContent = ''; return; } if (this.seen === ev.length && this.seenNews === nw.length && (!this.pending.length || now < this.nextFeed)) return; if (this.seen > ev.length) this.seen = ev.length; if (this.seenNews > nw.length) this.seenNews = nw.length;
     const fresh = ev.slice(this.seen).filter((e) => knows(sim, eye, e) && !secret(e)), late = eye && this.seenNews < nw.length ? nw.slice(this.seenNews).map((n) => ev.find((e) => e.id === n.ev)).filter((e): e is HistEvent => !!e && !e.k.includes(eye) && !this.pending.includes(e) && knows(sim, eye, e)) : []; this.seen = ev.length; this.seenNews = nw.length;
     const min = Math.min(4, Math.max(cf.min, this.speed >= 30 ? 4 : this.speed >= 10 ? 3 : 1)); for (const e of [...fresh, ...new Set(late)]) { if (e.rd) continue; const lv = levelOf(e); if (lv === 4 && cf.stop && !this.paused) this.setPaused(true); if (cf.on && lv >= min && !cf.off.includes(catOf(e))) this.pending.push(e); else if (lv > 1) this.missed++; }
     if (this.pending.length > 6) { this.pending.sort((a, b) => levelOf(b) - levelOf(a)); this.missed += this.pending.length - 6; this.pending.length = 6; }
@@ -206,7 +206,7 @@ export class App {
       case 'open': this.missed = 0; $('#feed .rest')?.remove(); this.stack = []; this.view = null; u.tab = 'portada'; this.show({ panel: 'cronica' }); break; case 'tab': u.tab = x as NewsTab; u.limit = 40; redo(); $('#side-body').scrollTop = 0; break; case 'more': u.more = !u.more; redo(); break; case 'limit': u.limit += 60; this.drawBody(true); break; case 'span': u.span = +x as 12; this.drawBody(true); break;
       case 'vol': u.book = x as 'hechos'; redo(); break; case 'book': u.shelf = y ? `${x}:${y}` : 'mundo'; u.tab = 'libro'; if (this.view && 'panel' in this.view && this.view.panel === 'cronica') redo(); else this.show({ panel: 'cronica' }); $('#side-body').scrollTop = 0; break;
       case 'fav': if (x) { this.quiet({ k: 'prensa', op: 'guardar', id: +x }); this.drawBody(true); } else { u.q.fav = !u.q.fav; redo(); } break; case 'seen': this.quiet({ k: 'prensa', op: 'visto', id: 0 }); this.missed = 0; this.drawBody(true); break; case 'eye': this.quiet({ k: 'prensa', op: 'ojos', id: +x }); this.drawBody(true); break;
-      case 'note': this.quiet(x === 'off' ? { k: 'aviso', f: 'off', v: y } : { k: 'aviso', f: x as 'min', v: +y }); this.drawBody(true); break; case 'gag': this.order({ k: 'prensa', op: 'callar', id: +x }); this.html = ''; this.drawBody(true); break;
+      case 'note': this.quiet(x === 'off' ? { k: 'aviso', f: 'off', v: y } : { k: 'aviso', f: x as 'min', v: +y }); if (x === 'todo') this.drawControls(); this.drawBody(true); this.redoConfig(); break; case 'gag': this.order({ k: 'prensa', op: 'callar', id: +x }); this.html = ''; this.drawBody(true); break;
       case 'laws': this.law.tab = 'leyes'; this.go(`reino:${x}`); break; case 'gov': this.law.tab = 'gobierno'; this.go(`reino:${x}`); break; case 'court': this.law.tab = 'justicia'; this.go(`reino:${x}`); break; case 'eco': this.tab = 'economia'; this.go(`asentamiento:${x}`); break;
     }
   }
@@ -216,6 +216,8 @@ export class App {
   // ---------------------------------------------------------------- diálogos
   private openDialog(html: string): void { const d = $<HTMLDialogElement>('#dlg'); d.innerHTML = html; if (!d.open) d.showModal(); }
   private closeDialog(): void { if (this.preview) return; $<HTMLDialogElement>('#dlg').close(); this.armed = ''; }
+  /** Si el menú de ajustes está abierto, se vuelve a dibujar con lo que se acaba de cambiar. */
+  private redoConfig(): void { const d = $<HTMLDialogElement>('#dlg'); if (d.open && d.querySelector('[data-id^="note:todo"]')) { const at = [...d.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement); d.innerHTML = configHtml(this.sim, this.r); d.querySelectorAll('button')[at]?.focus(); } }
   private async openSaves(): Promise<void> { try { this.slots = await store.list(); } catch { this.slots = null; } this.openDialog(savesHtml(this.slots, this.armed)); }
   private async busy<T>(f: () => T | Promise<T>): Promise<T | null> {
     $('#busy').hidden = false; await new Promise((ok) => setTimeout(ok, 40));
@@ -242,6 +244,7 @@ export class App {
       case 'pause': this.setPaused(!this.paused); break;
       case 'new': this.openDialog(newWorldHtml(true)); break;
       case 'saves': this.armed = ''; void this.openSaves(); break;
+      case 'config': this.openDialog(configHtml(sim, this.r)); break;
       case 'help': this.openDialog(helpHtml()); break;
       case 'close': this.closeDialog(); break;
       case 'reseed': $<HTMLInputElement>('#dlg [name=seed]').value = randomSeed(); break;
@@ -355,7 +358,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       else if (d.act) this.act(b); else if (d.speed) { this.speed = +d.speed; this.setPaused(false); } else if (d.group !== undefined) this.setGroup(d.group); else if (d.tool) this.setTool(d.tool);
       else if (d.panel) { const cur = this.view && 'panel' in this.view && this.view.panel === d.panel; this.stack = []; this.view = null; this.show(cur ? null : { panel: d.panel as PanelId }); }
 else if (d.layer) { this.r.layer = d.layer as Layer; if (this.view) this.show(null); this.marks(); const l = LAYERS.find((q) => q.id === d.layer); if (l) this.toast(l.desc); }
-      else if (d.toggle) { const k = d.toggle as 'labels' | 'night' | 'weather' | 'bonds'; this.r[k] = !this.r[k]; this.marks(); }
+      else if (d.toggle) { const k = d.toggle as 'labels' | 'night' | 'weather' | 'bonds'; this.r[k] = !this.r[k]; this.marks(); this.redoConfig(); }
     });
     const field = (e: Event) => {
       const t = e.target as HTMLInputElement, f = this.ps.news.q, p = this.ps.people; this.ps.limit = 160; this.ps.news.limit = 40;

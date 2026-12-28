@@ -110,7 +110,7 @@ export function scout(sim: Sim, sp: number, x: number, y: number, rMin: number, 
 export function tryExpand(sim: Sim, s: Settlement): void {
   const k = sim.king(s.kingdom)!, { rng } = sim;
   const settle = has(k, 'colonizacion'); if (sim.st.off.includes('colonias')) return;
-  if (sim.tick - s.lastExp < TPY * (settle ? 4 : 7) || s.pop < 42 || s.hungry > 25 || s.stock[0] < s.pop * 0.35 || sim.tick - s.alarm < TPY) return;
+  if (sim.tick - s.lastExp < TPY * (settle ? 3.5 : s.pop > s.housing || s.pop > 70 ? 5 : 7) || s.pop < 40 || s.hungry > 25 || s.stock[0] < s.pop * 0.35 || sim.tick - s.alarm < TPY) return;
   const ruler = sim.person(k.ruler), amb = ruler ? ruler.pers[P.AMB] : 50, crowd = s.pop > s.housing || s.pop > 70 ? 1.8 : 1;
   if (!rng.chance((settle ? 0.055 : 0.035) * crowd * (0.5 + amb / 100))) return;
   const reg0 = sim.regions(), dock = hasTech(k, 'navegacion') ? fleetAt(sim, k, reg0[sim.idx(s.x, s.y)]) : [], sail = capacity(dock) >= 9;

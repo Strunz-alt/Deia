@@ -6,6 +6,7 @@ import { setJob } from '../economy/labor';
 import { refreshStores } from '../economy/storage';
 import { maxLife } from '../entities/body';
 import { createPerson, fullName } from '../entities/life';
+import { CUSTOM, SUITS, chooseArm, suitsOf } from '../entities/gear';
 import { familyName } from '../entities/names';
 import { SPECIES } from '../entities/species';
 import { launch } from '../sea/ships';
@@ -99,7 +100,7 @@ function supply(sim: Sim, s: Settlement, op: Extract<WorkCommand, { k: 'surtir' 
 const FOLK: Record<Folk, (sim: Sim, p: Person) => boolean> = {
   joven: (sim, p) => { const lo = Math.max(ageRange(sim, p)[0], SPECIES[p.sp].adult + 2); if (sim.age(p) <= lo) return false; edit(sim, { k: 'editar', what: 'persona', id: p.id, f: 'age', v: lo }); p.hp = maxLife(p); return true; },
   viejo: (sim, p) => { const was = sim.age(p); edit(sim, { k: 'editar', what: 'persona', id: p.id, f: 'age', v: Math.min(was + 10, ageRange(sim, p)[1]) }); return sim.age(p) > was; },
-  armar: (sim, p) => { if (!sim.adult(p)) return false; p.weapon = 2; p.armor = 3; p.wear = undefined; return true; },
+  armar: (sim, p) => { if (!sim.adult(p)) return false; p.weapon = 2; p.armor = 3; p.wear = undefined; const c = sim.culture(p.culture); p.suit = c && c.ripe >= CUSTOM ? suitsOf(c.cosmos).find((i) => SUITS[i].cls === 3) ?? 0 : 0; if (!p.arm) p.arm = chooseArm(sim, p, sim.kingOf(p)); return true; },
   entrenar: (sim, p) => { if (!sim.adult(p)) return false; p.skills[S.COMBAT] = Math.min(95, p.skills[S.COMBAT] + 12); p.skills[S.LEAD] = Math.min(95, p.skills[S.LEAD] + 4); return true; },
   reclutar: (sim, p) => { const s = sim.sett(p.set), k = s && sim.king(s.kingdom); if (!s || !k || !sim.adult(p) || p.job === 'soldado' || p.id === k.ruler || p.office || p.master || p.army || sim.age(p) > SPECIES[p.sp].life * 0.75) return false; s.quota.soldado = Math.max(s.quota.soldado ?? 0, sim.mem(s.id).filter((q) => !q.dead && q.job === 'soldado').length) + 1; setJob(sim, p, 'soldado'); return true; },
 };

@@ -1,7 +1,8 @@
 import { roman } from '../core/calendar';
 import { RIPE } from '../culture/cosmos';
 import { fullName } from '../entities/life';
-import { A, ARMS } from '../entities/gear';
+import { A, ARMS, arsenalOf } from '../entities/gear';
+import type { Fam } from '../entities/arsenal';
 import { ANIMALS } from '../entities/species';
 import { prose } from '../history/prose';
 import { has } from '../law/legal';
@@ -172,6 +173,10 @@ export function postOf(sim: Sim, p: Person): { unit: Unit; title: string } | und
 
 /** Le da a cada uno el arma que pide su clase de tropa, si el reino la sabe hacer. */
 export function outfit(sim: Sim, k: Kingdom, p: Person, u: Unit | undefined): void {
-  if (!u || !p.weapon || !FIXED.has(u.role)) return; const c = cosmosOf(sim, k); for (const id of ROLE[u.role].arms) { const w = ARMS[A[id]]; if ((w.tech && !hasTech(k, w.tech)) || (w.cult && w.cult !== c)) continue; if ((p.unit === 1) !== (w.reach > 2) && p.unit !== 2) continue; p.arm = A[id]; if (w.two) p.shield = 0; return; }
+  if (!u || !p.weapon || !(u.role in FIXED)) return; const c = cosmosOf(sim, k), right = (i: number) => FIXED[u.role].includes(ARMS[i].fam) && (p.unit !== 2 || ARMS[i].reach < 2 || ARMS[i].reach > 2);
+  // Quien ya trae de su pueblo algo que sirve para el puesto lo conserva; si no, se busca en el arsenal de su cultura y recién después en lo común.
+  if (right(p.arm) && ARMS[p.arm].id !== 'garrote') { if (ARMS[p.arm].two) p.shield = 0; return; } const mine = arsenalOf(sim, p, k).filter(right); if (mine.length) { p.arm = mine[p.id % mine.length]; if (ARMS[p.arm].two) p.shield = 0; return; }
+  for (const id of ROLE[u.role].arms) { const w = ARMS[A[id]]; if ((w.tech && !hasTech(k, w.tech)) || (w.cult && w.cult !== c)) continue; if ((p.unit === 1) !== (w.reach > 2) && p.unit !== 2) continue; p.arm = A[id]; if (w.two) p.shield = 0; return; }
 }
-const FIXED = new Set(['lanceros', 'piqueros', 'hostigadores', 'arqueros', 'ballesteros', 'cab_ligera', 'cab_arquera', 'carros']);
+/** Clases de tropa que piden una familia de armas. */
+const FIXED: Record<string, Fam[]> = { lanceros: ['lanza', 'asta'], piqueros: ['asta'], hostigadores: ['honda', 'jabalina', 'arco'], arqueros: ['arco', 'honda'], ballesteros: ['ballesta'], cab_ligera: ['lanza', 'espada', 'hacha'], cab_arquera: ['arco'], carros: ['lanza', 'arco', 'jabalina'] };

@@ -13,7 +13,7 @@ import { catOf, levelOf, mix, nameIn, secret, type Cat } from './events';
  * Quién cuenta las cosas. Cada medio nace donde hay con qué hacerlo, se entera de lo que le llega, elige qué contar,
  * se equivoca según su seriedad y tuerce lo que le conviene. Nunca crea un hecho: sólo publica sobre los registrados.
  */
-export const blankPress = (): Press => ({ media: [], news: [], read: 0, note: { on: true, min: 2, off: [], gap: 3, stop: false }, eye: -1 });
+export const blankPress = (): Press => ({ hush: false, media: [], news: [], read: 0, note: { on: true, min: 2, off: [], gap: 3, stop: false }, eye: -1 });
 export interface Trade { name: string; desc: string; every: number; reach: number; cost: number; cats: Cat[] | null; style: string }
 export const MEDIA: Record<MediumKind, Trade> = {
   pregon: { name: 'Pregonero', desc: 'Una voz en la plaza. No hace falta saber leer, pero no llega lejos.', every: 20, reach: 12, cost: 0.01, cats: null, style: 'anuncio' },
@@ -36,7 +36,7 @@ export function found(sim: Sim, kind: MediumKind, s: Settlement, k: Kingdom): Me
   const id = sim.id(), l = NAMES[kind], name = l[Math.floor(mix(id, s.id) * l.length)].replace('{s}', s.name).replace('{k}', k.base).replace('{p}', who ? fullName(who) : ''), start = crown ? Math.min(2, k.treasury * 0.03) : kind === 'pregon' ? 0.3 : Math.min(who!.gold * 0.3, 2) + 0.4; if (crown) k.treasury -= start; else if (who) who.gold -= Math.min(who.gold * 0.3, 2);
   // Las simpatías de quien escribe salen de cuánto quiere al gobierno.
   const lean = crown ? 85 : kind === 'pregon' ? 30 : clamp((who!.loyal - 50) * 1.6 + (kind === 'cronista' ? -12 : 0), -90, 90), cred = clamp(kind === 'cronista' ? 62 : kind === 'informantes' ? 34 : kind === 'pregon' ? 45 : 50 + (who ? who.skills[S.LORE] * 0.25 : 0) - Math.abs(lean) * 0.1);
-  const m: Medium = { id, name, kind, set: s.id, k: k.id, own: who?.id ?? 0, ownT: crown ? 'corona' : kind === 'pregon' ? 'concejo' : kind === 'hoja' ? 'credo' : 'persona', ownN: crown ? k.name : kind === 'pregon' ? `el concejo de ${s.name}` : fullName(who!), cash: start, cred, lean, aud: 0, far: [], gag: 0, born: sim.tick, dead: 0, last: sim.tick, issues: 0, wrong: 0 };
+  const m: Medium = { id, name, kind, set: s.id, k: k.id, own: who?.id ?? 0, ownT: crown ? 'corona' : kind === 'pregon' ? 'concejo' : kind === 'hoja' ? 'credo' : 'persona', ownN: crown ? k.name : kind === 'pregon' ? `el concejo de ${s.name}` : fullName(who!), cash: start, cred, lean, aud: 0, far: [], gag: 0, born: sim.tick, dead: 0, last: sim.tick, issues: 0, wrong: 0, told: [] };
   if (who) sim.bio(who, `Empezó a publicar «${name}».`); st.media.push(m); if (kind === 'periodico') sim.log('cultura', `${fullName(who!)} funda en ${s.name} un periódico: «${name}».`, 2, { set: s.id, k: [k.id], who: [who!.id], th: `m${id}` }); return m;
 }
 /** Qué falta para que exista cada medio en un lugar; '' si se puede. */
@@ -79,15 +79,15 @@ function write(sim: Sim, m: Medium, e: HistEvent): News {
 }
 /** Saca una edición con lo más importante que llegó desde la última. */
 export function issue(sim: Sim, m: Medium): News[] {
-  const st = sim.st, d = MEDIA[m.kind], done = new Set<number>(); for (let i = st.press.news.length - 1; i >= 0 && st.press.news[i].t > sim.tick - TPY * 2; i--) if (st.press.news[i].med === m.id) done.add(st.press.news[i].ev);
+  const st = sim.st, d = MEDIA[m.kind], done = new Set<number>(); for (let i = st.press.news.length - 1; i >= 0 && st.press.news[i].t > sim.tick - TPY * 2; i--) if (st.press.news[i].med === m.id) done.add(st.press.news[i].ev); for (const q of m.told) if (q[1] > sim.tick - TPY * 2) done.add(q[0]);
   const from = sim.tick - Math.max(d.every * 2, 60), l: [HistEvent, number][] = []; for (let i = st.events.length - 1; i >= 0; i--) { const e = st.events[i]; if (e.t < from - TPY * 2) break; const when = Math.max(e.t, e.pub ?? 0); if (when < from && !secret(e) || done.has(e.id) || !hears(sim, m, e)) continue;
     if (secret(e)) { if (m.kind === 'parte' || m.kind === 'gaceta' || m.kind === 'cronica' || sim.tick - e.t < 10 || mix(e.id, m.id, sim.tick) > (m.kind === 'informantes' || m.kind === 'pregon' ? 0.35 : 0.18)) continue; } l.push([e, levelOf(e) * 10 + (e.k.includes(m.k) ? 4 : 0) - (sim.tick - when) * 0.03 + (secret(e) ? 3 : 0)]); }
-  const out = l.sort((a, b) => b[1] - a[1] || a[0].id - b[0].id).slice(0, m.kind === 'periodico' ? 5 : m.kind === 'cronica' ? 6 : 3).filter(([e]) => levelOf(e) > 1 || m.kind === 'pregon' || m.kind === 'periodico').map(([e]) => write(sim, m, e)); st.press.news.push(...out); m.last = sim.tick; if (out.length) m.issues++; return out;
+  const out = l.sort((a, b) => b[1] - a[1] || a[0].id - b[0].id).slice(0, m.kind === 'periodico' ? 5 : m.kind === 'cronica' ? 6 : 3).filter(([e]) => levelOf(e) > 1 || m.kind === 'pregon' || m.kind === 'periodico').map(([e]) => write(sim, m, e)); if (st.press.hush) m.told.push(...out.map((n): [number, number, number] => [n.ev, n.t, (n.ver && !n.ver.ok) || n.f !== 1 ? 1 : 0])); else st.press.news.push(...out); if (m.told.length && m.told[0][1] < sim.tick - TPY * 2) m.told = m.told.filter((q) => q[1] > sim.tick - TPY * 2); m.last = sim.tick; if (out.length) m.issues++; return out;
 }
 
 // ------------------------------------------------------------------ mensual
 /** Mide a los medios contra lo que terminó sabiéndose: mentir cuesta lectores cuando la verdad sale a la luz. */
-function judge(sim: Sim, m: Medium, by: Map<number, HistEvent>): void { let bad = 0, n = 0; for (let i = sim.st.press.news.length - 1; i >= 0 && sim.st.press.news[i].t > sim.tick - TPY; i--) { const q = sim.st.press.news[i]; if (q.med !== m.id) continue; const e = by.get(q.ev); if (!e || secret(e)) continue; n++; if ((q.ver && !q.ver.ok) || q.f !== 1) bad++; } m.wrong = bad; if (n) m.cred = clamp(m.cred + (0.4 - bad / n) * 1.6, 5, 95); }
+function judge(sim: Sim, m: Medium, by: Map<number, HistEvent>): void { let bad = 0, n = 0; for (let i = sim.st.press.news.length - 1; i >= 0 && sim.st.press.news[i].t > sim.tick - TPY; i--) { const q = sim.st.press.news[i]; if (q.med !== m.id) continue; const e = by.get(q.ev); if (!e || secret(e)) continue; n++; if ((q.ver && !q.ver.ok) || q.f !== 1) bad++; } for (const [ev, t, no] of m.told) { const e = t > sim.tick - TPY ? by.get(ev) : undefined; if (!e || secret(e)) continue; n++; bad += no; } m.wrong = bad; if (n) m.cred = clamp(m.cred + (0.4 - bad / n) * 1.6, 5, 95); }
 const KINDS = Object.keys(MEDIA) as MediumKind[];
 export function pressMonth(sim: Sim): void {
   const { rng } = sim, st = sim.st.press, live = st.media.filter(alive);

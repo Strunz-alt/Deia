@@ -152,15 +152,18 @@ export function marry(sim: Sim, p: Person, q: Person): void {
   sim.bio(p, `Se unió en matrimonio con ${fullName(q)}.`); sim.bio(q, `Se unió en matrimonio con ${fullName(p)}.`);
 }
 
+/** Cuánto empuja o frena los nacimientos el momento que vive la ciudad: peste y sitio los cortan; el lugar que dejaron los muertos los alienta mientras haya qué comer. */
+export function recovery(sim: Sim, s: Settlement): number { if (s.plague || sim.tick - s.alarm < 20) return 0.6; const lost = 1 - s.pop / Math.max(1, s.peak); return 1 + (s.hungry < 8 && lost > 0.12 ? Math.min(0.5, lost) : 0) + (s.pop < s.housing * 0.9 ? 0.12 : 0); }
 /** Probabilidad mensual de concebir; calibrada para 5-7 hijos por mujer fértil en condiciones plenas; las especies longevas compensan sus generaciones lentas. */
 function conception(sim: Sim, p: Person, age: number, s: Settlement): void {
   const d = SPECIES[p.sp], pa = sim.person(p.spouse);
   if (!pa || pa.sex === p.sex || pa.set !== p.set || age > d.fertEnd || p.traits.includes('estéril') || pa.traits.includes('estéril')) return;
   const window = (d.fertEnd - d.adult) * 12;
   const foodYears = s.stock[0] / Math.max(1, s.pop * 2.6);
-  let pr = (10.5 * Math.sqrt(d.fertility) * Math.sqrt(window / 348) / window) * (age < d.adult + (d.fertEnd - d.adult) * 0.45 ? 1.5 : 0.6);
-  pr *= foodYears > 0.35 ? 1.15 : foodYears > 0.12 ? 0.8 : 0.3;
-  pr *= p.home ? 1 : s.pop > s.housing * 1.25 + 8 ? 0.25 : 0.5;
+  let pr = (12.5 * Math.sqrt(d.fertility) * Math.sqrt(window / 348) / window) * (age < d.adult + (d.fertEnd - d.adult) * 0.45 ? 1.5 : 0.6);
+  // Comida, techo, salud y paz: lo que falta frena, lo que sobra ayuda. Después de una guerra o una peste, los que quedan tienen más lugar y más hijos.
+  pr *= foodYears > 0.6 ? 1.3 : foodYears > 0.35 ? 1.15 : foodYears > 0.12 ? 0.85 : 0.3; if (s.hungry > 15) pr *= 0.5;
+  pr *= p.home ? 1 : s.pop > s.housing * 1.25 + 8 ? 0.3 : 0.65; pr *= recovery(sim, s);
   pr *= p.children.length > 6 ? 0.35 : 1;
   // Tope técnico blando de población total; las especies minoritarias casi no lo sufren.
   const room = Math.max(0, 1 - Math.pow(sim.st.people.length / sim.st.popCap, 3)); pr *= sim.spCount[p.sp] < sim.st.popCap * 0.12 ? Math.max(room, 0.7) : room;
