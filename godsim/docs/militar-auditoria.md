@@ -31,6 +31,8 @@ Pedido completo en `docs/pedidos/militar.md`.
 
 - **Nadie aparece de la nada.** Toda hueste, compañía o guarnición son personas del mundo, que dejan de hacer lo que hacían.
 - **Todo se paga con algo que alguien pierde.** La paga sale de un tesoro, una casa o un templo y entra en el bolsillo de quien la cobra. El rescate pasa de un tesoro a otro.
+- **La riqueza está en los graneros.** Un reino de esta época casi no tiene oro. El arca de guerra junta parte del grano que a cada pueblo le sobra y paga con él al cambio de veinte por uno. Medido en dos guerras de cuatro años del mundo antiguo, antes y después: lo recaudado sube de 546 a 1.263 y los sueldos impagos bajan de 725 a 500; en los dos primeros años, de 377 a 63. La cantidad de soldados no cambió.
+- **Precio de un mercenario.** Cobraba unas siete veces lo que un soldado; ahora, cerca del doble, y cuatro de grano al firmar.
 - **El llamado tiene freno.** Parte de la forma de sociedad y lo achican la despensa, la cosecha, el desgano y el cansancio. Ningún oficio del que come el pueblo se vacía.
 - **Una maniobra pide cabeza, instrucción y unidades.** Si falta algo puede ordenarse igual y salir mal. La ficha dice qué falta.
 - **La raza inclina, no obliga.** Lo que depende del cuerpo no se aprende. El resto se copia peleando o firmando la paz.

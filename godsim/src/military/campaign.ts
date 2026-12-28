@@ -15,6 +15,7 @@ import type { Sim } from '../sim/sim';
 import { P, R, S, type Army, type Camp, type Kingdom, type Person, type Settlement, type Unit, type War } from '../sim/state';
 import { B, isFresh, walkable } from '../world/biomes';
 import { inMap } from '../world/world';
+import { disburse } from './chest';
 import { skyAt } from './sky';
 import { payBands } from './bands';
 import { meet } from './orders';
@@ -53,7 +54,7 @@ export const skyPace = (sim: Sim, a: Army): number => { const g = sim.person(a.g
 /** Lo que cuesta por mes, sobre el sueldo común, la tropa que se hace pagar aparte. */
 export const extraCost = (sim: Sim, units: Unit[]): number => units.reduce((n, u) => n + (u.corps || u.dead ? 0 : (ROLE[u.role]?.cost ?? 0) * present(sim, u).length), 0);
 function extraPay(sim: Sim, a: Army, k: Kingdom, units: Unit[]): void {
-  for (const u of units) { const c = u.corps ? 0 : ROLE[u.role]?.cost ?? 0, l = c ? present(sim, u) : []; if (!l.length) continue; if (k.treasury >= c * l.length) { k.treasury -= c * l.length; for (const p of l) p.gold += c; } else { if (u.mor > 40) tell(sim, a, `${u.name} no recibe el sobresueldo que le prometieron.`); u.mor = clamp(u.mor - 5); } }
+  for (const u of units) { const c = u.corps ? 0 : ROLE[u.role]?.cost ?? 0, l = c ? present(sim, u) : []; if (!l.length) continue; if (!disburse(sim, k, l, c, 'sobresueldos')) { if (u.mor > 40) tell(sim, a, `${u.name} no recibe el sobresueldo que le prometieron.`); u.mor = clamp(u.mor - 5); } }
 }
 
 // ------------------------------------------------------------------ exploración

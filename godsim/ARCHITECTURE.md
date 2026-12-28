@@ -153,6 +153,7 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 | `service.ts` | sociedad guerrera, aptos, reserva, práctica, llamado (`ban`) y censo (`roll`) |
 | `corps.ts` | tropa jurada (`Person.oath`): mesnada, orden, guardia y destacamento, con quien la paga |
 | `bands.ts` | compañías mercenarias (`st.bands`, `Person.band`): precio, firma, atraso, cambio de bando |
+| `chest.ts` | arca de guerra: gasto militar (`upkeep`), cuánto se busca juntar (`chestOf`), aporte de cada pueblo (`share`) y pago en oro o en grano (`disburse`). Todo gasto militar nuevo sale por `disburse`, nunca de `k.treasury` a mano |
 | `captives.ts` | prisioneros (`Person.pow`) y sus salidas |
 | `policy.ts` | estrategia de la guerra (`k.mil.war`), tierra arrasada, parlamento |
 | `forms.ts`, `kinroles.ts` | formaciones y tropa de cada raza, como datos. La posición en `FORMS` se guarda en las partidas: lo nuevo va al final |

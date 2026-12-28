@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TPY } from '../src/core/calendar';
 import { W } from '../src/economy/jobs';
-import { bandsMonth, crew, found, refuse, sign } from '../src/military/bands';
+import { SIGN, bandsMonth, crew, found, refuse, sign } from '../src/military/bands';
 import { known } from '../src/military/battle';
 import { captivesMonth, captivesOf, lostBy, release, seize } from '../src/military/captives';
 import { corpsMonth, corpsOf, corpsUnits, oathSide } from '../src/military/corps';
@@ -67,11 +67,11 @@ describe('compañías mercenarias', () => {
   const troop = (seed = 4) => { const q = war(seed), { sim, k } = q, s = sim.sett(k.capital)!; for (const p of men(sim, k, 10)) { p.job = 'cazador'; p.skills[S.COMBAT] = 40; p.hp = 100; p.x = s.x; p.y = s.y; } const b = found(sim, s.x, s.y, 20, 10)!; expect(b).toBeTruthy(); return { ...q, b }; };
   it('se arman con gente que existe, piden un precio y no firman si no ven el oro', () => {
     const { sim, o, b } = troop(); const l = crew(sim, b); expect(l.length).toBeGreaterThanOrEqual(5); b.rep = 20; o.treasury = 0.1; expect(refuse(sim, b, o)).toMatch(/pide/); expect(sign(sim, b, o)).toHaveLength(0);
-    o.treasury = 100; const g = l.reduce((n, p) => n + p.gold, 0); expect(sign(sim, b, o).length).toBe(l.length); expect(o.treasury).toBeCloseTo(100 - l.length * 0.5); expect(l.reduce((n, p) => n + p.gold, 0)).toBeCloseTo(g + l.length * 0.5); expect(b.boss).toBe(o.id);
+    o.treasury = 100; const g = l.reduce((n, p) => n + p.gold, 0); expect(sign(sim, b, o).length).toBe(l.length); expect(o.treasury).toBeCloseTo(100 - l.length * SIGN); expect(l.reduce((n, p) => n + p.gold, 0)).toBeCloseTo(g + l.length * SIGN); expect(b.boss).toBe(o.id);
   });
   it('si no cobran se van, bajan la fama de quien no paga y no vuelven a firmarle', () => {
     const { sim, k, o, w, b } = troop(7); b.rep = 60; k.treasury = 200; send(sim, { k: 'tropa', op: 'contratar', id: k.id, n: b.id }); expect(b.boss).toBe(k.id); const a = muster(sim, k, w, [o.id])!; expect(a).toBeTruthy(); const u = sim.st.units.find((q) => q.corps === 'banda' && q.own === b.id && !q.dead); expect(u?.army).toBe(a.id);
-    for (let i = 0; i < 80 && b.boss === k.id; i++) { k.treasury = 0; run(sim, 1); } expect(b.boss).not.toBe(k.id); if (!b.boss) expect(b.shun).toContain(k.id); k.treasury = 500; expect(refuse(sim, b, k)).not.toBe('');
+    for (let i = 0; i < 80 && b.boss === k.id; i++) { k.treasury = 0; for (const s of sim.livingSetts(k.id)) s.fisc[R.FOOD] = s.stock[R.FOOD] = 0; run(sim, 1); } expect(b.boss).not.toBe(k.id); if (!b.boss) expect(b.shun).toContain(k.id); k.treasury = 500; expect(refuse(sim, b, k)).not.toBe('');
   });
   it('sin gente se deshacen', () => { const { sim, b } = troop(8); for (const p of crew(sim, b).slice(2)) p.band = undefined; sim.st.tick = 10; bandsMonth(sim); expect(b.dead).toBeGreaterThan(0); });
 });

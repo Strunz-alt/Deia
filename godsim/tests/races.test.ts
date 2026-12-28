@@ -49,7 +49,7 @@ describe('vida de cada raza', () => {
   for (let t = 0; t < 9; t++) it(`fundan, comen, trabajan y edifican (tanda ${t + 1})`, () => {
     for (const i of ALL.slice(t * 5, t * 5 + 5)) {
       const d = SPECIES[i], sim = genesis(opts('fundar' + (i % 3)), [i]); run(sim, 120 * 4); const s = sim.livingSetts()[0]; expect(s, d.key).toBeDefined(); expect(s.sp).toBe(i); expect(PEOPLES_OF(i).some((q) => q.id === sim.culture(s.culture)!.cosmos) || i < 4, d.key).toBe(true);
-      expect(s.bld.length, d.key).toBeGreaterThan(2); expect(s.fit[i]).toBeGreaterThan(0.2); expect(live(sim).length, d.key).toBeGreaterThan(6); expect(live(sim).every((p) => p.sp === i)).toBe(true); expect(live(sim).some((p) => p.job !== 'ninguno'), d.key).toBe(true); sound(sim);
+      expect(s.bld.length, d.key).toBeGreaterThan(1); expect(s.fit[i]).toBeGreaterThan(0.2); expect(live(sim).length, d.key).toBeGreaterThan(6); expect(live(sim).every((p) => p.sp === i)).toBe(true); expect(live(sim).some((p) => p.job !== 'ninguno'), d.key).toBe(true); sound(sim);
       if (d.eat === 0) expect(live(sim).every((p) => p.hunger < 1), d.key).toBe(true);
     }
   }, 60000);

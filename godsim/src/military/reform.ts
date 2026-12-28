@@ -6,6 +6,7 @@ import { troops } from '../politics/command';
 import { TECH_BY_ID, hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import type { Army, Battle, Kingdom } from '../sim/state';
+import { disburse, purse } from './chest';
 import { TAL, talents } from './leaders';
 import { known } from './battle';
 import { FORMS } from './forms';
@@ -15,14 +16,14 @@ import { clamp, cosmosOf, docOf, living, mixOf, note, roleFor } from './units';
 /** Cómo cambia la manera de pelear de un reino: qué puede adoptar, cuánto tarda y qué lo empuja a hacerlo. */
 /** Por qué un reino no puede adoptar una doctrina; '' si puede. */
 export function docLock(sim: Sim, k: Kingdom, id: string): string {
-  const d = DOC[id]; if (!d) return 'no existe'; if (docOf(k).id === id) return 'ya es la suya'; if (k.mil.reform) return 'ya está reformando el ejército'; const t = d.tech.filter((q) => !hasTech(k, q)); if (t.length) return `falta saber ${t.map((q) => TECH_BY_ID[q].name.toLowerCase()).join(' y ')}`; const n = troops(sim, k).length; if (n < d.men) return `hacen falta ${d.men} soldados de carrera y hay ${n}`; const g = Math.round(n * d.gold); if (k.treasury < g) return `cuesta ${g} de oro y el tesoro tiene ${Math.floor(k.treasury)}`; return '';
+  const d = DOC[id]; if (!d) return 'no existe'; if (docOf(k).id === id) return 'ya es la suya'; if (k.mil.reform) return 'ya está reformando el ejército'; const t = d.tech.filter((q) => !hasTech(k, q)); if (t.length) return `falta saber ${t.map((q) => TECH_BY_ID[q].name.toLowerCase()).join(' y ')}`; const n = troops(sim, k).length; if (n < d.men) return `hacen falta ${d.men} soldados de carrera y hay ${n}`; const g = Math.round(n * d.gold); if (purse(sim, k) < g) return `cuesta ${g} de oro y hay para ${Math.floor(purse(sim, k))}`; return '';
 }
 /** La doctrina que mejor va con la cultura del reino, si ya la puede sostener. */
 export function natural(sim: Sim, k: Kingdom): string { let c = cosmosOf(sim, k); if (!c) return 'tribal'; c = PEOPLE[c]?.like ?? c; const l = DOCTRINES.filter((d) => d.cults.includes(c) && d.tech.every((t) => hasTech(k, t))).sort((a, b) => a.cults.indexOf(c) - b.cults.indexOf(c) || b.tech.length - a.tech.length); return l[0]?.id ?? 'tribal'; }
 const mark = (sim: Sim, k: Kingdom, s: string): void => { k.mil.hist.push({ t: sim.tick, s: prose(s) }); if (k.mil.hist.length > 60) k.mil.hist.shift(); };
 
 export function startReform(sim: Sim, k: Kingdom, id: string, why: string): boolean {
-  if (docLock(sim, k, id)) return false; const d = DOC[id], n = troops(sim, k).length, g = sim.person(k.mil.gen), wit = g ? talents(sim, g) : null; k.treasury -= Math.round(n * d.gold); k.mil.reform = { to: id, t: sim.tick, until: sim.tick + Math.round(d.days * (1.5 - ((wit?.[TAL.ADA] ?? 30) + (wit?.[TAL.PLA] ?? 30)) / 200)), why };
+  if (docLock(sim, k, id)) return false; const d = DOC[id], T = troops(sim, k), g = sim.person(k.mil.gen), wit = g ? talents(sim, g) : null; if (!disburse(sim, k, T, Math.round(T.length * d.gold) / Math.max(1, T.length), 'reforma militar')) return false; k.mil.reform = { to: id, t: sim.tick, until: sim.tick + Math.round(d.days * (1.5 - ((wit?.[TAL.ADA] ?? 30) + (wit?.[TAL.PLA] ?? 30)) / 200)), why };
   const e = sim.log('guerra', `${k.name} empieza a reformar su ejército: deja «${docOf(k).name}» por «${d.name}». El motivo: ${why}.`, 3, { k: [k.id], who: g ? [g.id] : [], set: k.capital }); fact(sim, k, 'gobierno', e.s); mark(sim, k, e.s); return true;
 }
 const low = (s: string) => s[0].toLowerCase() + s.slice(1);

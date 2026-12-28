@@ -6,6 +6,7 @@ import { onBorder } from '../law/empire';
 import type { Sim } from '../sim/sim';
 import { P, S, type Kingdom, type Oath, type Person, type Settlement, type Unit } from '../sim/state';
 import { PEOPLE } from '../culture/peoples';
+import { disburse, purse } from './chest';
 import { drilled, fit, society } from './service';
 import { clamp, cosmosOf, dissolve, enrol, note, raise } from './units';
 
@@ -19,7 +20,7 @@ export const CORPS: Record<Oath['k'], { role: string; name: (sim: Sim, k: Kingdo
 };
 const houseName = (sim: Sim, id: number): string => { const h = sim.st.houses.find((q) => q.id === id); return h ? `la casa ${h.name}` : ''; };
 /** Monedas por mes y por persona. */
-export const KEEP_PAY = 0.05;
+export const KEEP_PAY = 0.02;
 const swear = (sim: Sim, p: Person, k: Oath['k'], to: number): void => { p.oath = { k, to }; if (p.job !== 'soldado') setJob(sim, p, 'soldado'); const u = sim.squad.get(p.id); if (u && !u.army) { u.men = u.men.filter((id) => id !== p.id); sim.squad.delete(p.id); } };
 export const unswear = (p: Person): void => { p.oath = undefined; };
 const sworn = (sim: Sim, s: Settlement, k: Oath['k'], to: number): Person[] => sim.mem(s.id).filter((p) => !p.dead && p.oath?.k === k && p.oath.to === to);
@@ -46,8 +47,8 @@ export function corpsMonth(sim: Sim, k: Kingdom): void {
 }
 /** La guardia de quien gobierna: los mejores y más leales de la capital, con paga aparte. */
 function palace(sim: Sim, k: Kingdom, cap: Settlement): void {
-  const pros = garrison(sim, k, cap).filter((p) => p.oath?.k !== 'mesnada' && p.oath?.k !== 'orden'), l = pros.filter((p) => p.oath?.k === 'real'), max = k.treasury > 4 && pros.length >= 4 ? Math.min(12, Math.max(3, Math.round(pros.length * 0.25)), Math.floor(k.treasury / (KEEP_PAY * 12))) : 0; let n = 0;
-  for (const p of l) if (n < max || p.army) { const c = Math.min(KEEP_PAY, Math.max(0, k.treasury)); k.treasury -= c; p.gold += c; p.loyal = clamp(p.loyal + (c ? 0.4 : -1)); n++; } else unswear(p);
+  const pros = garrison(sim, k, cap).filter((p) => p.oath?.k !== 'mesnada' && p.oath?.k !== 'orden'), l = pros.filter((p) => p.oath?.k === 'real'), fund = purse(sim, k), max = fund > 1.5 && pros.length >= 4 ? Math.min(12, Math.max(3, Math.round(pros.length * 0.25)), Math.floor(fund / (KEEP_PAY * 12))) : 0; let n = 0;
+  for (const p of l) if (n < max || p.army) { const c = disburse(sim, k, [p], KEEP_PAY, 'guardia propia'); p.loyal = clamp(p.loyal + (c ? 0.4 : -1)); n++; } else unswear(p);
   for (const p of sim.mem(cap.id)) if (p.oath?.k === 'real' && !l.includes(p)) unswear(p); if (n < max) for (const p of pros.filter((q) => !q.oath && !q.army && q.loyal > 45 && !q.rank).sort((a, b) => b.loyal + b.skills[S.COMBAT] - a.loyal - a.skills[S.COMBAT] || a.id - b.id).slice(0, max - n)) if (max >= 3) { swear(sim, p, 'real', k.id); sim.bio(p, `Entró en la guardia de ${k.name}.`); }
 }
 /** Refuerza la frontera con gente de la capital, y la trae de vuelta cuando el peligro pasa o no hay con qué mantenerla. */
@@ -72,5 +73,5 @@ export function corpsOf(sim: Sim, k: Kingdom): { k: Oath['k']; n: number }[] { c
 /** Por qué hoy no tiene tropa de un tipo. '' si la tiene o la puede tener. */
 export function corpsWhy(sim: Sim, k: Kingdom, c: Oath['k']): string {
   if (c === 'mesnada') return society(sim, k) !== 'senorial' ? 'no hay señores con derecho a tener gente de armas' : sim.st.houses.some((h) => !h.dead && h.gold >= KEEP_PAY * 18 && sim.sett(h.seat)?.kingdom === k.id) ? '' : 'ninguna casa junta oro para pagarla'; if (c === 'orden') return sim.livingSetts(k.id).some((s) => k.gov === 'teocracia' || sim.religion(s.religion)?.virtue === 'guerra' || PEOPLE[cosmosOf(sim, k)]?.way === 'orden') ? 'ningún templo tiene diezmo de sobra' : 'su fe no bendice las armas';
-  if (c === 'real') return k.treasury <= 4 ? 'el tesoro no alcanza para una paga aparte' : 'hay menos de cuatro soldados en la capital'; return has(k, 'autonomia') ? 'cada ciudad se cuida sola' : 'no hay frontera en peligro o faltan soldados en la capital';
+  if (c === 'real') return purse(sim, k) <= 1.5 ? 'el tesoro no alcanza para una paga aparte' : 'hay menos de cuatro soldados en la capital'; return has(k, 'autonomia') ? 'cada ciudad se cuida sola' : 'no hay frontera en peligro o faltan soldados en la capital';
 }

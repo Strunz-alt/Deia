@@ -45,10 +45,10 @@ describe('máquinas de asedio', () => {
     run(sim, 25, () => { calm(q); return a.men.some((id) => { const p = sim.person(id); return !!p && !p.dead && inside(sim, t, p); }); }); expect(a.men.some((id) => { const p = sim.person(id); return !!p && inside(sim, t, p); }) || t.kingdom === a.kingdom).toBe(true);
   }, 60000);
   it('la artillería abre el muro desde lejos', () => {
-    const q = siege(5, [TRABUQUETE], { mute: true }), { sim, t, l } = q; let near = 99; run(sim, 110, () => { calm(q); near = Math.min(near, gap(sim, t, l[0])); return !sealed(sim, t); }); expect(l[0].hits).toBeGreaterThan(1); expect(near).toBeGreaterThan(3); expect(sealed(sim, t)).toBe(false);
+    const q = siege(5, [TRABUQUETE], { mute: true }), { sim, t, l } = q; let near = 99; q.a.mercy = 1; /* Sin parlamento: si la ciudad abre las puertas, no hay nada que medir. */ run(sim, 110, () => { calm(q); near = Math.min(near, gap(sim, t, l[0])); return !sealed(sim, t); }); expect(l[0].hits).toBeGreaterThan(1); expect(near).toBeGreaterThan(3); expect(sealed(sim, t)).toBe(false);
   }, 60000);
   it('la torre tiende un puente sin romper nada', () => {
-    const q = siege(5, [TORRE], { mute: true }), { sim, t, l } = q; run(sim, 60, () => { calm(q); return l[0].dock >= 0; }); expect(l[0].dock).toBeGreaterThanOrEqual(0); expect(sealed(sim, t)).toBe(false); expect(t.holes.every((h) => h.hp > 0)).toBe(true); hitMachine(sim, l[0], 999); expect(sealed(sim, t)).toBe(true);
+    const q = siege(5, [TORRE], { mute: true }), { sim, t, l } = q; q.a.mercy = 1; run(sim, 60, () => { calm(q); return l[0].dock >= 0; }); expect(l[0].dock).toBeGreaterThanOrEqual(0); expect(sealed(sim, t)).toBe(false); expect(t.holes.every((h) => h.hp > 0)).toBe(true); hitMachine(sim, l[0], 999); expect(sealed(sim, t)).toBe(true);
   }, 60000);
   it('sin máquinas, la piedra no se abre', () => { const q = siege(5, [], { mute: true }), { sim, a, t } = q; for (const i of [0, 1]) a.focus = i ? 'puerta' : 'muralla'; sim.king(a.kingdom)!.techs = {}; a.mercy = 1; /* Sin parlamento: acá se prueba la piedra. */ run(sim, 40, () => { calm(q); return false; }); expect(sealed(sim, t)).toBe(true); expect(t.kingdom).not.toBe(a.kingdom); }, 60000);
   it('si caen los que la sirven, otros toman su lugar; sin gente se queda quieta', () => {

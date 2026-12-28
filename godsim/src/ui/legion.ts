@@ -1,6 +1,6 @@
 import { trainBox } from './siege';
 import { planLack } from '../military/policy';
-import { census, companies, corps, craft, hostOrders, prisoners, payWords, station, strategy, trade, unitOrders } from './forces';
+import { census, chest, companies, corps, craft, hostOrders, prisoners, payWords, station, strategy, trade, unitOrders } from './forces';
 import { yearOf } from '../core/calendar';
 import { FORMS } from '../entities/gear';
 import { fullName } from '../entities/life';
@@ -76,7 +76,7 @@ export function staffRoom(sim: Sim, k: Kingdom): string {
   const node = (u: Unit): string => { const l = kids(sim, u); return `<div class="branch">${unitLink(u)} <span class="mute">${u.kind ? cap(kindName(sim, u)) : roleName(u)}, ${known(sim, u)}. ${cap(headName(sim, u))}: ${who(sim, u.lead, 'vacante')}</span>${l.map(node).join('')}</div>`; };
   const old = new Map<string, number>(); for (const u of C) old.set(roleName(u), (old.get(roleName(u)) ?? 0) + u.men.length);
   return `${sec('Organización', `<dl>${sys ? row('Tipo de ejército', `${sys[0]}. ${sys[1]}`) : ''}${row('Doctrina', `${d.name}${m.docT ? `, desde el año ${yearOf(m.docT)}` : ''}. ${d.desc}`)}${mix ? row('Todavía pesa', `${mix.name}: una parte de la tropa conserva sus costumbres`) : ''}${m.reform ? row('Reforma en marcha', `hacia «${DOCTRINES.find((q) => q.id === m.reform!.to)?.name}», lista en ${Math.max(0, m.reform.until - sim.tick)} días. Motivo: ${esc(m.reform.why)}`) : ''}${row('Escalones', `${ladderOf(sim, k).units.join(', ')}${cosmosOf(sim, k) ? '' : '. Los nombres cambian cuando la cultura madura'}`)}${old.size ? row('Tropa', [...old].sort((a, b) => b[1] - a[1]).map(([n, c]) => `${low(n)} ${c}`).join(', ')) : ''}${m.lore.length ? row('Batallas que recuerda', `${won} ganadas y ${m.lore.length - won} perdidas`) : ''}</dl>${C.length ? grit(C, false) : ''}`)}
-  ${k.dead ? '' : census(sim, k) + strategy(sim, k) + corps(sim, k) + prisoners(sim, k)}
+  ${k.dead ? '' : census(sim, k) + strategy(sim, k) + chest(sim, k) + corps(sim, k) + prisoners(sim, k)}
   ${sec('Unidades', tops.length ? tops.map(node).join('') : mute('No tiene unidades permanentes. Hacen falta soldados de carrera: se fijan en la pestaña Trabajo de cada ciudad.'))}
   ${k.dead ? '' : sec('Prioridad militar', `<div class="acts">${(Object.keys(BENTS) as Bent[]).map((b) => `<button data-act="tropa" data-id="${k.id}" data-op="postura" data-v="${b}" aria-pressed="${m.bent === b}" title="${BENTS[b][1]}">${BENTS[b][0]}</button>`).join('')}</div>${mute(BENTS[m.bent][1])}`)}
   ${k.dead ? '' : companies(sim, k) + craft(k)}

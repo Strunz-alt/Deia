@@ -29,6 +29,7 @@ import { CAUSE_TEXT, makePeace, meetKingdoms, relOf } from './diplomacy';
 import { arrive, cohesion, column, superior } from './command';
 import { kingdomFall } from './kingdom';
 import { hasTech } from './tech';
+import { purse } from '../military/chest';
 import { aftermath, battleDay, bled, edgeOf, headless, leash, place, surprise } from '../military/battle';
 import { campaignDay, campsMonth, kit, logistics, marchPace, reserves, rootCamp, shelter, setGoal, skyPace, starve, strategy, tell } from '../military/campaign';
 import { TAL, talents } from '../military/leaders';
@@ -116,7 +117,7 @@ export function muster(sim: Sim, k: Kingdom, w: War, foes: number[], aid?: Settl
      if (magicOn(sim)) men.push(...m.filter((p) => p.magic && p.job !== 'soldado' && p.job !== 'aventurero').slice(0, 8));
     { const b = ban(sim, k, s, home).list; men.push(...b.slice(0, Math.ceil(b.length * (s.fort ? 0.6 : 1))).filter((p) => !men.includes(p))); } from.push([s, men.length - had]);
   }
-  if (men.length < 6) return null; const paid = over ? [] : pledged(sim, k, base).filter((p) => !men.includes(p)); men.push(...paid); if (!over && k.treasury > 8 && men.length < target.adults * 0.6) { const l = hire(sim, k, base, Math.ceil(target.adults * 0.6 - men.length)).filter((p) => !men.includes(p)); paid.push(...l); men.push(...l); }
+  if (men.length < 6) return null; const paid = over ? [] : pledged(sim, k, base).filter((p) => !men.includes(p)); men.push(...paid); if (!over && purse(sim, k) > 2 && men.length < target.adults * 0.6) { const l = hire(sim, k, base, Math.ceil(target.adults * 0.6 - men.length)).filter((p) => !men.includes(p)); paid.push(...l); men.push(...l); }
   // Nadie moviliza más gente de la que puede alimentar: cada pueblo aporta víveres para los suyos. Si hay que dejar a alguien, se quedan los que menos saben.
   { const rank = (p: Person) => (p.job === 'soldado' ? 1000 + p.rank * 100 : p.magic || p.band ? 900 : 0) + drilled(p) + p.skills[S.COMBAT] * 0.5, max = Math.min(300, Math.floor(from.reduce((n, [s]) => n + s.stock[R.FOOD] * 0.4, 0)), over && !amph ? hulls * 4 : 1e9); if (men.length > max) { men.sort((a, b) => rank(b) - rank(a) || a.id - b.id); men.length = max; } } if (men.length < 6) return null;
   const ruler = sim.person(k.ruler);

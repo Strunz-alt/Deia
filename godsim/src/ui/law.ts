@@ -120,7 +120,7 @@ function justice(sim: Sim, k: Kingdom, ui: LawUi): string {
 }
 
 // ---------------------------------------------------------------- tributos
-const PAID: Record<string, string> = { atrasos: 'Deudas atrasadas', multa: 'Multas', tributo: 'Tributo de vasallos', confiscacion: 'Confiscaciones' };
+const PAID: Record<string, string> = { atrasos: 'Deudas atrasadas', multa: 'Multas', tributo: 'Tributo de vasallos', confiscacion: 'Confiscaciones', donativo: 'Donativo de los pueblos para la guerra', sosten: 'Sostén de la guarnición' };
 const taxName = (id: string) => LAW[id]?.name ?? PAID[id] ?? id[0].toUpperCase() + id.slice(1);
 function taxes(sim: Sim, k: Kingdom): string {
   const lg = k.legal, y = lg.fy, z = lg.last, t = treasuryOf(sim, k), setts = sim.livingSetts(k.id), people = setts.flatMap((s) => sim.mem(s.id).filter((p) => !p.dead)), owing = people.filter((p) => p.due > 0.5).sort((a, b) => b.due - a.due), pay = setts.reduce((a, s) => a + payrollOf(sim, s), 0) * 12, goods = RES.map((_, r) => setts.reduce((a, s) => a + s.fisc[r], 0)), stock = goods.reduce((a, n, r) => a + (r === R.GOLD ? 0 : worth(setts[0], r, n)), 0) + (goods[R.GOLD] + k.treasury) * GOLD;

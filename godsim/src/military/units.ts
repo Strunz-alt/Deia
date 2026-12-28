@@ -11,6 +11,7 @@ import { garrison } from '../politics/command';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import { P, S, type Army, type Kingdom, type Person, type Settlement, type Unit } from '../sim/state';
+import { purse } from './chest';
 import { talents, TAL } from './leaders';
 import { bandOf, debrief } from './bands';
 import { corpsUnits } from './corps';
@@ -124,7 +125,7 @@ export function unitsMonth(sim: Sim, k: Kingdom): void {
   tiers(sim, k); const taken = new Set<number>(), all = living(sim, k.id); for (const u of [...all].sort((a, b) => b.kind - a.kind || a.id - b.id)) if (!u.army || u.kind) command(sim, k, u, taken, u.kind ? soldiersOf(sim, u) : undefined);
   // Ascenso: la unidad de infantería que más ganó pasa a ser la de los campeones. Una sola, y sólo donde hay con quién compararla.
   { const l = all.filter((u) => !u.kind && !u.levy && !u.army && !u.corps); if (l.length >= 3 && !l.some((u) => u.role === 'campeones')) { const u = l.filter((q) => q.wins >= 3 && q.xp >= 60 && ROLE[q.role]?.unit === 0).sort((a, b) => b.wins - a.wins || b.xp - a.xp || a.id - b.id)[0]; if (u) { note(sim, u, `Ganó ${u.wins} batallas: desde hoy va adelante de todos, con paga de campeones.`); u.role = 'campeones'; u.rep = clamp(u.rep + 10); } } }
-  const paid = k.treasury > 0 ? 1 : 0.7, law = has(k, 'instruccion') ? 10 : 0; for (const u of all) if (!u.kind && !u.army) drill(sim, k, u, d, paid, law);
+  const paid = purse(sim, k) > 0 ? 1 : 0.7, law = has(k, 'instruccion') ? 10 : 0; for (const u of all) if (!u.kind && !u.army) drill(sim, k, u, d, paid, law);
   for (const u of all) if (u.kind) { const l = cents(sim, u), n = l.length || 1; u.xp = l.reduce((a, c) => a + c.xp, 0) / n; u.disc = l.reduce((a, c) => a + c.disc, 0) / n; u.coh = l.reduce((a, c) => a + c.coh, 0) / n; u.mor = l.reduce((a, c) => a + c.mor, 0) / n; u.rep = Math.max(u.rep, l.reduce((a, c) => a + c.rep, 0) / n); }
   prune(sim);
 }

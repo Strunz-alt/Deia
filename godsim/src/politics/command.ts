@@ -10,7 +10,9 @@ import { openCase, watch } from '../law/crime';
 import { fact, has } from '../law/legal';
 import type { Sim } from '../sim/sim';
 import { P, S, type Army, type Kingdom, type Mil, type Person, type Settlement } from '../sim/state';
+import { disburse, purse } from '../military/chest';
 import { above, unitsMonth } from '../military/units';
+import { seek } from '../military/bands';
 import { corpsMonth, oathSide } from '../military/corps';
 import { policyMonth } from '../military/policy';
 import { musterDays } from '../military/service';
@@ -108,9 +110,9 @@ export function odds(sim: Sim, k: Kingdom, head: Person, sworn: number[]): Odds 
 
 // ------------------------------------------------------------------ vida mensual
 export function militaryMonth(sim: Sim, k: Kingdom): void {
-  const m = k.mil, { rng } = sim; musterRoll(sim, k); reformMonth(sim, k); corpsMonth(sim, k); unitsMonth(sim, k); policyMonth(sim, k); for (const s of sim.livingSetts(k.id)) musterDays(sim, k, s); const r = sim.person(k.ruler), fac = k.legal.fac.find((f) => f.k === 'militares'); if (!r) { m.plot = null; return; }
+  const m = k.mil, { rng } = sim; musterRoll(sim, k); reformMonth(sim, k); corpsMonth(sim, k); seek(sim, k); unitsMonth(sim, k); policyMonth(sim, k); for (const s of sim.livingSetts(k.id)) musterDays(sim, k, s); const r = sim.person(k.ruler), fac = k.legal.fac.find((f) => f.k === 'militares'); if (!r) { m.plot = null; return; }
   const off = troops(sim, k).filter((p) => p.rank >= 2), all = off.map((p) => [p, fealty(sim, k, p)] as [Person, number]), mean = all.length ? all.reduce((a, [p, f]) => a + f * p.rank, 0) / all.reduce((a, [p]) => a + p.rank, 0) : 60;
-  if (mean < 38 && k.treasury > 8 && sim.tick - m.relief > TPY / 2) bonus(sim, k);
+  if (mean < 38 && purse(sim, k) > 3 && sim.tick - m.relief > TPY / 2) bonus(sim, k);
   if (sim.st.off.includes('rebeliones')) { m.plot = null; return; }
   if (m.plot) { conspire(sim, k, r); if (fac) fac.plot = m.plot ? Math.max(fac.plot, m.plot.heat) : 0; return; }
   if (fac && m.gen) fac.plot = Math.min(fac.plot, 30);
@@ -127,8 +129,8 @@ export function motive(sim: Sim, k: Kingdom, p: Person): string {
   const parts = fealtyParts(sim, k, p), of = (s: string) => parts.find(([t]) => t.startsWith(s))?.[1] ?? 0, l: [number, string][] = [[-of('Meses'), 'la tropa no cobra'], [-of('Trato'), 'un agravio personal con quien gobierna'], [-of('Ambición') * 1.2, 'la ambición de mandar'], [-of('Legitimidad'), 'un gobierno que ya nadie respeta'], [-of('Cansancio') * 1.3, 'una guerra que no termina'], [Math.max(0, 28 - p.loyal) * 0.55, 'el desencanto con el reino']]; return l.sort((a, b) => b[0] - a[0])[0][1];
 }
 function bonus(sim: Sim, k: Kingdom): boolean {
-  const l = troops(sim, k), n = Math.min(k.treasury * 0.5, l.length * 0.6); if (!l.length || n < 0.5) return false; k.treasury -= n; k.mil.relief = sim.tick; const each = n / l.length, lift = Math.min(10, 3 + each * 12);
-  for (const p of l) { p.gold += each; p.loyal = clamp(p.loyal + lift); p.unpaid = Math.max(0, p.unpaid - 3); relate(p, k.ruler, 5); } const t = `Paga extraordinaria a la tropa: ${n.toFixed(1).replace('.', ',')} de oro para ${l.length} soldados.`; act(sim, k, t); fact(sim, k, 'gobierno', t); return true;
+  const l = troops(sim, k), n = Math.min(purse(sim, k) * 0.5, l.length * 0.25); if (!l.length || n < 0.5 || !disburse(sim, k, l, n / l.length, 'paga extraordinaria')) return false; k.mil.relief = sim.tick; const each = n / l.length, lift = Math.min(10, 3 + each * 28);
+  for (const p of l) { p.loyal = clamp(p.loyal + lift); p.unpaid = Math.max(0, p.unpaid - 3); relate(p, k.ruler, 5); } const t = `Paga extraordinaria a la tropa: ${n.toFixed(1).replace('.', ',')} de oro, o su valor en grano, para ${l.length} soldados.`; act(sim, k, t); fact(sim, k, 'gobierno', t); return true;
 }
 function dismiss(sim: Sim, k: Kingdom, p: Person): void {
   const was = rankName(p), ruler = sim.person(k.ruler)!; setRank(sim, k, p, 0, 'por orden de quien gobierna'); p.rankFix = -1; relate(p, ruler.id, -30); for (const q of troops(sim, k)) if (q.boss === p.id && bond(q, p) > 40) q.loyal = clamp(q.loyal - 5);
@@ -210,7 +212,7 @@ export const cohesion = (men: Person[]): number => Math.min(8, (men.filter((p) =
 export type MilOp = 'golpe' | 'desbaratar' | 'paga' | 'ascender' | 'degradar';
 /** Por qué una orden no se puede dar; '' si se puede. */
 export function milLock(sim: Sim, k: Kingdom, op: MilOp, p?: Person): string {
-  if (op === 'desbaratar') return k.mil.plot ? '' : 'no hay ninguna conjura en marcha'; if (op === 'paga') return k.treasury < 1 ? 'el tesoro no tiene oro' : troops(sim, k).length ? '' : 'no hay tropa';
+  if (op === 'desbaratar') return k.mil.plot ? '' : 'no hay ninguna conjura en marcha'; if (op === 'paga') return purse(sim, k) < 1 ? 'no hay oro en el tesoro ni grano libre en la capital' : troops(sim, k).length ? '' : 'no hay tropa';
   if (!p || p.dead || sim.kingOf(p) !== k) return 'no es del reino'; if (!serves(sim, k, p)) return p.id === k.ruler ? 'ya gobierna' : 'no presta servicio de armas';
   if (op === 'golpe') { const a = sim.st.armies.find((q) => q.id === p.army); return p.rank < 1 ? 'no manda a nadie' : a && a.general !== p.id ? 'está en campaña a las órdenes de otro' : a?.men.includes(k.ruler) ? 'quien gobierna marcha con el ejército' : a?.state === 'golpe' ? 'ya está en eso' : ''; }
   return op === 'ascender' ? (p.rank >= 3 ? 'el paso a general se da nombrándolo en el reino' : '') : p.rank ? '' : 'no tiene grado';

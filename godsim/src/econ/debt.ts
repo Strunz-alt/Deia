@@ -1,5 +1,6 @@
 import { TPY } from '../core/calendar';
 import { cash, charge, fact, has, rate } from '../law/legal';
+import { chestOf } from '../military/chest';
 import { payrollOf, total } from '../law/taxes';
 import type { Sim } from '../sim/sim';
 import { R, type Kingdom, type Person } from '../sim/state';
@@ -44,6 +45,8 @@ export function debtMonth(sim: Sim, k: Kingdom): void {
   if (owed > 0.5 && paid < owed * 0.6) { e.missed++; e.stain = Math.min(1, e.stain + 0.03); if (e.missed >= 6) fail(sim, k); } else if (e.missed) e.missed--;
   // Falta para los sueldos de los próximos tres meses: si la ley lo permite, se pide prestado antes de dejar de pagar.
   if (!has(k, 'deuda_pub') || e.missed > 1) return; const wages = sim.livingSetts(k.id).reduce((a, s) => a + payrollOf(sim, s), 0), have = reserves(sim, k), gap = wages * 3 - have; if (gap > 2 && debtOf(k) < Math.max(20, e.y * 0.6)) borrow(sim, k, Math.min(gap, wages * 4), 'para llegar a pagar los sueldos');
+  // En guerra también se pide para llenar el arca, si todavía hay quien preste.
+  else if (chestOf(sim, k).alert === 2 && chestOf(sim, k).goal - chestOf(sim, k).have > 10 && debtOf(k) < Math.max(20, e.y * 0.35)) borrow(sim, k, Math.min((chestOf(sim, k).goal - chestOf(sim, k).have) * 0.4, wages * 6 + 20), 'para la guerra');
   // Con las arcas llenas se cancela lo más caro.
   else if (e.bonds.length && have > wages * 18 + owed * 12) repay(sim, k, (have - wages * 18) * 0.2);
 }

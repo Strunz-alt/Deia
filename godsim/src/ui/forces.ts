@@ -1,6 +1,7 @@
 import { yearOf } from '../core/calendar';
 import { fullName } from '../entities/life';
-import { alive, ask, bandOf, crew, refuse } from '../military/bands';
+import { GOLD } from '../law/legal';
+import { SIGN, alive, ask, bandOf, crew, refuse } from '../military/bands';
 import { known } from '../military/battle';
 import { captivesOf, lostBy } from '../military/captives';
 import { CORPS, corpsOf, corpsWhy } from '../military/corps';
@@ -9,6 +10,7 @@ import { SOCIETY, ban, drilled, roll, rollOf, society, type Roll } from '../mili
 import { POSTS, callLock, postLock, warOf } from '../military/orders';
 import { ORDERS, PLANS, ROLE, WAYS, baseRole, type Plan, type Way } from '../military/tables';
 import { docOf, present } from '../military/units';
+import { AID, aidOf, chestOf, purse, share, surplus } from '../military/chest';
 import { extraCost } from '../military/campaign';
 import type { Sim } from '../sim/sim';
 import type { Army, Band, Kingdom, Person, Settlement, Unit } from '../sim/state';
@@ -41,6 +43,15 @@ export function strategy(sim: Sim, k: Kingdom): string {
   <div class="acts">${(Object.keys(WAYS) as Way[]).map((q) => act('estrategia', k.id, WAYS[q].name, { v: q, on: now?.way === q, tip: `${WAYS[q].desc} ${WAYS[q].cost}` })).join('')}${now?.fix ? act('estrategia', k.id, 'Que decida el alto mando', { v: '' }) : ''}</div>
   <div class="acts">${act('movilizar', k.id, 'Reunir una hueste ahora', { lock, tip: 'Llama a la tropa y a la milicia de cada ciudad. Si no hay seis personas o comida para el camino, no sale nadie.' })}</div>${won.length ? `<dl>${won.map(([q, [n, v]]) => row(`Probó ${WAYS[q.slice(2) as Way].name.toLowerCase()}`, `${people(n, 'vez', 'veces')}, ${v} con ventaja`)).join('')}</dl>` : ''}`);
 }
+/** El arca de guerra: cuánto cuesta el ejército, con qué se paga y de dónde sale. */
+export function chest(sim: Sim, k: Kingdom): string {
+  const c = chestOf(sim, k, true), how = AID[aidOf(sim, k)], n0 = (v: number) => (v > 0 && v < 1 ? 'menos de 1' : String(Math.round(v))), S = sim.livingSetts(k.id), rows: [string, number][] = [['Sueldos de la tropa y la guardia', c.up.wages], ['Guardia de quien gobierna', c.up.guard], ['Mercenarios', c.up.bands], ['Sobresueldos en campaña', c.up.extra]], y = k.legal.fy, z = k.legal.last, came = Object.values(AID).map((q) => [q.name, y.paid[q.key] ?? 0, z.paid[q.key] ?? 0] as const).filter(([, a, b]) => a + b > 0.05);
+  const give = S.map((s) => [s, surplus(s, c.alert), share(sim, s, k)] as const), sum = give.reduce((n, [, , v]) => n + v, 0), why = sum > 0.05 ? '' : c.have >= c.goal ? 'El arca ya tiene lo que busca: este mes los pueblos no entregan nada.' : 'Hoy no hay pueblo con comida de sobra, leal y sin hambre que pueda aportar.';
+  return sec('Arca de guerra', `<dl>${row('Guardado', `${n0(c.have)} de grano${k.treasury > 0.05 ? `, contando ${dec(k.treasury, 1)} de oro del tesoro` : '. En el tesoro no hay oro'}`)}${row('Busca juntar', n0(c.goal))}${row('Alcanza para', c.up.total < 0.05 ? 'no hay gastos militares' : c.months >= 24 ? 'más de dos años' : `${people(Math.floor(c.months), 'mes', 'meses')} de gastos militares`)}${row('Puede contratar por', `${dec(purse(sim, k) * GOLD, 0)} de grano, con el oro y lo que hay libre en la capital`)}</dl>
+  <table><thead><tr><th>Gasto por mes</th><th>Grano</th></tr></thead><tbody>${rows.filter(([, v]) => v > 0.005).map(([t, v]) => `<tr><td>${t}</td><td>${dec(v, 1)}</td></tr>`).join('') || '<tr><td>Ninguno</td><td>0</td></tr>'}</tbody></table>
+  <p><b>${how.name}.</b> ${how.desc}</p>${why ? mute(why) : `<table><thead><tr><th>Pueblo</th><th title="Comida por encima de la que necesita hasta la próxima cosecha">Le sobra</th><th>Entrega al mes</th></tr></thead><tbody>${give.map(([s, a, b]) => `<tr><td>${settLink(sim, s.id)}</td><td>${n0(a)}</td><td>${dec(b, 1)}</td></tr>`).join('')}</tbody></table>`}
+  ${came.length ? `<table><thead><tr><th>Entró al arca</th><th>Este año</th><th>El pasado</th></tr></thead><tbody>${came.map(([t, a, b]) => `<tr><td>${t}</td><td>${dec(a, 1)}</td><td>${dec(b, 1)}</td></tr>`).join('')}</tbody></table>` : ''}${mute('La tropa cobra en oro si hay, y si no en grano de los depósitos públicos. Una de oro vale veinte de grano.')}`);
+}
 /** Tropa que no paga el fisco: mesnadas, órdenes, guardia y destacamentos. */
 export function corps(sim: Sim, k: Kingdom): string {
   const have = new Map(corpsOf(sim, k).map((q) => [q.k, q.n])), N: Record<keyof typeof CORPS, string> = { mesnada: 'Mesnadas de las casas', orden: 'Órdenes de armas', real: 'Guardia de quien gobierna', plaza: 'Destacados en la frontera' };
@@ -48,7 +59,7 @@ export function corps(sim: Sim, k: Kingdom): string {
 }
 const bandCard = (sim: Sim, b: Band, k?: Kingdom): string => {
   const l = crew(sim, b), boss = sim.king(b.boss), q = k && ask(sim, b, k), no = k ? refuse(sim, b, k) : '', out = l.some((p) => p.army), n = l.length;
-  return `<div class="card"><div><b>${esc(b.name[0].toUpperCase() + b.name.slice(1))}</b><span>${people(n, 'persona', 'personas')}</span></div><dl>${row('Al frente', who(sim, b.lead, 'nadie'))}${row('Sirve a', boss ? `${kingLink(boss)} por ${dec(b.fee)} de oro al mes cada uno${b.owed ? `. Le deben ${people(b.owed, 'mes', 'meses')}` : ''}` : 'nadie')}${row('Batallas', `${b.fights}, ${b.wins} ganadas`)}${b.shun.length ? row('No trata más con', b.shun.map((id) => kingLink(sim.king(id))).join(', ')) : ''}${q && b.boss !== k!.id ? row('Pide', `${dec(q.fee)} al mes y 0,5 al firmar por cabeza (${q.parts.map(([t, v]) => `${t.toLowerCase()} ${v > 0 ? '+' : '−'}${dec(Math.abs(v), 3)}`).join(', ')})`) : ''}</dl>${bar('Fama', b.rep)}${bar('Experiencia', b.xp)}${k ? `<div class="acts">${b.boss === k.id ? act('despedir', k.id, 'Terminar el contrato', { n: b.id, lock: out ? 'está en campaña' : '' }) : act('contratar', k.id, 'Contratar', { n: b.id, lock: no })}</div>` : ''}<details class="fold" data-key="band-${b.id}"><summary>Historia y gente<span>${b.log.length}</span></summary><ol class="bio">${[...b.log].reverse().map((h) => `<li><time>${yearOf(h.t)}</time>${esc(h.s)}</li>`).join('')}</ol><p>${l.map((p) => who(sim, p.id)).join(', ')}</p></details></div>`;
+  return `<div class="card"><div><b>${esc(b.name[0].toUpperCase() + b.name.slice(1))}</b><span>${people(n, 'persona', 'personas')}</span></div><dl>${row('Al frente', who(sim, b.lead, 'nadie'))}${row('Sirve a', boss ? `${kingLink(boss)} por ${dec(b.fee * GOLD, 1)} de grano al mes cada uno${b.owed ? `. Le deben ${people(b.owed, 'mes', 'meses')}` : ''}` : 'nadie')}${row('Batallas', `${b.fights}, ${b.wins} ganadas`)}${b.shun.length ? row('No trata más con', b.shun.map((id) => kingLink(sim.king(id))).join(', ')) : ''}${q && b.boss !== k!.id ? row('Pide', `${dec(q.fee * GOLD, 1)} de grano al mes y ${dec(SIGN * GOLD, 0)} al firmar por cabeza, o su valor en oro (${q.parts.map(([t, v]) => `${t.toLowerCase()} ${v > 0 ? '+' : '−'}${dec(Math.abs(v) * GOLD, 2)}`).join(', ')})`) : ''}</dl>${bar('Fama', b.rep)}${bar('Experiencia', b.xp)}${k ? `<div class="acts">${b.boss === k.id ? act('despedir', k.id, 'Terminar el contrato', { n: b.id, lock: out ? 'está en campaña' : '' }) : act('contratar', k.id, 'Contratar', { n: b.id, lock: no })}</div>` : ''}<details class="fold" data-key="band-${b.id}"><summary>Historia y gente<span>${b.log.length}</span></summary><ol class="bio">${[...b.log].reverse().map((h) => `<li><time>${yearOf(h.t)}</time>${esc(h.s)}</li>`).join('')}</ol><p>${l.map((p) => who(sim, p.id)).join(', ')}</p></details></div>`;
 };
 /** Compañías mercenarias al alcance de un reino, o todas las del mundo. */
 export function companies(sim: Sim, k?: Kingdom): string {
@@ -78,7 +89,7 @@ export function hostOrders(sim: Sim, a: Army): string {
 }
 export const unitOrders = (u: Unit): string => (u.cmd?.k === 'huir' ? '' : `<label class="kv"><dt>Mandarle que</dt><dd><select data-tropa="puesto" data-id="${u.id}" data-by="v"><option value="">elegir</option>${POSTS.map((o) => `<option value="${o}">${ORDERS[o]}</option>`).join('')}</select></dd></label>`);
 /** Lo que esta hueste cuesta al tesoro por mes, además del sueldo común. */
-export function payWords(sim: Sim, a: Army): string { const U = sim.st.units.filter((u) => u.army === a.id && !u.kind && !u.dead), x = extraCost(sim, U), l = U.filter((u) => u.corps === 'banda').map((u) => [u, bandOf(sim, u.own)] as const), m = l.reduce((n, [u, b]) => n + (b ? b.fee * present(sim, u).length : 0), 0), owed = l.reduce((n, [, b]) => Math.max(n, b?.owed ?? 0), 0); return x + m < 0.005 ? 'sólo el sueldo de quienes son de carrera' : `${[x >= 0.005 ? `${dec(x)} de oro al mes para la tropa escogida` : '', m >= 0.005 ? `${dec(m)} para los mercenarios${owed ? `, a quienes se les ${owed === 1 ? 'debe un mes' : `deben ${owed} meses`}` : ''}` : ''].filter(Boolean).join(' y ')}`; }
+export function payWords(sim: Sim, a: Army): string { const U = sim.st.units.filter((u) => u.army === a.id && !u.kind && !u.dead), x = extraCost(sim, U), l = U.filter((u) => u.corps === 'banda').map((u) => [u, bandOf(sim, u.own)] as const), m = l.reduce((n, [u, b]) => n + (b ? b.fee * present(sim, u).length : 0), 0), owed = l.reduce((n, [, b]) => Math.max(n, b?.owed ?? 0), 0); return x + m < 0.005 ? 'sólo el sueldo de quienes son de carrera' : `${[x >= 0.005 ? `${dec(x * GOLD, 1)} de grano al mes para la tropa escogida` : '', m >= 0.005 ? `${dec(m * GOLD, 1)} para los mercenarios${owed ? `, a quienes se les ${owed === 1 ? 'debe un mes' : `deben ${owed} meses`}` : ''}` : ''].filter(Boolean).join(' y ')}`; }
 /** Pasar una unidad de guarnición a otra plaza. */
 export function station(sim: Sim, u: Unit): string { const l = sim.livingSetts(u.kingdom).filter((s) => s.id !== u.set); if (u.kind || u.levy || !l.length) return ''; return `<div class="acts">${l.slice(0, 6).map((s) => act('guarnicion', u.id, `Pasarla a ${s.name}`, { n: s.id, lock: postLock(sim, u, s.id) })).join('')}</div>`; }
 /** Renglones de instrucción y servicio para la ficha de una persona. */
