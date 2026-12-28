@@ -1,4 +1,5 @@
 import type { Culture } from '../sim/state';
+import { PEOPLE } from './peoples';
 
 /**
  * Cómo entiende la defensa cada cultura. No depende de la raza: sale de su cosmovisión, varía de un pueblo a otro
@@ -22,7 +23,7 @@ const BASE: Record<string, [number, Way, Way[]]> = {
 };
 /** Se deduce de la lengua y el número de la cultura, así dos pueblos de la misma raza y cosmovisión pueden ser distintos. */
 export function doctrineOf(c: Pick<Culture, 'id' | 'lang' | 'cosmos'>, from?: Culture['fort']): Culture['fort'] {
-  const [v, way, alt] = BASE[c.cosmos] ?? [50, 'murallas', []], h = (c.lang * 37 + c.id * 101) % 1000, w = h % 10 < 3 && alt.length ? alt[h % alt.length] : way, n = Math.max(0, Math.min(100, (from ? (from.v + v) / 2 : v) + (h % 41) - 20)); return { v: Math.round(n), way: from && h % 10 > 3 ? from.way : w };
+  const [v, way, alt] = BASE[c.cosmos] ?? PEOPLE[c.cosmos]?.fort ?? [50, 'murallas', []], h = (c.lang * 37 + c.id * 101) % 1000, w = h % 10 < 3 && alt.length ? alt[h % alt.length] : way, n = Math.max(0, Math.min(100, (from ? (from.v + v) / 2 : v) + (h % 41) - 20)); return { v: Math.round(n), way: from && h % 10 > 3 ? from.way : w };
 }
 export const leansTo = (v: number): string => (v < 20 ? 'desprecia los muros' : v < 40 ? 'no confía mucho en los muros' : v < 60 ? 'los levanta si hacen falta' : v < 80 ? 'aprecia los muros' : 'no concibe una ciudad sin muros');
 /** Formas de defenderse que encierran algo con muro. */

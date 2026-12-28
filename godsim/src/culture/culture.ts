@@ -3,7 +3,7 @@ import { TPY } from '../core/calendar';
 import { hasBuilding } from '../economy/buildings';
 import { HERITAGE, heritageOf } from '../economy/heritage';
 import { foodYears } from '../economy/labor';
-import { ARMS, armsOf } from '../entities/arsenal';
+import { A, ARMS, armsOf } from '../entities/arsenal';
 import { SPECIES } from '../entities/species';
 import { hasTech } from '../politics/tech';
 import { LAW } from '../law/catalog';
@@ -12,7 +12,7 @@ import type { Sim } from '../sim/sim';
 import type { Culture, Kingdom, Person, Settlement } from '../sim/state';
 import { B } from '../world/biomes';
 import { coastal } from '../world/world';
-import { COSMO, COSMOS, RIPE, type Deed, type Land } from './cosmos';
+import { ALL_COSMOS, COSMO, COSMOS, RIPE, type Deed, type Land } from './cosmos';
 
 const cap = (v: number) => Math.max(0, Math.min(1, v));
 /** Mide el lugar donde se instala un pueblo. */
@@ -27,7 +27,8 @@ export function landAt(sim: Sim, x: number, y: number): Land {
 /** La cosmovisión nace de la tierra y de la especie, con algo de azar y prefiriendo las que todavía no existen. */
 export function pickCosmos(sim: Sim, sp: number, x: number, y: number): string {
   const l = landAt(sim, x, y), used = new Map<string, number>(); for (const c of sim.st.cultures) used.set(c.cosmos, (used.get(c.cosmos) ?? 0) + 1);
-  let best = COSMOS[0].id, bs = -1e9; for (const c of COSMOS) { let v = c.sp[sp] + sim.rng.next() * 0.7 - (used.get(c.id) ?? 0) * 0.45; for (const f in c.land) v += c.land[f as keyof Land]! * l[f as keyof Land]; if (v > bs) { bs = v; best = c.id; } } return best;
+  // Quien tiene culturas propias las prefiere. El azar de éstas sale del lugar, así sumar una no cambia la historia de un mundo ya empezado.
+  let best = '', bs = -1e9, n = 0; for (const c of ALL_COSMOS) { n++; if (c.sp[sp] === undefined) continue; let v = c.sp[sp] + (n <= COSMOS.length ? sim.rng.next() : (Math.abs(Math.imul(x * 73856093 ^ y * 19349663 ^ n * 83492791, 2654435761)) % 1000) / 1000) * 0.7 - (used.get(c.id) ?? 0) * 0.45; for (const f in c.land) v += c.land[f as keyof Land]! * l[f as keyof Land]; if (v > bs) { bs = v; best = c.id; } } return best || COSMOS[0].id;
 }
 export const cosmosOf = (sim: Sim, k: { culture: number } | undefined) => { const c = k && sim.culture(k.culture); return c ? COSMO[c.cosmos] : undefined; };
 export const ripeOf = (sim: Sim, id: number): number => sim.culture(id)?.ripe ?? 0;
@@ -54,7 +55,7 @@ export function culturesYear(sim: Sim): void {
   for (const c of sim.st.cultures) {
     doctrineYear(sim, c); const d = deeds(sim, c), q = COSMO[c.cosmos]; if (!d || !q) continue; const was = c.ripe; c.ripe = Math.min(100, c.ripe + pull(c, d) + legacy(sim, c)); const s = sim.livingSetts().filter((t) => t.culture === c.id).sort((a, b) => b.pop - a.pop || a.id - b.id)[0], say = (t: string, imp: number) => sim.log('cultura', t, imp, { set: s.id, k: [s.kingdom] });
     if (c.ripe >= RIPE.arma && c.know.length < 3 && sim.rng.chance(0.12)) borrow(sim, c, s, say);
-    if (was < RIPE.arma && c.ripe >= RIPE.arma) say(`En ${s.name} se forjan las primeras armas propias del ${c.name}: ${ARM_PLURAL[q.arm]}.`, 2);
+    if (was < RIPE.arma && c.ripe >= RIPE.arma) say(`En ${s.name} se forjan las primeras armas propias del ${c.name}: ${armPlural(q.arm)}.`, 2);
     if (was < RIPE.ley && c.ripe >= RIPE.ley) { if (!c.values.includes(q.value)) c.values = [...c.values, q.value]; say(`El ${c.name} ya tiene derecho propio, de raíz ${q.adj}: empieza a hablarse de «${LAW[q.laws[0]].name}».`, 3); }
     if (was < RIPE.apogeo && c.ripe >= RIPE.apogeo) say(`El ${c.name} vive su apogeo. Sus juristas proponen «${LAW[q.laws[1]].name}».`, 3);
   }
@@ -65,6 +66,9 @@ function borrow(sim: Sim, c: Culture, s: Settlement, say: (t: string, imp: numbe
   for (const id of near) { const o = sim.culture(id); if (!o || o.cosmos === c.cosmos || o.ripe < RIPE.ley) continue; const l = armsOf(o.cosmos).filter((i) => !c.know.includes(i) && (!ARMS[i].tech || hasTech(k, ARMS[i].tech!))); if (!l.length) continue; const i = sim.rng.pick(l); c.know = [...c.know, i]; say(`En ${s.name} aprenden de la gente ${COSMO[o.cosmos].adj} a hacer y usar ${ARMS[i].fem ? 'la' : 'el'} ${ARMS[i].name.toLowerCase()}.`, 2); return; }
 }
 export const ARM_PLURAL: Record<string, string> = { hacha_pico: 'hachas de pico', jopesh: 'jopesh', dori: 'doris', xifos: 'xifos', gladio: 'gladios', gada: 'gadas', ge: 'ge', honda: 'hondas', arco_recurvo: 'arcos recurvos', francisca: 'franciscas', macuahuitl: 'macuahuitl', chaska: 'mazas estrelladas', tachi: 'tachis', yatagan: 'yataganes' };
+
+/** Plural de un arma, para las crónicas. */
+export const armPlural = (id: string): string => ARM_PLURAL[id] ?? ARMS[A[id]].name.toLowerCase().replace(/^(\S+)/, (w) => (/[aeiou]$/.test(w) ? w + 's' : /z$/.test(w) ? w.slice(0, -1) + 'ces' : w + 'es'));
 
 /** Etapa que pide una ley de cultura. */
 export const needRipe = (id: string): number => (COSMO[LAW[id].cult!].laws[0] === id ? RIPE.ley : RIPE.apogeo);

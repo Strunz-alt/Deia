@@ -1,3 +1,5 @@
+import { adaptMonth } from '../entities/adapt';
+import { broodMonth } from '../entities/brood';
 import { inMap } from '../world/world';
 import { shortage } from './jobs';
 import { loreYear, memoirs } from '../mind/memory';
@@ -13,7 +15,8 @@ import { has, hasIn } from '../law/legal';
 import { holds } from '../law/principles';
 import { jurisMonth } from '../law/thought';
 import { usageMonth } from '../law/usage';
-import { BIOMES } from '../world/biomes';
+import { BIOMES, isDeepWater } from '../world/biomes';
+import { SPECIES } from '../entities/species';
 import { customs, schoolMonth } from '../law/schools';
 import { plague } from '../history/prose';
 import { MONTH_TEMP, TPY, monthOf } from '../core/calendar';
@@ -47,6 +50,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
   if (!m.length) { collapse(sim, s); return; }
   const adults = m.filter((p) => sim.adult(p)), month = monthOf(sim.tick);
   s.pop = m.length; s.adults = adults.length; s.peak = Math.max(s.peak, s.pop);
+  adaptMonth(sim, s, m); broodMonth(sim, s, m);
   s.radius = Math.max(s.radius, Math.min(60, Math.round(4.5 + Math.sqrt(s.pop) * 0.85)));
   if (month % 3 === 0) claimLand(sim, s); if (month === 4) { loreYear(sim, s, m); for (const p of adults) if (p.skills[3] >= 42) memoirs(sim, p, s); }
   s.water = nearestFresh(sim.w, s.x, s.y, 18);
@@ -129,11 +133,14 @@ function homes(sim: Sim, s: Settlement, m: Person[]): void {
   for (const b of houses) { occ.set(b.id, 0); cap += fits(b.lvl); }
   s.housing = cap;
   for (const p of m) { if (p.home && !occ.has(p.home)) p.home = 0; if (p.home) occ.set(p.home, occ.get(p.home)! + 1); }
+  // Las casas levantadas en el agua sólo las usa quien nada.
+  const wet = houses.filter((b) => isDeepWater(sim.w.biome[sim.idx(b.x, b.y)])), sea = new Set(wet.map((b) => b.id)), dry = wet.length ? houses.filter((b) => !sea.has(b.id)) : houses; let deep = 0;
   for (const p of m) {
-    if (p.home) continue;
+    const swim = wet.length > 0 && SPECIES[p.sp].swim; if (p.home && !swim && sea.has(p.home)) p.home = 0; if (p.home) continue;
     const kinHome = [p.spouse, p.mother, p.father].map((id) => (id ? sim.person(id) : undefined)).find((q) => q && q.set === s.id && q.home)?.home;
-    if (kinHome && occ.has(kinHome) && occ.get(kinHome)! < fits(sim.buildings.get(kinHome)!.lvl) + 2) { p.home = kinHome; occ.set(kinHome, occ.get(kinHome)! + 1); continue; }
-    while (at < houses.length && occ.get(houses[at].id)! >= fits(houses[at].lvl)) at++;
-    if (at < houses.length) { p.home = houses[at].id; occ.set(p.home, occ.get(p.home)! + 1); }
+    if (kinHome && occ.has(kinHome) && (swim || !sea.has(kinHome)) && occ.get(kinHome)! < fits(sim.buildings.get(kinHome)!.lvl) + 2) { p.home = kinHome; occ.set(kinHome, occ.get(kinHome)! + 1); continue; }
+    if (swim) { while (deep < wet.length && occ.get(wet[deep].id)! >= fits(wet[deep].lvl)) deep++; if (deep < wet.length) { p.home = wet[deep].id; occ.set(p.home, occ.get(p.home)! + 1); continue; } }
+    while (at < dry.length && occ.get(dry[at].id)! >= fits(dry[at].lvl)) at++;
+    if (at < dry.length) { p.home = dry[at].id; occ.set(p.home, occ.get(p.home)! + 1); }
   }
 }

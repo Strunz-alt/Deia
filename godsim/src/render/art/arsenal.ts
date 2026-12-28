@@ -1,4 +1,5 @@
-import type { Look } from '../../entities/arsenal';
+import type { ArmDef, Look } from '../../entities/arsenal';
+import { RACE_MAT, RACE_TINT } from '../../entities/racearms';
 import { canvas, tone } from './base';
 
 /** Dibujos del arsenal de cada cultura: armas por silueta y armaduras sobre el cuerpo. Los datos están en `entities/arsenal.ts`. */
@@ -109,3 +110,32 @@ export function armoured(src: HTMLCanvasElement, L: Look, cls: number, kc: strin
 }
 /** La armadura sola, sobre un maniquí, para las fichas. */
 export function dummy(L: Look, cls: number): HTMLCanvasElement { const [c, x] = canvas(20, 30), r = (q: string, a: number, b2: number, w: number, h: number) => { x.fillStyle = q; x.fillRect(a, b2, w, h); }; r('#7d6a52', 6, 2, 8, 9); r('#93805f', 7, 3, 3, 7); r('#7d6a52', 4, 12, 12, 11); r('#6a5945', 6, 23, 3, 6); r('#6a5945', 11, 23, 3, 6); return armoured(c, L, cls, '#8b929b', true); }
+
+const MATTER: Record<string, string> = { madera: '#a8784a', piedra: '#a8a49a', hueso: '#e9dfc4', coral: '#e08a7a', obsidiana: '#3b3f56', cristal: '#a8d8e8', quitina: '#8a5a30' };
+/** Un arma de raza: la silueta sale de su familia, de sus números y de lo que su nombre dice que es. */
+export function forged(a: ArmDef): (q: Q, m: string) => void {
+  const race = a.race ?? '', own = a.mat && a.fam !== 'arco' ? MATTER[RACE_MAT[race]] : '', tint = RACE_TINT[race] ?? GOLD, is = (r: RegExp) => r.test(a.name), heavy = a.wt > 3.4 ? 1.3 : 1, seed = [...race].reduce((n, c) => n + c.charCodeAt(0), 0), curve = 1 + (seed % 3) * 0.8;
+  return (q, metal) => {
+    const m = own || metal, haft = (up: number, down = 2.4) => { pole(q, up, down); b(q, -0.45, -up * 0.45, 0.9, 1, tint); };
+    if (is(/Tridente|Bidente|Horquilla|Horca/)) { haft(8, 3); const n = is(/Bidente/) ? [-1.4, 0.9] : [-2, -0.25, 1.5]; b(q, -2.2, -8.8, 4.4, 0.7, m); for (const x of n) { b(q, x, -11.6, 0.55, 2.9, m); q(x - 0.2, -12, 0.95, 0.7, m); } return; }
+    if (is(/Guadaña|Hoz/)) { if (a.reach > 1.6) haft(9, 3); else hilt(q, 1.6, tint); const y = a.reach > 1.6 ? -9 : -1; edge(q, y, a.reach > 1.6 ? 3 : 6, (t) => 1.7 * (1 - t) + 0.4, (t) => t * (5 - t * 2), m); return; }
+    if (is(/Látigo|Cola de púas/)) { hilt(q, 1.2, tint); for (let i = 0; i < 14; i++) b(q, Math.sin(i / 2.4) * 1.8 + i * 0.12, -i * 0.75 - 1, 0.7, 0.8, i % 3 ? own || '#6a4a34' : m); return; }
+    if (is(/adena|Mangual|Mayal|Farol|Lucero|Boleador|Lazo|lazo/)) { haft(4.6, 1.8); for (let i = 0; i < 5; i++) q(0.4 + i * 0.55, -5 - Math.sin(i / 1.6) * 1.4, 0.5, 0.6, '#8a8f98'); const n = is(/tres|Boleador/) ? 3 : 1; for (let i = 0; i < n; i++) { b(q, 2.6 + i * 1.5, -5 + (i & 1) * 1.6, 1.7, 1.9, is(/Farol/) ? '#a8f0ff' : m); q(3 + i * 1.5, -5.6 + (i & 1) * 1.6, 0.5, 0.6, m); } return; }
+    if (is(/Garras?|Espolón|cestus/)) { b(q, -1.2, -1, 2.4, 1.6, tint); for (const x of [-1.1, -0.1, 0.9]) edge(q, -1.2, 3.6, (t) => 0.6 * (1 - t) + 0.15, (t) => x + t * t * 1.2, m); return; }
+    if (is(/Abanico/)) { for (let i = -4; i <= 4; i++) b(q, i * 0.75 - 0.2, -5 + Math.abs(i) * 0.4, 0.5, 4.4 - Math.abs(i) * 0.5, i & 1 ? tint : m); return; }
+    if (is(/Chakram/)) { for (let i = 0; i < 16; i++) { const t = (i / 16) * 6.28; b(q, Math.cos(t) * 2.4, -3 + Math.sin(t) * 2.4, 0.7, 0.7, i % 4 ? m : tint); } return; }
+    if (is(/Roca|Piedra|Bloque|Montaña|Teja/) && a.fam === 'honda') { ball(q, -2.8, is(/Montaña/) ? 3.4 : 2.6, is(/hielo/) ? '#c8e8f4' : STONE); return; }
+    switch (a.fam) {
+      case 'espada': edge(q, -0.8, (a.two ? 9.4 : 6.6) * (a.wt > 3 ? 1.1 : 1), a.pierce > 0.2 ? point(0.8) : (t) => (heavy > 1 ? 1.9 : 1.25) * (t > 0.85 ? (1 - t) * 6 + 0.2 : 1), is(/Cimitarra|Sable|Alfanje|Shotel|lunar/) ? (t) => t * t * (1.6 + curve) : (t) => (is(/dentad|dientes|Sierra/) ? (Math.floor(t * 9) % 2) * 0.7 : 0), m); hilt(q, a.two ? 3 : 2, tint, WOOD, tint); break;
+      case 'hacha': haft(a.two ? 8 : 6.4); moon(q, 0.5, a.two ? -7 : -5.2, 2 * heavy + (seed % 2) * 0.4, m); if (a.pierce > 0.2) b(q, -2.6, -5.8, 2.4, 0.7, m); if (is(/Doble/)) b(q, -2.6, -8.2, 2.2, 3, m); break;
+      case 'maza': if (is(/Bastón|Bordón|Vara|Tirso|Cetro/)) { haft(8.4, 2.6); ball(q, -9.2, 1.2, tint); q(-0.4, -9.6, 0.6, 0.6, '#ffffff'); } else { haft(a.two ? 6.4 : 4.6); b(q, -1.5 * heavy, a.two ? -10 : -7.4, 3 * heavy, a.two ? 4.6 : 3.2, m); for (const x of [-2.1, 1.5]) q(x * heavy, a.two ? -8.6 : -6.4, 0.7, 0.7, tint); } break;
+      case 'martillo': haft(6.4, 2); b(q, -2.6 * heavy, -8.8, 5.2 * heavy, 2.8, m); q(-0.5, -8.4, 1, 2, tint); break;
+      case 'lanza': case 'jabalina': haft(a.fam === 'lanza' ? 8 : 5.4, a.fam === 'lanza' ? 2.6 : 3.6); edge(q, a.fam === 'lanza' ? -8 : -5.4, a.pierce > 0.2 ? 3.6 : 2.6, leaf(a.pierce > 0.2 ? 1 : 1.7), flat, m); if (is(/Arpón|raya|narval/)) { q(-1.3, -6.6, 0.8, 0.6, m); q(0.6, -6, 0.8, 0.6, m); } if (is(/pluma|Pluma/)) plume(q, 1.6, tint); break;
+      case 'asta': haft(9.4, 3); edge(q, -9.4, 3.4, leaf(1), flat, m); if (a.cav < 0.7 || a.split > 0.1) moon(q, 0.6, -8.6, 1.7 * heavy, m); else b(q, -1.8, -9.6, 3.6, 0.7, m); plume(q, -7.6, tint); break;
+      case 'daga': edge(q, -0.6, 3.2, a.pierce > 0.2 ? point(0.55) : leaf(1.2), (t) => (seed & 1 ? t * t * 0.8 : 0), m); hilt(q, 1.5, tint, WOOD); break;
+      case 'arco': bow(q, a.reach > 9 ? 7 : 5, a.reach > 9 ? 6 : 5, (t) => (seed & 1 ? Math.sin(t * 2.4) * 2 : t * t * 2.4), tint, BONE, 0.8); q(-0.3, -0.9, 1, 1.8, WOOD); break;
+      case 'ballesta': stock(q, 6.4, 6.6 * heavy, m); q(-1, -1.5, 1.2, 0.5, tint); break;
+      case 'honda': b(q, -0.3, -4.6, 0.5, 5, '#c9a679'); b(q, 1, -4.4, 0.4, 4.4, '#c9a679'); ball(q, -5.4, 1.2 * heavy, STONE); break;
+    }
+  };
+}

@@ -31,6 +31,7 @@ export interface Drive { k: import('../mind/goals').GoalKind; t: number; a: numb
 export interface Aim { k: import('../mind/goals').GoalKind; t: number; e: number; ok: boolean; s: string; how: string }
 
 export interface Person {
+  /** Volvió por un rito: quién es ahora (entities/brood.ts). */ up?: number; /** Marcha en una hueste que cruza el agua a nado o volando. */ ford?: 1;
   id: number; name: string; fam: string; sp: number; /** 0 mujer, 1 varón */ sex: 0 | 1; born: number;
   x: number; y: number;
   mother: number; father: number; spouse: number; children: number[];
@@ -143,6 +144,7 @@ export interface Settlement {
   id: number; name: string; x: number; y: number; kingdom: number; sp: number; culture: number; religion: number;
   founded: number; founder: number; stock: number[]; price: number[]; bld: number[]; fields: number[]; radius: number;
   walls: number; wallsMax: number; loyalty: number; pop: number; adults: number; housing: number; peak: number;
+  /** Qué tan apto es el lugar para cada raza que vive en él, 0-1, y cuánto come en promedio cada habitante (entities/adapt.ts). */ fit: Record<number, number>; mouths: number;
   jobs: Record<string, number>; water: number; dead: number; conquered: number; hungry: number;
   /** Último tick con enemigos cerca. */ alarm: number;
   /** Adornos de calles y plazas (culture/ornaments.ts): dónde, cuál y desde cuándo. */ deco: { i: number; o: string; t: number }[];
@@ -251,11 +253,11 @@ export interface State {
 
 /** Los campos opcionales de una persona, siempre en el mismo orden. Darles lugar al nacer mantiene igual la forma interna de todos los objetos: sin esto el motor de JavaScript lee cada persona mucho más despacio. */
 export function roomy(p: Person): Person {
-  p.items = p.items; p.bleed = p.bleed; p.creed = p.creed; p.jur = p.jur; p.adv = p.adv; p.gen = p.gen; p.sk = p.sk; p.bent = p.bent; p.body = p.body; p.fight = p.fight; p.helm = p.helm; p.limb = p.limb; p.wear = p.wear; p.ench = p.ench; p.alt = p.alt; p.nick = p.nick; p.look = p.look; p.ink = p.ink; return p;
+  p.items = p.items; p.bleed = p.bleed; p.creed = p.creed; p.jur = p.jur; p.adv = p.adv; p.gen = p.gen; p.sk = p.sk; p.bent = p.bent; p.body = p.body; p.fight = p.fight; p.helm = p.helm; p.limb = p.limb; p.wear = p.wear; p.ench = p.ench; p.alt = p.alt; p.nick = p.nick; p.look = p.look; p.ink = p.ink; p.up = p.up; p.ford = p.ford; return p;
 }
 /** Al cargar: los opcionales vuelven al final, en su orden, así guardar y seguir da lo mismo que seguir sin guardar. */
 /** Una pelea siempre lleva sus campos en el mismo orden: guardar y abrir no altera nada. */
 export const fightOf = (f: Fight): Fight => ({ foe: f.foe, to: f.to, t: f.t, last: f.last, why: f.why, wind: f.wind, guard: f.guard, gt: f.gt, until: f.until, open: f.open, feint: f.feint, flee: f.flee, first: f.first });
 /** Lo mismo para el estado del cuerpo. */
 export const bodyShape = (b: Body): Body => ({ w: b.w, sta: b.sta, ko: b.ko, down: b.down, fx: b.fx, won: b.won, lost: b.lost, fled: b.fled });
-export function reshape(p: Person): Person { const { items, bleed, creed, jur, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, ...core } = p; return { ...core, items, bleed, creed, jur, adv, gen, sk, bent, body: body && bodyShape(body), fight: fight && fightOf(fight), helm, limb, wear, ench, alt, nick, look, ink }; }
+export function reshape(p: Person): Person { const { items, bleed, creed, jur, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, up, ford, ...core } = p; return { ...core, items, bleed, creed, jur, adv, gen, sk, bent, body: body && bodyShape(body), fight: fight && fightOf(fight), helm, limb, wear, ench, alt, nick, look, ink, up, ford }; }

@@ -34,7 +34,7 @@ export const evade = (p: Person): number => Math.max(0, 0.04 + sk(p, 'esquiva') 
 export const guardOf = (p: Person): number => Math.min(0.9, ((p.shield ? 0.52 * offhand(p) + 0.12 : ARMS[p.arm].reach > 2 ? 0.12 : 0.3) + sk(p, 'defensa') / 300));
 export const crit = (p: Person): number => Math.max(0.01, 0.05 + edge(p, AT.SUE) * 0.14 + mastery(p) / 1400);
 export const power = (p: Person): number => SPECIES[p.sp].str * (1 + p.weapon * 0.35) * ARMS[p.arm].dmg * (1 + p.skills[S.COMBAT] / 160 + mastery(p) / 260) * (1 + edge(p, AT.FUE) * 0.9) * grip(p) * (1 + bonus(p, 'atk'));
-export const pauseOf = (p: Person): number => Math.max(1, (p.sp === 1 ? 2 : 3) + ARMS[p.arm].slow);
+export const pauseOf = (p: Person): number => Math.max(1, (SPECIES[p.sp].line === 'elfo' ? 2 : 3) + ARMS[p.arm].slow);
 export const resistMagic = (p: Person): number => Math.max(0, Math.min(0.5, (attrBase(p, AT.VOL) - 50) / 220 + (p.magic ? p.gift / 400 : 0) + bonus(p, 'arc') / 200));
 /** Parte del daño que pasa la armadura en cada zona. */
 export function cover(p: Person, z: number, pierce = 0, kind: Blow = 'corte'): number { const k = z === Z.TORSO ? letsIn(suitOf(p), kind) : z === Z.HEAD ? (p.helm ? 0.6 : p.armor > 2 ? 0.85 : 1) : p.limb ? 0.68 : p.armor > 1 ? 0.86 : 1; return 1 - (1 - k) * (1 - pierce); }

@@ -1,3 +1,4 @@
+import { SPECIES, type Clan } from '../entities/races';
 import { BUILD_CATS, GROUPS, toolById, type Tool } from './tools';
 import type { PanelId } from './panels';
 import { FAV, ordered, prefs, type Mode, type Prefs } from './prefs';
@@ -10,12 +11,13 @@ export interface Sub { id: string; name: string; tools: string[]; /** Muestra c�
 export interface Category { id: string; name: string; icon: string; desc: string; subs: Sub[] }
 
 const from = (g: string, i: number) => GROUPS.find((q) => q.id === g)!.sets[i].map((t) => t.id), built = (cat: string) => from('construir', 1 + BUILD_CATS.findIndex(([c]) => c === cat));
+const CLAN_TAB: Record<Clan, string> = { clasica: 'Pueblos clásicos', monstruosa: 'Monstruosos', sobrenatural: 'Sobrenaturales', animal: 'Animales con habla', acuatica: 'Acuáticos' };
 export const CATEGORIES: Category[] = [
   { id: 'creacion', name: 'Creación', icon: 'terreno', desc: 'Terreno, vegetación, agua, montañas y todo lo que se construye.', subs: [
     { id: 'relieve', name: 'Relieve', tools: ['subir', 'bajar', 'bosque', 'talar', 'fertil', 'r-campo', 'r-camino'] }, { id: 'suelos', name: 'Suelos y agua', tools: from('terreno', 1) }, { id: 'vetas', name: 'Yacimientos', tools: from('terreno', 2) },
     ...BUILD_CATS.filter(([c]) => c !== 'defensa').map(([c, n]): Sub => ({ id: c, name: c === 'culturas' ? 'Propios de cada cultura' : n, tools: built(c), works: true })), { id: 'obras', name: 'Obras', tools: ['r-terminar', 'r-subir', 'r-arreglar', 'r-estilo'], works: true }] },
   { id: 'vida', name: 'Vida', icon: 'vida', desc: 'Pueblos, animales y lo que les pasa a sus cuerpos.', subs: [
-    { id: 'pueblos', name: 'Pueblos', tools: from('vida', 0) }, { id: 'animales', name: 'Animales', tools: from('vida', 1), panels: ['datos'] }, { id: 'cuerpos', name: 'Salud y edad', tools: ['curacion', 'cordura', 'g-joven', 'g-viejo', 'c-hijos', 'copiar', 'resurreccion'] }] },
+    ...(Object.keys(CLAN_TAB) as Clan[]).map((c) => ({ id: c, name: CLAN_TAB[c], tools: SPECIES.flatMap((d, i) => (d.clan === c ? ['s' + i] : [])) })), { id: 'animales', name: 'Animales', tools: from('vida', 1), panels: ['datos'] }, { id: 'cuerpos', name: 'Salud y edad', tools: ['curacion', 'cordura', 'g-joven', 'g-viejo', 'c-hijos', 'copiar', 'resurreccion'] }] },
   { id: 'civilizaciones', name: 'Civilizaciones', icon: 'ciudades', desc: 'Ciudades, reinos, culturas y personajes.', subs: [
     { id: 'ciudades', name: 'Ciudades', tools: ['l-colonia', 'l-ampliar', 'l-nadie', 'transmitir', 'v-capital', 'v-ceder', 'v-independencia'], panels: ['ciudades', 'culturas'] }, { id: 'reinos', name: 'Reinos', tools: ['bandera', 't-unir', 't-vasallo', 't-liberar', 'motin', 'v-revuelta'], panels: ['reinos'] },
     { id: 'personas', name: 'Personas', tools: ['jugar', 'mano', 'iman', 'mudar', 'coronar', 'casar', 'predicar'], panels: ['personas', 'casas', 'credos'] }] },
@@ -36,7 +38,7 @@ const HOME = new Map<string, [Category, Sub]>(CATEGORIES.flatMap((c) => c.subs.f
 export const homeOf = (id: string): [Category, Sub] | undefined => HOME.get(id);
 
 /** Lo que muestra el modo básico; el resto queda detrás de un botón y en el buscador. */
-const BASIC = new Set(['subir', 'bajar', 'bosque', 'fertil', 'b5', 'b7', 'b14', 'b15', 'b3', 'b2', 'b1', 'm1', 'm2', 'm4', 'e-casa', 'e-pozo', 'e-granja', 'e-almacen', 'e-herreria', 'e-mercado', 'e-puerto', 'e-taberna', 'e-ayuntamiento', 'e-palacio', 'e-templo', 'e-biblioteca', 'e-hospital', 'e-muralla', 'e-torre', 'e-cuartel', 'r-terminar', 'r-arreglar', 's0', 's1', 's2', 's3', 'a1', 'a2', 'a4', 'a6', 'a7', 'curacion', 'g-joven', 'resurreccion', 'l-colonia', 'l-ampliar', 'bandera', 'jugar', 'mano', 'coronar', 'casar', 'lluvia', 'calor', 'frio', 'sequia', 'rayo', 'fuego', 'tornado', 'terremoto', 'volcan', 'plaga', 't-guerra', 't-paz', 't-alianza', 'g-armar', 'g-reclutar', 'arcano', 'bendicion', 'maldicion', 'm-dragon', 'm-gigante', 'm-trol', 'm-esqueleto', 'm-unicornio', 'm-hada', 'm-golem', 'partida', 'borrar', 'meteorito', 'bomba', 'atomica', 'c-llenar', 't-comercio', 't-amistad', 't-rencor']);
+const BASIC = new Set(['subir', 'bajar', 'bosque', 'fertil', 'b5', 'b7', 'b14', 'b15', 'b3', 'b2', 'b1', 'm1', 'm2', 'm4', 'e-casa', 'e-pozo', 'e-granja', 'e-almacen', 'e-herreria', 'e-mercado', 'e-puerto', 'e-taberna', 'e-ayuntamiento', 'e-palacio', 'e-templo', 'e-biblioteca', 'e-hospital', 'e-muralla', 'e-torre', 'e-cuartel', 'r-terminar', 'r-arreglar', ...SPECIES.map((_, i) => 's' + i), 'a1', 'a2', 'a4', 'a6', 'a7', 'curacion', 'g-joven', 'resurreccion', 'l-colonia', 'l-ampliar', 'bandera', 'jugar', 'mano', 'coronar', 'casar', 'lluvia', 'calor', 'frio', 'sequia', 'rayo', 'fuego', 'tornado', 'terremoto', 'volcan', 'plaga', 't-guerra', 't-paz', 't-alianza', 'g-armar', 'g-reclutar', 'arcano', 'bendicion', 'maldicion', 'm-dragon', 'm-gigante', 'm-trol', 'm-esqueleto', 'm-unicornio', 'm-hada', 'm-golem', 'partida', 'borrar', 'meteorito', 'bomba', 'atomica', 'c-llenar', 't-comercio', 't-amistad', 't-rencor']);
 export const isBasic = (id: string): boolean => BASIC.has(id);
 /** Herramientas de una subcategoría, en el orden de quien juega y según el modo. */
 export const toolsOf = (s: Sub, p: Prefs = prefs, all = false): Tool[] => ordered(p, s.id, s.tools).map(toolById).filter((t): t is Tool => !!t && (all || p.mode !== 'basico' || BASIC.has(t.id)));

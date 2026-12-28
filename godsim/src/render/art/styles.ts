@@ -2,7 +2,8 @@
 export type Kind = 'liso' | 'tabla' | 'piedra' | 'sillar' | 'ladrillo' | 'tronco';
 export type Mat = 'paja' | 'teja' | 'tablilla' | 'pizarra';
 /** `plano` azotea con parapeto; `almenado` azotea de adobe escalonado; `alero` tejado curvo de puntas levantadas; `cupula` azotea con cúpula; `templo` frontón bajo; `choza` paja alta; `talud` cuerpo en gradas; `tejado` dos aguas. */
-export type Form = 'plano' | 'almenado' | 'alero' | 'cupula' | 'templo' | 'choza' | 'talud' | 'tejado';
+export type Form = 'plano' | 'almenado' | 'alero' | 'cupula' | 'templo' | 'choza' | 'talud' | 'tejado'
+  | 'arbol' | 'cueva' | 'colmena' | 'coral' | 'nido' | 'cripta' | 'hongo' | 'carpa' | 'megalito' | 'madriguera' | 'chatarra';
 export interface Style { wall: string; kind: Kind; beam: string; /** Vigas a la vista. */ half?: boolean; roof: string; mat: Mat; form: Form; /** Color de cenefas y remates. */ trim: string }
 export const STYLES: Record<string, Style> = {
   mesopotamia: { wall: '#d3a873', kind: 'ladrillo', beam: '#8a5a34', roof: '#b9864f', mat: 'paja', form: 'almenado', trim: '#3f78a8' },

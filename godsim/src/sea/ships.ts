@@ -1,8 +1,7 @@
 import { hasBuilding, lacking, upgrade, working, buildingsOf, type Cost } from '../economy/buildings';
 import { put, take } from '../economy/storage';
-import { findPath } from '../ai/path';
+import { findPath, stride } from '../ai/path';
 import { fullName, hurt } from '../entities/life';
-import { SPECIES } from '../entities/species';
 import { hasTech } from '../politics/tech';
 import { TPY } from '../core/calendar';
 import type { Sim } from '../sim/sim';
@@ -39,7 +38,9 @@ export function pier(sim: Sim, s: Settlement): { x: number; y: number; lx: numbe
 }
 /** Quien lo tenía deja de figurar como embarcado en el acto: si no, saldría al agua con un barco que ya no es suyo. */
 export const free = (sim: Sim, q: Ship): void => { const l = sim.sailing.get(q.use)?.filter((o) => o !== q); if (l?.length) sim.sailing.set(q.use, l); else if (q.use) sim.sailing.delete(q.use); q.use = 0; };
-export function dock(sim: Sim, q: Ship): void { free(sim, q); q.out = false; q.leg = q.way = q.wi = q.mp = q.men = q.gear = undefined; const s = sim.sett(q.set), p = s && pier(sim, s); if (p) Object.assign(q, p); }
+/** Olvida el viaje. Se borran los campos en vez de vaciarlos: así la partida guardada queda idéntica a la que sigue en marcha. */
+export function idle(q: Ship): void { delete q.leg; delete q.way; delete q.wi; delete q.mp; delete q.men; delete q.gear; }
+export function dock(sim: Sim, q: Ship): void { free(sim, q); q.out = false; idle(q); const s = sim.sett(q.set), p = s && pier(sim, s); if (p) Object.assign(q, p); }
 /** Echa un barco al agua si el puerto tiene amarra para él. */
 export function launch(sim: Sim, s: Settlement, kind: ShipKind, quiet = false): Ship | null {
   if (room(sim, s, kind) <= 0) return null; const { rng } = sim, d = SHIPS[kind]; let name = rng.pick(NAMES); for (let i = 0; i < 6 && sim.st.ships.some((q) => q.name === name); i++) name = rng.pick(NAMES);
@@ -91,7 +92,7 @@ export function sink(sim: Sim, q: Ship, why: string): void {
 function rehome(sim: Sim, q: Ship): void { const kid = sim.setts.get(q.set)?.kingdom ?? 0; if (adopt(sim, q, kid) && pier(sim, sim.sett(q.set)!)) return q.out ? sendHome(sim, q) : dock(sim, q); sink(sim, q, 'sin puerto ni tripulación'); }
 /** Suelta el barco y lo manda a su puerto con sus marineros. Si no hay ruta, se lo da por amarrado. */
 export function sendHome(sim: Sim, q: Ship): void {
-  free(sim, q); q.men = q.gear = undefined; const s = sim.sett(q.set), p = s && pier(sim, s); if (!p) { if (adopt(sim, q, sim.setts.get(q.set)?.kingdom ?? 0) && pier(sim, sim.sett(q.set)!)) sendHome(sim, q); else sink(sim, q, 'sin puerto adonde volver'); return; }
+  free(sim, q); delete q.men; delete q.gear; const s = sim.sett(q.set), p = s && pier(sim, s); if (!p) { if (adopt(sim, q, sim.setts.get(q.set)?.kingdom ?? 0) && pier(sim, sim.sett(q.set)!)) sendHome(sim, q); else sink(sim, q, 'sin puerto adonde volver'); return; }
   const r = isDeepWater(sim.w.biome[sim.idx(q.x, q.y)]) ? seaway(sim, q.x, q.y, p.x, p.y) : null; if (!r?.length) return dock(sim, q); q.leg = 'regreso'; q.way = r; q.wi = 0; q.mp = 0; q.out = true;
 }
 /** Mares separados: etiqueta de cada casilla de agua navegable. */
@@ -144,7 +145,7 @@ export function yardMonth(sim: Sim, s: Settlement, k: Kingdom): void {
 export function crowd(sim: Sim, s: Settlement): void { for (const kind of KINDS) { let n = countOf(sim, s, kind) - capOf(sim, s, kind); if (n <= 0) continue; for (const q of freeShips(sim, s, kind)) { if (n-- <= 0) break; const o = sim.livingSetts(s.kingdom).find((t) => t !== s && room(sim, t, kind) > 0 && pier(sim, t)); if (o) { q.set = o.id; sendHome(sim, q); } else scrap(sim, q, SHIPS[kind].cost, s); } } }
 /** Ruta de un mercader de puerto a puerto: a pie hasta el muelle, por agua entre los dos y a pie hasta la plaza. */
 export function voyage(sim: Sim, p: Person, from: Settlement, to: Settlement): boolean {
-  const a = pier(sim, from), b = pier(sim, to); if (!a || !b) return false; const c = SPECIES[p.sp].climb, l = sim.sailing.get(p.id) ?? board(sim, p); if (!l?.length) return false;
+  const a = pier(sim, from), b = pier(sim, to); if (!a || !b) return false; const c = stride(p.sp), l = sim.sailing.get(p.id) ?? board(sim, p); if (!l?.length) return false;
   const go = findPath(sim.w, p.x, p.y, a.lx, a.ly, false, c, 12000), way = go && seaway(sim, a.x, a.y, b.x, b.y), end = way && findPath(sim.w, b.lx, b.ly, to.x, to.y, false, c, 12000); if (!go || !way || !end) return false;
   p.path = [...go, sim.idx(a.x, a.y), ...way, sim.idx(b.lx, b.ly), ...end]; p.pi = 0; return true;
 }

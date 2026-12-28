@@ -171,5 +171,9 @@ export function migrate(st: State): State {
     }
     st.version = 23;
   }
+  if (st.version === 23) {
+    // La versión 24 trae las razas: cuán apto es cada lugar para quienes viven en él y cuánto comen. Las cuatro de antes siguen siendo las mismas.
+    for (const s of st.settlements) { s.fit ??= {}; s.mouths ??= 1; } st.version = 24;
+  }
   return st;
 }

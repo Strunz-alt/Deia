@@ -1,3 +1,4 @@
+import { PEOPLE } from '../culture/peoples';
 import { TPY } from '../core/calendar';
 import { prose } from '../history/prose';
 import { fact, has } from '../law/legal';
@@ -15,7 +16,7 @@ export function docLock(sim: Sim, k: Kingdom, id: string): string {
   const d = DOC[id]; if (!d) return 'no existe'; if (docOf(k).id === id) return 'ya es la suya'; if (k.mil.reform) return 'ya está reformando el ejército'; const t = d.tech.filter((q) => !hasTech(k, q)); if (t.length) return `falta saber ${t.map((q) => TECH_BY_ID[q].name.toLowerCase()).join(' y ')}`; const n = troops(sim, k).length; if (n < d.men) return `hacen falta ${d.men} soldados de carrera y hay ${n}`; const g = Math.round(n * d.gold); if (k.treasury < g) return `cuesta ${g} de oro y el tesoro tiene ${Math.floor(k.treasury)}`; return '';
 }
 /** La doctrina que mejor va con la cultura del reino, si ya la puede sostener. */
-export function natural(sim: Sim, k: Kingdom): string { const c = cosmosOf(sim, k); if (!c) return 'tribal'; const l = DOCTRINES.filter((d) => d.cults.includes(c) && d.tech.every((t) => hasTech(k, t))).sort((a, b) => a.cults.indexOf(c) - b.cults.indexOf(c) || b.tech.length - a.tech.length); return l[0]?.id ?? 'tribal'; }
+export function natural(sim: Sim, k: Kingdom): string { let c = cosmosOf(sim, k); if (!c) return 'tribal'; c = PEOPLE[c]?.like ?? c; const l = DOCTRINES.filter((d) => d.cults.includes(c) && d.tech.every((t) => hasTech(k, t))).sort((a, b) => a.cults.indexOf(c) - b.cults.indexOf(c) || b.tech.length - a.tech.length); return l[0]?.id ?? 'tribal'; }
 const mark = (sim: Sim, k: Kingdom, s: string): void => { k.mil.hist.push({ t: sim.tick, s: prose(s) }); if (k.mil.hist.length > 60) k.mil.hist.shift(); };
 
 export function startReform(sim: Sim, k: Kingdom, id: string, why: string): boolean {

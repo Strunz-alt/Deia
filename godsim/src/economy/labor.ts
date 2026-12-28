@@ -37,7 +37,7 @@ export function census(sim: Sim, s: Settlement): Census {
 }
 /** Años de comida guardada para todo el pueblo. */
 export const FOOD_PER_HEAD = 2.4;
-export const foodYears = (s: Settlement) => (s.stock[R.FOOD] + s.stock[R.BREAD] + s.hoard * 0.6) / Math.max(1, s.pop * FOOD_PER_HEAD);
+export const foodYears = (s: Settlement) => (s.stock[R.FOOD] + s.stock[R.BREAD] + s.hoard * 0.6) / Math.max(1, s.pop * Math.max(0.05, s.mouths) * FOOD_PER_HEAD);
 
 /**
  * Cuántas manos pide cada oficio hoy. Sale de carencias medidas (reservas contra metas, obras
@@ -49,10 +49,10 @@ export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, 
   // Sustento: la parte del trabajo que se lleva la comida depende de la reserva.
   const share = full(s, R.FOOD) ? 0.2 : fy < 0.2 ? 0.76 : fy < 0.45 ? 0.6 : fy < 0.8 ? 0.47 : 0.34, food = Math.max(1, Math.round(A * share));
   const herd = sim.herd(s.id), cattle = herd.filter((a) => ANIMALS[a.sp].tame === 'ganado').length, room = cattle < herdCap(sim, s) * 0.8 || herd.length - cattle < mountCap(sim, s) * 0.6;
-  let wild = 0; sim.agrid.near(s.x, s.y, s.radius + 9, (a) => { if (!a.owner && a.hp > 0 && ANIMALS[a.sp].meat > 2) wild++; });
-  j.pastor = cattle ? Math.min(Math.ceil(food * 0.3), Math.ceil(cattle / 9)) : 0;
-  j.cazador = Math.min(Math.round(food * 0.22), Math.ceil(wild / 5)) + (room && wild && hasTech(k, 'domesticacion') && A > 8 ? 1 : 0);
-  j.pescador = Math.min(Math.round(food * (hasBuilding(sim, s, 'puerto') ? 0.35 : 0.25)), Math.floor(s.near.fish.length / 5));
+  const diet = SPECIES[s.sp].food, hunt = diet === 'carne' ? 1.8 : diet === 'planta' ? 0.35 : 1; let wild = 0; sim.agrid.near(s.x, s.y, s.radius + 9, (a) => { if (!a.owner && a.hp > 0 && ANIMALS[a.sp].meat > 2) wild++; });
+  j.pastor = cattle ? Math.min(Math.ceil(food * 0.3 * Math.max(1, hunt)), Math.ceil(cattle / 9)) : 0;
+  j.cazador = Math.min(Math.round(food * 0.22 * hunt), Math.ceil(wild / 5)) + (room && wild && hasTech(k, 'domesticacion') && A > 8 ? 1 : 0);
+  j.pescador = Math.min(Math.round(food * (hasBuilding(sim, s, 'puerto') ? 0.35 : 0.25) * (SPECIES[s.sp].swim ? 1.8 : hunt)), Math.floor(s.near.fish.length / 5));
   let ripe = 0; for (const i of s.fields) if (w.crop[i] >= 200) ripe++;
   const fields = s.fields.length ? Math.max(Math.ceil(s.fields.length / (s.radius > 18 ? 3.5 : 5)), Math.ceil(ripe / 2)) : 0;
   j.agricultor = Math.max(0, Math.min(food - j.pastor - j.cazador - j.pescador, fields + Math.ceil(s.near.berries.length / 7)));

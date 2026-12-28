@@ -1,4 +1,6 @@
+import { SPECIES } from '../entities/races';
 import type { Job } from '../sim/state';
+import { PEOPLES, RACE_RITE } from './peoples';
 
 /** Lo que un pueblo hace de verdad, medido de 0 a 1 una vez por año. */
 export type Deed = 'campo' | 'templo' | 'saber' | 'comercio' | 'armas' | 'foro' | 'juicio' | 'ley' | 'obra' | 'orden' | 'igual';
@@ -14,7 +16,7 @@ export interface Land { mar: number; rio: number; llano: number; bosque: number;
  */
 export interface Cosmos {
   id: string; name: string; adj: string; icon: string; view: string; /** Cómo juzga. */ court: string;
-  /** Afinidad con la tierra natal y con cada especie (humano, elfo, enano, orco). */ land: Partial<Land>; sp: [number, number, number, number];
+  /** Afinidad con la tierra natal y con cada raza, por su índice en `SPECIES`; quien no figura no la vive de nacimiento. */ land: Partial<Land>; sp: Record<number, number>;
   /** Qué hazañas la hacen madurar, y cuánto. */ grows: Partial<Record<Deed, number>>;
   /** Oficios en que rinde más cuando madura. */ gift: Partial<Record<Job, number>>;
   /** Valor que adopta al madurar. */ value: string; arm: string; laws: [string, string]; /** Leyes del catálogo común a las que se inclina. */ lean: Record<string, number>;
@@ -63,4 +65,9 @@ export const RITES: Record<string, Rite> = {
   japon: [2, 'Reunión bajo los cerezos', 'Se deja el trabajo para mirar las flores y tomar juntos.', 'descanso'], otomana: [8, 'Fin del ayuno', 'Se rompe el ayuno, se visita a la familia y se da a los pobres.', 'trato'],
 };
 export const RITE_FX: Record<Rite[3], string> = { animo: 'levanta el ánimo', lealtad: 'suma lealtad', descanso: 'quita cansancio', fe: 'aviva la fe', trato: 'acerca a la gente y quita rencores', armas: 'entrena para pelear', saber: 'enseña a quien mira' };
-export const COSMO: Record<string, Cosmos> = Object.fromEntries(COSMOS.map((c) => [c.id, c]));
+/** Todas: las históricas y las de cada raza (peoples.ts). */
+export const ALL_COSMOS: readonly Cosmos[] = [...COSMOS, ...PEOPLES];
+export const COSMO: Record<string, Cosmos> = Object.fromEntries(ALL_COSMOS.map((c) => [c.id, c]));
+/** Culturas propias de una raza. */
+export const PEOPLES_OF = (sp: number): readonly Cosmos[] => PEOPLES.filter((p) => p.race === SPECIES[sp].key);
+for (const p of PEOPLES) RITES[p.id] = RACE_RITE[p.race];

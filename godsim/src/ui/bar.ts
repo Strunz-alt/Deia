@@ -3,7 +3,8 @@ import { LAYERS, LAYER_SETS, type Layer } from '../render/overlay';
 import { esc } from './html';
 import { ico, iconUrl } from './icons';
 import { PANELS, panelIcon, type PanelId } from './panels';
-import { COSMOS } from '../culture/cosmos';
+import { COSMOS, PEOPLES_OF } from '../culture/cosmos';
+import { SPECIES } from '../entities/races';
 import { catById, categories, handy, hiddenIn, toolsOf, type Category, type Sub } from './catalog';
 import { layerIcon } from './find';
 import { FAV, keyName, prefs } from './prefs';
@@ -42,10 +43,11 @@ export function trayHtml(id: string): string {
   return (c.subs.length < 2 ? '' : `<div class="works"><div class="pick" role="group" aria-label="${esc(c.name)}">${c.subs.map((q) => `<button data-sub="${c.id}:${q.id}" aria-pressed="${q === s}">${esc(q.name)}</button>`).join('')}</div>${s.works ? works(s.id) : ''}</div>`)
     + set(tools.map(toolSlot), '', s.id) + (prefs.mode === 'basico' ? more(all ? s.tools.length : hiddenIn(s)) : '') + set((s.panels ?? []).map(panelSlot), tools.length ? 'Ventanas' : '');
 }
+const arqOpt = (c: { id: string; adj: string; name: string }) => `<option value="${c.id}"${BUILD.arq === c.id ? ' selected' : ''}>${esc(c.adj)}</option>`;
 /** Cómo se levanta lo que se construye y con qué estilo. */
 function works(sub: string): string {
   const b = (k: string, t: string, on: boolean, tip: string) => `<button data-build="${k}" aria-pressed="${on}" data-name="${esc(t)}" data-tip="${esc(tip)}">${esc(t)}</button>`;
-  return `<div class="pick">${sub === 'adornos' ? '' : b('done:1', 'Terminado', BUILD.done, 'Aparece listo para usar, sin costo.') + b('done:0', 'Como obra', !BUILD.done, 'Se abre la obra y el pueblo lleva los materiales y la levanta.') + '<i></i>' + [1, 2, 3].map((l) => b('lvl:' + l, `Nivel ${l}`, BUILD.lvl === l, 'Nivel de las viviendas y murallas que coloques terminadas.')).join('') + '<i></i>'}<label>Estilo <select data-arq aria-label="Estilo de construcción"><option value="">${sub === 'adornos' ? 'todas las culturas' : 'el de cada pueblo'}</option>${COSMOS.map((c) => `<option value="${c.id}"${BUILD.arq === c.id ? ' selected' : ''}>${esc(c.adj)}</option>`).join('')}</select></label></div>`;
+  return `<div class="pick">${sub === 'adornos' ? '' : b('done:1', 'Terminado', BUILD.done, 'Aparece listo para usar, sin costo.') + b('done:0', 'Como obra', !BUILD.done, 'Se abre la obra y el pueblo lleva los materiales y la levanta.') + '<i></i>' + [1, 2, 3].map((l) => b('lvl:' + l, `Nivel ${l}`, BUILD.lvl === l, 'Nivel de las viviendas y murallas que coloques terminadas.')).join('') + '<i></i>'}<label>Estilo <select data-arq aria-label="Estilo de construcción"><option value="">${sub === 'adornos' ? 'todas las culturas' : 'el de cada pueblo'}</option><optgroup label="Históricas">${COSMOS.map(arqOpt).join('')}</optgroup>${sub === 'adornos' ? '' : SPECIES.map((d, i) => `<optgroup label="${esc(d.plural)}">${PEOPLES_OF(i).map(arqOpt).join('')}</optgroup>`).join('')}</select></label></div>`;
 }
 /** Menú de un casillero: a mano, orden y tecla. */
 export function slotMenu(t: Tool, group: string, wait = '', no = ''): string {

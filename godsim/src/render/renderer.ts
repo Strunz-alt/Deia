@@ -1,3 +1,5 @@
+import { SPECIES } from '../entities/races';
+import { crosses } from '../ai/path';
 import { ENGINES } from '../siege/engines';
 import { fullHp } from '../siege/walls';
 import { ORN } from '../culture/ornaments';
@@ -28,7 +30,7 @@ import { GROUND, kcol } from './palette';
 import { Borders, enemies } from './borders';
 import { cloth, standard } from './art/flag';
 import { span } from '../politics/ring';
-import { FINE, FLAG, FLAG_OWN, SMOKE, unit, animalSprite, bannerSprite, boatSprite, galleySprite, skiffSprite, buildingSprite, cloudSprite, flameSprite, personSprite, puff, shadowSprite, slashSprite, treeSprite, wallSprite } from './sprites';
+import { FINE, FLAG, FLAG_OWN, SMOKE, unit, animalSprite, bannerSprite, boatSprite, galleySprite, skiffSprite, buildingSprite, cloudSprite, flameSprite, personSprite, small, puff, shadowSprite, slashSprite, treeSprite, wallSprite } from './sprites';
 import { average, glint } from './ground';
 import { TS, Terrain, treeV, treeX, treeY } from './terrain';
 
@@ -201,29 +203,36 @@ export class Renderer {
     if (!lean) { cx.drawImage(img, x - W / 2, y - H - hop, W, H); return; }
     cx.translate(x, y - hop); cx.rotate(lean); cx.drawImage(img, -W / 2, -H, W, H); cx.rotate(-lean); cx.translate(-x, hop - y);
   }
-  private figure(p: Person, f: number): HTMLCanvasElement { const { sim } = this, kid = sim.age(p) < (p.sp === 1 ? 14 : 9); return personSprite(p.sp, p.job, p.sex, p.look ?? p.id >> 2, f, kid, kcol(sim.kingOf(p)?.color ?? 7), !kid && (!!p.army || p.task?.k === 'defender' || p.job === 'soldado'), kid || !p.armor ? 0 : p.suit, !!p.helm); }
+  private figure(p: Person, f: number): HTMLCanvasElement { const { sim } = this, kid = small(p.sp, sim.age(p)); return personSprite(p.sp, p.job, p.sex, p.look ?? p.id >> 2, f, kid, kcol(sim.kingOf(p)?.color ?? 7), !kid && (!!p.army || p.task?.k === 'defender' || p.job === 'soldado'), kid || !p.armor ? 0 : p.suit, !!p.helm); }
   private person(p: Person, q: Pos, x: number, y: number, step: number): void {
-    const { cx, sim, now } = this, col = kcol(sim.kingOf(p)?.color ?? 7), sea = isDeepWater(sim.w.biome[sim.idx(p.x, p.y)]), still = this.calm || !this.run;
+    const { cx, sim, now } = this, col = kcol(sim.kingOf(p)?.color ?? 7), deep = isDeepWater(sim.w.biome[sim.idx(p.x, p.y)]), own = deep && crosses(p), sea = deep && !own, still = this.calm || !this.run;
     if (sea) {
       if (p.army) return; if (p.exp || p.party > 0) if (p.id !== this.leaderOf(p)) return; const l = sim.sailing.get(holder(p)) ?? [], n = Math.max(1, Math.min(5, l.length));
       for (let i = n - 1; i >= 0; i--) { const X = x - ((i + 1) >> 1) * 9 * q.face, Y = y + (i ? (i & 1 ? -6 : 6) : 0); if (l[i]) this.hulls.push([l[i].id, X, Y]); this.hullAt(l[i]?.kind ?? 'barca', col, X, Y, q.face, q.go, l[i]?.id ?? p.id, 0); } return;
     }
-    const kid = sim.age(p) < (p.sp === 1 ? 14 : 9), fighting = !!p.army || p.task?.k === 'defender', run = p.task?.k === 'huir' || p.task?.k === 'cazar', sn = Math.sin(q.ph), up = Math.abs(sn) * q.go, hop = up * (run ? 2.6 : kid ? 2.2 : 1.7), f = q.go > 0.3 && up > 0.35 ? (sn > 0 ? 1 : 2) : 0;
+    const kid = small(p.sp, sim.age(p)), fighting = !!p.army || p.task?.k === 'defender', run = p.task?.k === 'huir' || p.task?.k === 'cazar', sn = Math.sin(q.ph), up = Math.abs(sn) * q.go, hop = up * (run ? 2.6 : kid ? 2.2 : 1.7), f = q.go > 0.3 && up > 0.35 ? (sn > 0 ? 1 : 2) : 0;
     const beat = (step + p.id) & 3, busy = !still && !q.go && p.task?.k === (p.task?.k === 'construir' ? 'construir' : 'trabajar') && p.task?.ph === PH.WORK; let sq = q.go ? 1 - 0.14 * q.go * (1 - up) + 0.05 * up : still ? 1 : busy ? (beat === 2 ? 0.9 : beat < 2 ? 1.05 : 1) : 1 + Math.sin(now / 380 + p.id) * 0.03; if (q.age < 0.6) sq *= spring(q.age);
     const foot = y, k = q.face, flash = q.hit > 0 && !this.calm, near = this.rich && this.cam.z > 1.9; if (q.atk > 0) x += Math.sin(q.atk / 0.26 * 3.14) * 3.2 * k; if (flash) x += Math.sin(q.hit * 60) * 0.9;
     const s = this.figure(p, f), lean = !near || still ? 0 : q.atk > 0 ? 0.28 * k : q.go > 0.3 ? sn * 0.1 + (run ? 0.14 * k : 0) : busy && beat === 2 ? 0.1 * k : 0, h = s.height * unit(s) * sq - 1; let ride = 0;
-    if (p.unit === 2 && p.army) { this.sprite(animalSprite(4, f), x, y, k, 1, hop * 0.7, 1, flash, lean * 0.4); ride = 3.4 + hop * 0.7; cx.drawImage(stamp(s, k), x - s.width * unit(s) / 2, y - s.height * unit(s) - ride, s.width * unit(s), s.height * unit(s)); }
+    if (own) { this.afloat(p, s, x, y, k); return; }
+    if (p.unit === 2 && p.army && SPECIES[p.sp].size < 1.3 && SPECIES[p.sp].key !== 'centauro') { this.sprite(animalSprite(4, f), x, y, k, 1, hop * 0.7, 1, flash, lean * 0.4); ride = 3.4 + hop * 0.7; cx.drawImage(stamp(s, k), x - s.width * unit(s) / 2, y - s.height * unit(s) - ride, s.width * unit(s), s.height * unit(s)); }
     else this.sprite(s, x, y, k, 1, hop, sq, flash, lean); y -= ride || hop;
     if (run && q.go && up < 0.4 && near) { cx.globalAlpha = 0.7; cx.drawImage(stamp(puff(1, '#e6d7b9')), x - 6 * k, foot - 2, 2.4, 2.4); cx.globalAlpha = 1; }
     if ((fighting || p.job === 'soldado' || p.job === 'guardia' || p.arm === 11) && !kid) {
-      const hit = q.atk > 0; drawArms(cx, p, x, y, k, hit ? 1 - Math.min(1, q.atk / 0.26) : 0, kcol(sim.kingOf(p)?.color ?? 0));
+      const hit = q.atk > 0; drawArms(cx, p, x, y, k, hit ? 1 - Math.min(1, q.atk / 0.26) : 0, kcol(sim.kingOf(p)?.color ?? 0), Math.pow(SPECIES[p.sp].size, 0.8));
       if (hit && near && ARMS[p.arm].reach < 3) { cx.globalAlpha = Math.min(1, q.atk * 5); const cutf = cut('efecto_tajo', once('efecto_tajo', 1 - q.atk / 0.26)); cx.drawImage(stamp(cutf ?? slashSprite(), k), k > 0 ? x + 4 : x - 10, y - 8, 6, 7.4); cx.globalAlpha = 1; }
     }
     if (this.cam.z < 1) { if (p.carry >= 0) carried(cx, p, x, y, k); return; } // De lejos sólo se distingue la carga.
     if (!fighting && !kid) laboring(cx, sim, p, x, y, k, still ? 1 : beat, this.calm); carried(cx, p, x, y, k);
-    if (sim.kingOf(p)?.ruler === p.id && !(ready() && p.job === 'gobernante' && !p.army && p.task?.k !== 'defender')) { const t = y - h - 0.6; cx.fillStyle = '#6b4310'; cx.fillRect(x - 2.7, t - 2.5, 5.4, 3); cx.fillStyle = '#ffd23f'; cx.fillRect(x - 2.2, t - 0.9, 4.4, 1); for (const d of [-2.2, -0.45, 1.3]) cx.fillRect(x + d, t - 2, 0.9, 1.2); cx.fillStyle = '#e0473c'; cx.fillRect(x - 0.4, t - 0.8, 0.8, 0.7); }
+    if (sim.kingOf(p)?.ruler === p.id && !(ready() && p.sp < 4 && p.job === 'gobernante' && !p.army && p.task?.k !== 'defender')) { const t = y - h - 0.6; cx.fillStyle = '#6b4310'; cx.fillRect(x - 2.7, t - 2.5, 5.4, 3); cx.fillStyle = '#ffd23f'; cx.fillRect(x - 2.2, t - 0.9, 4.4, 1); for (const d of [-2.2, -0.45, 1.3]) cx.fillRect(x + d, t - 2, 0.9, 1.2); cx.fillStyle = '#e0473c'; cx.fillRect(x - 0.4, t - 0.8, 0.8, 0.7); }
     if (p.sick && ready()) { const v = cut('efecto_veneno', at('efecto_veneno', still ? 0 : now, 260, p.id))!; cx.globalAlpha = 0.8; cx.drawImage(v, x - 2.4, y - h - 3.6, 5, 5); cx.globalAlpha = 1; } else if (p.sick) { cx.fillStyle = '#8bdc4a'; const b = still ? 0 : (now / 700 + p.id) % 1; cx.globalAlpha = 1 - b * 0.7; cx.fillRect(x + 1.6, y - h - 1 - b * 2.5, 1.6, 1.6); cx.globalAlpha = 1; }
     if (p.traits.includes('inmortal')) { cx.fillStyle = 'rgba(255,240,150,.95)'; cx.fillRect(x - 2, y - h - 2.2, 4, 0.7); }
+  }
+  /** Quien cruza el agua por sus medios: el que nada asoma medio cuerpo y el que vuela pasa por arriba, con su sombra en las olas. */
+  private afloat(p: Person, s: HTMLCanvasElement, x: number, y: number, k: number): void {
+    const { cx } = this, u = unit(s), W = s.width * u, H = s.height * u, b = this.calm ? 0 : Math.sin(this.now / 300 + p.id);
+    if (SPECIES[p.sp].fly) { cx.fillStyle = 'rgba(10,30,50,.25)'; cx.fillRect(x - W / 3, y - 0.5, W * 0.66, 1.4); cx.drawImage(stamp(s, k), x - W / 2, y - H - 7 + b * 1.2, W, H); return; }
+    const cut = 0.62; cx.drawImage(stamp(s, k), 0, 0, s.width, s.height * cut, x - W / 2, y - H * cut + b * 0.5, W, H * cut); cx.fillStyle = 'rgba(230,246,252,.7)'; cx.fillRect(x - W * 0.45, y - 0.4 + b * 0.5, W * 0.9, 0.8);
   }
   /** Edificio con lo que le pasa: aparece y sube de nivel con un rebote, tiembla si lo golpean, flamea su bandera y humea. */
   private house(b: Building, spr: HTMLCanvasElement, col: string, now: number): void {

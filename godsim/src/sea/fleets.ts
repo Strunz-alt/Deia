@@ -15,7 +15,7 @@ import { fightBeast, wound } from '../myth/creatures';
 import { isDeepWater } from '../world/biomes';
 import { convoy } from './crossing';
 import { adopt } from './ports';
-import { SHIPS, cheb, free, freeShips, holder, pier, sendHome, sink } from './ships';
+import { SHIPS, cheb, free, freeShips, holder, idle, pier, sendHome, sink } from './ships';
 
 /** Flotas de guerra: galeras tripuladas por gente de un puerto que salen a bloquear, a cazar o a volver. */
 export const FLEET_GOALS: Record<Fleet['goal'], string> = { embarque: 'embarca a su gente', bloqueo: 'bloquea un puerto enemigo', caza: 'busca a la flota enemiga', monstruo: 'persigue a un monstruo marino', volver: 'vuelve a puerto' };
@@ -59,7 +59,7 @@ function foeAt(sim: Sim, f: Fleet, me: Person): Side | null {
 }
 /** El barco apresado pasa a un puerto propio con amarra; si no hay ninguno, se lo echa a pique. */
 function prize(sim: Sim, f: Fleet, q: Ship): boolean {
-  free(sim, q); q.leg = q.way = q.men = q.gear = undefined; f.prizes++; if (!adopt(sim, q, f.kingdom)) { sink(sim, q, 'hundido por quienes lo apresaron'); return false; } q.use = f.id; q.out = true; q.since = sim.tick; const mine = sim.sailing.get(f.id); if (mine) mine.push(q); else sim.sailing.set(f.id, [q]); return true;
+  free(sim, q); idle(q); f.prizes++; if (!adopt(sim, q, f.kingdom)) { sink(sim, q, 'hundido por quienes lo apresaron'); return false; } q.use = f.id; q.out = true; q.since = sim.tick; const mine = sim.sailing.get(f.id); if (mine) mine.push(q); else sim.sailing.set(f.id, [q]); return true;
 }
 /** Un mercante enemigo a tiro pierde la carga y el barco. */
 function seize(sim: Sim, f: Fleet, me: Person): void {

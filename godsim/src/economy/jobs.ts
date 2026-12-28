@@ -5,6 +5,7 @@ import { kindAt, mend } from '../siege/walls';
 import { clear, quarryAt, raiseSeg, wallTasks } from '../siege/fortify';
 import { KINDS } from '../siege/forts';
 import { practice, sk } from '../entities/practice';
+import { toll } from '../entities/adapt';
 import { AT, edge, grip, injure, needsCare, treat } from '../entities/body';
 import { maxLife } from '../entities/body';
 import { idle, marchTo } from '../politics/revolt';
@@ -50,6 +51,9 @@ export const levelOf = (p: Person, j: Job = p.job): string => LEVELS.find(([n]) 
 export const elder = (sim: Sim, p: Person) => sim.age(p) > SPECIES[p.sp].life * 0.82;
 export const learn = (sim: Sim, p: Person, k: number, days = 0) => { if (p.skills[k] < 100 && sim.rng.chance(0.35 * (1 - p.skills[k] / 110) * (CRAFTS.has(p.job) && hasIn(sim, sim.sett(p.set)!, 'gremios') ? 1.4 : 1) * (1 + edge(p, AT.INT) + (p.traits.length ? (p.traits.includes('talentoso') ? 0.33 : 0) - (p.traits.includes('torpe') ? 0.25 : 0) : 0)))) p.skills[k]++; if (days) p.xp[p.job] = Math.round((p.xp[p.job] ?? 0) + days); };
 /** Ritmo de trabajo: habilidad × experiencia en el oficio × herramienta × edad. Quien cambia de oficio arranca más lento. */
+/** En los oficios de fuerza, el brazo cuenta: un ogro tala más que un goblin. */
+const HEAVY = new Set<string>(['minero', 'leñador', 'albañil', 'agricultor', 'herrero', 'pescador']);
+export const brawn = (p: Person): number => (p.sp && HEAVY.has(p.job) ? Math.max(0.85, Math.min(1.55, 1 + (SPECIES[p.sp].str - 10) * 0.032)) : 1);
 const CRAFTS = new Set<string>(['herrero', 'carpintero', 'artesano']);
 export function pace(sim: Sim, p: Person, k: number, spend = true): number {
   let f = (1 + p.skills[k] / 130) * (0.85 + 0.35 * Math.min(1, (p.xp[p.job] ?? 0) / 1200)); if (p.body) f *= 0.55 + grip(p) * 0.45; if (p.job === 'herrero') f *= 1 + sk(p, 'herreria') / 600;
@@ -57,7 +61,7 @@ export function pace(sim: Sim, p: Person, k: number, spend = true): number {
   // Rinde según el capital por trabajador, la obra pública y las ganas de trabajar (econ/town.ts), y según la ley y las condiciones de trabajo.
   const s = sim.sett(p.set); if (s) {
     const law = under(sim, s), craft = CRAFTS.has(p.job); if (has(law, 'descanso')) f *= 0.96;
-    f *= s.eco.eff[k === S.FIELD ? 0 : craft || p.job === 'cocinero' ? 1 : 2]; if (has(law, 'oficio_cuna') && cradle(sim, p) === p.job) f *= 1.08; f *= toil(p, s) * giftOf(sim, p);
+    f *= s.eco.eff[k === S.FIELD ? 0 : craft || p.job === 'cocinero' ? 1 : 2]; if (has(law, 'oficio_cuna') && cradle(sim, p) === p.job) f *= 1.08; f *= toil(p, s) * giftOf(sim, p) * toll(s, p.sp) * brawn(p);
   }
   if (elder(sim, p)) f *= 0.65; return f;
 }

@@ -1,3 +1,4 @@
+import { mineral } from '../entities/adapt';
 import { remember } from '../mind/memory';
 import { manual } from '../player/me';
 import { TPY } from '../core/calendar';
@@ -5,14 +6,14 @@ import { capacity, fleetAt, reserveShips, sendHome } from '../sea/ships';
 import { fullName } from '../entities/life';
 import { placeName } from '../entities/names';
 import { SPECIES } from '../entities/species';
-import { findPath } from '../ai/path';
+import { findPath, stride } from '../ai/path';
 import { feedGroup, follow, goTo, walk } from '../ai/move';
 import { newCulture } from '../politics/beliefs';
 import { createKingdom } from '../politics/kingdom';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import { NRES, P, R, type Person, type Settlement } from '../sim/state';
-import { buildable } from '../world/biomes';
+import { B, buildable, isDeepWater } from '../world/biomes';
 import { ORE, inMap, nearestFresh } from '../world/world';
 import { buildingsOf } from './buildings';
 import { cityComfort } from '../entities/life';
@@ -31,13 +32,14 @@ export function siteScore(sim: Sim, sp: number, x: number, y: number): number {
   const w = sim.w, i = sim.idx(x, y), d = SPECIES[sp];
   if (!buildable(w.biome[i]) || w.owner[i] || w.rad[i] > 20 || w.corr[i] > 40) return -1;
   for (const s of sim.st.settlements) if (!s.dead && Math.max(Math.abs(s.x - x), Math.abs(s.y - y)) < MIN_DIST) return -1;
-  let sc = nearestFresh(w, x, y, 5) >= 0 ? 34 : nearestFresh(w, x, y, 9) >= 0 ? 12 : -45, n = 0, fert = 0, like = 0, ore = 0, wood = 0, land = 0;
+  // Quien no bebe no busca el agua, y a quien no come le importa menos la tierra fértil.
+  let sc = d.drink ? (nearestFresh(w, x, y, 5) >= 0 ? 34 : nearestFresh(w, x, y, 9) >= 0 ? 12 : -45) : 20, n = 0, fert = 0, like = 0, ore = 0, wood = 0, land = 0, wet = 0;
   for (let dy = -6; dy <= 6; dy += 2) for (let dx = -6; dx <= 6; dx += 2) {
     if (!inMap(w, x + dx, y + dy)) continue; const j = sim.idx(x + dx, y + dy); n++;
-    fert += w.fert[j]; if (d.likes.includes(w.biome[j])) like++; if (w.ore[j] > ORE.STONE) ore += 2; else if (w.ore[j]) ore++; if (w.trees[j] > 100) wood++; if (buildable(w.biome[j])) land++;
+    fert += w.fert[j]; if (d.likes.includes(w.biome[j])) like++; if (isDeepWater(w.biome[j]) || w.biome[j] === B.RIVER) wet++; if (w.ore[j] > ORE.STONE) ore += 2; else if (w.ore[j]) ore++; if (w.trees[j] > 100) wood++; if (buildable(w.biome[j])) land++;
   }
-  if (land < n * 0.45) return -1;
-  sc += fert / n * 0.62 + like / n * 34 + Math.min(16, ore * 2) + Math.min(12, wood * 1.5);
+  if (land < n * (d.swim || d.fly ? 0.3 : 0.45)) return -1; if (d.swim) sc += Math.min(30, wet * 3) - (wet ? 0 : 60);
+  sc += fert / n * 0.62 * Math.min(1, 0.25 + d.eat * 0.75) + like / n * 34 + Math.min(16, ore * 2) + Math.min(12, wood * 1.5);
   // Las ruinas atraen: hay piedra cortada, tierra roturada y caminos.
   if (sim.st.ruins.some((r) => Math.max(Math.abs(r.x - x), Math.abs(r.y - y)) < 5)) sc += 22;
   const t = w.temp[i]; if (t < d.tmin + 8) sc -= (d.tmin + 8 - t) * 2.2; if (t > d.tmax - 6) sc -= (t - d.tmax + 6) * 3;
@@ -58,7 +60,7 @@ export function foundSettlement(sim: Sim, x: number, y: number, founder: Person,
     if (!founder.culture) { founder.culture = newCulture(sim, founder.sp, 0, s).id; s.culture = founder.culture; }
     s.kingdom = createKingdom(sim, founder, s, 'tribu').id;
   }
-  if (!origin) { s.stock[R.FOOD] = 22; s.stock[R.WOOD] = 10; } // Las colonias llegan con lo que cargaron de su pueblo.
+  if (!origin) { s.stock[R.FOOD] = Math.round(22 * Math.max(1, SPECIES[founder.sp].eat)); if (mineral(founder)) s.stock[R.STONE] = 14; s.stock[R.WOOD] = 10; } // Las colonias llegan con lo que cargaron de su pueblo.
   claimLand(sim, s); s.water = nearestFresh(sim.w, x, y, 18); refreshStores(sim, s); survey(sim, s); setGoals(sim, s);
   founder.set = s.id; founder.fame += 22; sim.bio(founder, `Fundó ${s.name}.`);
   const from = origin ? sim.setts.get(origin) : undefined, k = sim.king(s.kingdom)!;
@@ -121,7 +123,7 @@ export function tryExpand(sim: Sim, s: Settlement): void {
   if (!t || t.sc < 38) { s.lastExp = sim.tick - TPY * 5; return; }
   const reg = sim.regions(), sea = reg[sim.idx(t.x, t.y)] !== reg[sim.idx(s.x, s.y)];
   if (sea && !sail) return;
-  if (!findPath(sim.w, s.x, s.y, t.x, t.y, sea, 1, 30000)) { s.lastExp = sim.tick - TPY * 5; return; }
+  if (!findPath(sim.w, s.x, s.y, t.x, t.y, sea, stride(s.sp), 30000)) { s.lastExp = sim.tick - TPY * 5; return; }
   const free = sim.mem(s.id).filter((p) => !p.dead && !p.army && !p.exp && !manual(sim, p.id) && p.id !== k.ruler && sim.adult(p) && sim.age(p) < SPECIES[p.sp].fertEnd && p.job !== 'soldado' && !p.office && p.id !== s.mayor && !p.master && p.jail <= sim.tick && p.forced <= sim.tick);
   const lead = [...free].sort((a, b) => (b.pers[P.CUR] + b.pers[P.AMB] + b.skills[5]) - (a.pers[P.CUR] + a.pers[P.AMB] + a.skills[5]) || a.id - b.id)[0];
   if (!lead) return;

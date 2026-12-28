@@ -25,6 +25,13 @@ const setting = (sim: Sim, s: Settlement) => {
   return coastal(w, s.x, s.y, 6) ? 'la orilla del mar' : b === B.FOREST || b === B.TAIGA ? 'el corazón del bosque' : b === B.HILLS ? 'las colinas' : b === B.JUNGLE ? 'la espesura' : b === B.TUNDRA ? 'la llanura helada' : 'la llanura abierta';
 };
 
+/** Qué venera cada raza además de lo que venera cualquiera. */
+const SACRED: Record<string, string[]> = {
+  alto_elfo: ['las estrellas', 'la memoria'], drow: ['la noche', 'la seda y el secreto'], elfo_silvano: ['el bosque', 'la caza'], elfo_marino: ['las mareas', 'los faros'], goblin: ['la suerte', 'las cosas rotas'], mediano: ['el hogar', 'la buena mesa'], gnomo: ['el ingenio', 'los engranajes'], kobold: ['los dragones', 'los túneles'], ogro: ['la olla', 'la roca'],
+  minotauro: ['el laberinto', 'el juramento'], centauro: ['el galope', 'el cielo abierto'], lagarto: ['el sol', 'el pantano'], arpia: ['el viento', 'los naufragios'], gnoll: ['la manada', 'la sangre'], satiro: ['el vino', 'la música'], ciclope: ['la fragua', 'el volcán'], gigante: ['el invierno', 'la montaña'], draconido: ['los dragones', 'el honor'], gargola: ['la piedra', 'la vigilia'], golem: ['el primer artesano', 'la palabra que despierta'], titan: ['el primer día', 'la montaña'],
+  vampiro: ['la noche', 'el linaje'], esqueleto: ['el juramento', 'la tumba'], espectro: ['lo que quedó pendiente', 'la niebla'], liche: ['el saber prohibido', 'las estrellas'], driade: ['el bosque', 'la semilla'], hada: ['las estaciones', 'los sueños'], tiefling: ['el pacto', 'el abismo'], aasimar: ['la luz', 'la justicia'],
+  licantropo: ['la manada', 'la luna llena'], felino: ['el sol', 'la sombra'], rata: ['los túneles', 'la suerte'], aviaro: ['el viento', 'el huevo primero'], tortuga: ['la paciencia', 'las mareas'], insectoide: ['la reina', 'el enjambre'], ursino: ['el invierno', 'la miel'], zorro: ['los caminos', 'el engaño'], sirenido: ['las mareas', 'el canto'], triton: ['las profundidades', 'las corrientes'], sahuagin: ['las profundidades', 'la sangre en el agua'], anfibio: ['la lluvia', 'el pantano'],
+};
 export function newCulture(sim: Sim, sp: number, parent: number, s: Settlement): Culture {
   const { rng } = sim, pa = parent ? sim.culture(parent) : undefined, pool = SPECIES[sp].values;
   let values = pa ? [...pa.values] : [rng.pick(pool)];
@@ -38,7 +45,7 @@ export function newCulture(sim: Sim, sp: number, parent: number, s: Settlement):
 /** Nace un credo de la mano de un profeta; su mito nace de hechos que ocurrieron de verdad en la partida. */
 export function foundReligion(sim: Sim, prophet: Person, s: Settlement, parent?: Religion): Religion {
   const { rng } = sim, domains = ['la cosecha', 'la muerte', 'el fuego', 'la tormenta', 'los antepasados', 'la luna'];
-  if (coastal(sim.w, s.x, s.y, 8)) domains.push('el mar', 'el mar'); if (SPECIES[prophet.sp].name === 'Enano') domains.push('la montaña', 'la fragua'); if (SPECIES[prophet.sp].name === 'Elfo') domains.push('el bosque', 'las estrellas'); if (SPECIES[prophet.sp].name === 'Orco') domains.push('la sangre', 'la guerra');
+  if (coastal(sim.w, s.x, s.y, 8)) domains.push('el mar', 'el mar'); if (SPECIES[prophet.sp].name === 'Enano') domains.push('la montaña', 'la fragua'); if (SPECIES[prophet.sp].name === 'Elfo') domains.push('el bosque', 'las estrellas'); if (SPECIES[prophet.sp].name === 'Orco') domains.push('la sangre', 'la guerra'); domains.push(...(SACRED[SPECIES[prophet.sp].key] ?? []));
   const gods = parent ? parent.gods.slice(0, 1 + rng.int(parent.gods.length)) : [];
   const want = parent ? gods.length + (rng.chance(0.5) ? 1 : 0) : 1 + rng.int(3); while (gods.length < want) gods.push({ name: godName(rng), domain: rng.pick(domains) });
   const calamity = [...sim.st.events].reverse().find((e) => (e.type === 'catastrofe' || e.type === 'epidemia' || e.type === 'batalla') && e.x >= 0 && Math.hypot(e.x - s.x, e.y - s.y) < 40);

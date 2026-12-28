@@ -228,6 +228,16 @@ La muralla no es un edificio: es el conjunto de tramos de `Settlement.ring` (`t`
 - `entities/arsenal.ts` es la tabla: `ARMS` (armas con familia, golpe, daño, materiales y técnica) y `SUITS` (armaduras). `armsOf` y `suitsOf` dan las de una cultura. `Person.arm` y `Person.suit` guardan cuál lleva cada uno; `weapon` y `armor` siguen siendo el nivel.
 - `render/art/arsenal.ts` dibuja cada arma y pinta la armadura sobre la silueta de cualquier especie. Toda arma nueva necesita su dibujo: lo verifica `tests/update.test.ts`.
 
+### Razas y sus culturas
+
+- `entities/races.ts` es la tabla de las 45 razas (`SPECIES`). `Person.sp` es el índice: una raza nueva va siempre al final. Todo lo que las distingue es un parámetro que lee algún sistema: `eat`, `drink` y `food` (comida), `breed` (quién las trae al mundo), `tmin`, `tmax` y `likes` (tierra), `climb`, `fly` y `swim` (camino), `size` y `str` (carga, costo de la armadura, dibujo), `ill`, `gift` y `school`. Ningún sistema pregunta por una raza con nombre; pregunta por el parámetro, por la familia (`clan`) o por el linaje (`line`).
+- `entities/adapt.ts` mide qué tan apto es un lugar (`Settlement.fit`, por raza presente) y qué cuesta vivir donde no conviene: menos trabajo, más enfermedad y menos nacimientos. `Settlement.mouths` es la ración media; las cuentas de comida la usan en vez de contar cabezas.
+- `entities/brood.ts` son los nacimientos que no vienen de una pareja: colmena (pocas reinas), taller (se tallan con piedra del depósito) y rito (se levanta alguien que murió hace poco en esa ciudad, con su nombre).
+- `culture/peoples.ts` tiene las 141 culturas, una línea por cada una: modo de vida, tierra donde nace, casa, arma y lema. Se expanden al mismo tipo que las 14 históricas y se suman a `ALL_COSMOS`; el modo de vida trae las leyes, los oficios y el gobierno al que tienden (`kingdomYear`).
+- `entities/racearms.ts` agrega el arsenal al mismo `ARMS` y `SUITS`; `render/art/bodies.ts` dibuja los cuerpos por partes y `render/art/dwellings.ts` once formas de vivienda.
+- **Agua**: `ai/path.ts` deja cruzar a quien nada o vuela. Un ejército cruza sin barcos sólo si todo el reino puede hacerlo; `muster` marca entonces `Person.ford`. Una ciudad de puros nadadores edifica viviendas en el agua (`findSite`).
+- `sim/peopling.ts` traduce la configuración del mundo nuevo (razas, frecuencia, cantidad, cercanía) a una lista de civilizaciones; `genesis` las ubica.
+
 ### Población y fauna
 
 - `life.recovery` reúne lo que acelera o frena los nacimientos: gente perdida, casas libres, hambre, peste y sitio.
@@ -409,7 +419,8 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 - **Recurso**: entrada en `RES` y `R` (`sim/state.ts`), color en `render/palette.ts` y, si se fabrica, su receta en `RECIPES`.
 - **Edificio**: entrada en `BUILDINGS`, puntaje en `planning.ts` y dibujo en `render/art/houses.ts` (y su mástil en `FLAG`, si lleva bandera). Si es sede de una institución, sumarlo a la lista de sedes en `ui/institutions.ts`.
 - **Edificio cultural**: entrada en `HERITAGE` (`economy/heritage.ts`) y dibujo en `RELICS` (`render/art/relics.ts`); la barra, la ficha de la cultura y el consejo lo toman solos.
-- **Especie**: entrada en `entities/species.ts`, sílabas en `entities/names.ts`, cuerpo y colores en `render/art/people.ts`, tejado y muro en `render/art/houses.ts`.
+- **Raza**: una fila al final de `SPECIES` (`entities/races.ts`), sílabas en `entities/racenames.ts`, cuerpo en `BODY` (`render/art/bodies.ts`), arsenal en `ROWS` (`entities/racearms.ts`) y al menos tres culturas en `culture/peoples.ts`. `tests/races.test.ts` dice qué falta.
+- **Cultura de una raza**: una línea en `culture/peoples.ts`; no hace falta tocar nada más.
 - **Técnica**: entrada en `politics/tech.ts` y consultar su id donde tenga efecto.
 - **Poder**: entrada en `POWERS` y su caso en `castPower`; la interfaz lo muestra sola.
 - **Ley**: entrada en `law/catalog.ts` y consultar su id donde tenga efecto; la interfaz y la agenda la toman solas. Si una ciudad puede dictarla, consultarla con `hasIn` o `rateIn`; si no, sumarla a `REALM` en `law/seats.ts`.

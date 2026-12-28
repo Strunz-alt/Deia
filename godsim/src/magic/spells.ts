@@ -29,9 +29,11 @@ export const magicOn = (sim: Sim): boolean => !sim.st.off.includes('magia');
 const COST = 14;
 
 /** Alguien con don aprende una escuela y toma el bastón. `id` la fija el jugador. */
+/** Cada raza tiene una magia que le sale sola; no le cierra las otras. */
+const bent = (p: Person, id: string): number => (SPECIES[p.sp].school === id ? 45 : 0);
 export function awaken(sim: Sim, p: Person, id = ''): void {
   if (!p.gift) p.gift = 40 + sim.rng.int(45); if (!p.traits.includes('don arcano')) p.traits.push('don arcano');
-  const m = SCHOOL[id] ?? MAGIC.reduce((a, b) => (b.fit(p) > a.fit(p) ? b : a)); p.magic = m.id; p.mana = p.gift; p.arm = A.baston; p.weapon = 0; p.shield = 0;
+  const m = SCHOOL[id] ?? MAGIC.reduce((a, b) => (b.fit(p) + bent(p, b.id) > a.fit(p) + bent(p, a.id) ? b : a)); p.magic = m.id; p.mana = p.gift; p.arm = A.baston; p.weapon = 0; p.shield = 0;
   sim.bio(p, `Despertó su don y sigue la escuela de ${m.name.toLowerCase()}.`); if (p.gift > 75) sim.log('magia', `${fullName(p)} despierta un don arcano poderoso: ${mageName(p).toLowerCase()} de ${sim.sett(p.set)?.name ?? 'ningún lado'}.`, 2, { who: [p.id], set: p.set });
 }
 /** Lanza un conjuro de guerra si le alcanza el maná. Devuelve a los caídos, o null si no pudo lanzar. `foe` dice quién es enemigo. */

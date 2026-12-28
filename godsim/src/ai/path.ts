@@ -1,11 +1,22 @@
 import { B, BIOMES, isDeepWater } from '../world/biomes';
+import { SPECIES } from '../entities/species';
+import type { Person } from '../sim/state';
 import type { WorldData } from '../world/world';
 
-/** Costo de entrar a un tile. `boat` habilita aguas profundas; `climb` abarata colinas y montañas. */
+/** Cómo se mueve una raza, en un solo número para no frenar la búsqueda: un positivo abarata o encarece las alturas; desde `SWIM` además nada; `FLY` vuela. */
+export const SWIM = 100, FLY = -1;
+export const stride = (sp: number): number => { const d = SPECIES[sp]; return d.fly ? FLY : d.climb + (d.swim ? SWIM : 0); };
+/** ¿Cruza el agua por sus medios? Quien va en una hueste, una expedición o una partida viaja con los demás, en barco. */
+export const crosses = (p: Person): boolean => { const d = SPECIES[p.sp]; return (d.fly || d.swim) && (!p.army || !!p.ford) && !p.exp && p.party <= 0; };
+
+/** Costo de entrar a un tile. `boat` habilita aguas profundas; `climb` es el paso de la raza (`stride`). */
 export function stepCost(w: WorldData, i: number, boat: boolean, climb: number): number {
   const b = w.biome[i];
-  if (isDeepWater(b)) return boat ? 0.8 : 99;
-  if (w.flood[i]) return boat ? 1.5 : 5;
+  if (climb < 0) return isDeepWater(b) ? (boat ? 1.2 : 99) : b === B.LAVA ? 99 : w.fire[i] ? 5 : w.road[i] ? 0.8 : 1.05;
+  const swim = climb >= SWIM; if (swim) climb -= SWIM;
+  if (isDeepWater(b)) return boat ? (swim ? 0.7 : 0.8) : 99;
+  if (w.flood[i]) return swim ? 0.9 : boat ? 1.5 : 5;
+  if (swim && b === B.RIVER) return 0.7; if (swim && b === B.SWAMP) return 1;
   let c = BIOMES[b].cost;
   if (c >= 99) return 99;
   if (w.fire[i]) c += 12;

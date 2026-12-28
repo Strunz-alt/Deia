@@ -1,3 +1,5 @@
+import { PEOPLE } from '../culture/peoples';
+import { COSMO } from '../culture/cosmos';
 import { blankRealm } from '../econ/types';
 import { remember } from '../mind/memory';
 import { claim, claimsYear, crisis, enthrone, royalMatch } from '../society/dynasty';
@@ -222,7 +224,10 @@ export function kingdomYear(sim: Sim, k: Kingdom): void {
   legalYear(sim, k);
   // Evolución institucional.
   const species = new Set(setts.map((s) => s.sp)).size, val = sim.culture(k.culture)?.values ?? [];
-  if (k.gov === 'tribu' && k.pop >= 42 && rng.chance(0.3)) {
+  // Cada cultura tiene una forma de gobierno que le sale sola. La toma al dejar de ser tribu, o más adelante si la que hay no convence, y siempre que el reino dé la talla.
+  const tend = PEOPLE[sim.culture(k.culture)?.cosmos ?? '']?.gov, ready = tend && tend !== k.gov && k.pop >= 42 && (tend === 'imperio' ? setts.length >= 4 : tend === 'confederacion' ? setts.length >= 2 : tend === 'ciudad-estado' ? setts.length === 1 : tend === 'teocracia' ? hasBuilding(sim, setts[0], 'templo') : tend === 'dictadura' ? k.pop >= 60 : true);
+  if (ready && rng.chance(k.gov === 'tribu' ? 0.3 : k.legit < 45 ? 0.05 : 0.02)) setGov(sim, k, tend, `así se gobierna su gente, ${COSMO[sim.culture(k.culture)!.cosmos].adj}`);
+  else if (k.gov === 'tribu' && (!tend || k.pop >= 90) && k.pop >= 42 && rng.chance(0.3)) {
     if (setts.length === 1 && hasTech(k, 'comercio') && k.pop > 60) setGov(sim, k, 'ciudad-estado', 'la ciudad se da leyes propias');
     else if (setts.length >= 3 && (val.includes('silvana') || val.includes('nómada') || val.includes('contemplativa'))) setGov(sim, k, 'confederacion', 'los pueblos acuerdan un consejo común');
     else if (setts.length >= 2 || k.pop > 80) setGov(sim, k, 'monarquia', `${fullName(ruler)} se ciñe la corona`);

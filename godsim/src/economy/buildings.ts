@@ -6,8 +6,9 @@ import { launch, shipReady } from '../sea/ships';
 import { walledTile } from '../politics/ring';
 import { ruled } from '../law/types';
 import { has } from '../law/legal';
-import { farmable, buildable } from '../world/biomes';
-import { ORE, coastal, inMap } from '../world/world';
+import { B, farmable, buildable } from '../world/biomes';
+import { SPECIES } from '../entities/species';
+import { ORE, coastal, inMap, type WorldData } from '../world/world';
 import type { Sim } from '../sim/sim';
 import { NRES, R, type Heritage, type Building, type BuildingType, type Settlement } from '../sim/state';
 import { drop, free, loseStore, refreshStores } from './storage';
@@ -110,6 +111,7 @@ const GRIDS: ((dx: number, dy: number, home: boolean) => boolean)[] = [(a, b, h)
 /** Medio lado, en pasos, de la parte edificada que le corresponde a un pueblo de este tamaño. */
 export const townCore = (s: Settlement): number => Math.max(4, Math.min(s.radius * 0.55, Math.sqrt(s.pop) * 0.6));
 /** Busca un solar libre en espiral, dejando aire para calles. Los barrios nuevos crecen alrededor de lo ya construido. */
+const shoal = (w: WorldData, x: number, y: number): boolean => { for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) if (inMap(w, x + u, y + v) && buildable(w.biome[(y + v) * w.w + x + u])) return true; return false; };
 export function findSite(sim: Sim, s: Settlement, type: BuildingType): number {
   const w = sim.w, max = Math.min(s.radius, Math.max(13, Math.round(s.radius * 0.8))), inner = townCore(s) * 1.3;
   let ox = s.x, oy = s.y;
@@ -121,12 +123,14 @@ export function findSite(sim: Sim, s: Settlement, type: BuildingType): number {
   }
   else if (type !== 'casa' && s.pop > 200 && buildingsOf(sim, s, type).length) { const h = buildingsOf(sim, s, 'casa'); if (h.length) { const b = sim.rng.pick(h); ox = b.x; oy = b.y; } }
   // Primero se respeta la traza abierta, con calles y aire entre las casas. Si ya no queda lugar así, se edifica entre medio.
+  // Un pueblo de puros nadadores también edifica viviendas en el agua, cerca de la costa.
+  const kinds = Object.keys(s.fit), wade = type === 'casa' && kinds.length > 0 && kinds.every((k) => SPECIES[+k].swim);
   const from = type === 'torre' ? Math.min(max, 7) : 1; for (const grid of GRIDS) for (let r = from; r <= max; r++) {
     const opts: number[] = [];
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx += Math.abs(dy) === r ? 1 : 2 * r) {
       const x = ox + dx, y = oy + dy; if (!inMap(w, x, y) || x === s.x || y === s.y || !grid(x - s.x, y - s.y, type === 'casa')) continue;
       const i = sim.idx(x, y);
-      if (w.owner[i] !== s.id || w.bld[i] || !buildable(w.biome[i]) || (w.oreN[i] && w.ore[i] > ORE.STONE) || w.flood[i] || walledTile(sim, i)) continue;
+      if (w.owner[i] !== s.id || w.bld[i] || !(buildable(w.biome[i]) || (wade && (w.biome[i] === B.SEA || w.biome[i] === B.LAKE) && shoal(w, x, y))) || (w.oreN[i] && w.ore[i] > ORE.STONE) || w.flood[i] || walledTile(sim, i)) continue;
       if (w.crop[i] && (w.crop[i] > 1 || r > inner)) continue;
       if ((type === 'puerto' || type === 'astillero') && !coastal(w, x, y, 1)) continue;
       let adj = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (inMap(w, x + a, y + b) && w.bld[sim.idx(x + a, y + b)]) adj++;

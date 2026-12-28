@@ -1,3 +1,4 @@
+import { raceBox } from './race';
 import { townEconomy } from './econ';
 import { loreBox } from './mind';
 import { COST, ORN, nextOrnament } from '../culture/ornaments';
@@ -100,6 +101,7 @@ function works(sim: Sim, s: Settlement): string {
   ${sec('Edificios', `<dl>${[...g].sort((a, b) => b[1].length - a[1].length).map(([n, l]) => row(n, l.length > 1 ? String(l.length) : link('edificio', l[0].id, 'ver'))).join('')}</dl>`)}
   ${sec(`Adornos de las calles (${s.deco.length})`, ornaments(sim, s))}
   ${sec('Infraestructura', bar('Conservación', wear * 100, 100, wear < 0.5) + `<dl>${row('Viviendas', `lugar para ${s.housing} personas`)}${row('Depósitos', `${Math.round(s.cap[R.FOOD])} de comida, ${Math.round(s.cap[R.WOOD])} de cada material`)}</dl>`)}
+  ${Object.keys(s.fit).map((q) => raceBox(sim, +q, s)).join('')}
   ${sec('Desarrollo', `<dl>${row('Etapa', STAGES[s.stage])}${row('Saberes', `${Object.keys(k?.techs ?? {}).length} de ${TECHS.length}${res ? `, investiga ${res.name.toLowerCase()}` : ''}`)}${row('Este año', `${births} nacimientos y ${deaths} muertes`)}${row('Máximo', `${s.peak} habitantes`)}</dl>`)}`;
 }
 

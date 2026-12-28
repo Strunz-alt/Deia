@@ -37,7 +37,7 @@ test('el jugador fija cupos de oficio y puede devolver el mando', () => {
 });
 
 test('un ejército come de lo que lleva y obedece la orden de retirarse', () => {
-  const sim = make('c', 144, 108); settle(sim); run(sim, TPY * 45); const [a, b] = sim.livingKings().sort((x, y) => y.pop - x.pop); startWar(sim, a, b, 'territorio');
+  const sim = make('c', 144, 108); settle(sim); run(sim, TPY * 45); const [a, b] = sim.livingKings().sort((x, y) => y.pop - x.pop); for (const p of sim.mem(a.capital).filter((q) => sim.adult(q) && q.id !== a.ruler)) { p.job = 'soldado'; p.hp = 100; } startWar(sim, a, b, 'territorio');
   let army = sim.st.armies[0]; for (let i = 0; i < 500 && !army; i++) { sim.step(); army = sim.st.armies[0]; } expect(army).toBeTruthy(); const food = army.food; expect(food).toBeGreaterThan(0);
   for (let i = 0; i < 90 && sim.st.armies.includes(army) && army.food >= food; i++) sim.step(); if (sim.st.armies.includes(army)) { expect(army.food).toBeLessThan(food); orderArmy(sim, army, 'retirar'); expect(army.state).toBe('retirada'); }
 });

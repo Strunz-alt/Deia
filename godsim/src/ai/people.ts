@@ -1,3 +1,4 @@
+import { mineral, rations, want } from '../entities/adapt';
 import { fightDay } from '../combat/duel';
 import { bodyDay } from '../entities/body';
 import { stands } from '../politics/defense';
@@ -30,10 +31,11 @@ export const mkTask = (k: TaskKind, x: number, y: number, t = 0, id = 0, a = 0):
 
 /** Come y bebe en el asentamiento, si hay con qué. */
 export function refresh(p: Person, s: Settlement): boolean {
+  if (mineral(p)) { while (p.hunger > 30 && s.stock[R.STONE] >= 1) { take(s, R.STONE, 1); p.hunger = Math.max(0, p.hunger - 60); } return p.hunger < 60; }
   if (p.thirst > 25 && s.stock[R.WATER] >= 1) { take(s, R.WATER, 1); p.thirst = 0; }
   // Primero lo propio; después, la despensa común.
   while (p.hunger > 30 && p.grain >= 1) { p.grain--; p.hunger = Math.max(0, p.hunger - 60); }
-  while (p.hunger > 30) { const r = s.stock[R.BREAD] >= 1 ? R.BREAD : R.FOOD; if (s.stock[r] < 1) break; take(s, r, 1); p.hunger = Math.max(0, p.hunger - 60); if (s.work.fiado && !p.master && p.job !== 'ninguno') p.tab += 0.4; } // Parte de lo que se come de la despensa queda fiado.
+  while (p.hunger > 30) { const r = s.stock[R.BREAD] >= 1 ? R.BREAD : R.FOOD; if (s.stock[r] < 1) break; take(s, r, 1); p.hunger = Math.max(0, p.hunger - rations(p, r)); if (s.work.fiado && !p.master && p.job !== 'ninguno') p.tab += 0.4; } // Parte de lo que se come de la despensa queda fiado.
   return p.hunger < 60;
 }
 
@@ -43,14 +45,14 @@ export function refresh(p: Person, s: Settlement): boolean {
  */
 export function updatePerson(sim: Sim, p: Person): void {
   const { w, rng } = sim, d = SPECIES[p.sp], age = sim.age(p), kid = age < d.adult, i = sim.idx(p.x, p.y);
-  if (sim.st.off.length && sim.st.off.includes('hambre')) p.hunger = p.thirst = 0; else { p.hunger += kid ? 0.75 : 1.25; p.thirst += 1.4; } if (p.cd > 0) p.cd--;
-  if (p.hunger > 100) hurt(sim, p, 1.1, 'hambre'); else if ((sim.tick + p.id) % 4 === 0 && !p.sick && !p.bleed && p.hp < maxLife(p)) p.hp += 4 * (hasTech(sim.kingOf(p), 'medicina') ? 0.4 : 0.2) * (p.traits.length ? (p.traits.includes('regenerativo') ? 3 : p.traits.includes('licántropo') ? 2 : 1) : 1);
+  if (sim.st.off.length && sim.st.off.includes('hambre')) p.hunger = p.thirst = 0; else { p.hunger += (kid ? 0.75 : 1.25) * d.eat; p.thirst += 1.4 * d.drink; } if (p.cd > 0) p.cd--;
+  if (p.hunger > 100) hurt(sim, p, mineral(p) ? 0.35 : 1.1, want(p)); else if ((sim.tick + p.id) % 4 === 0 && !p.sick && !p.bleed && p.hp < maxLife(p)) p.hp += 4 * (hasTech(sim.kingOf(p), 'medicina') ? 0.4 : 0.2) * (p.traits.length ? (p.traits.includes('regenerativo') ? 3 : p.traits.includes('licántropo') ? 2 : 1) : 1);
   if (p.dead) return;
   if (p.bleed) { p.bleed--; hurt(sim, p, 1.3, 'heridas mal curadas'); if (p.dead) return; } // sangrado, veneno o infección
   if (p.thirst > 130) { hurt(sim, p, 1.2, 'sed'); if (p.dead) return; }
   const b = w.biome[i];
   if (b === B.LAVA) { hurt(sim, p, 60, 'lava'); if (p.dead) return; }
-  else if (isDeepWater(b) && !p.path && !p.army && !p.exp && !(p.task?.k === 'trabajar' && p.task.a === W.FISH)) { hurt(sim, p, 12, 'ahogamiento'); if (p.dead) return; escapeWater(sim, p); }
+  else if (isDeepWater(b) && !d.swim && !d.fly && !p.path && !p.army && !p.exp && !(p.task?.k === 'trabajar' && p.task.a === W.FISH)) { hurt(sim, p, 12, 'ahogamiento'); if (p.dead) return; escapeWater(sim, p); }
   else if (w.flood[i] && rng.chance(0.03)) { hurt(sim, p, 25, 'ahogamiento'); if (p.dead) return; }
 
   if (p.body && !bodyDay(sim, p)) { if (p.exp || p.army) p.path = null; return; } if (p.fight && (p.fight.foe ? !sim.person(p.fight.foe) : sim.tick - p.fight.last > 20)) p.fight = undefined;
@@ -127,6 +129,10 @@ export const isFestival = (sim: Sim, s: Settlement) => { const r = s.religion ? 
 /** Resuelve hambre y sed: despensa, agua cercana o forrajeo personal. */
 export function satisfy(sim: Sim, p: Person, s?: Settlement): boolean {
   const { w, rng } = sim;
+  if (mineral(p)) { // Quien es de piedra se repara en la cantera o en la despensa; si no hay, con la roca del camino.
+    if (p.hunger <= 62) return false; if (s && s.stock[R.STONE] >= 1) { const [x, y] = depot(sim, s, p, R.STONE); if (goTo(sim, p, x, y)) { p.task = mkTask('comer', x, y); return true; } }
+    const b = w.biome[sim.idx(p.x, p.y)]; if ((b === B.HILLS || b === B.MOUNTAIN || b === B.WASTE || b === B.PEAK) && rng.chance(0.08)) p.hunger -= 40; return false;
+  }
   if (p.hunger > 62 && (p.carry === R.FOOD || p.carry === R.BREAD) && p.carryN >= 1) { p.carryN--; p.hunger -= 60; if (p.thirst <= 70) return false; }
   if (p.hunger > 62 && p.grain >= 1 && s && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= s.radius) { p.grain--; p.hunger -= 60; if (p.thirst <= 70) return false; }
   if (s) {

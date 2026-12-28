@@ -1,4 +1,6 @@
+import { PEOPLE } from '../culture/peoples';
 import { R } from '../sim/state';
+import { raceArms, raceSuits } from './racearms';
 
 /**
  * Catálogo de armas y armaduras: sólo datos. Quién las lleva y cuánto pesan en una pelea está en `gear.ts`.
@@ -16,7 +18,7 @@ export interface ArmDef {
   id: string; name: string; fem?: boolean; dmg: number; reach: number; /** Pasos de espera extra entre golpes. */ slow: number; /** No deja mano para el escudo. */ two?: boolean;
   /** Daño extra contra jinetes, contra armadura (parte que ignora) y probabilidad de romper el escudo. */ cav: number; pierce: number; split: number;
   /** Suma a la probabilidad de acertar. */ acc: number; /** Kilos. */ wt: number; /** Cuánto aguanta: 1 es lo común. */ dur: number; /** Materiales: `WEAPONS` son piezas de metal ya forjadas en la herrería. */ cost: Cost;
-  fam: Fam; kind: Blow; duty: Duty; /** Si no es de metal, de qué está hecha. */ mat?: string; tech?: string; /** Cosmovisión que la inventó: sólo la usa su gente y quien la aprenda de ella. */ cult?: string; desc: string;
+  fam: Fam; kind: Blow; duty: Duty; /** Si no es de metal, de qué está hecha. */ mat?: string; tech?: string; /** Cosmovisión que la inventó: sólo la usa su gente y quien la aprenda de ella. */ cult?: string; /** Raza que la hace: la comparten todas sus culturas (racearms.ts). */ race?: string; desc: string;
 }
 const W = R.WEAPONS, PL = R.PLANKS, ST = R.STONE, LE = R.LEATHER, WO = R.WOOL, CL = R.CLOTH, AR = R.ARMOR;
 type Base = Pick<ArmDef, 'kind' | 'acc' | 'wt' | 'dur' | 'cost' | 'reach' | 'duty' | 'dmg'> & { two?: boolean };
@@ -148,18 +150,24 @@ export const ARMS: ArmDef[] = [
   N('teber', 'Teber', 'hacha', 'Media luna calada de los que guardan la puerta del palacio.', { dmg: 1.24, split: 0.24, pierce: 0.12, wt: 2.2, duty: 'elite', cult: 'otomana' }),
   N('arco_turco', 'Arco turco', 'arco', 'Tan curvo que sin cuerda se cierra sobre sí. Corto, veloz y a caballo.', { dmg: 0.76, reach: 8, slow: -1, acc: -0.02, cost: [[PL, 0.8], [LE, 1]], mat: 'cuerno y tendón', tech: 'arqueria', cult: 'otomana' }),
   N('kama_otomana', 'Hanyar', 'daga', 'Puñal curvo de faja, con cachas de hueso.', { dmg: 0.84, slow: -1, acc: 0.08, pierce: 0.22, cult: 'otomana' }),
+  ...raceArms(N),
 ];
 export const A = Object.fromEntries(ARMS.map((a, i) => [a.id, i])) as Record<string, number>;
 const byCult = new Map<string, number[]>(); ARMS.forEach((a, i) => { if (a.cult) byCult.set(a.cult, [...(byCult.get(a.cult) ?? []), i]); });
 /** Armas propias de una cosmovisión, por índice; la primera es la que la distingue. */
-export const armsOf = (cult: string): readonly number[] => byCult.get(cult) ?? [];
+export const armsOf = (cult: string): readonly number[] => byCult.get(cult) ?? kinArms(cult);
+/** Las culturas de una raza comparten arsenal; cada una se distingue por un arma, que va primero. */
+const kin = new Map<string, number[]>();
+function kinArms(cult: string): number[] {
+  const p = PEOPLE[cult]; if (!p) return []; let l = kin.get(cult); if (!l) { const first = A[p.arm]; l = [first]; ARMS.forEach((a, i) => { if (a.race === p.race && i !== first) l!.push(i); }); kin.set(cult, l); } return l;
+}
 
 // ================================================================== armaduras
 /** Cómo se dibuja: `cut` es la hechura del torso, `c` y `d` sus colores, `hat` lo que va en la cabeza. */
 export interface Look { cut: 'lino' | 'cuero' | 'escama' | 'lamina' | 'placa' | 'malla' | 'musculo' | 'acolchado' | 'piel' | 'bandas'; c: string; d: string; hat?: 'cono' | 'cresta' | 'turbante' | 'kabuto' | 'penacho' | 'yelmo' | 'banda' | 'animal' | 'gorro' | 'cuernos'; h?: string; skirt?: boolean }
 export interface Suit {
   id: string; name: string; /** 1 ligera, 2 intermedia, 3 pesada: es también `Person.armor`. */ cls: 1 | 2 | 3; /** Parte del golpe que llega al cuerpo. */ keep: number; /** Movilidad que conserva, 0-1. */ slow: number; /** Lo que resta al esquivar. */ stiff: number; wt: number;
-  /** Cuánto rinde contra filo, punta, golpe y proyectil: 1 es lo normal. */ vs: Record<Blow, number>; cost: Cost; tech?: string; cult?: string; look: Look; desc: string;
+  /** Cuánto rinde contra filo, punta, golpe y proyectil: 1 es lo normal. */ vs: Record<Blow, number>; cost: Cost; tech?: string; cult?: string; race?: string; look: Look; desc: string;
 }
 const vs = (corte: number, punta: number, golpe: number, tiro: number): Record<Blow, number> => ({ corte, punta, golpe, tiro });
 const CLS: Pick<Suit, 'keep' | 'slow' | 'stiff' | 'wt'>[] = [{ keep: 1, slow: 1, stiff: 0, wt: 0 }, { keep: 0.86, slow: 1, stiff: 0.01, wt: 6 }, { keep: 0.72, slow: 0.97, stiff: 0.04, wt: 13 }, { keep: 0.58, slow: 0.88, stiff: 0.09, wt: 22 }];
@@ -232,9 +240,11 @@ export const SUITS: Suit[] = [
     G('dolama', 'Dolama de jenízaro', 1, vs(1, 0.9, 1, 1), [[CL, 1.1]], { cut: 'lino', c: '#3b7a4c', d: '#d8b14a', hat: 'turbante', h: '#f2ecdc' }, 'Paño grueso, faja y gorro alto. Su muralla es la descarga.', { wt: 3, stiff: 0 }),
     G('zirh', 'Zirh', 2, vs(1.2, 0.95, 0.75, 1), [[AR, 1]], { cut: 'malla', c: '#a3a9b0', d: '#b2362f', hat: 'cono', h: '#c0c4c9' }, 'Malla fina con versículos grabados en los anillos del cuello.', { tech: M, wt: 11 }),
     G('krug', 'Krug de espejos', 3, vs(1.15, 1.1, 0.95, 1.15), [[AR, 1.8]], { cut: 'placa', c: '#cdd2d7', d: '#c49a3b', hat: 'cono', h: '#d5b24e', skirt: true }, 'Grandes discos pulidos sobre malla: devuelven el sol y los golpes.', { tech: M, keep: 0.59, wt: 19, slow: 0.91 })]),
+  ...raceSuits(G),
 ];
 const suitsBy = new Map<string, number[]>(); SUITS.forEach((s, i) => { if (s.cult) suitsBy.set(s.cult, [...(suitsBy.get(s.cult) ?? []), i]); });
-export const suitsOf = (cult: string): readonly number[] => suitsBy.get(cult) ?? [];
+const kinSuits = new Map<string, number[]>(); SUITS.forEach((s, i) => { if (s.race) kinSuits.set(s.race, [...(kinSuits.get(s.race) ?? []), i]); });
+export const suitsOf = (cult: string): readonly number[] => suitsBy.get(cult) ?? kinSuits.get(PEOPLE[cult]?.race) ?? [];
 /** La armadura que alguien lleva: la de su pueblo o la común de esa clase. */
 export const suitOf = (p: { armor: number; suit: number }): Suit => { const s = SUITS[p.suit]; return p.suit && s?.cls === p.armor ? s : ARMORS[p.armor]; };
 /** Parte del golpe que deja pasar según con qué se pegue. */

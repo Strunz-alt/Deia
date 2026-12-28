@@ -17,7 +17,7 @@ import type { BillOp, Branch, FactionKind, Seat } from '../law/types';
 import { Renderer, type Pick } from '../render/renderer';
 import { TS } from '../render/terrain';
 import * as store from '../persistence/storage';
-import { helpHtml, newWorldHtml, randomSeed, readNewWorld, savesHtml, type NewWorld } from './dialogs';
+import { helpHtml, newWorldHtml, raceCount, randomSeed, readNewWorld, savesHtml, type NewWorld } from './dialogs';
 import { $, esc } from './html';
 import { Input } from './input';
 import { inspect } from './inspector';
@@ -89,7 +89,7 @@ export class App {
     this.buildChrome(); this.bind();
     let sim: Sim | null = null; try { if ((await store.list()).some((m) => m.id === AUTO)) sim = await store.load(AUTO); } catch { this.canSave = await store.list().then(() => true, () => false); }
     if (sim) { this.use(sim); this.toast(`Retomaste ${sim.st.name} en el año ${sim.year}.`); this.setPaused(true); }
-    else { this.use(genesis({ name: 'Mundo de prueba', seed: Math.floor(Math.random() * 2 ** 32), w: 128, h: 96, shape: 'continentes', land: 0.45, warmth: 0, popCap: 1200 }, []), true); this.openDialog(newWorldHtml(false)); }
+    else { this.use(genesis({ name: 'Mundo de prueba', seed: Math.floor(Math.random() * 2 ** 32), w: 128, h: 96, shape: 'continentes', land: 0.45, warmth: 0, popCap: 1200 }, []), true); this.openDialog(newWorldHtml(false)); raceCount(); }
     this.last = performance.now(); requestAnimationFrame(this.frame);
   }
 
@@ -290,8 +290,8 @@ this.group = 'mundo'; this.apply();
     try { return await f(); } catch (e) { this.toast(e instanceof Error ? e.message : 'Algo falló.'); return null; } finally { $('#busy').hidden = true; this.last = performance.now(); }
   }
   private async create(o: NewWorld): Promise<void> {
-    const { species, ...g } = o, sim = await this.busy(() => genesis(g, species)); if (!sim) return; this.use(sim); this.closeDialog(); this.setPaused(false); void this.autosave();
-    if (sim.st.people.length < species.length * 5) this.toast('Alguno de los pueblos no encontró dónde vivir. Podés soltarlo a mano desde Vida.'); else if (!species.length) { this.setGroup('vida', false); this.toast('El mundo está vacío. Soltá un pueblo donde quieras.'); }
+    const { species, how, ...g } = o, sim = await this.busy(() => genesis(g, species, how)); if (!sim) return; this.use(sim); this.closeDialog(); this.setPaused(false); void this.autosave();
+    if (species.length && sim.st.people.length < (how.civs ?? 0) * 10) this.toast('Alguno de los pueblos no encontró dónde vivir. Podés soltarlo a mano desde Vida.'); else if (!species.length) { this.setGroup('vida', false); this.toast('El mundo está vacío. Soltá un pueblo donde quieras.'); }
   }
   private async open(f: () => Promise<Sim>): Promise<void> { const sim = await this.busy(f); if (!sim) return; this.use(sim); this.closeDialog(); this.setPaused(true); void this.autosave(); this.toast(`${sim.st.name}, año ${sim.year}.`); }
 
@@ -311,11 +311,12 @@ this.group = 'mundo'; this.apply();
     const twice = (k: string, f: () => Promise<unknown>) => { if (this.armed !== k) { this.armed = k; this.openDialog(savesHtml(this.slots, k)); return; } this.armed = ''; void f().then(() => this.openSaves(), () => this.toast('No se pudo completar.')); };
     switch (a) {
       case 'pause': this.setPaused(!this.paused); break;
-      case 'new': this.openDialog(newWorldHtml(true)); break;
+      case 'new': this.openDialog(newWorldHtml(true)); raceCount(); break;
       case 'saves': this.armed = ''; void this.openSaves(); break;
       case 'config': this.waiting = this.refused = ''; this.openDialog(configHtml(sim, this.r)); break;
       case 'help': this.openDialog(helpHtml()); break;
       case 'close': this.closeDialog(); break;
+      case 'races': { const l = [...document.querySelectorAll<HTMLInputElement>('#dlg [name=sp]')], n = new Set([...l].sort(() => Math.random() - 0.5).slice(0, 8)); for (const q of l) q.checked = id === 'todas' || (id === 'azar' && n.has(q)); raceCount(); break; }
       case 'reseed': $<HTMLInputElement>('#dlg [name=seed]').value = randomSeed(); break;
       case 'close-side': this.show(null); break; case 'pin': { const w = this.w; w.pin = !w.pin; if (w.pin) this.other.pin = false; this.docks(); if (w.pin) this.toast('Ventana fijada: lo próximo que abras va a otra.'); break; }
       case 'fold-win': this.w.min = !this.w.min; this.docks(); this.html = ''; this.drawBody(true); break; case 'tabs': this.w.all = true; this.html = ''; this.drawBody(true); break;
@@ -535,7 +536,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
     const jump = (e: PointerEvent) => { if (!e.buttons) return; const q = mini.getBoundingClientRect(); this.follow = 0; this.r.cam.centerTile(((e.clientX - q.left) / q.width) * this.sim.w.w, ((e.clientY - q.top) / q.height) * this.sim.w.h); }; mini.addEventListener('pointerdown', jump); mini.addEventListener('pointermove', jump);
     const dlg = $<HTMLDialogElement>('#dlg'); dlg.addEventListener('cancel', (e) => { if (this.preview) e.preventDefault(); else if (this.play.id && !this.play.me) this.play.leave(); });
     dlg.addEventListener('submit', (e) => { e.preventDefault(); void this.create(readNewWorld(e.target as HTMLFormElement)); });
-    dlg.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.type === 'range') $('output', t.parentElement!).textContent = t.value + t.dataset.unit; });
+    dlg.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.type === 'range') $('output', t.parentElement!).textContent = t.value + t.dataset.unit; else if (t.name === 'sp') raceCount(); });
     $('#file').addEventListener('change', (e) => { const t = e.target as HTMLInputElement, f = t.files?.[0]; t.value = ''; if (f) void this.open(() => store.importFile(f)); });
     new ResizeObserver(() => this.r?.resize()).observe(map);
     document.addEventListener('visibilitychange', () => { if (document.hidden) void this.autosave(); else this.last = performance.now(); });

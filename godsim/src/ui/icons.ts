@@ -9,7 +9,7 @@ import { flagOf, type Flag } from '../politics/flag';
 import { RESCOL, kcol } from '../render/palette';
 import { cut, slug } from '../render/art/atlas';
 import { RES } from '../sim/state';
-import { animalSprite, buildingSprite, personSprite } from '../render/sprites';
+import { animalSprite, buildingSprite, personSprite, small } from '../render/sprites';
 import type { Sim } from '../sim/sim';
 import type { Kingdom, Person, Settlement } from '../sim/state';
 
@@ -110,7 +110,7 @@ export const flagPic = (k: Kingdom, cls = 'flag') => pic(() => cloth(k, 54, 36),
 export const designPic = (color: string, f: Flag, cls = 'flag') => pic(() => memo(`fp${color}|${f.p}|${f.c}|${f.e}`, () => plain(color, f)), cls);
 export const pic = (f: () => HTMLCanvasElement, cls: string) => BLIND ? '' : `<img class="${cls}" src="${url(f())}" alt="">`;
 /** Retrato: la misma figura que camina por el mapa. */
-export function portrait(sim: Sim, p: Person, cls = 'face'): string { const kid = sim.age(p) < (p.sp === 1 ? 14 : 9) && !p.dead; return pic(() => personSprite(p.sp, p.job, p.sex, p.look ?? p.id >> 2, 0, kid, kcol(sim.kingOf(p)?.color ?? 7), !kid && p.job === 'soldado', kid || !p.armor ? 0 : p.suit, !!p.helm), cls + (p.dead ? ' gone' : '')); }
+export function portrait(sim: Sim, p: Person, cls = 'face'): string { const kid = small(p.sp, sim.age(p)) && !p.dead; return pic(() => personSprite(p.sp, p.job, p.sex, p.look ?? p.id >> 2, 0, kid, kcol(sim.kingOf(p)?.color ?? 7), !kid && p.job === 'soldado', kid || !p.armor ? 0 : p.suit, !!p.helm), cls + (p.dead ? ' gone' : '')); }
 export const myth = (id: string, cls = 'face') => pic(() => mythSprite(id, 0), cls);
 export const beast = (sp: number, cls = 'face') => pic(() => animalSprite(sp, 0), cls);
 export function townPic(sim: Sim, s: Settlement, cls = 'face'): string { const col = kcol(sim.king(s.kingdom)?.color ?? 7), seat = sim.king(s.kingdom)?.capital === s.id; return pic(() => buildingSprite(s.dead ? 'casa' : seat ? 'palacio' : s.pop > 120 ? 'ayuntamiento' : 'casa', s.dead ? 1 : Math.max(1, Math.min(3, s.stage)), s.sp, col, 1, 0, cosmosOf(sim, s)?.id ?? ''), cls + (s.dead ? ' gone' : '')); }

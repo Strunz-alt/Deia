@@ -2,6 +2,8 @@ import { cut, realm } from './atlas';
 import { hash2 } from '../../core/rng';
 import type { BuildingType, Heritage } from '../../sim/state';
 import { RELICS } from './relics';
+import { PEOPLE } from '../../culture/peoples';
+import { CROWNS, HOMES } from './dwellings';
 import { STYLES, type Kind, type Mat, type Style } from './styles';
 import { blend, canvas, fine, memo, muted, outline, tone, trim, type Cx } from './base';
 
@@ -37,7 +39,7 @@ export class Brush {
     if (cross) for (let i = 2; i < h - 2; i++) { const d = Math.round((i / h) * 7); this.p(c, a + 2 + d, base + i); this.p(c, a + 3 + d, base + i); this.p(c, a + w - 3 - d, base + i); this.p(c, a + w - 4 - d, base + i); }
   }
   /** Faldón de tejado: abajo mide `w`, arriba se mete `inset` de cada lado. Cada material tiene su textura. */
-  roof(a: number, base: number, w: number, h: number, inset: number, c: string, m: Mat = 'teja'): void { const f = this.st.form; if (f === 'tejado' || (w < 24 && (f === 'templo' || f === 'choza'))) this.slope(a, base, w, h, inset, c, m); else if (w < 24) this.cap(a, base, w, h, c); else this.cover(a, base, w, h, inset, c); }
+  roof(a: number, base: number, w: number, h: number, inset: number, c: string, m: Mat = 'teja'): void { const f = this.st.form, own = CROWNS[f]; if (own) own(this, this.st, a, base, w, h, this.st.roof); else if (f === 'tejado' || (w < 24 && (f === 'templo' || f === 'choza'))) this.slope(a, base, w, h, inset, c, m); else if (w < 24) this.cap(a, base, w, h, c); else this.cover(a, base, w, h, inset, c); }
   /** El mismo techo como lo haría la cultura del pueblo. */
   private cover(a: number, base: number, w: number, h: number, inset: number, c: string): void {
     const { form: f, wall, trim: t, mat } = this.st, flat = (H: number) => { this.r(sh(wall, 0.08), a + 2, base + H, w - 4, H); this.r(sh(wall, 0.3), a + 2, base + H, w - 4, 1); this.r(sh(wall, -0.32), a + 2, base + 1, w - 4, 1); this.r(t, a + 3, base + 3, w - 6, 1); };
@@ -73,7 +75,7 @@ export class Brush {
   }
   /** Hastial: triángulo de pared con alero de tejado a los lados. */
   gable(a: number, base: number, w: number, h: number, c: string, rc: string, k: Kind = 'liso'): void {
-    const f = this.st.form; if (f === 'plano' || f === 'almenado' || f === 'cupula' || f === 'talud') { // Sin hastial: un cuerpo más alto, con su propio remate.
+    const f = this.st.form; if (f === 'cueva' || f === 'megalito' || f === 'plano' || f === 'almenado' || f === 'cupula' || f === 'talud') { // Sin hastial: un cuerpo más alto, con su propio remate.
       const H = Math.round(h * 0.78), i = Math.round(w * 0.1); this.wall(a + i, base, w - i * 2, H, c, k); this.r(sh(c, 0.28), a + i - 1, base + H + 2, w - i * 2 + 2, 2); this.r(this.st.trim, a + i, base + H - 1, w - i * 2, 1); if (f === 'cupula' && w > 18) this.dome(a + (w >> 1), base + H + 2, Math.round(w * 0.3), rc, 0.8); if (f === 'almenado') for (let j = a + i; j < a + w - i - 2; j += 5) this.r(sh(c, 0.12), j, base + H + 4, 3, 2); return;
     }
     const m = w / 2; for (let j = 0; j < h; j++) { const g = Math.max(1, Math.round(m * ((j + 1) / h))), L = Math.round(a + m - g), y = base + h - j, n = g * 2; for (let i = 0; i < n; i++) { const e = i < 4 || i > n - 5; let t = (this.n(i, j, 4) - 0.5) * 0.08; if (e) t += i === 0 ? 0.24 : i === 3 || i === n - 4 ? -0.36 : i > n - 5 ? -0.16 : 0.04; else { if (j < 7) t -= 0.12; if (k === 'tabla' && (L + i) % 4 === 0) t -= 0.24; } this.p(sh(e ? rc : c, t), L + i, y); } }
@@ -118,10 +120,13 @@ const NATIVE: Partial<Record<BuildingType, (b: Brush, s: Style, col: string, rf:
   palacio: (b, s, col, rf) => { const w = s.wall, k = s.kind; b.base(1, 58, 5); b.wall(4, 5, 52, 20, w, k); b.r(s.trim, 4, 25, 52, 2); b.wall(13, 25, 34, 14, sh(w, 0.06), k); for (const a of [1, 47]) { b.wall(a, 5, 12, 32, sh(w, -0.05), k); b.r(s.trim, a, 27, 12, 1); b.arch(a + 4, 4, 8, 28, LIT, s.beam); b.arch(a + 4, 4, 8, 14, LIT, s.beam); b.roof(a - 2, 36, 16, 15, 6, rf, s.mat); } b.roof(9, 38, 42, 20, 7, rf, s.mat); for (const a of [17, 24, 32, 39]) b.arch(a, 4, 8, 27, LIT, s.beam); b.arch(23, 14, 19, 0, '#4a2f22', GOLD); for (const a of [16, 40]) b.cloth(a, 22, 4, 11, col); b.d2(30, 23, 2, GOLD); },
   granero: (b, s, _c, rf) => { b.base(8, 44); b.wall(9, 4, 42, 20, sh(s.wall, -0.06), s.kind); b.roof(5, 23, 50, 20, 7, rf, s.mat); b.door(22, 16, 15, 0, sh(s.beam, -0.1)); b.r(s.trim, 9, 22, 42, 1); for (const a of [12, 44]) { b.r('#3a2c22', a, 18, 4, 4); b.r(HAY, a, 16, 4, 2); } b.r('#c9ab66', 45, 6, 9, 6); b.sacks(8); },
   cuartel: (b, s, col, rf) => { const w = blend(s.wall, STONE, 0.3); b.base(3, 54, 5); b.wall(4, 5, 52, 18, w, s.kind); b.roof(1, 22, 58, 12, 6, rf, s.mat); b.wall(5, 5, 14, 35, sh(w, -0.05), s.kind); b.roof(3, 39, 18, 14, 7, rf, s.mat); b.r('#1f1a20', 11, 34, 2, 6); b.arch(24, 13, 15, 0, '#2a2024', s.trim); b.cloth(43, 20, 7, 11, col); b.r('#c8ccd2', 45, 17, 3, 5); for (const a of [53, 56]) { b.r(WOOD, a, 26, 1, 26); b.r('#c8ccd2', a, 29, 1, 4); } },
+  ayuntamiento: (b, s, col, rf) => { b.base(3, 54, 5); b.wall(4, 5, 52, 20, s.wall, s.kind); if (s.half) b.beams(4, 5, 52, 20, s.beam, [14, 36]); b.r(s.trim, 4, 25, 52, 2); b.roof(0, 25, 60, 15, 8, rf, s.mat); b.wall(21, 5, 18, 38, sh(s.wall, 0.08), s.kind === 'tronco' ? 'tabla' : s.kind); b.roof(18, 42, 24, 15, 9, rf, s.mat); b.d2(30, 36, 4, GOLD); b.d2(30, 36, 3, '#f4ecd2'); b.r(DARK, 30, 39, 1, 4); b.r(DARK, 30, 36, 3, 1); b.arch(24, 12, 16, 0, '#4a3324', s.trim); for (const a of [9, 46]) { b.arch(a, 5, 9, 9, LIT, s.beam); b.cloth(a, 23, 4, 6, col); } },
   torre: (b, s, col, rf) => { const w = blend(s.wall, STONE, 0.25); b.base(16, 28, 6); b.wall(18, 6, 24, 38, w, s.kind); b.r(s.trim, 18, 40, 24, 1); b.wall(15, 44, 30, 8, sh(w, 0.05), s.kind); for (const a of [19, 28, 37]) b.r('#1f1a20', a, 50, 4, 4); b.roof(12, 51, 36, 15, 8, rf, s.mat); b.r('#1f1a20', 29, 34, 2, 8); b.arch(25, 10, 14, 0, '#4a3628', s.trim); b.cloth(21, 38, 3, 9, col); },
 };
 export function build(b: Brush, type: BuildingType, lvl: number, sp: number, color: string, v = 0): void {
-  const col = muted(color, 0.28), dye = (c: string, k = 0.2) => blend(c, col, k), q = b.st.form === 'tejado' ? null : b.st, rf = q ? dye(v ? sh(q.roof, [0, 0.1, -0.1, 0.04][v]) : q.roof, 0.12) : dye(v ? blend(ROOF[sp], TILE[v], sp ? 0.3 : 0.8) : ROOF[sp]), wl = q ? (v ? sh(q.wall, [0, 0.12, -0.08, 0.05][v]) : q.wall) : v ? blend(WALL[sp], LIME[v], sp < 2 ? 0.8 : 0.3) : WALL[sp], bm = q ? q.beam : BEAM[sp], k: Kind = q ? q.kind : sp === 2 ? 'piedra' : sp === 3 ? 'tronco' : 'liso', mat: Mat = q ? q.mat : sp === 2 ? 'pizarra' : sp === 3 ? 'paja' : 'teja', half = q ? !!q.half : sp < 2;
+  if (sp > 3) sp = 0; // Sin cultura no hay casa propia: la común.
+  const col = muted(color, 0.28), dye = (c: string, k = 0.2) => blend(c, col, k), q = b.st === HOUSE ? null : b.st, rf = q ? dye(v ? sh(q.roof, [0, 0.1, -0.1, 0.04][v]) : q.roof, 0.12) : dye(v ? blend(ROOF[sp], TILE[v], sp ? 0.3 : 0.8) : ROOF[sp]), wl = q ? (v ? sh(q.wall, [0, 0.12, -0.08, 0.05][v]) : q.wall) : v ? blend(WALL[sp], LIME[v], sp < 2 ? 0.8 : 0.3) : WALL[sp], bm = q ? q.beam : BEAM[sp], k: Kind = q ? q.kind : sp === 2 ? 'piedra' : sp === 3 ? 'tronco' : 'liso', mat: Mat = q ? q.mat : sp === 2 ? 'pizarra' : sp === 3 ? 'paja' : 'teja', half = q ? !!q.half : sp < 2;
+  if (type === 'casa' && q && HOMES[q.form]) { HOMES[q.form]!(b, { ...q, wall: wl, roof: rf }, Math.min(3, lvl) - 1); return; }
   if (type in RELICS) { RELICS[type as Heritage](b, col); return; } if (q && NATIVE[type]) { NATIVE[type]!(b, q, col, rf); return; }
   switch (type) {
     case 'casa':
@@ -176,7 +181,9 @@ export function build(b: Brush, type: BuildingType, lvl: number, sp: number, col
 
 /** Edificio de la hoja: el de su cultura si lo tiene y, para quien no tiene cultura propia, la casa más afín a su especie. */
 function plan(type: BuildingType, lvl: number, sp: number, color: string, arq: string): HTMLCanvasElement | null {
-  const c = realm(color); return type === 'casa' ? cut(`casa_${arq || ['roma', 'atenas', 'germania', 'mesopotamia'][sp]}_${lvl}`, 0, c) : (arq ? cut(`${type}_${arq}`, 0, c) : null) ?? cut(`patrimonio_${type}`, 0, c) ?? cut(`edificio_${type}`, 0, c);
+  // Los pueblos sin hoja propia levantan con su arquitectura lo que más los distingue; lo demás es común.
+  if (PEOPLE[arq] && (type === 'casa' || NATIVE[type])) return null;
+  const c = realm(color); return type === 'casa' ? cut(`casa_${arq || (['roma', 'atenas', 'germania', 'mesopotamia'][sp] ?? 'roma')}_${lvl}`, 0, c) : (arq ? cut(`${type}_${arq}`, 0, c) : null) ?? cut(`patrimonio_${type}`, 0, c) ?? cut(`edificio_${type}`, 0, c);
 }
 /** Obra: cimientos, la parte ya levantada y el andamio. Una ampliación sólo lleva el andamio. */
 function works(own: HTMLCanvasElement, stage: number, first: boolean): HTMLCanvasElement {
@@ -194,7 +201,7 @@ export function peaks(s: HTMLCanvasElement): { mast: number; vent: [number, numb
 export function buildingSprite(type: BuildingType, lvl: number, sp: number, color: string, stage: number, v = 0, arq = ''): HTMLCanvasElement {
   return memo(`b${type}|${lvl}|${sp}|${color}|${stage}|${v}|${arq}`, () => {
     const own = plan(type, Math.max(1, lvl), sp, color, arq); if (own) return stage < 1 ? works(own, stage, lvl === 0) : own;
-    const [c, x] = canvas(W, H), first = stage < 1 && lvl === 0, b = new Brush(x, type.length * 7 + sp + v * 5, STYLES[arq]); build(b, type, Math.max(1, lvl), sp, color, v); x.clearRect(0, B, W, H - B);
+    const [c, x] = canvas(W, H), first = stage < 1 && lvl === 0, b = new Brush(x, type.length * 7 + sp + v * 5, STYLES[arq] ?? PEOPLE[arq]?.style); build(b, type, Math.max(1, lvl), sp, color, v); x.clearRect(0, B, W, H - B);
     if (stage < 1) {
       let top = 0; const d = x.getImageData(0, 0, W, H).data; while (top < H && ![...Array(W).keys()].some((i) => d[(top * W + i) * 4 + 3])) top++;
       const cut = first ? Math.round(B - (B - top) * stage) : top, s = Math.max(top - 2, cut - 8), h = B - s; if (first) { x.clearRect(0, 0, W, cut); b.r('#6e5a42', 4, 4, 52, 4); b.r('#87704f', 4, 4, 52, 1); }

@@ -13,7 +13,7 @@ import { remember } from '../src/mind/memory';
 import { fromText, toText } from '../src/persistence/serialize';
 import { make, run, settle, sound } from './helpers';
 
-const town = (seed = 5): { sim: Sim; s: Settlement } => { const sim = legalCase('republica', seed)!, s = sim.livingSetts().sort((a, b) => b.pop - a.pop)[0]; return { sim, s }; };
+const town = (seed = 5): { sim: Sim; s: Settlement } => { const sim = legalCase('republica', seed)!, s = sim.livingSetts().sort((a, b) => b.pop - a.pop)[0]; cultFort(sim, s).way = 'murallas'; return { sim, s }; };
 const stock = (s: Settlement, n = 200) => { for (const r of [R.WOOD, R.STONE, R.MATS, R.INGOTS, R.FOOD]) s.stock[r] = r === R.FOOD ? 2000 : n; };
 
 describe('decidir', () => {
@@ -62,7 +62,7 @@ describe('la gente', () => {
 
 test('una partida de la versión 22 conserva su muralla en pie y pierde el edificio de la puerta', () => {
   const { sim, s } = town(); complete(sim, s, PIEDRA); const o = JSON.parse(toText(sim)), st = o.st ?? o, q = st.settlements.find((x: { id: number }) => x.id === s.id), b = st.buildings.find((x: { set: number }) => x.set === s.id); st.version = 22; b.type = 'muralla'; b.lvl = 2; for (const x of st.settlements) { delete x.def; x.ring = { t: x.ring.t, g: x.ring.g }; } for (const c of st.cultures) delete c.fort; q.wallsMax = 900; q.walls = 700;
-  const m = fromText(JSON.stringify(o)), z = m.sett(s.id)!; expect(m.st.version).toBe(23); expect(m.st.buildings.some((x) => x.type === 'muralla')).toBe(false); expect(z.def.st).toBe('sostenida'); expect(z.ring.k.length).toBe(z.ring.t.length); expect(z.walls).toBeGreaterThan(0); expect(z.ring.a.length).toBeGreaterThan(0); expect(m.culture(z.culture)!.fort.way).toBeTruthy(); run(m, 60); sound(m);
+  const m = fromText(JSON.stringify(o)), z = m.sett(s.id)!; expect(m.st.version).toBe(24); expect(m.st.buildings.some((x) => x.type === 'muralla')).toBe(false); expect(z.def.st).toBe('sostenida'); expect(z.ring.k.length).toBe(z.ring.t.length); expect(z.walls).toBeGreaterThan(0); expect(z.ring.a.length).toBeGreaterThan(0); expect(m.culture(z.culture)!.fort.way).toBeTruthy(); run(m, 60); sound(m);
 });
 
 test('un mundo entero avanza igual dos veces y sus murallas cuadran', () => {

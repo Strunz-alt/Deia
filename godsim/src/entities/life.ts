@@ -21,7 +21,8 @@ import { startMigration } from '../economy/expansion';
 import { buildingsOf } from '../economy/buildings';
 import { dropAll } from '../economy/storage';
 import { familyName, personName, plagueName } from './names';
-import { SPECIES } from './species';
+import { strain } from './adapt';
+import { SPECIES, kindred } from './species';
 import { blankCivic, ruled } from '../law/types';
 import { openCase, temptation } from '../law/crime';
 import { bornStatus, dowry, familyMonth, matchScore, mayTakeWife, settleEstate } from '../law/family';
@@ -39,13 +40,13 @@ export function createPerson(sim: Sim, o: NewPerson): Person {
   const { rng } = sim, d = SPECIES[o.sp], sex = o.sex ?? (rng.chance(0.5) ? 1 : 0), ma = o.mother, pa = o.father, src = lineage(sim, ma, pa);
   const pers = d.pers.map((bias, k) => Math.round(clamp(ma && pa ? (ma.pers[k] + pa.pers[k]) / 2 * 0.55 + (50 + bias) * 0.45 + rng.bell() * 34 : 50 + bias + rng.bell() * 45)));
   const traits: string[] = [];
-  for (const [t, pr] of INNATE) if (rng.chance((ma?.traits.includes(t) || pa?.traits.includes(t)) ? pr * 6 : pr)) traits.push(t);
+  for (const [t, base] of INNATE) { const pr = t === 'don arcano' ? d.gift : base; if (rng.chance((ma?.traits.includes(t) || pa?.traits.includes(t)) ? pr * 6 : pr)) traits.push(t); }
   const adultPts = o.ageYears && o.ageYears >= d.adult ? 14 : 0;
   const skills = d.skill.map((v, k) => clamp(v + adultPts + rng.int(8) + (k === S.LORE && traits.includes('genio') ? 35 : 0) + (k === S.LEAD && traits.includes('carismático') ? 25 : 0) + (k === S.COMBAT && traits.includes('fortachón') ? 15 : 0)));
   const p: Person = {
     id: sim.id(), name: personName(rng, o.sp, sex), fam: o.fam ?? src?.fam ?? familyName(rng, o.sp), sp: o.sp, sex, born: sim.tick - Math.round((o.ageYears ?? 0) * TPY),
     x: o.x, y: o.y, mother: ma?.id ?? 0, father: pa?.id ?? 0, spouse: 0, children: [],
-    set: o.set ?? 0, culture: o.culture ?? 0, religion: o.religion ?? 0, job: 'ninguno', hp: d.hp, hunger: rng.int(30), thirst: rng.int(30), energy: 80, happy: 60,
+    set: o.set ?? 0, culture: o.culture ?? 0, religion: o.religion ?? 0, job: 'ninguno', hp: d.hp, hunger: rng.int(30) * Math.sign(d.eat), thirst: rng.int(30) * Math.sign(d.drink), energy: 80, happy: 60,
     pers, traits, skills, rel: [], loyal: 60 + Math.round((pers[P.LOY] - 50) / 3), carry: -1, carryN: 0, bag: [], weapon: 0, armor: 0, ...blankGear(), tool: 0, cloth: o.ageYears ? 20 : 0, gold: 0, xp: {}, past: [], pay: 0,
     task: null, path: null, pi: 0, mp: 0, army: 0, unit: 0, cd: 0, sick: 0, sickT: 0, immune: [], home: ma?.home ?? 0, preg: 0, pregBy: 0, exp: 0,
     bio: [], title: '', fame: 0, kills: 0, dead: 0, cause: '', house: src?.house ?? 0, cls: -1, orig: -1, mem: [], goal: null, aims: [], ...blankCivic(),
@@ -102,7 +103,7 @@ export const relLabel = (v: number) => (v >= 70 ? 'Amistad íntima' : v >= 30 ? 
 /** Afinidad entre dos personalidades, -1..1. */
 export function affinity(a: Person, b: Person): number {
   let d = 0; for (let k = 0; k < 5; k++) d += Math.abs(a.pers[k] - b.pers[k]);
-  return 0.55 - d / 190 + (a.religion && a.religion === b.religion ? 0.12 : a.religion && b.religion ? -0.12 : 0) + (a.culture === b.culture ? 0.08 : -0.1) + (a.sp === b.sp ? 0 : -0.15) - (a.pers[P.AGR] + b.pers[P.AGR] - 100) / 260;
+  return 0.55 - d / 190 + (a.religion && a.religion === b.religion ? 0.12 : a.religion && b.religion ? -0.12 : 0) + (a.culture === b.culture ? 0.08 : -0.1) + (a.sp === b.sp ? 0 : kindred(a.sp, b.sp) ? -0.06 : -0.15) - (a.pers[P.AGR] + b.pers[P.AGR] - 100) / 260;
 }
 export function meet(sim: Sim, a: Person, b: Person): void {
   const dv = Math.round((affinity(a, b) + sim.rng.bell() * 0.45) * 26);
@@ -136,7 +137,7 @@ function courtship(sim: Sim, p: Person, age: number): void {
     // El último intento mira a los pueblos vecinos del mismo reino: quien se casa afuera, se muda.
     let q = rng.pick(m);
     if (k === 4) { const s = sim.sett(p.set)!, near = sim.st.settlements.filter((o) => !o.dead && o !== s && o.kingdom === s.kingdom && Math.hypot(o.x - s.x, o.y - s.y) < 40); if (!near.length) return; const o = sim.mem(rng.pick(near).id); if (!o.length) return; q = rng.pick(o); if (q.army || q.exp || sim.king(s.kingdom)?.ruler === q.id) return; }
-    if (q === p || q.dead || q.spouse || manual(sim, q.id) || q.jail > sim.tick || p.jail > sim.tick || q.sp !== p.sp || sameSex(q) !== sameSex(p) || (q.sex === p.sex) !== sameSex(p) || kin(p, q)) continue;
+    if (q === p || q.dead || q.spouse || manual(sim, q.id) || q.jail > sim.tick || p.jail > sim.tick || !kindred(q.sp, p.sp) || sameSex(q) !== sameSex(p) || (q.sex === p.sex) !== sameSex(p) || kin(p, q)) continue;
     const qa = sim.age(q); if (qa < d.adult || Math.abs(qa - age) > d.life * 0.2) continue;
     const v = p.rel.find((r) => r.id === q.id)?.v ?? 0;
     if (!rng.chance(0.22 + matchScore(sim, sim.sett(p.set)!, p, q, affinity(p, q)) * 0.5 + v / 150 + (p.goal?.k === 'familia' || q.goal?.k === 'familia' ? 0.12 : 0))) continue;
@@ -154,19 +155,20 @@ export function marry(sim: Sim, p: Person, q: Person): void {
 
 /** Cuánto empuja o frena los nacimientos el momento que vive la ciudad: peste y sitio los cortan; el lugar que dejaron los muertos los alienta mientras haya qué comer. */
 export function recovery(sim: Sim, s: Settlement): number { if (s.plague || sim.tick - s.alarm < 20) return 0.6; const lost = 1 - s.pop / Math.max(1, s.peak); return 1 + (s.hungry < 8 && lost > 0.12 ? Math.min(0.5, lost) : 0) + (s.pop < s.housing * 0.9 ? 0.12 : 0); }
+/** Comida guardada: la abundancia anima a tener hijos y la escasez los frena. */
+export function plenty(s: Settlement): number { const y = s.stock[0] / Math.max(1, s.pop * 2.6 * Math.max(0.05, s.mouths)); return (y > 0.6 ? 1.3 : y > 0.35 ? 1.15 : y > 0.12 ? 0.85 : 0.3) * (s.hungry > 15 ? 0.5 : 1); }
+/** Tope técnico blando de población total; las especies minoritarias casi no lo sufren. */
+export function roomFor(sim: Sim, sp: number): number { const room = Math.max(0, 1 - Math.pow(sim.st.people.length / sim.st.popCap, 3)); return sim.spCount[sp] < sim.st.popCap * 0.12 ? Math.max(room, 0.7) : room; }
 /** Probabilidad mensual de concebir; calibrada para 5-7 hijos por mujer fértil en condiciones plenas; las especies longevas compensan sus generaciones lentas. */
 function conception(sim: Sim, p: Person, age: number, s: Settlement): void {
   const d = SPECIES[p.sp], pa = sim.person(p.spouse);
-  if (!pa || pa.sex === p.sex || pa.set !== p.set || age > d.fertEnd || p.traits.includes('estéril') || pa.traits.includes('estéril')) return;
+  if (d.breed !== 'par' || !pa || SPECIES[pa.sp].breed !== 'par' || pa.sex === p.sex || pa.set !== p.set || age > d.fertEnd || p.traits.includes('estéril') || pa.traits.includes('estéril')) return;
   const window = (d.fertEnd - d.adult) * 12;
-  const foodYears = s.stock[0] / Math.max(1, s.pop * 2.6);
   let pr = (12.5 * Math.sqrt(d.fertility) * Math.sqrt(window / 348) / window) * (age < d.adult + (d.fertEnd - d.adult) * 0.45 ? 1.5 : 0.6);
   // Comida, techo, salud y paz: lo que falta frena, lo que sobra ayuda. Después de una guerra o una peste, los que quedan tienen más lugar y más hijos.
-  pr *= foodYears > 0.6 ? 1.3 : foodYears > 0.35 ? 1.15 : foodYears > 0.12 ? 0.85 : 0.3; if (s.hungry > 15) pr *= 0.5;
-  pr *= p.home ? 1 : s.pop > s.housing * 1.25 + 8 ? 0.3 : 0.65; pr *= recovery(sim, s);
+  pr *= p.home ? 1 : s.pop > s.housing * 1.25 + 8 ? 0.3 : 0.65; pr *= recovery(sim, s) * plenty(s) * (1 - strain(s, p.sp) * 0.9);
   pr *= p.children.length > 6 ? 0.35 : 1;
-  // Tope técnico blando de población total; las especies minoritarias casi no lo sufren.
-  const room = Math.max(0, 1 - Math.pow(sim.st.people.length / sim.st.popCap, 3)); pr *= sim.spCount[p.sp] < sim.st.popCap * 0.12 ? Math.max(room, 0.7) : room;
+  pr *= roomFor(sim, p.sp);
   if (sim.religion(p.religion)?.virtue === 'fecundidad') pr *= 1.2;
   if (sim.rng.chance(pr)) { p.preg = sim.tick + 90; p.pregBy = pa.id; }
 }
@@ -175,7 +177,7 @@ function birth(sim: Sim, p: Person): void {
   const pa = sim.anyone(p.pregBy), twins = sim.rng.chance(0.012) ? 2 : 1;
   p.preg = 0; const s = sim.sett(p.set); if (!s || !pa) return;
   for (let k = 0; k < twins; k++) {
-    const c = createPerson(sim, { sp: p.sp, x: p.x, y: p.y, mother: p, father: pa, set: p.set, culture: sim.rng.chance(0.7) ? s.culture : p.culture, religion: p.religion || pa.religion });
+    const c = createPerson(sim, { sp: pa.sp !== p.sp && sim.rng.chance(0.5) ? pa.sp : p.sp, x: p.x, y: p.y, mother: p, father: pa, set: p.set, culture: sim.rng.chance(0.7) ? s.culture : p.culture, religion: p.religion || pa.religion });
     p.children.push(c.id); pa.children.push(c.id); sim.st.counters.births++;
     const kk = sim.king(s.kingdom); if (kk) bornStatus(sim, c, p, pa, kk);
     sim.bio(c, `Nació en ${s.name}, ${g(c, 'hijo', 'hija')} de ${fullName(p)} y ${fullName(pa)}${twins > 1 ? ', en un parto de mellizos' : ''}.`);
@@ -196,7 +198,7 @@ export function startEpidemic(sim: Sim, s: Settlement, lethal = 0.1 + sim.rng.ne
 }
 export function infect(sim: Sim, p: Person, id: number): void {
   if (p.dead || p.sick || p.immune.includes(id) || p.traits.includes('bendito') || p.traits.includes('inmune')) return;
-  const d = sim.st.diseases.find((q) => q.id === id); if (!d) return;
+  const d = sim.st.diseases.find((q) => q.id === id), ill = SPECIES[p.sp].ill; if (!d || !ill || (ill < 1 && !sim.rng.chance(ill))) return;
   p.sick = id; p.sickT = 2 + sim.rng.int(4); d.cases++;
 }
 function sickness(sim: Sim, p: Person): void {
@@ -204,7 +206,7 @@ function sickness(sim: Sim, p: Person): void {
   const med = hasTech(sim.kingOf(p), 'medicina') ? 0.45 : 1, home = sim.sett(p.set), filth = home && home.pop > home.housing * 1.2 ? 1.3 : 1;
   for (let k = 0; k < 3; k++) { const m = sim.mem(p.set); if (m.length > 1) { const q = rng.pick(m); if (rng.chance(d.contagion * filth * (med < 1 ? 0.7 : 1))) infect(sim, q, d.id); } }
   const age = sim.age(p), frail = age < 5 || age > SPECIES[p.sp].life * 0.7 ? 1.8 : 1;
-  if (rng.chance(d.lethal * 0.3 * med * frail * (p.traits.includes('enfermizo') ? 1.6 : 1) * (1 - edge(p, AT.CON) * 1.1))) { d.deaths++; kill(sim, p, `enfermedad: ${d.name}`); return; }
+  if (rng.chance(d.lethal * 0.3 * med * frail * SPECIES[p.sp].ill * (home ? 1 + strain(home, p.sp) : 1) * (p.traits.includes('enfermizo') ? 1.6 : 1) * (1 - edge(p, AT.CON) * 1.1))) { d.deaths++; kill(sim, p, `enfermedad: ${d.name}`); return; }
   p.hp = Math.max(5, p.hp - 12); p.energy = Math.max(0, p.energy - 30);
   if (--p.sickT <= 0) { p.sick = 0; p.immune.push(d.id); if (p.immune.length > 8) p.immune.shift(); sim.bio(p, `Sobrevivió a ${plague(d.name)}.`); remember(sim, p, 'peste', { s: plague(d.name) }); }
 }
@@ -222,7 +224,7 @@ export function monthlyPerson(sim: Sim, p: Person): void {
   const life = d.life * (p.traits.includes('longevo') ? 1.25 : 1) * (p.traits.includes('vampírico') ? 2 : 1) * (p.traits.includes('bendito') ? 1.15 : p.traits.includes('maldito') ? 0.7 : 1) * (hasTech(k, 'medicina') ? 1.08 : 1);
   if (!p.traits.includes('inmortal')) {
     if (age > life * 0.72 && !sim.st.off.includes('vejez') && rng.chance(0.0025 * Math.exp((age / life - 0.72) * 13))) return kill(sim, p, 'vejez');
-    if (age < 2 && rng.chance(hasTech(k, 'medicina') ? 0.002 : 0.0055)) return kill(sim, p, 'muerte infantil');
+    if (age < 2 && d.breed !== 'taller' && d.breed !== 'rito' && rng.chance((hasTech(k, 'medicina') ? 0.002 : 0.0055) * (s ? 1 + strain(s, p.sp) * 3 : 1))) return kill(sim, p, 'muerte infantil');
     if (p.traits.includes('enfermizo') && rng.chance(0.0008)) return kill(sim, p, 'dolencia crónica');
     if (p.sick) { sickness(sim, p); if (p.dead) return; }
   }

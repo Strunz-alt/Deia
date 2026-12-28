@@ -7,13 +7,14 @@ import { THOUGHTS } from '../law/schools';
 import { ATTRS, PSY, PSY_BASE, attr, autoGenes, psy } from '../entities/body';
 import { SKS, cap as roof, sk } from '../entities/practice';
 import { living } from '../orgs/orgs';
-import { HAIRS, SKINS, lookOf } from './person';
+import { COAT, HAIRS, SKINS, lookOf } from './person';
 import { ARMORS, ARMS, SUITS, suitOf } from '../entities/gear';
 import { armText, suitText } from '../entities/kit';
 import { SPECIES } from '../entities/species';
 import { fullName } from '../entities/life';
 import { chiefFit, clerkFit, fullTime, gradeOf } from '../law/city';
-import { COSMO, COSMOS } from '../culture/cosmos';
+import { COSMO } from '../culture/cosmos';
+import { fits } from './race';
 import { civName } from '../law/legal';
 import { GOVS, charisma } from '../politics/kingdom';
 import { TECHS } from '../politics/tech';
@@ -58,7 +59,7 @@ function person(sim: Sim, p: Person): string {
   const posts = ([...(k ? REALM_POSTS.map((q) => [q, k.id] as [Post, number]) : []), ...(s ? CITY_POSTS.map((q) => [q, s.id] as [Post, number]) : [])]).map(([q, at]) => { const on = holders(sim, q, at).includes(p.id), no = on ? '' : postLock(sim, q, at, p); return { q, at, on, no }; }), open = posts.filter((o) => !o.no), shut = posts.filter((o) => o.no);
   return `<header><small>Modo edición · ${esc(SPECIES[p.sp].name)}</small><h2>${esc(fullName(p))}</h2><p>Cada cambio vale al soltar el control. La vida sigue: el hambre, la edad y el trato mueven estos valores.</p></header>
   ${sec('Identidad', text('name', 'Nombre', p.name) + text('fam', 'Familia', p.fam) + text('nick', 'Apodo', p.nick ?? '') + (speciesLock(sim, p) ? mute(`Especie: ${SPECIES[p.sp].name}. No se puede cambiar porque ${speciesLock(sim, p)}.`) : choice('sp', 'Especie', p.sp, SPECIES.map((d, i) => [i, cap(d.name)] as [number, string]))) + (lo < hi ? number('age', `Edad (de ${lo} a ${hi})`, Math.floor(sim.age(p)), lo, hi) : '') + choice('civ', 'Condición', p.master ? '' : p.civ, [...(p.master ? [['', civName(p)] as [string, string]] : []), [0, 'Forastero'], [1, 'Ciudadano'], [2, 'Noble'], [3, 'Liberto']]) + choice('religion', 'Religión', p.religion, faiths(sim)) + (!sim.adult(p) ? mute('Es menor: todavía no tiene oficio.') : ruler || (s?.mayor === p.id && fullTime(sim, s)) ? mute('Gobernar es su oficio.') : p.army ? mute('Está en campaña: el oficio se cambia cuando vuelva.') : choice('job', 'Oficio', p.fix, [['', `Lo decide el pueblo (hoy: ${p.job})`], ...FIXABLE.map((j) => [j, cap(j)] as [string, string])])) + (p.sick ? `<div class="acts"><button data-act="ed" data-id="sick" data-n="0">Curar la enfermedad</button></div>` : ''))}
-  ${sec('Aspecto', choice('look', 'Piel y cabello', lookOf(p), SKINS[p.sp].map((q, i) => [i, `Piel ${q}, cabello ${HAIRS[p.sp][i]}`] as [number, string])) + ((p.ink?.length ?? 0) < 6 ? text('ink', 'Sumar un tatuaje', '') : '') + (p.ink?.length ? `<div class="acts">${p.ink.map((t, i) => `<button data-act="ed" data-id="ink" data-i="${i}" data-n="0">Quitar «${esc(t)}»</button>`).join('')}</div>` : '') + mute('La ropa sale del oficio y del reino: se cambia cambiando esos dos.'))}
+  ${sec('Aspecto', choice('look', 'Piel y cabello', lookOf(p), (SKINS[p.sp] ?? COAT).map((q, i) => [i, SKINS[p.sp] ? `Piel ${q}, cabello ${HAIRS[p.sp][i]}` : cap(q)] as [number, string])) + ((p.ink?.length ?? 0) < 6 ? text('ink', 'Sumar un tatuaje', '') : '') + (p.ink?.length ? `<div class="acts">${p.ink.map((t, i) => `<button data-act="ed" data-id="ink" data-i="${i}" data-n="0">Quitar «${esc(t)}»</button>`).join('')}</div>` : '') + mute('La ropa sale del oficio y del reino: se cambia cambiando esos dos.'))}
   ${sec('Atributos de nacimiento', ATTRS.map((a, i) => slider('gen', a.name, autoGenes(p)[i], 5, 95, i)).join('') + mute(`Sobre esto pesan la especie, los rasgos, la edad y las heridas. Hoy valen: ${ATTRS.map((a, i) => `${a.name.toLowerCase()} ${Math.round(attr(sim, p, i))}`).join(', ')}.`))}
   ${sec('Aptitudes', SKILLS.map((n, i) => slider('skills', n, p.skills[i], 0, 100, i)).join(''))}
   ${sec('Personalidad', PERS.map((n, i) => slider('pers', n, p.pers[i], 0, 100, i)).join(''))}
@@ -70,7 +71,7 @@ function person(sim: Sim, p: Person): string {
   ${sec('Cargos', `<div class="acts">${open.map((o) => `<button data-act="${o.on ? 'unpost' : 'post'}" data-id="${o.q}" data-at="${o.at}" data-n="${p.id}" aria-pressed="${o.on}">${POST_NAMES[o.q]}</button>`).join('')}</div>` + (shut.length ? `<details class="fold" data-key="noposts"><summary>No puede ocupar<span>${shut.length}</span></summary>${shut.map((o) => `<div class="kv"><dt>${POST_NAMES[o.q]}</dt><dd>${cap(o.no)}.</dd></div>`).join('')}</details>` : ''))}
   ${sec('Estado', bars(sim, p, PERSON_BARS) + (p.body?.w.length || p.bleed ? '<div class="acts"><button data-act="ed" data-id="heal" data-n="1">Borrar heridas y cicatrices</button></div>' : ''))}
   ${sim.adult(p) ? sec('Magia', choice('magic', 'Escuela', p.magic, [['', 'Ninguna'], ...MAGIC.map((m) => [m.id, m.name] as [string, string])]) + mute(p.magic ? `En la guerra: ${SCHOOL[p.magic].war} En la ciudad: ${SCHOOL[p.magic].peace}` : 'Elegí una escuela y despierta su don.')) : ''}
-  ${sec('Bienes', choice('arm', 'Tipo de arma', p.arm, ARMS.map((a, i) => [i, a.name] as [number, string])) + choice('alt', 'Segunda arma', p.alt?.arm ?? 0, ARMS.map((a, i) => [i, i ? a.name : 'Ninguna'] as [number, string])) + choice('suit', 'Armadura', p.suit || -p.armor, [[0, 'Ninguna'], ...[1, 2, 3].map((i) => [-i, `${ARMORS[i].name} (común)`] as [number, string]), ...SUITS.map((u, i) => [i, `${u.name} (${COSMO[u.cult!]?.adj ?? ''}, ${['', 'ligera', 'intermedia', 'pesada'][u.cls]})`] as [number, string]).slice(1)]) + nums(sim, p, PERSON_GOODS) + mute(`${ARMS[p.arm].desc} ${armText(ARMS[p.arm])}.`) + (p.armor ? mute(suitText(suitOf(p))) : ''))}`;
+  ${sec('Bienes', choice('arm', 'Tipo de arma', p.arm, ARMS.map((a, i) => [i, a.name] as [number, string])) + choice('alt', 'Segunda arma', p.alt?.arm ?? 0, ARMS.map((a, i) => [i, i ? a.name : 'Ninguna'] as [number, string])) + choice('suit', 'Armadura', p.suit || -p.armor, [[0, 'Ninguna'], ...[1, 2, 3].map((i) => [-i, `${ARMORS[i].name} (común)`] as [number, string]), ...SUITS.map((u, i) => [i, `${u.name} (${u.race ? SPECIES.find((d) => d.key === u.race)!.adj : COSMO[u.cult!]?.adj ?? ''}, ${['', 'ligera', 'intermedia', 'pesada'][u.cls]})`] as [number, string]).slice(1)]) + nums(sim, p, PERSON_GOODS) + mute(`${ARMS[p.arm].desc} ${armText(ARMS[p.arm])}.`) + (p.armor ? mute(suitText(suitOf(p))) : ''))}`;
 }
 
 // ------------------------------------------------------------------ ciudad
@@ -116,7 +117,7 @@ function land(sim: Sim, i: number): string {
 
 function culture(sim: Sim, id: number): string {
   const c = sim.culture(id)!; return `<header><small>Modo edición · cultura</small><h2>${esc(c.name)}</h2><p>La cosmovisión decide su arma, sus leyes y los oficios que honra.</p></header>
-  ${sec('Identidad', text('name', 'Nombre', c.name) + choice('cosmos', 'Cosmovisión', c.cosmos, COSMOS.map((q) => [q.id, q.name] as [string, string])) + slider('ripe', 'Madurez', c.ripe) + mute('Con 30 forja su arma, con 55 dicta su primera ley y con 80 la segunda.'))}
+  ${sec('Identidad', text('name', 'Nombre', c.name) + choice('cosmos', 'Cosmovisión', c.cosmos, fits(c.sp).map((q) => [q.id, q.name] as [string, string])) + slider('ripe', 'Madurez', c.ripe) + mute('Con 30 forja su arma, con 55 dicta su primera ley y con 80 la segunda.'))}
   ${sec('Cómo se defiende', choice('way', 'Costumbre', c.fort.way, Object.entries(WAYS).map(([id, d]) => [id, d.name] as [string, string])) + slider('fort', 'Aprecio por los muros', c.fort.v) + mute(WAYS[c.fort.way].desc))}`;
 }
 /** Qué se puede editar de lo que está a la vista; null si no se edita. */

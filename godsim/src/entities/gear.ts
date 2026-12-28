@@ -1,3 +1,4 @@
+import { SPECIES } from './species';
 import { bonus, wear } from './items';
 import { AT, edge, grip } from './body';
 import { mastery, sk } from './practice';
@@ -31,7 +32,7 @@ export function arsenalOf(sim: Sim, p: Person, k: Kingdom | undefined): number[]
 export const dutyOf = (p: Person): Duty => (p.unit === 1 ? 'tiro' : p.unit === 2 ? 'jinete' : p.unit === 3 || p.rank >= 2 ? 'elite' : p.id % 10 < 3 ? 'asta' : 'linea');
 /** Qué arma le conviene, según su puesto, su pueblo, su raza, su maña y lo que el reino sabe hacer. `can` descarta lo que no hay con qué fabricar. */
 export function chooseArm(sim: Sim, p: Person, k: Kingdom | undefined, can: (i: number) => boolean = () => true): number {
-  const ok = (id: string) => knows(k, ARMS[A[id]].tech) && can(A[id]), c = p.skills[S.COMBAT], n = p.id % 10; if (p.alt && ARMS[p.alt.arm].reach > 2 && p.unit === 1) return p.arm;
+  const ok = (id: string) => knows(k, ARMS[A[id]].tech) && can(A[id]), c = p.skills[S.COMBAT], n = p.id % 10, elf = SPECIES[p.sp].line === 'elfo', brute = SPECIES[p.sp].str > 11; if (p.alt && ARMS[p.alt.arm].reach > 2 && p.unit === 1) return p.arm;
   // Un pueblo que maduró pelea con lo suyo: primero con el arma que lo distingue y después con la que su arsenal tiene para cada puesto.
   const mine = arsenalOf(sim, p, k).filter(can), war = !!p.army || p.job === 'soldado' || p.job === 'guardia', duty = dutyOf(p);
   if (mine.length && (war || (p.job === 'cazador' && duty !== 'tiro'))) {
@@ -39,13 +40,13 @@ export function chooseArm(sim: Sim, p: Person, k: Kingdom | undefined, can: (i: 
     if (own && !hunter && n < (duty === 'elite' ? 4 : 6)) return first; if (fit.length && (duty !== 'jinete' || n < 6 || !ok('lanza_cab'))) return fit[(p.id >> 1) % fit.length];
     if (duty !== 'tiro' && duty !== 'jinete' && !hunter) { const l = mine.filter((i) => ARMS[i].reach < 3 && ARMS[i].duty !== 'cinto'); if (l.length && n < 8) return l[p.id % l.length]; }
   }
-  if (p.unit === 1 || (!p.army && (p.sp === 1 || p.job === 'cazador') && ok('arco'))) return ok('ballesta') && p.sp !== 1 && n < 4 ? A.ballesta : A.arco;
+  if (p.unit === 1 || (!p.army && (elf || p.job === 'cazador') && ok('arco'))) return ok('ballesta') && !elf && n < 4 ? A.ballesta : A.arco;
   if (p.unit === 2) return ok('lanza_cab') && c > 26 ? A.lanza_cab : A.lanza;
-  if (p.unit === 3) return ok('alabarda') && n < 4 ? A.alabarda : p.sp > 1 ? (n < 5 ? A.hacha : n < 8 && ok('martillo') ? A.martillo : A.maza) : n < 6 && ok('mandoble') ? A.mandoble : ok('espada') ? A.espada : A.hacha;
+  if (p.unit === 3) return ok('alabarda') && n < 4 ? A.alabarda : brute ? (n < 5 ? A.hacha : n < 8 && ok('martillo') ? A.martillo : A.maza) : n < 6 && ok('mandoble') ? A.mandoble : ok('espada') ? A.espada : A.hacha;
   if (p.job === 'guardia') return n < 4 && ok('maza') ? A.maza : A.lanza;
   if (!p.army && p.job !== 'soldado') return n < 4 ? A.daga : n < 7 ? A.hacha : A.lanza;
   if (ok('pica') && n < 3) return A.pica;
-  if (p.sp > 1) return n < 7 ? A.hacha : ok('maza') ? A.maza : A.lanza;
+  if (brute) return n < 7 ? A.hacha : ok('maza') ? A.maza : A.lanza;
   return c > 30 && ok('espada') ? A.espada : n < 7 ? A.lanza : ok('maza') && n === 7 ? A.maza : A.hacha;
 }
 /** Qué clase de armadura pide el puesto: los tiradores, ligera; la fila, intermedia; oficiales, jinetes de fama y élite, pesada. */

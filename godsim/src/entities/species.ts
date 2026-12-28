@@ -1,23 +1,7 @@
 import { B } from '../world/biomes';
 
-export interface SpeciesDef {
-  name: string; plural: string; adj: string;
-  life: number; adult: number; fertility: number; fertEnd: number;
-  speed: number; hp: number; str: number;
-  /** Temperatura cómoda. */ tmin: number; tmax: number;
-  likes: number[]; /** Costo de montaña/colina multiplicado por. */ climb: number;
-  /** Sesgos sumados a la personalidad heredada. */ pers: number[];
-  skill: number[]; values: string[];
-  desc: string;
-}
-
-/** Especies inteligentes jugables. Añadir una nueva sólo exige una entrada aquí, sílabas en names.ts y colores en render/sprites.ts. */
-export const SPECIES: SpeciesDef[] = [
-  { name: 'Humano', plural: 'Humanos', adj: 'humana', life: 68, adult: 15, fertility: 1, fertEnd: 44, speed: 0.95, hp: 100, str: 10, tmin: -4, tmax: 32, likes: [B.PLAINS, B.FOREST, B.SAVANNA], climb: 1, pers: [8, 0, 5, 0, 6, 0, 0], skill: [2, 0, 0, 2, 6, 4], values: ['mercantil', 'agraria', 'marinera', 'erudita'], desc: 'Versátiles, fértiles y buenos comerciantes. Viven poco y ambicionan mucho.' },
-  { name: 'Elfo', plural: 'Elfos', adj: 'élfica', life: 170, adult: 24, fertility: 0.9, fertEnd: 110, speed: 1.1, hp: 85, str: 9, tmin: -8, tmax: 30, likes: [B.FOREST, B.TAIGA, B.JUNGLE], climb: 1, pers: [-10, -12, 0, 8, 14, 6, 0], skill: [0, 4, 6, 12, 0, 0], values: ['silvana', 'erudita', 'contemplativa'], desc: 'Longevos, ágiles y eruditos. Excelentes arqueros; nacen pocos.' },
-  { name: 'Enano', plural: 'Enanos', adj: 'enana', life: 120, adult: 20, fertility: 0.95, fertEnd: 72, speed: 0.8, hp: 125, str: 12, tmin: -16, tmax: 26, likes: [B.HILLS, B.MOUNTAIN, B.TUNDRA], climb: 0.55, pers: [0, 0, -4, 4, 2, 12, 8], skill: [-2, 14, 4, 2, 2, 0], values: ['artesana', 'mercantil', 'guerrera'], desc: 'Robustos mineros y herreros. Cómodos en la altura y el frío.' },
-  { name: 'Orco', plural: 'Orcos', adj: 'orca', life: 50, adult: 12, fertility: 1.1, fertEnd: 36, speed: 1, hp: 135, str: 15, tmin: -6, tmax: 40, likes: [B.SAVANNA, B.HILLS, B.DESERT, B.SWAMP], climb: 0.85, pers: [8, 20, 0, 0, -10, -8, 14], skill: [0, 0, 12, -4, -4, 4], values: ['guerrera', 'nómada', 'belicosa'], desc: 'Fuertes, prolíficos y agresivos. Mueren jóvenes, casi siempre peleando.' },
-];
+/** Las razas viven en `races.ts`; acá quedan los animales. */
+export { SPECIES, RACE, CLANS, FOODS, BREEDS, childAge, kindred, type SpeciesDef, type Clan } from './races';
 
 export type Diet = 'h' | 'c' | 'o';
 export interface AnimalDef {
