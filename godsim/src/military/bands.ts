@@ -43,10 +43,13 @@ export function sign(sim: Sim, b: Band, k: Kingdom): Person[] {
   if (refuse(sim, b, k)) return []; const l = crew(sim, b), { fee } = ask(sim, b, k); for (const p of l) { k.treasury -= 0.5; p.gold += 0.5; } b.boss = k.id; b.fee = fee; b.from = sim.tick; b.until = sim.tick + Math.round(TPY * 1.5); b.owed = 0; b.idle = 0; log(b, sim.tick, `Firma con ${k.name}: ${fee.toFixed(2).replace('.', ',')} de oro por cabeza y por mes.`);
   sim.log('guerra', `${k.name} contrata a ${b.name}: ${l.length} mercenarios con ${fullName(sim.person(b.lead) ?? l[0])} al frente.`, 2, { k: [k.id], set: k.capital, who: [b.lead] }); return l;
 }
+const nearTo = (sim: Sim, b: Band, x: number, y: number): number => { const p = sim.person(b.lead); return p ? Math.hypot(p.x - x, p.y - y) : 1e9; };
+/** Quienes ya firmaron salen en la primera campaña, haya o no gente de sobra: para eso cobran. */
+export const pledged = (sim: Sim, k: Kingdom, base: Settlement): Person[] => alive(sim).filter((b) => b.boss === k.id && nearTo(sim, b, base.x, base.y) < 70).flatMap((b) => { const l = crew(sim, b); return l.some((p) => p.army) ? [] : l.filter((p) => p.hp > 55 && !p.sick && !p.preg); });
 /** Sale a contratar para una campaña. Si no hay compañía a mano, el oro puede juntar una. */
 export function hire(sim: Sim, k: Kingdom, base: Settlement, want: number): Person[] {
-  if (want < 4 || k.treasury < 5) return []; const out: Person[] = [], near = (b: Band) => { const p = sim.person(b.lead); return p ? Math.hypot(p.x - base.x, p.y - base.y) : 1e9; };
-  for (const b of alive(sim).filter((q) => near(q) < 70).sort((x, y) => near(x) - near(y) || x.id - y.id)) { if (out.length >= want) break; if (b.boss === k.id) { const l = crew(sim, b); if (!l.some((p) => p.army)) out.push(...l); } else out.push(...sign(sim, b, k)); }
+  if (want < 4 || k.treasury < 5) return []; const out: Person[] = [], near = (b: Band) => nearTo(sim, b, base.x, base.y);
+  for (const b of alive(sim).filter((q) => near(q) < 70).sort((x, y) => near(x) - near(y) || x.id - y.id)) { if (out.length >= want) break; out.push(...sign(sim, b, k)); }
   if (!out.length) { const b = found(sim, base.x, base.y, 60, Math.min(want, 16, Math.floor(k.treasury / 1.2)), (p) => { const o = sim.kingOf(p); return !!o && o !== k && !sim.atWar(o.id, k.id); }); if (b) out.push(...sign(sim, b, k)); }
   return out.filter((p) => p.hp > 55 && !p.sick && !p.preg);
 }

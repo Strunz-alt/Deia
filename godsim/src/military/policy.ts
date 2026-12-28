@@ -34,7 +34,7 @@ export function weigh(sim: Sim, k: Kingdom, w: War): [Way, number, string][] {
     // Quemar lo propio es de quien no ve otra salida y no se detiene a pensar en los suyos.
     ['arrasada', inv && setts.length > 1 ? -0.1 + Math.min(0.35, (1 - r) * 0.5) + (tide < -20 ? 0.15 : 0) + (q(t, 6) - 50) / 160 - (has(k, 'derecho_guerra') ? 0.2 : 0) : -1, 'no encuentran otra forma de pararlos'], ['bloqueo', 0.05 + fw * 0.28 + (fy > 1.5 ? 0.1 : -0.15) + Math.min(0.15, (r - 1) * 0.2) + (hasTech(k, 'armada') && foeWalls.some((s) => hasBuilding(sim, s, 'puerto')) ? 0.12 : 0) + (q(T, TAL.PLA) - 50) / 250, 'las murallas enemigas saldrían demasiado caras'],
   ];
-  for (const e of l) if (e[1] > -1) { const m = k.mil.book[`w:${e[0]}`]; e[1] += sim.rng.bell() * 0.12 * (1.2 - wit) + (m && m[0] >= 2 ? (m[1] / m[0] - 0.5) * 0.2 : 0); } return l.sort((a, b) => b[1] - a[1]);
+  for (const e of l) if (e[1] > -1) { const m = k.mil.book[`w:${e[0]}`]; e[1] += sim.rng.bell() * 0.12 * (1.2 - wit) + (m && m[0] >= 2 ? (m[1] / m[0] - 0.5) * 0.5 : 0) - (k.mil.war?.way === e[0] ? Math.min(0.3, Math.max(0, -tide - 20) / 150) : 0); } return l.sort((a, b) => b[1] - a[1]);
 }
 const mark = (sim: Sim, k: Kingdom, s: string): void => { k.mil.hist.push({ t: sim.tick, s: prose(s) }); if (k.mil.hist.length > 60) k.mil.hist.shift(); };
 export function setWay(sim: Sim, k: Kingdom, way: Way, why: string, fix = false): void { const w = mine(sim, k); k.mil.war = { way, t: sim.tick, why, score: w ? tideOf(w, k) : 0, ...(fix ? { fix } : {}) }; mark(sim, k, `Estrategia de guerra: ${WAYS[way].name.toLowerCase()}, porque ${why}.`); }
@@ -44,7 +44,7 @@ export function policyMonth(sim: Sim, k: Kingdom): void {
   if (!now) { const [way, , why] = weigh(sim, k, w)[0]; setWay(sim, k, way, why); sim.log('guerra', `${k.name} encara la guerra con una estrategia: ${WAYS[way].name.toLowerCase()}. Es porque ${why}.`, 1, { k: [k.id], set: k.capital, th: `g${w.id}` }); return; }
   if (now.way === 'arrasada') scorch(sim, k, w);
   if (now.fix || sim.tick - now.t < TPY * 0.6) return; const tide = tideOf(w, k), slid = tide < now.score - 12, l = weigh(sim, k, w), cur = l.find((q) => q[0] === now.way)![1] + (slid ? -0.22 : tide > now.score + 8 ? 0.2 : 0.08);
-  if (l[0][0] !== now.way && l[0][1] > cur) { judge(k, now.way, slid ? -1 : 0); setWay(sim, k, l[0][0], slid ? `la anterior (${WAYS[now.way].name.toLowerCase()}) sólo trajo pérdidas` : l[0][2]); sim.log('guerra', `${k.name} cambia de estrategia: de ${WAYS[now.way].name.toLowerCase()} a ${WAYS[l[0][0]].name.toLowerCase()}${slid ? ', después de meses de perder terreno' : ''}.`, 2, { k: [k.id], set: k.capital, th: `g${w.id}` }); } else { if (tide > now.score + 8) judge(k, now.way, 1); now.t = sim.tick; now.score = tide; }
+  if (l[0][0] !== now.way && l[0][1] > cur) { judge(k, now.way, slid ? -1 : 0); setWay(sim, k, l[0][0], slid ? `la anterior (${WAYS[now.way].name.toLowerCase()}) sólo trajo pérdidas` : l[0][2]); sim.log('guerra', `${k.name} cambia de estrategia: de ${WAYS[now.way].name.toLowerCase()} a ${WAYS[l[0][0]].name.toLowerCase()}${slid ? ', después de meses de perder terreno' : ''}.`, 2, { k: [k.id], set: k.capital, th: `g${w.id}` }); } else { if (tide > now.score + 8 || slid) judge(k, now.way, slid ? -1 : 1); now.t = sim.tick; now.score = tide; }
 }
 function judge(k: Kingdom, way: Way, v: -1 | 0 | 1): void { if (!v) return; const m = (k.mil.book[`w:${way}`] ??= [0, 0]); m[0]++; if (v > 0) m[1]++; }
 /** Los campos que el invasor iba a comerse arden antes de que llegue. Es comida propia: la pagan los vecinos, y no la olvidan. */
@@ -56,7 +56,7 @@ export function scorch(sim: Sim, k: Kingdom, w: War): number {
   } return n;
 }
 /** Cuánta gente sale, cuánta queda y cuántas huestes a la vez pide la estrategia en curso. */
-export const wayOf = (k: Kingdom): { out: number; stay: number; hosts: number } => (k.mil.war ? WAYS[k.mil.war.way] : { out: 1, stay: 1, hosts: 2 });
+export const wayOf = (k: Kingdom): { out: number; stay: number; hosts: number; raid?: number } => (k.mil.war ? WAYS[k.mil.war.way] : { out: 1, stay: 1, hosts: 2 });
 /** Cuánto le falta a un reino para una maniobra, en palabras; '' si la domina. */
 export function planLack(sim: Sim, a: Army, p: string): string { const q = NEEDS[p as keyof typeof NEEDS], g = sim.person(a.general); if (!q || !g) return ''; const l = sim.st.units.filter((u) => u.army === a.id && !u.kind), disc = l.reduce((n, u) => n + u.disc, 0) / Math.max(1, l.length), out: string[] = []; if (skillOf(sim, g) < q.wit) out.push('le queda grande a quien manda'); if (disc < q.disc) out.push('a la tropa le falta instrucción'); if (l.length < q.units) out.push(`pide ${q.units} unidades`); return out.join(' y '); }
 

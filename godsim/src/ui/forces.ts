@@ -8,7 +8,8 @@ import { FORMS } from '../military/forms';
 import { SOCIETY, ban, drilled, roll, rollOf, society, type Roll } from '../military/service';
 import { POSTS, callLock, postLock, warOf } from '../military/orders';
 import { ORDERS, PLANS, ROLE, WAYS, baseRole, type Plan, type Way } from '../military/tables';
-import { docOf } from '../military/units';
+import { docOf, present } from '../military/units';
+import { extraCost } from '../military/campaign';
 import type { Sim } from '../sim/sim';
 import type { Army, Band, Kingdom, Person, Settlement, Unit } from '../sim/state';
 import { tideOf } from '../military/policy';
@@ -43,7 +44,7 @@ export function strategy(sim: Sim, k: Kingdom): string {
 /** Tropa que no paga el fisco: mesnadas, órdenes, guardia y destacamentos. */
 export function corps(sim: Sim, k: Kingdom): string {
   const have = new Map(corpsOf(sim, k).map((q) => [q.k, q.n])), N: Record<keyof typeof CORPS, string> = { mesnada: 'Mesnadas de las casas', orden: 'Órdenes de armas', real: 'Guardia de quien gobierna', plaza: 'Destacados en la frontera' };
-  return sec('Tropa aparte', `<dl>${(Object.keys(CORPS) as (keyof typeof CORPS)[]).map((q) => row(N[q], have.get(q) ? `${have.get(q)}. Los sostiene ${CORPS[q].pay}` : `ninguno: ${corpsWhy(sim, k, q)}`)).join('')}</dl>`);
+  return sec('Tropa aparte', `<dl>${(Object.keys(CORPS) as (keyof typeof CORPS)[]).map((q) => row(N[q], have.get(q) ? `${have.get(q)}. Los sostiene ${CORPS[q].pay}` : `no hay: ${corpsWhy(sim, k, q)}`)).join('')}</dl>`);
 }
 const bandCard = (sim: Sim, b: Band, k?: Kingdom): string => {
   const l = crew(sim, b), boss = sim.king(b.boss), q = k && ask(sim, b, k), no = k ? refuse(sim, b, k) : '', out = l.some((p) => p.army), n = l.length;
@@ -76,6 +77,8 @@ export function hostOrders(sim: Sim, a: Army): string {
   return `<label class="kv"><dt>General</dt><dd><select data-tropa="general" data-id="${a.id}" data-by="n">${l.map((p) => `<option value="${p.id}"${p.id === a.general ? ' selected' : ''}>${esc(fullName(p))}</option>`).join('')}</select></dd></label>`;
 }
 export const unitOrders = (u: Unit): string => (u.cmd?.k === 'huir' ? '' : `<label class="kv"><dt>Mandarle que</dt><dd><select data-tropa="puesto" data-id="${u.id}" data-by="v"><option value="">elegir</option>${POSTS.map((o) => `<option value="${o}">${ORDERS[o]}</option>`).join('')}</select></dd></label>`);
+/** Lo que esta hueste cuesta al tesoro por mes, además del sueldo común. */
+export function payWords(sim: Sim, a: Army): string { const U = sim.st.units.filter((u) => u.army === a.id && !u.kind && !u.dead), x = extraCost(sim, U), l = U.filter((u) => u.corps === 'banda').map((u) => [u, bandOf(sim, u.own)] as const), m = l.reduce((n, [u, b]) => n + (b ? b.fee * present(sim, u).length : 0), 0), owed = l.reduce((n, [, b]) => Math.max(n, b?.owed ?? 0), 0); return x + m < 0.005 ? 'sólo el sueldo de quienes son de carrera' : `${[x >= 0.005 ? `${dec(x)} de oro al mes para la tropa escogida` : '', m >= 0.005 ? `${dec(m)} para los mercenarios${owed ? `, a quienes se les ${owed === 1 ? 'debe un mes' : `deben ${owed} meses`}` : ''}` : ''].filter(Boolean).join(' y ')}`; }
 /** Pasar una unidad de guarnición a otra plaza. */
 export function station(sim: Sim, u: Unit): string { const l = sim.livingSetts(u.kingdom).filter((s) => s.id !== u.set); if (u.kind || u.levy || !l.length) return ''; return `<div class="acts">${l.slice(0, 6).map((s) => act('guarnicion', u.id, `Pasarla a ${s.name}`, { n: s.id, lock: postLock(sim, u, s.id) })).join('')}</div>`; }
 /** Renglones de instrucción y servicio para la ficha de una persona. */

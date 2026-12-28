@@ -149,13 +149,21 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 | `battle.ts` | plan del general, mensajeros, formación, frente y flancos, ánimo, quiebre, relevo, retirada, prisioneros |
 | `campaign.ts` | objetivo, exploración, víveres, campamentos, caminos, puentes, motines, mercenarios, hambre de la plaza |
 | `reform.ts` | qué doctrina puede adoptar un reino, cuánto tarda y qué derrotas lo empujan |
-| `orders.ts` | orden `tropa`: lo que manda el jugador, más partir y unir huestes |
+| `orders.ts` | orden `tropa`: lo que manda el jugador, más partir y unir huestes; cada `…Lock` da el motivo por el que algo no se puede |
+| `service.ts` | sociedad guerrera, aptos, reserva, práctica, llamado (`ban`) y censo (`roll`) |
+| `corps.ts` | tropa jurada (`Person.oath`): mesnada, orden, guardia y destacamento, con quien la paga |
+| `bands.ts` | compañías mercenarias (`st.bands`, `Person.band`): precio, firma, atraso, cambio de bando |
+| `captives.ts` | prisioneros (`Person.pow`) y sus salidas |
+| `policy.ts` | estrategia de la guerra (`k.mil.war`), tierra arrasada, parlamento |
+| `forms.ts`, `kinroles.ts` | formaciones y tropa de cada raza, como datos. La posición en `FORMS` se guarda en las partidas: lo nuevo va al final |
+| `sky.ts`, `ground.ts` | clima y suelo sobre la vista, las flechas, el paso y el orden |
 
 - **Tres escalas**: `strategy` elige el objetivo; `battleDay` corre una vez por día y por hueste y decide por unidad; `soldierStep` mueve a cada soldado hasta su lugar (`place`) y lo deja pelear hasta donde permite la orden (`leash`). El golpe sigue siendo `strike`: no hay otro combate.
 - **Órdenes**: `order` calcula la demora por distancia, terreno y desobediencia; el mensajero puede morir. Mientras no llega, la unidad cumple la anterior.
 - **Unidades**: `st.units` guarda el árbol (`up`), la historia y las tradiciones. `sim.units` y `sim.squad` son índices que se rehacen, no se guardan.
 - **Interfaz**: `ui/legion.ts` dibuja panel y fichas. Las fichas son las `Sheet` `unidad` y `hueste`.
-- **Pruebas**: `tests/arena.ts` enfrenta dos huestes elegidas en un mapa sin sorpresas; `tests/legion.test.ts` tiene los quince casos pedidos.
+- **Memoria militar**: `k.mil.book` cuenta qué plan y qué estrategia (`w:`) dieron resultado; `k.mil.arts` guarda lo copiado de otros (`f` formación, `r:` tropa, `p:` maniobra).
+- **Pruebas**: `tests/arena.ts` enfrenta dos huestes elegidas en un mapa sin sorpresas; `legion`, `military`, `maneuver` y `seawar` cubren organización, gente y dinero, equilibrio y mar.
 
 ### Defensa de una plaza (`politics/line.ts`)
 

@@ -50,6 +50,12 @@ export const marchPace = (a: Army, units: Unit[]): number => { let v = 1.3; for 
 /** El barro, la nieve y la tormenta frenan a cualquiera. */
 export const skyPace = (sim: Sim, a: Army): number => { const g = sim.person(a.general); return g ? skyAt(sim, g.x, g.y).pace : 1; };
 
+/** Lo que cuesta por mes, sobre el sueldo común, la tropa que se hace pagar aparte. */
+export const extraCost = (sim: Sim, units: Unit[]): number => units.reduce((n, u) => n + (u.corps || u.dead ? 0 : (ROLE[u.role]?.cost ?? 0) * present(sim, u).length), 0);
+function extraPay(sim: Sim, a: Army, k: Kingdom, units: Unit[]): void {
+  for (const u of units) { const c = u.corps ? 0 : ROLE[u.role]?.cost ?? 0, l = c ? present(sim, u) : []; if (!l.length) continue; if (k.treasury >= c * l.length) { k.treasury -= c * l.length; for (const p of l) p.gold += c; } else { if (u.mor > 40) tell(sim, a, `${u.name} no recibe el sobresueldo que le prometieron.`); u.mor = clamp(u.mor - 5); } }
+}
+
 // ------------------------------------------------------------------ exploración
 /** Busca al ejército enemigo más cercano. Lo que se sabe envejece, y quien explora mal cuenta mal. */
 export function recon(sim: Sim, a: Army, gen: Person, units: Unit[]): void {
@@ -111,7 +117,7 @@ export function logistics(sim: Sim, a: Army, k: Kingdom, gen: Person, men: Perso
   if (a.dry > 5) { for (const u of units) { u.disc = clamp(u.disc - 0.8); u.fat = clamp(u.fat + 4); } if (rng.chance(0.3)) for (const p of men) if (rng.chance(0.08)) p.wear = Math.min(95, (p.wear ?? 0) + 12); }
   // Desertores: los que menos quieren al reino se van primero, y más si nadie los cuida.
   if ((a.dry > 5 || a.morale < 34) && !led(sim, a)) { let n = 0; for (const u of units) { const l = present(sim, u); if (l.length < 4) continue; for (const p of l) if (p.id !== a.general && p.id !== u.lead && p.loyal + u.coh * 0.4 + u.disc * 0.2 < 46 + a.dry * 0.8 && rng.chance(0.1)) { quit(p); n++; } if (n) u.coh = clamp(u.coh - 1); } if (n) { a.men = a.men.filter((id) => sim.person(id)?.army === a.id); tell(sim, a, `Desertan ${n} en la noche.`); } }
-  if (sim.tick % 10 < 5) payBands(sim, a, k, gen, units, (t) => tell(sim, a, t));
+  if (sim.tick % 10 < 5) { payBands(sim, a, k, gen, units, (t) => tell(sim, a, t)); extraPay(sim, a, k, units); }
   if (a.state === 'marcha' || a.state === 'asedio') mutiny(sim, a, k, gen, men);
 }
 const quit = (p: Person): void => { p.army = 0; p.unit = 0; p.path = null; p.task = null; };

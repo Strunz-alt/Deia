@@ -34,7 +34,7 @@ import { campaignDay, campsMonth, kit, logistics, marchPace, reserves, rootCamp,
 import { TAL, talents } from '../military/leaders';
 import { lesson } from '../military/reform';
 import { ROLE } from '../military/tables';
-import { bandsMonth, hire } from '../military/bands';
+import { bandsMonth, hire, pledged } from '../military/bands';
 import { captivesMonth, seize } from '../military/captives';
 import { parley, wayOf } from '../military/policy';
 import { ban, drilled, fit } from '../military/service';
@@ -85,7 +85,7 @@ export function warMonth(sim: Sim): void {
     for (const id of [...w.a, ...w.d]) {
       const k = sim.king(id)!; if (k.dead) continue;
       k.exhaustion += 0.85; const foes = w.a.includes(id) ? w.d : w.a;
-      const out = st.armies.filter((a) => a.kingdom === id).length, way = wayOf(k), bent = (k.mil.bent === 'ataque' ? 1.3 : k.mil.bent === 'defensa' ? 0.6 : 1) * (0.4 + way.out * 0.6); // Con tropa de sobra se abre otro frente.
+      const out = st.armies.filter((a) => a.kingdom === id).length, way = wayOf(k), bent = (k.mil.bent === 'ataque' ? 1.3 : k.mil.bent === 'defensa' ? 0.6 : 1) * (0.4 + way.out * 0.6) * (way.raid && !st.armies.some((a) => { const g = foes.includes(a.kingdom) && a.state !== 'retirada' ? sim.person(a.general) : undefined; return !!g && sim.livingSetts(id).some((s) => Math.hypot(s.x - g.x, s.y - g.y) < 28); }) ? way.raid : 1); // Quien se defiende espera en casa hasta que vienen. Con tropa de sobra se abre otro frente.
       if ((!out || (out < Math.max(way.hosts, k.mil.bent === 'ataque' ? 3 : 2) && k.exhaustion < 50 && reserves(sim, k) >= (way.hosts > 2 ? 14 : 40))) && k.exhaustion < 85 && sim.rng.chance((w.a[0] === id ? 0.5 : 0.28) * bent)) muster(sim, k, w, foes);
     }
     const last = w.battles.length ? st.battles.find((b) => b.id === w.battles[w.battles.length - 1])?.last ?? w.start : w.start;
@@ -116,9 +116,9 @@ export function muster(sim: Sim, k: Kingdom, w: War, foes: number[], aid?: Settl
      if (magicOn(sim)) men.push(...m.filter((p) => p.magic && p.job !== 'soldado' && p.job !== 'aventurero').slice(0, 8));
     { const b = ban(sim, k, s, home).list; men.push(...b.slice(0, Math.ceil(b.length * (s.fort ? 0.6 : 1))).filter((p) => !men.includes(p))); } from.push([s, men.length - had]);
   }
-  if (men.length < 6) return null; const paid = !over && k.treasury > 8 && men.length < target.adults * 0.6 ? hire(sim, k, base, Math.ceil(target.adults * 0.6 - men.length)) : []; men.push(...paid);
+  if (men.length < 6) return null; const paid = over ? [] : pledged(sim, k, base).filter((p) => !men.includes(p)); men.push(...paid); if (!over && k.treasury > 8 && men.length < target.adults * 0.6) { const l = hire(sim, k, base, Math.ceil(target.adults * 0.6 - men.length)).filter((p) => !men.includes(p)); paid.push(...l); men.push(...l); }
   // Nadie moviliza más gente de la que puede alimentar: cada pueblo aporta víveres para los suyos. Si hay que dejar a alguien, se quedan los que menos saben.
-  { const rank = (p: Person) => (p.job === 'soldado' ? 1000 + p.rank * 100 : p.magic ? 900 : 0) + drilled(p) + p.skills[S.COMBAT] * 0.5, max = Math.min(300, Math.floor(from.reduce((n, [s]) => n + s.stock[R.FOOD] * 0.4, 0)), over && !amph ? hulls * 4 : 1e9); if (men.length > max) { men.sort((a, b) => rank(b) - rank(a) || a.id - b.id); men.length = max; } } if (men.length < 6) return null;
+  { const rank = (p: Person) => (p.job === 'soldado' ? 1000 + p.rank * 100 : p.magic || p.band ? 900 : 0) + drilled(p) + p.skills[S.COMBAT] * 0.5, max = Math.min(300, Math.floor(from.reduce((n, [s]) => n + s.stock[R.FOOD] * 0.4, 0)), over && !amph ? hulls * 4 : 1e9); if (men.length > max) { men.sort((a, b) => rank(b) - rank(a) || a.id - b.id); men.length = max; } } if (men.length < 6) return null;
   const ruler = sim.person(k.ruler);
   // Un gobernante temerario marcha al frente, con todo lo que eso arriesga.
   if (ruler && !ruler.army && sim.adult(ruler) && ruler.pers[P.COU] + ruler.pers[P.AGR] > 135 && ruler.hp > 60) men.push(ruler);

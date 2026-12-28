@@ -134,10 +134,16 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - Cada soldado del mapa representa a unos cinco: una centuria llena tiene 24 y una legión, 216.
 - Faltan espías, informantes y sabotaje: van con el espionaje de la etapa 10. Hoy se explora con patrullas y oficiales, y se corta la comida al enemigo.
 - El agua sólo cuenta en el desierto. Los caballos, las armaduras y los repuestos no son una carga aparte del convoy.
-- No hay trincheras ni campos de prisioneros: la unidad cercada se rinde y la dejan ir; el general capturado se rescata con oro o vuelve sin grado.
-- Emboscar no es una orden suelta: sale de la doctrina, el monte y lo que el otro no supo ver.
+- No hay trincheras. Los prisioneros quedan en la capital de quien los tomó, no en campos aparte.
 - Un golpe de Estado se gana o se pierde en días; todavía no abre una guerra civil larga con el ejército partido entre dos gobiernos.
 - Un campamento se vuelve pueblo sólo si termina la guerra con la hueste ahí, a 18 casillas o más de cualquier otro.
+
+- Las mesnadas, las órdenes y la guardia aparecen poco en mundos chicos: piden una casa, un templo o un tesoro con oro de sobra, y casi ninguno lo junta en las primeras décadas.
+- Las compañías nacen, pero se contratan poco por lo mismo: los tesoros suelen estar vacíos.
+- En batalla campal la mejor maniobra en promedio es mantener la posición. No le gana a todas (en el llano empata con el flanco) y no toma ciudades.
+- El testudo y la columna profunda pierden casi siempre contra infantería: su lugar es bajo las flechas o en la marcha.
+- El desembarco se prueba de punta a punta entre dos reinos; no hay invasiones combinadas de varios aliados por mar.
+- Las órdenes de quien juega a cada unidad tardan y se pierden como las del general, salvo que juegue con él.
 
 ## Límites de las noticias
 
@@ -199,8 +205,8 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
    4c-ter. [x] **Interfaz y experiencia de uso** (`docs/pedidos/interfaz.md`, auditoría en `docs/interfaz-auditoria.md`): misma estética, mejor organizada. Ficha al dejar el cursor en dos niveles; ocho categorías con favoritas, recientes, orden y teclas propias; buscador general; vista previa y confirmación de lo destructivo; ventanas a un costado, dobles, que se mueven, achican y fijan; capas económica y militar con leyenda; avisos con enlaces y sin repetidos; comparación de ciudades y reinos; tres modos y cuatro tamaños.
    4d. [x] **Fortificaciones culturales y demográficas** (`docs/pedidos/murallas.md`; el texto llegó cortado en el punto 9.6): murallas por tramos con materiales, brazos y tiempo; más de 50 habitantes para empezar o ampliar; siete formas de defenderse según la cultura; decisión con motivos a la vista; recintos mayores, fosos y modernización; abandono, ruina, reconstrucción y piedra reutilizada; miedo, reclamos, mudanzas, guardias pagados, tributo y revuelta por desamparo. Falta: gremios que paguen la guardia, fortalezas aisladas en el campo y que las murallas pesen de forma directa en el comercio.
    4e. [x] **Razas fantásticas** (`docs/pedidos/razas.md`) **y varias culturas por raza** (`docs/pedidos/culturas.md`): 45 razas en cinco familias con cuerpo, dieta, descendencia, clima y movimiento propios; 141 culturas con tendencia de gobierno, leyes, oficios, armas, defensa y arquitectura; 370 armas y 178 armaduras; casas en el agua, huestes que cruzan a nado o volando, ciudades mixtas; configuración del mundo por raza, frecuencia, cantidad y cercanía. Falta: edificio mayor y adornos de calle propios para cada cultura nueva (levantan los comunes con su muro y su techo) y unidades militares con nombre propio (va en 4f).
-   4f. [ ] **Sistema militar integral** (`docs/pedidos/militar.md`): auditoría de lo que hay, tipos de fuerza, formaciones y maniobras históricas, campaña, inteligencia imperfecta, comandantes que aprenden, logística y doctrinas que evolucionan. Es lo que sigue.
-5. [ ] **Conocimiento, educación, ideologías y religión**: saber que vive en personas y libros, se copia, se censura y se pierde.
+   4f. [x] **Sistema militar integral** (`docs/pedidos/militar.md`, detalle en `docs/militar-auditoria.md`): cuatro formas de ir a la guerra según la sociedad, censo militar, reserva e instrucción; mesnadas, órdenes, guardia y destacamentos pagados por quien los sostiene; compañías mercenarias; prisioneros; 21 formaciones y 17 maniobras que piden oficio y pueden fallar; clima y suelo; ocho estrategias de guerra; aprendizaje de lo ajeno; acecho y escolta en el mar.
+5. [ ] **Conocimiento, educación, ideologías y religión**: saber que vive en personas y libros, se copia, se censura y se pierde. Es lo que sigue.
 6. [ ] **Regiones, fronteras y capacidad estatal**.
 7. [ ] **Infraestructura, rutas y economía regional**.
 8. [ ] **Finanzas**: bancos como empresas y quiebras en cadena (la deuda pública ya existe, etapa 4c-bis).
