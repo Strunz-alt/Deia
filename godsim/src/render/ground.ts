@@ -6,13 +6,14 @@ import { STUMP, bushCap } from '../world/deposits';
 import { ORE } from '../world/world';
 import { canvas } from './art/base';
 import { cut, frames } from './art/atlas';
-import { T, paint, soaked, till, track, type Land } from './soil';
+import { T, paint, shadow, soaked, till, track, type Land } from './soil';
 
 /**
- * Suelo de cerca, a 24 píxeles por casilla, pintado por `soil.ts`; encima van plantas y yacimientos de la hoja. Se arma por cuadros de 8×8 casillas a medida que
+ * Suelo de cerca, pintado por `soil.ts` a ocho píxeles por casilla; encima van plantas y yacimientos de la hoja. Se arma por cuadros de 8×8 casillas a medida que
  * se miran y se guardan los últimos. De lejos alcanza el lienzo chico de `Terrain`, que siempre queda debajo.
  */
-const N = 8, SIDE = T * N, KEEP = 420;
+/** Lado de un cuadro: `SIDE` para el suelo y `BIG` para lo que va encima, que se dibuja a 24 píxeles por casilla. */
+const N = 8, SIDE = T * N, Q = 24, BIG = Q * N, KEEP = 420;
 const VEIN: Record<number, string> = { [ORE.STONE]: 'piedra', [ORE.IRON]: 'hierro', [ORE.COAL]: 'carbon', [ORE.GOLD]: 'oro', [ORE.COPPER]: 'cobre', [ORE.TIN]: 'estano', [ORE.CLAY]: 'arcilla', [ORE.PIT]: 'agotada' };
 const GRASSY = new Set<number>([B.PLAINS, B.FOREST, B.SAVANNA, B.JUNGLE, B.TAIGA, B.SWAMP, B.HILLS]);
 interface Chunk { c: HTMLCanvasElement; x: CanvasRenderingContext2D; seen: number; stale: boolean }
@@ -22,9 +23,9 @@ export class Ground {
   constructor(private sim: Sim, /** Árbol dibujado en cada casilla, para su sombra. */ private wood: { kind: Uint8Array; x: (i: number) => number; y: (i: number) => number }) { this.cols = Math.ceil(sim.w.w / N); }
   /** Lo que se ve de un cuadro y cambia solo con los meses: nieve, pasto pelado y frutos. Si no cambió, no hay nada que repintar. */
   sign(a: number, b: number, mt: number): number { const w = this.sim.w; let n = 0; for (let y = b * N; y < Math.min(w.h, b * N + N); y++) for (let x = a * N; x < Math.min(w.w, a * N + N); x++) { const i = y * w.w + x, t = w.temp[i] + mt; if (t < -2) n += Math.min(9, Math.round(-2 - t)) * 64; if (w.grass[i] < 40) n += 5; if (w.berry[i] > 30) n += 7; } return n; }
-  /** Pinta un cuadro achicado sobre el mapa de lejos: es el mismo dibujo, a ocho píxeles por casilla. */
-  shrink(to: CanvasRenderingContext2D, a: number, b: number): void { this.spare ??= (() => { const [c, x] = canvas(SIDE, SIDE); return { c, x, seen: 0, stale: false }; })(); this.build(this.spare, a * N, b * N); to.imageSmoothingEnabled = true; to.imageSmoothingQuality = 'high'; to.clearRect(a * 64, b * 64, 64, 64); to.drawImage(this.spare.c, a * 64, b * 64, 64, 64); }
-  private spare: Chunk | null = null;
+  /** Pasa un cuadro al mapa de lejos: el suelo va píxel a píxel y sólo se achica lo que tiene encima. */
+  shrink(to: CanvasRenderingContext2D, a: number, b: number): void { this.spare ??= (() => { const [c, x] = canvas(BIG, BIG); return { c, x, seen: 0, stale: false }; })(); this.build(this.spare, a * N, b * N, true); to.imageSmoothingEnabled = true; to.imageSmoothingQuality = 'high'; to.clearRect(a * 64, b * 64, 64, 64); to.drawImage(this.base[0], a * 64, b * 64); to.drawImage(this.spare.c, a * 64, b * 64, 64, 64); }
+  private base = canvas(SIDE, SIDE); private spare: Chunk | null = null;
   stale(a: number, b: number): void { const c = this.chunks.get(b * this.cols + a); if (c) c.stale = true; }
   /** Algo cambió en una casilla. Los bordes dependen de sus vecinas, así que también se marca el cuadro de al lado. */
   touch(x: number, y: number): void { for (const [a, b] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) { const c = this.chunks.get(((y + b) >> 3) * this.cols + ((x + a) >> 3)); if (c) c.stale = true; } }
@@ -35,13 +36,13 @@ export class Ground {
     for (let b = Math.max(0, y0) >> 3; b <= Math.min(h - 1, y1) >> 3; b++) for (let a = Math.max(0, x0) >> 3; a <= Math.min(w - 1, x1) >> 3; a++) {
       const key = b * this.cols + a; let c = this.chunks.get(key);
       // Los cuadros nuevos tienen prioridad; los que sólo cambiaron se rehacen de a pocos por vez.
-      if (!c || (c.stale && fresh < 5)) { if (performance.now() - t0 > (c ? 3 : 9)) { if (!c) continue; } else { if (!c) { const [q, x] = canvas(SIDE, SIDE); this.chunks.set(key, (c = { c: q, x, seen: 0, stale: false })); } this.build(c, a * N, b * N); c.stale = false; fresh++; } }
-      c.seen = this.n; cx.drawImage(c.c, 0, 0, SIDE, SIDE, a * 64, b * 64, 64, 64);
+      if (!c || (c.stale && fresh < 5)) { if (performance.now() - t0 > (c ? 3 : 9)) { if (!c) continue; } else { if (!c) { const [q, x] = canvas(BIG, BIG); this.chunks.set(key, (c = { c: q, x, seen: 0, stale: false })); } this.build(c, a * N, b * N); c.stale = false; fresh++; } }
+      c.seen = this.n; cx.drawImage(c.c, 0, 0, BIG, BIG, a * 64, b * 64, 64, 64);
     }
     if (this.chunks.size > KEEP) for (const [k, c] of [...this.chunks].sort((p, q) => p[1].seen - q[1].seen).slice(0, this.chunks.size - KEEP + 40)) if (c.seen !== this.n) this.chunks.delete(k);
   }
 
-  private build(ch: Chunk, tx0: number, ty0: number): void {
+  private build(ch: Chunk, tx0: number, ty0: number, far = false): void {
     const { sim: { w }, out, sim } = this, W = w.w, mt = MONTH_TEMP[monthOf(sim.tick)] + sim.st.climate; out.fill(0);
     const land: Land = { w: W, h: w.h, biome: w.biome, cold: (i) => { const b = w.biome[i], t = w.temp[i] + mt; return t < -2 && !isWater(b) && b !== B.LAVA && b !== B.VOLCANO && b !== B.SNOW && b !== B.PEAK ? (-2 - t) / 9 : 0; }, ash: (i) => (w.fire[i] ? 0.8 : 0), rad: (i) => (w.rad[i] > 12 ? w.rad[i] / 260 + 0.12 : 0), cor: (i) => (w.corr[i] > 8 ? w.corr[i] / 170 + 0.12 : 0), bare: (i) => w.grass[i] < 40, road: (i) => !!w.road[i], crop: (i) => !!w.crop[i], free: (i) => !w.bld[i] && !w.road[i] && !w.crop[i] && !w.oreN[i] && w.ore[i] !== ORE.PIT && !this.wood.kind[i] };
     paint(land, tx0, ty0, N, out);
@@ -50,8 +51,9 @@ export class Ground {
       const i = ty * W + tx, bits = (f: (j: number) => boolean) => (ty > 0 && f(i - W) ? 1 : 0) | (tx < W - 1 && f(i + 1) ? 2 : 0) | (ty < w.h - 1 && f(i + W) ? 4 : 0) | (tx > 0 && f(i - 1) ? 8 : 0), X = (tx - tx0) * T, Y = (ty - ty0) * T;
       if (w.crop[i]) till(out, SIDE, X, Y, tx * T, ty * T, bits((j) => !!w.crop[j]), w.moist[i] > 120, (x, y) => soaked(w.biome, SIDE, x, y)); else if (w.road[i] && w.biome[i] !== B.RIVER) track(out, SIDE, X, Y, tx * T, ty * T, bits((j) => !!w.road[j]));
     }
-    const x = ch.x; x.putImageData(this.im, 0, 0);
-    for (let ty = ty0; ty < Math.min(w.h, ty0 + N); ty++) for (let tx = tx0; tx < Math.min(w.w, tx0 + N); tx++) this.things(x, tx, ty, (tx - tx0) * T, (ty - ty0) * T, mt);
+    for (let ty = ty0; ty < Math.min(w.h, ty0 + N + 1); ty++) for (let tx = Math.max(0, tx0 - 1); tx < Math.min(W, tx0 + N + 1); tx++) { const i = ty * W + tx; if (this.wood.kind[i]) shadow(out, SIDE, this.wood.x(i) - tx0 * T, this.wood.y(i) - ty0 * T - 1); }
+    this.base[1].putImageData(this.im, 0, 0); const x = ch.x; x.imageSmoothingEnabled = false; x.clearRect(0, 0, BIG, BIG); if (!far) x.drawImage(this.base[0], 0, 0, BIG, BIG);
+    for (let ty = ty0; ty < Math.min(w.h, ty0 + N); ty++) for (let tx = tx0; tx < Math.min(w.w, tx0 + N); tx++) this.things(x, tx, ty, (tx - tx0) * Q, (ty - ty0) * Q, mt);
   }
   /** Lo que va encima: orillas, acantilados, labranza, caminos, yacimientos y plantas. */
   private things(x: CanvasRenderingContext2D, tx: number, ty: number, X: number, Y: number, mt: number): void {
@@ -59,12 +61,11 @@ export class Ground {
     const bits = (f: (j: number) => boolean) => (ty > 0 && f(i - W) ? 1 : 0) | (tx < W - 1 && f(i + 1) ? 2 : 0) | (ty < w.h - 1 && f(i + W) ? 4 : 0) | (tx > 0 && f(i - 1) ? 8 : 0);
     const crop = w.crop[i], road = w.road[i], ore = w.oreN[i] ? w.ore[i] : ORE.NONE;
     if (crop) { if (crop > 1) put('planta_cultivo', crop >= 200 ? 3 : crop > 110 ? 2 : crop > 45 ? 1 : 0); }
-    else if (road && b === B.RIVER) { const flat = !!(bits((j) => !!w.road[j] || !isWater(w.biome[j])) & 10); for (let k = 0; k < 6; k++) { x.fillStyle = k & 1 ? '#8a6240' : '#9b7049'; if (flat) x.fillRect(X + k * 4, Y + 4, 4, 16); else x.fillRect(X + 4, Y + k * 4, 16, 4); x.fillStyle = '#5f4330'; if (flat) x.fillRect(X + k * 4 + 3, Y + 4, 1, 16); else x.fillRect(X + 4, Y + k * 4 + 3, 16, 1); } x.fillStyle = '#4b3424'; for (const e of [3, 20]) if (flat) x.fillRect(X, Y + e, T, 2); else x.fillRect(X + e, Y, 2, T); }
-    if (w.flood[i] && !wet) { x.globalAlpha = 0.72; x.fillStyle = '#4fa6e2'; x.fillRect(X, Y, T, T); x.globalAlpha = 1; }
-    if (wood.kind[i]) { x.fillStyle = 'rgba(28,16,40,.24)'; x.beginPath(); x.ellipse(X + (wood.x(i) - tx * 8) * 3, Y + (wood.y(i) - ty * 8) * 3 - 1, 13, 4.5, 0, 0, 7); x.fill(); }
+    else if (road && b === B.RIVER) { const flat = !!(bits((j) => !!w.road[j] || !isWater(w.biome[j])) & 10); for (let k = 0; k < 6; k++) { x.fillStyle = k & 1 ? '#8a6240' : '#9b7049'; if (flat) x.fillRect(X + k * 4, Y + 4, 4, 16); else x.fillRect(X + 4, Y + k * 4, 16, 4); x.fillStyle = '#5f4330'; if (flat) x.fillRect(X + k * 4 + 3, Y + 4, 1, 16); else x.fillRect(X + 4, Y + k * 4 + 3, 16, 1); } x.fillStyle = '#4b3424'; for (const e of [3, 20]) if (flat) x.fillRect(X, Y + e, Q, 2); else x.fillRect(X + e, Y, 2, Q); }
+    if (w.flood[i] && !wet) { x.globalAlpha = 0.72; x.fillStyle = '#4fa6e2'; x.fillRect(X, Y, Q, Q); x.globalAlpha = 1; }
     if (crop || road || w.bld[i]) return;
     if (ore || w.ore[i] === ORE.PIT) { // La piedra se achica a medida que se la pica.
-      const id = ore || ORE.PIT, c = cut('yacimiento_' + VEIN[id], v < 0.5 ? 0 : 1); if (c) { const s = id === ORE.PIT ? 1 : [0.55, 0.75, 0.9, 1][Math.min(3, w.oreN[i] >> 6)], q = Math.round(T * s); x.drawImage(c, X + ((T - q) >> 1), Y + T - q, q, q); } return;
+      const id = ore || ORE.PIT, c = cut('yacimiento_' + VEIN[id], v < 0.5 ? 0 : 1); if (c) { const s = id === ORE.PIT ? 1 : [0.55, 0.75, 0.9, 1][Math.min(3, w.oreN[i] >> 6)], q = Math.round(Q * s); x.drawImage(c, X + ((Q - q) >> 1), Y + Q - q, q, q); } return;
     }
     if (wood.kind[i] || wet) return; const u = 7 + Math.floor(hash2(i, 54) * 10), d = 12 + Math.floor(hash2(i, 55) * 11), warm = w.temp[i] + mt > 0;
     if (w.trees[i] > 0 && w.trees[i] < 66 && (b === B.FOREST || b === B.TAIGA || b === B.JUNGLE || w.trees[i] <= STUMP)) { foot('planta_tocon', 0, u, d); if (w.trees[i] > 28) foot('planta_brote', 0, u + 5, d + 1); }

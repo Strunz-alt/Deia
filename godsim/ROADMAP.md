@@ -210,7 +210,7 @@ Los pedidos sobre sociedad, territorio, causalidad, fantasía y pensamiento jur�
    4f. [x] **Sistema militar integral** (`docs/pedidos/militar.md`, detalle en `docs/militar-auditoria.md`): cuatro formas de ir a la guerra según la sociedad, censo militar, reserva e instrucción; mesnadas, órdenes, guardia y destacamentos pagados por quien los sostiene; compañías mercenarias; prisioneros; 21 formaciones y 17 maniobras que piden oficio y pueden fallar; clima y suelo; ocho estrategias de guerra; aprendizaje de lo ajeno; acecho y escolta en el mar.
    4f-bis. [x] **Arca de guerra**: los pueblos con comida de sobra aportan grano para la tropa (donativo, contribución por ley, fondo militar o sostén de la guarnición); se paga con oro y, si falta, con grano; reinos en desventaja contratan mercenarios.
    4f-ter. [x] **Huestes más grandes**: soldada que paga el arca o adelanta el granero del pueblo, contingentes de vasallos y aliados bajo un mismo mando, y mundos que nacen con 16, 40 u 80 personas por civilización.
-   4f-quater. [x] **Suelo y mapa pintados**: tonos planos, relieve en escalones, orillas redondeadas y agua por profundidad, igual de cerca que de lejos.
+   4f-quater. [x] **Suelo y mapa pintados**: tonos planos, relieve en escalones, orillas redondeadas y agua por profundidad, igual de cerca que de lejos, a ocho píxeles por casilla.
 5. [ ] **Conocimiento, educación, ideologías y religión**: saber que vive en personas y libros, se copia, se censura y se pierde. Es lo que sigue.
 6. [ ] **Regiones, fronteras y capacidad estatal**.
 7. [ ] **Infraestructura, rutas y economía regional**.

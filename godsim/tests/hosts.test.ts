@@ -39,10 +39,10 @@ describe('huestes más grandes', () => {
 describe('el suelo pintado', () => {
   const W = 24, land = (f: (x: number, y: number) => number): Land => ({ w: W, h: W, biome: Uint8Array.from({ length: W * W }, (_, i) => f(i % W, (i / W) | 0)), cold: () => 0, ash: () => 0, rad: () => 0, cor: () => 0, bare: () => false, road: () => false, crop: () => false, free: () => true });
   it('llena cada píxel y dos cuadros vecinos coinciden en su borde', () => {
-    const l = land((x, y) => (x + y < 20 ? B.SEA : x > 16 ? B.MOUNTAIN : B.PLAINS)), S = 192, a = new Uint32Array(S * S), b = new Uint32Array(S * S); paint(l, 8, 8, 8, a); expect(a.every((c) => c >>> 24 === 255)).toBe(true);
-    paint(l, 4, 8, 8, b); let same = 0; for (let y = 0; y < S; y++) for (let x = 0; x < 96; x++) if (a[y * S + x] === b[y * S + x + 96]) same++; expect(same / (96 * S)).toBeGreaterThan(0.99);
+    const l = land((x, y) => (x + y < 20 ? B.SEA : x > 16 ? B.MOUNTAIN : B.PLAINS)), S = 64, a = new Uint32Array(S * S), b = new Uint32Array(S * S); paint(l, 8, 8, 8, a); expect(a.every((c) => c >>> 24 === 255)).toBe(true);
+    paint(l, 4, 8, 8, b); let same = 0; for (let y = 0; y < S; y++) for (let x = 0; x < 32; x++) if (a[y * S + x] === b[y * S + x + 32]) same++; expect(same / (32 * S)).toBeGreaterThan(0.99);
   });
   it('todos los biomas tienen sus tonos, y caminos y campos no salen de su tile', () => {
-    for (let b = 0; b <= B.WASTE; b++) expect(TONES[b]).toHaveLength(4); const o = new Uint32Array(72 * 72); track(o, 72, 24, 24, 24, 24, 2); till(o, 72, 0, 48, 0, 48, 0, false); const at = (x: number, y: number) => o[y * 72 + x]; expect(at(36, 36)).toBeGreaterThan(0); expect(at(47, 36)).toBeGreaterThan(0); expect(at(24, 36)).toBe(0); expect(at(50, 36)).toBe(0); expect(at(12, 60)).toBeGreaterThan(0); expect(at(0, 48)).toBe(0);
+    for (let b = 0; b <= B.WASTE; b++) expect(TONES[b]).toHaveLength(4); const o = new Uint32Array(24 * 24); track(o, 24, 8, 8, 8, 8, 2); till(o, 24, 0, 16, 0, 16, 0, false); const at = (x: number, y: number) => o[y * 24 + x]; expect(at(12, 12)).toBeGreaterThan(0); expect(at(15, 12)).toBeGreaterThan(0); expect(at(8, 12)).toBe(0); expect(at(17, 12)).toBe(0); expect(at(4, 20)).toBeGreaterThan(0); expect(at(0, 16)).toBe(0);
   });
 });

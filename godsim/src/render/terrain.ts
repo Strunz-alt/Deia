@@ -108,7 +108,7 @@ export class Terrain {
 
   /** Tile al que pertenece visualmente un píxel, tras deformar el borde. */
   private at(gx: number, gy: number): number {
-    return where(this.sim.w.biome, this.W, this.H, gx * 3 + 1, gy * 3 + 1);
+    return where(this.sim.w.biome, this.W, this.H, gx, gy);
   }
 
   private tile(tx: number, ty: number): void {
