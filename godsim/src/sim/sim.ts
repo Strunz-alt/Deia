@@ -235,6 +235,9 @@ export class Sim {
     if (!this.today) { this.flush(); this.today = this.day(); }
     const end = performance.now() + ms; do { if (this.today.next().done) { this.today = null; return true; } } while (performance.now() < end); return false;
   }
+  /** Último día completo, para quien dibuja: a mitad de un día unos ya se movieron y otros no. */
+  get whole(): number { return this.today ? this.st.tick - 1 : this.st.tick; }
+  get halfway(): boolean { return !!this.today; }
   /** Completa el día a medias. Obligatorio antes de guardar o de aplicar órdenes. */
   finish(): void { if (!this.today) return; while (!this.today.next().done); this.today = null; }
 

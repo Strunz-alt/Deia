@@ -111,17 +111,23 @@ export class App {
   // ------------------------------------------------------------------ bucle
   // Con un diálogo abierto el tiempo se detiene.
   private frame = (now: number): void => {
-    const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; const { sim, r } = this, rate = this.paused ? 0 : this.play.tense ? Math.min(RATE * this.speed, 2.5) : RATE * this.speed;
-    if (rate && !this.preview && !$<HTMLDialogElement>('#dlg').open) { this.acc = Math.min(this.acc + dt * rate, 12); this.simulate(dt * rate); }
-    sim.flush(); this.input.update(dt); this.pace();
-    if (this.follow) { const p = sim.person(this.follow); if (!p) { if (this.follow !== this.play.id) this.toast('Murió la persona que seguías.'); this.follow = 0; } else { const k = 1 - Math.exp(-dt * 5), c = r.cam; c.x += ((p.x + 0.5) * TS - c.x) * k; c.y += ((p.y + 0.5) * TS + (this.play.on ? this.shade / c.z : 0) - c.y) * k; c.clamp(); } }
-    this.play.frame(); this.aimTick(now); this.hov.tick(now); r.draw(dt, now, rate); if (prefs.mini) this.mini.draw(r, now);
+    const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; const { sim, r } = this, rate = this.paused ? 0 : this.play.tense ? Math.min(RATE * this.speed, 2.5) : RATE * this.speed; let live = false;
+    if (rate && !this.preview && !$<HTMLDialogElement>('#dlg').open) { this.acc = Math.min(this.acc + dt * rate, 12); this.simulate(dt * rate); live = true; }
+    sim.flush(); r.time(dt, live ? dt * rate : 0, this.acc); this.input.update(dt); this.pace();
+    if (this.follow) { const p = sim.person(this.follow); if (!p) { if (this.follow !== this.play.id) this.toast('Murió la persona que seguías.'); this.follow = 0; } else this.chase(r, p, dt); } else this.lead = null;
+    this.play.frame(); this.aimTick(now); this.hov.tick(now); r.draw(dt, now, live ? rate : 0); if (prefs.mini) this.mini.draw(r, now);
     if (now > this.nextUi) { this.nextUi = now + REFRESH_MS; this.refresh(false); this.play.tick(); }
     this.pumpFeed(now);
     if (now - this.savedAt > AUTOSAVE_MS) void this.autosave();
     requestAnimationFrame(this.frame);
   };
 
+  /** Dónde estaba quien se sigue en el cuadro anterior. */ private lead: { id: number; x: number; y: number } | null = null;
+  /** La cámara va clavada a quien sigue; lo que le falte para centrarlo se achica de a poco. */
+  private chase(r: Renderer, p: { id: number; x: number; y: number }, dt: number): void {
+    const c = r.cam, at = r.spot(p.id) ?? { x: (p.x + 0.5) * TS, y: (p.y + 0.5) * TS }, y = at.y + (this.play.on ? Math.round(this.shade) / c.z : 0), was = this.lead?.id === p.id && Math.hypot(this.lead.x - at.x, this.lead.y - y) < 3 * TS ? this.lead : { x: at.x, y };
+    const k = Math.exp(-dt * 5); let dx = (c.x - was.x) * k, dy = (c.y - was.y) * k; if (Math.abs(dx) * c.z < 0.5) dx = 0; if (Math.abs(dy) * c.z < 0.5) dy = 0; c.x = at.x + dx; c.y = y + dy; this.lead = { id: p.id, x: at.x, y }; c.clamp();
+  }
   /**
    * Reparte los días pendientes entre cuadros. Si un día cuesta mucho, cada cuadro hace sólo la parte
    * que le toca, para que la imagen no se trabe; si ni así alcanza, baja la velocidad real.
@@ -133,7 +139,7 @@ export class App {
     while (this.acc >= 1) {
       const t = performance.now(), left = share - (t - t0); if (left <= 0) break;
       const done = sim.advance(left); this.spent += performance.now() - t; if (!done) break;
-      this.cost += (this.spent - this.cost) * 0.2; this.spent = 0; this.acc--;
+      this.cost += (this.spent - this.cost) * 0.2; this.spent = 0; this.acc--; this.r.sync();
     }
     if (performance.now() - t0 >= room) this.acc = Math.min(this.acc, 2.5);
   }

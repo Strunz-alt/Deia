@@ -53,6 +53,17 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **Biomas como ecosistemas y regiones únicas** (`docs/pedidos/biomas.md`): 27 terrenos con suelo, aire, salud, rastro y recursos propios; 42 animales con hábitat, cadena alimentaria, migración y extinción local; terreno que se gasta y se recupera con causa conocida; volcanes; el terreno pesa en epidemias, obras, víveres, fiebres y visión de los ejércitos. Ocho regiones únicas posibles, pocas por mapa, con recurso exclusivo y una criatura legendaria con edad, historia, carácter y memoria, que duerme, se enoja, pacta, comercia, cobra tributo y defiende aliados. Expediciones y encargos a esas regiones. Ficha, aviso del cursor, nombre en el mapa y herramienta para agregarlas.
   Límites: los ríos no cambian de curso; el abismo sólo se explora desde barcos; las partidas guardadas antes de esta versión no traen regiones, hay que agregarlas a mano.
 
+## Animaciones
+
+El pedido completo está en `docs/pedidos/animaciones.md`.
+
+- [x] 1. Movimiento continuo: a ×0,5 la velocidad en un tramo recto variaba 68 % y ahora 0,3 %; las paradas falsas pasaron de 5,5 por figura y minuto a cero.
+- [ ] 2. Pasos que pisan el suelo.
+- [ ] 3. Más cuadros (mostrar primero el humano y esperar el visto bueno).
+- [ ] 4. Trabajo y combate.
+- [ ] 5. Que no se apilen.
+- [ ] 6. Según la velocidad.
+
 ## Fe y narrador
 
 El pedido está en `docs/pedidos/fe.md` y el diseño en `docs/pedidos/fe-y-narrador.md`. Una etapa por vez, cada una jugable.
