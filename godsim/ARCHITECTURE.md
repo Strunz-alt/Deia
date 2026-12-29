@@ -374,8 +374,10 @@ Regla: ninguna política toca un resultado. Toca una variable (tasa, capital, mo
 ## Interfaz
 
 - `ui/tema.css` se genera con `art/interfaz/gris_blanco.py` a partir de la hoja original.
-- `ui/ventanas.css`, que se carga al final, sólo reparte el espacio (ventanas, ficha al pasar, buscador, leyenda, tamaños). Colores y marcos salen siempre de `tema.css`.
-- `ui/catalog.ts` es la lista de categorías, subcategorías y herramientas esenciales. Una herramienta nueva se suma ahí; `tests/ui.test.ts` falla si falta o si está repetida. `ui/bar.ts` la dibuja.
+- `ui/ventanas.css` y `ui/barra.css`, que se cargan al final, sólo reparten el espacio (ventanas, ficha al pasar, buscador, leyenda, tamaños; la barra y el menú). Colores y marcos salen siempre de `tema.css`.
+- `ui/catalog.ts` es la lista de categorías, subcategorías y herramientas esenciales. Una herramienta nueva se suma ahí; `tests/ui.test.ts` falla si falta o si está repetida. `ui/bar.ts` la dibuja. `FRONT` y `BEHIND` reparten las ventanas de Mundo: a la vista o en «Más»; una ventana nueva va en una de las dos.
+- **La barra** tiene tres estados: abierta (una fila de herramientas y, con más de tres subcategorías, una fila fina), achicada a la línea del poder que está en la mano, y plegada. `App.trayOn` decide cuál, a partir de `prefs.open`, el poder, si se pidió ver la bandeja (`wide`) y, en pantallas chicas, si hay una ficha abierta; `fitBar` lo aplica. `ui/reel.ts` mueve la fila con flechas y rueda, acorta las pestañas si no entran y devuelve el foco después de redibujar. Topes de alto: 130 px a 1440×900 y 1920×1080, 110 a 1366×768.
+- Las opciones de construir (`#opts`) y el menú del programa (`#sysmenu`: mundo nuevo, partidas, ajustes, ayuda) son ventanitas que se cierran con Escape o tocando afuera.
 - `ui/prefs.ts` guarda las preferencias de quien juega en el navegador (`godsim.interfaz`): modo, tamaño, demora de la ficha, favoritas, recientes, orden, teclas. Nunca entran en la partida.
 - **Ficha al pasar el cursor**: `ui/glance.ts` lee la simulación y devuelve datos (`Glance`), sin tocarla; `ui/hover.ts` decide cuándo aparece, cuándo se amplía y dónde. Hay un solo elemento, se rehace cuando cambia la entidad o cada tanto, y no se calcula nada de lo que no se mira.
 - **Antes de actuar**: `ui/aim.ts` anticipa destinos válidos, motivo por el que no se puede y a cuánta gente alcanza. Un poder de `RUINOUS` que alcanza a alguien pide confirmación.

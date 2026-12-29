@@ -37,7 +37,8 @@ import { valley } from '../sim/scenario';
 import { Play } from './play';
 import { Minimap } from './minimap';
 import { PANELS, panelIcon, controls, newPanelState, panel, type PanelId } from './panels';
-import { FAV_KEYS, OPEN, slotMenu, tabsHtml, toolSlot, trayHtml } from './bar';
+import { FAV_KEYS, OPEN, optsHtml, slotMenu, systemHtml, tabsHtml, toolSlot, trayHtml, worksOf } from './bar';
+import { bindReel, edges, mark, roll, shorten } from './reel';
 import { forecast, grave, inside, targets, type Forecast } from './aim';
 import { homeOf, idsOf } from './catalog';
 import { setCompare } from './compare';
@@ -161,7 +162,27 @@ this.group = 'mundo'; this.apply();
     this.drawBar(); for (const w of this.wins) w.html = ''; if (this.sim) { this.docks(); this.each(() => this.drawBody(true)); }
     if (this.r) this.r.detail = prefs.detail;
   }
-  private drawBar(): void { $('#groups').innerHTML = tabsHtml(); const t = $('#tray'), top = t.scrollLeft; t.hidden = !prefs.open || !this.group; t.innerHTML = trayHtml(this.group); t.scrollLeft = top; if (this.sim) this.marks(); }
+  /** Se pidió ver la bandeja aunque haya un poder en la mano o, en pantallas chicas, una ficha abierta. */
+  private wide = false;
+  /** ¿Se ve la bandeja? Con un poder en la mano se achica a una línea, y en el celular le deja lugar a la ficha. */
+  private get trayOn(): boolean { return prefs.open && !!this.group && (this.wide || !((this.tool && prefs.shrink) || (innerWidth <= 980 && this.wins.some((w) => w.view && !w.min)))); }
+  private drawBar(): void {
+    const bar = $('#bar'), t = $('#tray'), was = bar.contains(document.activeElement) ? mark(document.activeElement) : '', at = (q: string) => $(q, t)?.scrollLeft ?? 0, [a, b] = [at('.reel'), at('.subs')];
+    $('#groups').innerHTML = tabsHtml(); t.innerHTML = trayHtml(this.group); this.fitBar(); const reel = $('.reel', t), subs = $('.subs', t); if (reel) reel.scrollLeft = a; if (subs) { subs.scrollLeft = b; const on = $('[aria-pressed=true]', subs); if (on && (on.offsetLeft < subs.scrollLeft || on.offsetLeft + on.offsetWidth > subs.scrollLeft + subs.clientWidth)) subs.scrollLeft = on.offsetLeft - 40; }
+    const g = $('#groups'), tab = $(`[data-group="${this.group}"]`, g); if (tab && g.scrollWidth > g.clientWidth + 2) { const l = tab.offsetLeft - g.offsetLeft, r = l + tab.offsetWidth + 50; if (l < g.scrollLeft) g.scrollLeft = l; else if (r > g.scrollLeft + g.clientWidth) g.scrollLeft = r - g.clientWidth; }
+    edges(t); if (was) document.querySelector<HTMLElement>(`#bar ${was}`)?.focus({ preventScroll: true }); if (this.sim) this.marks();
+  }
+  /** Reparte la barra entre pestañas, bandeja y línea del poder, según lo que haya en la mano y el ancho. */
+  private fitBar(): void {
+    const on = this.trayOn, line = !!this.tool && !on && !this.play.on, h = $('#hint'), s = worksOf(this.group, line ? this.tool!.id : ''), o = $('#opts'), fold = $('#groups .foldbar'); $('#tray').hidden = !on; h.classList.toggle('line', line); $('#hint-more').hidden = !line; $('#hint-opts').hidden = !line || !s;
+    if (!s || !(on || line)) OPEN.opts = false; o.hidden = !OPEN.opts; if (OPEN.opts) o.innerHTML = optsHtml(s!); document.querySelectorAll('.optb').forEach((b) => b.setAttribute('aria-expanded', String(OPEN.opts)));
+    if (fold) { fold.textContent = on ? '▼' : '▲'; fold.setAttribute('aria-label', on ? 'Plegar la barra' : 'Abrir la barra'); fold.setAttribute('aria-expanded', String(on)); } document.querySelectorAll<HTMLElement>('#groups [data-group]').forEach((b) => b.setAttribute('aria-expanded', String(on && b.dataset.group === this.group)));
+    shorten($('#groups'), innerWidth / prefs.scale - 12); edges($('#tray'));
+  }
+  /** Abre o pliega la bandeja. Con un poder en la mano, plegarla deja la línea del poder. */
+  private toggleTray(on = !this.trayOn): void { this.wide = on; if (on) { prefs.open = true; if (this.tool) this.showHome(this.tool.id); } else if (!(this.tool && prefs.shrink)) prefs.open = false; keep(); this.drawBar(); this.hint(); }
+  /** El menú de arriba: mundo nuevo, partidas, ajustes y ayuda. */
+  private system(on = $('#sysmenu').hidden): void { const m = $('#sysmenu'), b = $('#sys'); if (on) { m.innerHTML = systemHtml(); const r = b.getBoundingClientRect(), u = prefs.scale; m.hidden = false; m.style.top = `${(r.bottom + 6) / u}px`; m.style.left = `${Math.max(6, Math.min(r.left, innerWidth - m.offsetWidth * u - 6)) / u}px`; $('button', m).focus({ preventScroll: true }); } else { if (!m.hidden && m.contains(document.activeElement)) b.focus({ preventScroll: true }); m.hidden = true; } b.setAttribute('aria-expanded', String(on)); }
   private marks(): void {
     const on = (q: string, f: (b: HTMLElement) => boolean) => document.querySelectorAll<HTMLElement>(q).forEach((b) => b.setAttribute('aria-pressed', String(f(b))));
     on('[data-speed]', (b) => !this.paused && +b.dataset.speed! === this.speed); on('#pause', () => this.paused); $('#pause').textContent = this.paused ? 'Seguir' : 'Pausa';
@@ -175,23 +196,23 @@ this.group = 'mundo'; this.apply();
   private pace(): void { const t = this.sim.tick, quick = !this.paused && this.speed >= 10 && !this.preview; if (quick) { if (this.fast < 0) { this.fast = t; this.recap(null); } } else if (this.fast >= 0) { const from = this.fast; this.fast = -1; if (t - from >= TPY * 10 && !this.play.on) this.recap(meanwhile(this.sim, from)); } }
   private away(): void { if (document.hidden) { this.left = [Date.now(), this.sim.tick]; return; } const [ms, t] = this.left; if (!ms || this.preview || this.play.on) return; if (this.sim.tick - t >= TPY) this.recap(meanwhile(this.sim, t)); else if (Date.now() - ms > 10 * 60_000) this.recap(soFar(this.sim)); }
   /** Bandeja: cuántas novedades hay sin leer. */
-  private pend(): void { const n = this.preview || this.play.on ? 0 : news(this.sim), b = $('#pend'); b.hidden = !n; if (!n) return; const t = `Historias: ${n} ${n === 1 ? 'novedad' : 'novedades'}`; if (b.textContent !== t) b.textContent = t; const m = $('#mini').getBoundingClientRect(), top = `${Math.round(m.height ? m.bottom + 8 : $('#top').getBoundingClientRect().bottom + 12)}px`; if (b.style.top !== top) b.style.top = top; }
+  private pend(): void { const n = this.preview || this.play.on || (innerWidth <= 980 && this.wins.some((w) => w.view)) ? 0 : news(this.sim), b = $('#pend'); b.hidden = !n; if (!n) return; const t = `Historias: ${n} ${n === 1 ? 'novedad' : 'novedades'}`; if (b.textContent !== t) b.textContent = t; const m = $('#mini').getBoundingClientRect(), top = `${Math.round(m.height ? m.bottom + 8 : $('#top').getBoundingClientRect().bottom + 12)}px`; if (b.style.top !== top) b.style.top = top; }
   private readTales(): void { const T = this.sim.st.tales; this.ps.tales.fresh = Object.fromEntries([...T.open, ...T.done].map((t) => [t.id, t.read])); this.quiet({ k: 'relato', op: 'leer', id: 0 }); }
   private setPaused(p: boolean): void { this.paused = p; this.marks(); }
 
   /** Abre una pestaña de la barra; tocar la que está abierta la pliega. No suelta lo que haya en la mano. */
   private setGroup(id: string, toggle = true): void {
-    if (toggle && this.group === id && prefs.open) prefs.open = false; else { if (id) prefs.open = true; this.group = id || this.group; OPEN.all = false; } keep(); this.drawBar(); $('#tray').scrollLeft = 0; this.hint();
+    if (toggle && this.group === id && this.trayOn) { this.toggleTray(false); return; } if (id) prefs.open = this.wide = true; this.group = id || this.group; OPEN.all = OPEN.opts = false; keep(); this.drawBar(); const r = $('#tray .reel'); if (r) { r.scrollLeft = 0; edges($('#tray')); } this.hint();
   }
   /** Abre la categoría y la subcategoría donde vive un poder. */
-  private showHome(id: string): void { const h = homeOf(id); if (!h || document.querySelector(`#tray:not([hidden]) [data-tool="${id}"]`)) return; if (!prefs.open) return; this.group = h[0].id; OPEN.sub[h[0].id] = h[1].id; this.drawBar(); }
+  private showHome(id: string): void { const h = homeOf(id); if (!h || document.querySelector(`#tray [data-tool="${id}"]`)) return; this.group = h[0].id; OPEN.sub[h[0].id] = h[1].id; this.drawBar(); }
   private setTool(id: string, first = 0): void {
-    const same = this.tool?.id === id && !first; this.drop(); if (same) return; const t = toolById(id); if (!t) return; if (this.view && this.covers(this.w)) this.show(null); this.tool = t; this.follow = 0; if (first) this.picked = [first]; this.setRadius(t.radius); const { r } = this; used(prefs, id);
-    if (prefs.fold && prefs.open) { prefs.open = false; this.drawBar(); } else this.showHome(id); keep();
+    const same = this.tool?.id === id && !first; this.drop(); if (same) return; const t = toolById(id); if (!t) return; this.wide = OPEN.opts = false; if (this.view && this.covers(this.w)) this.show(null); this.tool = t; this.follow = 0; if (first) this.picked = [first]; this.setRadius(t.radius); const { r } = this; used(prefs, id);
+    this.showHome(id); keep();
     if (t.layer) { this.wasLayer = r.layer; r.layer = t.layer; if (t.layer === 'politica') { this.wasBonds = r.bonds; r.bonds = true; } } this.hov.clear(); this.hint(); this.marks();
   }
   private drop(): void {
-    const { r } = this; if (this.tool) this.prev = this.tool.id; this.answer(false); if (this.wasLayer) { if (this.tool?.layer === 'politica') r.bonds = this.wasBonds; r.layer = this.wasLayer; this.wasLayer = null; } this.release(); this.tool = null; this.picked = []; r.brush = null; r.from = null; r.aims = []; this.aimed = ''; this.hov.label(''); this.hint(); this.marks();
+    const { r } = this; if (this.tool) this.prev = this.tool.id; this.answer(false); if (this.wasLayer) { if (this.tool?.layer === 'politica') r.bonds = this.wasBonds; r.layer = this.wasLayer; this.wasLayer = null; } this.release(); this.tool = null; this.wide = false; this.picked = []; r.brush = null; r.from = null; r.aims = []; this.aimed = ''; this.hov.label(''); this.hint(); this.marks();
   }
 
   // ------------------------------------------------------- antes de actuar
@@ -204,12 +225,12 @@ this.group = 'mundo'; this.apply();
   }
   private say(f: Forecast): string { const n = inside(f); return f.no || (n ? `Adentro hay ${n}.` : ''); }
   /** Pregunta antes de algo grave. Tocar otra vez el mismo lugar, o Enter, confirma. */
-  private ask(what: string, text: string, x: number, y: number, go: () => void): void { this.asking = { x, y, go }; this.hov.label(''); const a = $('#ask'); a.innerHTML = `<p><b>¿${esc(what)} acá?</b><span>${esc(text)}</span></p><button data-act="yes" class="go">Confirmar</button><button data-act="no">Cancelar</button><button data-act="never">No preguntar más</button>`; a.hidden = false; $('#hint').hidden = true; }
+  private ask(what: string, text: string, x: number, y: number, go: () => void): void { this.asking = { x, y, go }; this.hov.label(''); const a = $('#ask'); a.innerHTML = `<p><b>¿${esc(what)} acá?</b><span>${esc(text)}</span></p><button data-act="yes" class="go">Confirmar</button><button data-act="no">Cancelar</button><button data-act="never">No preguntar más</button>`; a.hidden = false; this.hint(); }
   private answer(yes: boolean): void { const q = this.asking; if (!q) return; this.asking = null; $('#ask').hidden = true; if (yes) q.go(); this.hint(); }
 
   /** Renglón sobre la barra: qué herramienta hay en la mano y qué falta señalar, o qué hace la que está bajo el puntero. */
   private hint(over?: HTMLElement): void {
-    const h = $('#hint'), t = this.tool, img = $<HTMLImageElement>('#hint-img'), size = $('#size'); h.hidden = !!this.asking || (!t && !over); $('#star').hidden = !!over || !t; h.classList.toggle('over', !!over); if (h.hidden) return;
+    const h = $('#hint'), t = this.tool, img = $<HTMLImageElement>('#hint-img'), size = $('#size'); this.fitBar(); const line = h.classList.contains('line'); if (line) over = undefined; h.hidden = (!!this.asking && !line) || (!t && !over); $('#star').hidden = !!over || !t; h.classList.toggle('over', !!over); if (h.hidden) return;
     const src = over ? $<HTMLImageElement>('img', over)?.src : t!.swatch ? '' : t!.icon(); img.hidden = !src; if (src) img.src = src; $('#hint-name').textContent = over ? over.dataset.name ?? over.textContent : t!.name; size.hidden = !!over || !t!.radius;
     const st = t?.steps, from = st && this.picked.length ? aimName(this.sim, st[0].aim, this.picked[0]) : ''; $('#hint-text').textContent = over ? over.dataset.tip! : st ? `${from ? from + '. ' : t!.desc + ' '}${st[this.picked.length].ask}` : t!.desc;
     this.r.from = st && this.picked.length ? aimSpot(this.sim, st[0].aim, this.picked[0]) : null;
@@ -219,7 +240,7 @@ this.group = 'mundo'; this.apply();
   /** Muestra algo en la ventana libre, o cierra la que se está usando. `x`: dónde se tocó, de 0 a 1 del ancho. */
   private show(v: View | null, push = true, x = -1): void {
     if (!v) { Object.assign(this.w, { stack: [], view: null, pin: false, min: false }); this.paint(); return; }
-    this.free(); const w = this.w, o = this.other; if (w.view && push) w.push(); if (!w.view) { w.dock = freeDock(homeDock(v), o.view ? o.dock : null, x); w.editing = false; } w.view = v; w.min = false; this.paint();
+    this.free(); const w = this.w, o = this.other; if (w.view && push) w.push(); this.wide = false; if (!w.view) { w.dock = freeDock(homeDock(v), o.view ? o.dock : null, x); w.editing = false; } w.view = v; w.min = false; this.paint();
   }
   private get other(): Win { return this.wins.find((q) => q !== this.w)!; }
   /** Lo nuevo no pisa a la ventana fijada. */
@@ -236,7 +257,7 @@ this.group = 'mundo'; this.apply();
     if (pn?.[0] === 'historias') this.readTales(); this.unfocus(); this.drawControls(); this.drawBody(true); w.body.scrollTop = 0; this.marks();
   }
   /** Coloca las ventanas y avisa al resto de la pantalla qué lados quedan ocupados. */
-  private docks(): void { for (const w of this.wins) w.settle(); for (const d of ['izquierda', 'centro', 'derecha'] as Dock[]) document.body.classList.toggle(`on-${d}`, this.wins.some((w) => w.view && (!w.min || d !== 'centro') && w.dock === d)); document.body.classList.toggle('low', this.wins.some((w) => w.view && w.min && w.dock === 'centro')); document.body.classList.toggle('tight', innerWidth > 980 && innerWidth / prefs.scale < 1180); document.body.classList.toggle('sided', this.wins.some((w) => this.covers(w))); }
+  private docks(): void { for (const w of this.wins) w.settle(); for (const d of ['izquierda', 'centro', 'derecha'] as Dock[]) document.body.classList.toggle(`on-${d}`, this.wins.some((w) => w.view && (!w.min || d !== 'centro') && w.dock === d)); document.body.classList.toggle('low', this.wins.some((w) => w.view && w.min && w.dock === 'centro')); document.body.classList.toggle('tight', innerWidth > 980 && innerWidth / prefs.scale < 1180); document.body.classList.toggle('sided', this.wins.some((w) => this.covers(w))); this.fitBar(); }
   private dockTo(w: Win, d: Dock): void { const o = this.wins.find((q) => q !== w)!; if (o.view && o.dock === d) o.dock = w.dock; w.dock = d; if (w.view) prefs['panel' in w.view ? 'board' : 'sheet'] = d; keep(); this.docks(); this.each(() => this.drawBody(true)); }
   private back(): void { const top = this.w.pop(); if (top === null) return; this.paint(); this.w.body.scrollTop = top; }
   /** Hueco del mapa que no tapan las barras ni las ventanas. */
@@ -356,7 +377,7 @@ this.group = 'mundo'; this.apply();
       case 'fold-win': this.w.min = !this.w.min; this.docks(); this.html = ''; this.drawBody(true); break; case 'tabs': this.w.all = true; this.html = ''; this.drawBody(true); break;
       case 'cmp': setCompare(this.ps.cmp, id); this.drawControls(); this.html = ''; this.drawBody(true); break;
       case 'yes': this.answer(true); break; case 'no': this.answer(false); break; case 'never': prefs.ask = false; keep(); this.answer(true); this.toast('Listo. Se vuelve a encender en Ajustes.'); break;
-      case 'star': if (this.tool) this.fav(this.tool.id); break; case 'find': this.finder(); break; case 'fold': prefs.open = !prefs.open; keep(); this.drawBar(); break; case 'all': OPEN.all = !OPEN.all; this.drawBar(); break; case 'hush': b.closest('.note')?.remove(); break; case 'nolayer': this.setLayer('ninguna'); break;
+      case 'star': if (this.tool) this.fav(this.tool.id); break; case 'find': this.finder(); break; case 'fold': this.toggleTray(); break; case 'tray': this.toggleTray(true); break; case 'sys': this.system(); break; case 'opts': OPEN.opts = !OPEN.opts; this.fitBar(); break; case 'world': prefs.world = !prefs.world; keep(); this.drawBar(); break; case 'all': OPEN.all = !OPEN.all; this.drawBar(); break; case 'hush': b.closest('.note')?.remove(); break; case 'nolayer': this.setLayer('ninguna'); break;
       case 'back': this.back(); break;
       case 'more': this.ps.limit += 200; this.drawBody(true); break;
       case 'follow': if (p) { this.follow = p.id; const c = this.r.cam; c.tz = Math.max(c.tz, 3.5); if (this.covers(this.w)) this.show(null); this.toast(`Siguiendo a ${p.name}. Mové el mapa para soltar.`); } break;
@@ -462,13 +483,13 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
   }
   /** De a un paso por vez: lo último que se abrió es lo primero que se cierra. */
   private escape(): boolean {
-    if (!$('#slotmenu').hidden) { $('#slotmenu').hidden = true; return true; } if (!$('#find').hidden) { this.finder(false); return true; } if (this.asking) { this.answer(false); return true; }
+    if (!$('#slotmenu').hidden) { $('#slotmenu').hidden = true; return true; } if (!$('#sysmenu').hidden) { this.system(false); return true; } if (OPEN.opts) { OPEN.opts = false; this.fitBar(); return true; } if (!$('#find').hidden) { this.finder(false); return true; } if (this.asking) { this.answer(false); return true; }
     const w = this.w.view && !this.w.pin ? this.w : this.wins.find((q) => q.view && !q.pin); if (w && this.play.on) { this.w = w; this.show(null); return true; } if (this.play.key('escape')) return true;
-    if (this.tool) { if (this.picked.length) { this.picked.pop(); this.nextAim = 0; this.hint(); } else this.drop(); } else if (w) { this.w = w; this.show(null); } else if (prefs.open) { prefs.open = false; keep(); this.drawBar(); } return true;
+    if (this.tool) { if (this.picked.length) { this.picked.pop(); this.nextAim = 0; this.hint(); } else this.drop(); } else if (w) { this.w = w; this.show(null); } else if (this.trayOn) this.toggleTray(false); return true;
   }
   private shortcut(id: string): void {
     const w = this.w; switch (id) {
-      case 'pausa': this.setPaused(!this.paused); break; case 'buscar': this.finder(); break; case 'anterior': if (this.prev && this.prev !== this.tool?.id) this.setTool(this.prev); else this.toast('Todavía no usaste otro poder.'); break; case 'barra': prefs.open = !prefs.open; keep(); this.drawBar(); break; case 'volver': this.back(); break;
+      case 'pausa': this.setPaused(!this.paused); break; case 'buscar': this.finder(); break; case 'anterior': if (this.prev && this.prev !== this.tool?.id) this.setTool(this.prev); else this.toast('Todavía no usaste otro poder.'); break; case 'barra': this.toggleTray(); break; case 'volver': this.back(); break;
       case 'favorito': { const t = this.view && 'target' in this.view ? this.view.target : null; if (t && canFav(t.kind)) this.favIt(`${t.kind}:${t.id}`); else { this.free(); this.show({ panel: 'favoritos' }); } break; }
       case 'fijar': case 'achicar': if (w.view) this.act($(id === 'fijar' ? '[data-act=pin]' : '[data-act=fold-win]', w.el)); break; case 'nombres': this.r.labels = !this.r.labels; this.marks(); break; case 'menos': this.setRadius(this.radius - 1); break; case 'mas': this.setRadius(this.radius + 1); break;
       case 'cronica': case 'comparar': { const v = this.wins.find((q) => q.view && 'panel' in q.view && q.view.panel === id); if (v) { this.w = v; this.show(null); } else { this.free(); this.stack = []; this.view = null; this.show({ panel: id }); } }
@@ -542,7 +563,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
     });
     addEventListener('keyup', (e) => { if (e.key === 'Shift') this.hov.shift = false; });
     document.addEventListener('click', (e) => {
-      const el = e.target as HTMLElement, b = el.closest<HTMLElement>('button'); if (!el.closest('#slotmenu')) $('#slotmenu').hidden = true; if (!el.closest('#find, [data-act=find]') || b?.dataset.found || b?.dataset.tool) this.finder(false); if (!b || this.dragged) return; const d = b.dataset, w = this.wins.find((q) => q.el.contains(b)); if (w) this.w = w; else if (!d.go && !d.act) this.free();
+      const el = e.target as HTMLElement, b = el.closest<HTMLElement>('button'); if (!el.closest('#slotmenu')) $('#slotmenu').hidden = true; if (!$('#sysmenu').hidden && !el.closest('#sys') && (b || !el.closest('#sysmenu'))) this.system(false); if (OPEN.opts && el.isConnected && !el.closest('#bar')) { OPEN.opts = false; this.fitBar(); } if (b?.dataset.roll) { roll(b); return; } if (!el.closest('#find, [data-act=find]') || b?.dataset.found || b?.dataset.tool) this.finder(false); if (!b || this.dragged) return; const d = b.dataset, w = this.wins.find((q) => q.el.contains(b)); if (w) this.w = w; else if (!d.go && !d.act) this.free();
       if (d.found && d.go) { this.find1(d.go); return; } if (d.findcat !== undefined) { this.cat = this.cat === d.findcat ? '' : d.findcat; this.drawFind(); return; } if (d.slot) { this.slotAct(d.slot, d.in ?? ''); return; } if (d.sub) { const [c, s] = d.sub.split(':'); OPEN.sub[c] = s; OPEN.all = false; this.drawBar(); return; }
       if (d.pref) { setPref(prefs, d.pref, defaults()); keep(); this.apply(); this.redoConfig(); return; } if (d.bind) { this.waiting = d.bind; this.refused = ''; this.redoConfig(); return; }
       if (d.build) { const [k, v] = d.build.split(':'); if (k === 'done') BUILD.done = v === '1'; else BUILD.lvl = +v; this.drawBar(); return; }
@@ -566,10 +587,10 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
     for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { this.holding = false; }, 0));
     const pad = $('#pad'), steer = (e: PointerEvent) => { const r = pad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; this.pad = Math.hypot(x, y) < 0.12 ? [0, 0] : [Math.abs(x) > 0.16 ? Math.sign(x) : 0, Math.abs(y) > 0.16 ? Math.sign(y) : 0]; }, halt = () => { this.pad = [0, 0]; };
     pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); steer(e); }); pad.addEventListener('pointermove', (e) => { if (e.buttons) steer(e); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, halt);
-    const tray = $('#tray'); tray.addEventListener('change', (e) => { const t = e.target as HTMLSelectElement; if (t.dataset.arq !== undefined) { BUILD.arq = t.value; t.blur(); this.drawBar(); } }); tray.addEventListener('pointerover', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('.slot'); if (e.pointerType === 'mouse') this.hint(b ?? undefined); }); tray.addEventListener('pointerleave', () => this.hint()); const deck = $('#play'); deck.addEventListener('pointerover', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('.slot'); if (e.pointerType === 'mouse') this.hint(b ?? undefined); }); deck.addEventListener('pointerleave', () => this.hint());
+    const tray = $('#tray'); bar.addEventListener('change', (e) => { const t = e.target as HTMLSelectElement; if (t.dataset.arq !== undefined) { BUILD.arq = t.value; t.blur(); this.drawBar(); } }); tray.addEventListener('pointerover', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('.slot'); if (e.pointerType === 'mouse') this.hint(b ?? undefined); }); tray.addEventListener('pointerleave', () => this.hint()); const deck = $('#play'); deck.addEventListener('pointerover', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('.slot'); if (e.pointerType === 'mouse') this.hint(b ?? undefined); }); deck.addEventListener('pointerleave', () => this.hint());
     this.bindSlots(tray); this.bindFind();
     document.addEventListener('keydown', (e) => { if (this.waiting) { e.preventDefault(); e.stopPropagation(); this.gotKey(e.key.toLowerCase()); } }, true);
-    tray.addEventListener('wheel', (e) => { if (tray.scrollWidth > tray.clientWidth) tray.scrollLeft += e.deltaY + e.deltaX; }, { passive: true });
+    bindReel(bar); void document.fonts?.ready.then(() => this.fitBar());
     new ResizeObserver(() => { this.shade = ((bar.offsetHeight - $('#top').offsetHeight) * prefs.scale) / 2; document.documentElement.style.setProperty('--bar', `${bar.offsetHeight}px`); }).observe(bar);
     $('#size').addEventListener('input', (e) => this.setRadius(+(e.target as HTMLInputElement).value));
     const jump = (e: PointerEvent) => { if (!e.buttons) return; const q = mini.getBoundingClientRect(); this.follow = 0; this.r.cam.centerTile(((e.clientX - q.left) / q.width) * this.sim.w.w, ((e.clientY - q.top) / q.height) * this.sim.w.h); }; mini.addEventListener('pointerdown', jump); mini.addEventListener('pointermove', jump);

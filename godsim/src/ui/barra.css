@@ -1,0 +1,69 @@
+/* ---- La barra de poderes: pestañas, una fila fina, una fila de herramientas y la línea del poder elegido. Sólo reparto: marcos y colores son los de tema.css ---- */
+#bar{--alto:56px;position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:max-content;max-width:100%;display:flex;flex-direction:column;align-items:center;padding-bottom:env(safe-area-inset-bottom);z-index:3;pointer-events:none}
+#bar>*{pointer-events:auto}
+/* pestañas */
+#groups{display:flex;gap:2px;max-width:100%;margin-bottom:-5px;z-index:1}
+#groups button{display:flex;align-items:center;justify-content:center;gap:4px;height:32px;padding:0 6px 3px 2px;white-space:nowrap;flex:none;font-size:15px;line-height:1}
+#groups button[aria-expanded=true]{font-weight:700}
+#groups .ico{width:28px;height:28px;margin:-5px 0}
+#groups.cortas button:not([aria-expanded=true]) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#groups.cortas button:not([aria-expanded=true]):not(.foldbar){padding-inline:5px}
+#groups [data-act=find]{margin-left:8px}#groups .foldbar{padding-inline:6px;color:var(--ink);font-size:13px;min-width:34px}
+/* bandeja */
+#tray{max-width:min(1360px,100%);display:flex;flex-direction:column;border-width:8px 14px 0;padding:1px 0 3px}#tray[hidden]{display:none}
+.row,.thin{display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;max-width:100%}
+.thin{height:26px;padding:0 2px 2px}
+.reel{display:flex;align-items:flex-end;gap:12px;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:0 2px}
+.reel::-webkit-scrollbar,.subs::-webkit-scrollbar{display:none}
+.reel>*{flex:none}
+:is(.reel,.subs).mas-der{mask-image:linear-gradient(90deg,#000 calc(100% - 44px),#0002)}
+:is(.reel,.subs).mas-izq{mask-image:linear-gradient(270deg,#000 calc(100% - 44px),#0002)}
+:is(.reel,.subs).mas-der.mas-izq{mask-image:linear-gradient(90deg,#0002,#000 44px calc(100% - 44px),#0002)}
+#bar .roll{flex:none;width:30px;height:var(--alto);padding:0;font-size:13px;line-height:1;margin-inline:-6px}#bar .roll[hidden]{display:none}#bar .roll:disabled{opacity:.35}
+#bar .set{display:flex;flex-wrap:nowrap;gap:3px;padding:0}
+.slot{display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.slot :is(img,.ground,.plus){width:32px;height:32px;object-fit:contain;image-rendering:pixelated;transition:transform .12s}.slot:hover img{transform:translateY(-2px)}
+.slot .plus{display:grid;place-items:center;font:700 26px/1 var(--pixel)}
+.slot span{white-space:nowrap}
+#tray .slot{min-width:58px;height:var(--alto);padding:0 3px}
+#tray .slot span{font-size:12.5px;line-height:12px}
+#find .slot{min-width:68px;height:62px;padding:2px 3px}
+.set.named{min-width:0;padding-top:0}#bar .set.named{padding-top:15px}.set.named h4{left:3px;right:auto;overflow:visible;font-size:12.5px;line-height:13px}
+#bar .set.named:has(>.slot:only-child){min-width:62px}
+.tip{color:var(--dim);max-width:360px;font-size:14.5px;line-height:1.2;align-self:center;padding:0 6px}
+#bar .more{align-self:center}
+/* fila fina y enlaces */
+.subs{flex-wrap:nowrap;min-width:0;overflow-x:auto;scrollbar-width:none;gap:1px}
+#bar .subs button,#bar .optb{flex:none;min-height:0;height:26px;padding:0 5px;font-size:14px;line-height:1;white-space:nowrap}
+.row>.subs{overflow:visible;flex:none}
+.wins{display:flex;align-items:baseline;gap:10px;flex:none;color:var(--dim);font-size:14px;white-space:nowrap}.wins .lk{color:var(--ink);padding:4px 0}
+.wins .lk[aria-pressed=true]{font-weight:700}
+#opts{width:max-content;max-width:min(720px,calc(var(--vw) - 16px));z-index:7}#opts .pick{flex-wrap:wrap}#opts header{justify-content:space-between;margin-bottom:6px}#opts header b{font:700 17px/1.1 var(--head)}#opts[hidden],#sysmenu[hidden]{display:none}
+/* línea del poder: sobre la bandeja si está abierta, en su lugar si se achicó */
+#hint{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);display:flex;align-items:center;gap:4px 12px;width:max-content;max-width:min(980px,var(--vw) - 16px);border:10px solid transparent;border-image:var(--p-simple) 8 fill/16px;padding:0 6px;image-rendering:pixelated}
+#hint[hidden]{display:none}#hint.over{pointer-events:none}#hint.over>:is(.x,.optb){display:none}
+#hint-open{display:flex;align-items:center;gap:8px;flex:none}#hint img{width:32px;height:32px;object-fit:contain;image-rendering:pixelated}#hint b{line-height:1.1;font-weight:700}
+#hint:not(.line) #hint-open{pointer-events:none;text-decoration:none}
+#hint p{min-width:0;line-height:1.15;color:var(--dim)}
+#hint .optb,#hint-more{flex:none}#hint-more{min-height:32px;white-space:nowrap}#hint .optb{height:32px}#hint-more[hidden],#hint-opts[hidden]{display:none}
+#hint.line{position:relative;left:0;bottom:0;transform:none;order:9;z-index:0;max-width:min(1200px,100%);border:solid transparent;border-width:8px 14px 0;border-image:var(--p-bandeja) 8 8 0/16px 16px 0;background:#e2e6ea var(--p-marmol) 0 0/128px;background-blend-mode:multiply;clip-path:polygon(2px 2px,calc(100% - 2px) 2px,calc(100% - 2px) 100%,2px 100%);padding:2px 2px 5px;min-height:48px}
+#size input{margin-top:0}
+/* cabecera de las fichas: los botones entran en un renglón */
+:is(#side-head,#side2-head) .x{min-width:30px;padding-inline:2px}:is(#side,#side2):not([data-dock=centro]) :is(#side-title,#side2-title) .ico{display:none}
+:is(#side,#side2):not([data-dock=centro]) :is(#side-back,#side2-back){font-size:0;min-width:36px;min-height:34px}:is(#side,#side2):not([data-dock=centro]) :is(#side-back,#side2-back)::before{content:'←';font-size:18px;line-height:1}
+/* menú del juego */
+#sys{flex:none;min-height:34px;white-space:nowrap}#sysmenu{position:fixed;bottom:auto;transform:none;width:min(330px,calc(var(--vw) - 12px));z-index:8;zoom:var(--ui);display:grid;gap:2px}#sysmenu .rule{justify-content:flex-start;gap:10px;text-align:left}
+/* con una ficha abierta, el cartel de historias acompaña al minimapa en vez de taparla */
+.on-derecha:not(.on-izquierda) #pend{right:auto;left:var(--gap)}.on-izquierda.on-derecha #pend{display:none}
+
+@media (min-width:981px) and (max-height:820px){#groups button{height:29px}#groups .ico{margin:-6px 0}#tray{border-top-width:6px;padding:0}.thin{height:23px;padding-bottom:1px}#bar .subs button,#bar .optb{height:22px;font-size:13.5px}.row>.subs button{height:28px!important}#hint .optb{height:30px!important}#bar{--alto:54px}#bar .set.named{padding-top:13px}}
+@media (max-width:980px){
+#bar{width:100%}#groups{align-self:stretch;overflow-x:auto;scrollbar-width:none;margin-bottom:-4px}#groups button{height:44px;min-width:44px;padding:0 5px 4px!important;flex:1 0 auto}#groups .ico{margin:0;width:30px;height:30px}#groups{scroll-padding-right:48px}#groups .foldbar{position:sticky;right:0;z-index:2;min-width:44px;flex:none;order:9;background-color:var(--bg)}#groups [data-act=find]{margin-left:0}
+#tray{width:100%;border-width:8px 4px 0;padding-bottom:4px}.row{flex-wrap:wrap;gap:4px 6px;justify-content:flex-start}.row>.reel{flex:1 0 100%;order:5}.row>.roll{display:none}.row>.subs{flex:1 1 0;overflow-x:auto}
+.thin{height:auto;gap:6px;padding:0 0 4px;justify-content:flex-start}.thin .subs{flex:1 1 0}#bar .subs button,#bar .optb{height:40px;min-width:40px;padding-inline:8px;font-size:15px}.wins{padding:0 4px;gap:4px;font-size:0}.wins .lk{font-size:14.5px;line-height:40px;min-height:40px;min-width:40px;padding:0 2px;box-sizing:border-box;text-align:center}
+.reel{gap:10px;padding:0 4px}.tip{flex:0 1 240px!important;font-size:13.5px}
+#hint{width:calc(var(--vw) - 16px)}#hint.line{width:100%;max-width:100%;flex-wrap:wrap;border-width:8px 6px 0;padding-bottom:6px}#hint{gap:4px 6px}#hint p{flex:1 1 200px;order:7;font-size:14.5px}#hint.line #star{order:8}#hint-open{flex:1 1 auto;min-width:0;min-height:40px}#hint:not(.line) p{order:0;flex:1}#hint:not(.line) #hint-open{flex:none}#hint :is(.x,.optb,#hint-more){min-height:40px;min-width:40px}#size{flex:1 1 100%;order:6;min-height:40px}#size input{flex:1}
+#sys{min-height:40px;width:40px;padding:0!important;order:2;font-size:0}#sys::before{content:'☰';font-size:20px;line-height:1}#top{gap:6px}#top #when{flex:1 0 150px}#opts :is(.pick button,.x,select){min-height:40px;min-width:40px}#top #speed{width:auto;flex:1 1 0;min-width:0;gap:3px}#top #speed button{min-height:40px;padding-inline:0}#pend{max-width:112px;text-align:center;box-sizing:border-box}#sysmenu .rule{min-height:48px}
+:is(#side,#side2)[data-dock]:not(.min){top:auto;bottom:calc(var(--bar,60px) + 6px);height:min(60dvh,calc(var(--vh) - var(--top) - var(--bar,60px) - 90px))}
+}
+@media (prefers-reduced-motion:reduce){.slot :is(img,.ground,.plus){transition:none}}

@@ -59,18 +59,16 @@ button.go:not(.slot):hover,.votes button.yes:hover{border-image-source:var(--p-o
 #wname{color:var(--ink);font-size:22px}#mode{background:var(--bg3);color:var(--ink)}
 #counts .ico{width:32px;height:32px}#counts button+div{border-left:2px solid #c1c4c8;padding-left:16px}#counts{gap:16px}
 /* ---- pestanas y bandeja ---- */
-#groups{gap:2px;margin-bottom:-6px;z-index:1}
 #groups button{background:none;box-shadow:none;border:solid transparent;border-width:8px 8px 4px;border-image:var(--p-pestana) 4 4 2 fill/8px 8px 4px;padding:0 6px 4px 3px;color:var(--dim);image-rendering:pixelated;border-radius:0}
 #groups button:hover{background:none;color:var(--ink)}
 #groups button[aria-pressed=true]{background:none;box-shadow:none;border-image-source:var(--p-pestana-sel);color:var(--ink);z-index:1;position:relative}
-#groups .ico{width:32px;height:32px;margin:-4px 0}
 #tray,#play{background:var(--p-marmol) 0 0/128px;box-shadow:none;border-radius:0;border:solid transparent;border-width:10px 16px 0;border-image:var(--p-bandeja) 8 8 0/16px 16px 0;border-image-outset:0;background-clip:border-box;clip-path:polygon(2px 2px,calc(100% - 2px) 2px,calc(100% - 2px) 100%,2px 100%);image-rendering:pixelated;padding-top:12px}
 #play{padding:10px 8px 8px}
 #play.brief{border-width:10px;clip-path:none;border-image:var(--p-simple) 8 fill/16px;border-image-outset:4px;margin-bottom:14px}
-.slot{background:none;box-shadow:none;border:6px solid transparent;border-image:var(--p-ranura) 3 fill/6px;border-radius:0;padding:0;width:68px;height:68px;margin:0 -1px;image-rendering:pixelated}
+.slot{background:none;box-shadow:none;border:6px solid transparent;border-image:var(--p-ranura) 3 fill/6px;border-radius:0;padding:0;margin:0 -1px;image-rendering:pixelated}
 .slot:hover{background:none;border-image-source:var(--p-boton-encima)}
 .slot[aria-pressed=true]{background:none;box-shadow:none;border-image-source:var(--p-ranura-sel)}
-.slot img{width:36px;height:36px}.slot span{color:var(--ink);padding-bottom:0}.slot .ground{border:2px solid #57585a;border-radius:0;box-shadow:none;width:34px;height:32px;image-rendering:pixelated}
+.slot span{color:var(--ink)}.slot .ground{border:2px solid #57585a;border-radius:0;box-shadow:none;width:34px;height:32px;image-rendering:pixelated}
 .pick button[aria-pressed=true]{box-shadow:none}.pick button{box-shadow:none}
 #play .slot{width:94px;height:74px}
 /* ---- ventana: templo ---- */
@@ -103,7 +101,6 @@ button.news:not(.x){border:0!important;border-image:none!important;padding:14px 
 #mini{border:10px solid transparent;border-image:var(--p-hueco) 8/16px;border-image-outset:0;width:210px;border-radius:0;top:calc(var(--top) + 34px);background:#1f4a78;background-clip:content-box}
 #feed{top:calc(var(--top) + 34px);gap:8px}
 .note,button.note:not(.lk):not(.slot):not(.x){background:none!important;border:10px solid transparent!important;border-image:var(--p-simple) 8 fill/16px!important;border-image-outset:0;padding:2px 8px!important;box-shadow:none!important;color:var(--ink)!important;image-rendering:pixelated}
-#hint{background:none;box-shadow:none!important;border:10px solid transparent;border-image:var(--p-simple) 8 fill/16px;border-radius:0;padding:2px 6px;image-rendering:pixelated;bottom:calc(100% + 6px)}
 #toast{background:none;color:var(--ink);border:10px solid transparent;border-image:var(--p-simple) 8 fill/16px;border-radius:0;padding:4px 14px;font-weight:700;image-rendering:pixelated}
 .menu{border-radius:0;box-shadow:none;border:14px solid transparent;border-image:var(--p-simple) 8 fill/16px;image-rendering:pixelated;padding:4px 8px}
 #busy p{color:var(--ink);background:var(--p-sol) 50% 0/96px 96px no-repeat;padding-top:112px;image-rendering:pixelated}
@@ -116,7 +113,7 @@ input[type=range]::-webkit-slider-runnable-track{height:10px;background:linear-g
 input[type=range]::-webkit-slider-thumb{appearance:none;width:28px;height:36px;margin-top:-15px;background:var(--p-deslizador) 0 0/28px 36px;image-rendering:pixelated}
 input[type=range]::-moz-range-track{height:8px;background:#eceff4;box-shadow:0 0 0 2px #434446}input[type=range]::-moz-range-thumb{width:28px;height:36px;border:0;border-radius:0;background:var(--p-deslizador) 0 0/28px 36px}
 input[type=checkbox]{appearance:none;width:22px;height:22px;background:#fafeff;box-shadow:inset 0 0 0 2px #686a6c;flex:none}input[type=checkbox]:checked{background:var(--p-tilde) 50%/18px 18px no-repeat,var(--go);image-rendering:pixelated}
-@media (max-width:980px){#when{padding-left:36px;background-size:30px;min-width:0;overflow:hidden}#when b{font-size:17px;overflow:hidden;text-overflow:ellipsis}#counts{gap:8px}#counts .ico{width:20px;height:20px}#counts button{gap:3px;padding:0}:is(#side-head,#side2-head){padding:4px}:is(#side-head,#side2-head) button{font-size:14px;padding:2px 4px}:is(#side-title,#side2-title) .ico,#mode{display:none}:is(#side-title,#side2-title){font-size:17px}#groups button .ico,#groups button img{width:28px;height:28px}#groups button{gap:3px}.tiles{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}:is(#side,#side2),dialog{border-width:14px 12px;border-image:var(--p-hueco) 8/16px;border-image-outset:0;background-clip:border-box}#mini{width:112px;border-width:8px}#tray{border-width:8px 4px 0}#counts button+div{border:0;padding:0}.slot{width:76px}#groups button{padding:0 4px 4px}#groups{margin-bottom:-2px}dialog h2{background-size:252px 45px;padding-top:50px}#top:after{height:12px;background-size:16px 12px}}
+@media (max-width:980px){#when{padding-left:36px;background-size:30px;min-width:0;overflow:hidden}#when b{font-size:17px;overflow:hidden;text-overflow:ellipsis}#counts{gap:8px}#counts .ico{width:20px;height:20px}#counts button{gap:3px;padding:0}:is(#side-head,#side2-head){padding:4px}:is(#side-head,#side2-head) button{font-size:14px;padding:2px 4px}:is(#side-title,#side2-title) .ico,#mode{display:none}:is(#side-title,#side2-title){font-size:17px}.tiles{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}:is(#side,#side2),dialog{border-width:14px 12px;border-image:var(--p-hueco) 8/16px;border-image-outset:0;background-clip:border-box}#mini{width:112px;border-width:8px}#counts button+div{border:0;padding:0}dialog h2{background-size:252px 45px;padding-top:50px}#top:after{height:12px;background-size:16px 12px}}
 #top,#tray,#play:not(.brief){background-color:#e2e6ea;background-blend-mode:multiply}
 /* ---- dibujos ---- */
 .slot[data-tool="subir"] img{content:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABPElEQVR4Xu2XTw7BUBCHh7iHVW1EXEETVi4ibuAEblASljZcwYalpYiNxIaDVKbypK998/51HiK+pBuJzjc/M68K8Mt0W+0UL12PjVABYOHRdAjX+w0ggfR4OddUteohBERxwWDcyT57i0CxuEmCNQGquE6CTcBUnJJgEbAtrpJQTqYKMUTFaTYVz7aAYJuc7NYQi6zWM1guNngraaVQaD4BacJx/VRgwTz4XZZzIJ+K6eApJmgUEN0jUdQEgLiUQhW8hrDXj42d2qIVyHcfCusE9ruD5MCVAilAdf+cAz6MQ6gDU7BZS4HqiagUcPntKQnbjKxnIBQlAZfuBVUG0isB1SD6SkgCPt1XxSsBCp8UXgKf6B7xToA6kFxTyAS4u3eRsEqg+BzgpM7dvevZkB2Zpn8xvlBvQ3++igcenJv5iZWQswAAAABJRU5ErkJggg==)}

@@ -57,8 +57,8 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 
 Pedido y propuesta en `docs/pedidos/simplificar.md`.
 
-- [x] 1. Medidas, capturas de antes, reparto propuesto y análisis de parecidos (`scripts/parecidas.ts`). Espera el visto bueno.
-- [ ] 2. Barra y Mundo.
+- [x] 1. Medidas, capturas de antes, reparto propuesto y análisis de parecidos (`scripts/parecidas.ts`).
+- [x] 2. Barra y Mundo: de 220 a 95 px en Mundo a 1440×900 y nunca más de 121; a 1366×768, de 220 a 87 y nunca más de 110. Una sola fila, fondo al ancho del contenido, línea del poder elegido, «Más» por temas y Menú arriba. Flojo: a 1366 las pestañas cerradas muestran sólo el ícono; adornos, animales y criaturas malignas no entran en una pantalla y hay que desplazarlos; en celular, pasar de una pestaña a otra pide deslizar, y las fichas todavía cortan sus solapas (etapa 3).
 - [ ] 3. Ficha de persona.
 - [ ] 4. Mundo nuevo y razas destacadas en Vida.
 - [ ] 5. Ciudad, reino y Crónica.

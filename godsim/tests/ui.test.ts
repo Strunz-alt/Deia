@@ -1,7 +1,7 @@
 import { GOALS } from '../src/military/tables';
-import { describe, expect, it } from 'vitest';
-import { ACTIONS, FAV, RECENT, bindKey, defaults, keyOf, moveTo, ordered, owner, read, star, used } from '../src/ui/prefs';
-import { CATEGORIES, RUINOUS, hiddenIn, homeOf, isBasic, toolsOf } from '../src/ui/catalog';
+import { describe, expect, it, vi } from 'vitest';
+import { ACTIONS, FAV, RECENT, bindKey, defaults, keyOf, moveTo, ordered, owner, prefs, read, star, used } from '../src/ui/prefs';
+import { BEHIND, CATEGORIES, FRONT, RUINOUS, hiddenIn, homeOf, isBasic, toolsOf, windows } from '../src/ui/catalog';
 import { GROUPS, toolById } from '../src/ui/tools';
 import { hasIcon } from '../src/ui/icons';
 import { PANELS } from '../src/ui/panels';
@@ -13,7 +13,8 @@ import { fit, search } from '../src/ui/find';
 import { forecast, grave, reach, targets } from '../src/ui/aim';
 import { CITY_COLS, REALM_COLS, comparePanel, newCompareUi, ranked, setCompare } from '../src/ui/compare';
 import { freeDock } from '../src/ui/window';
-import { trayHtml, tabsHtml } from '../src/ui/bar';
+import { OPEN, optsHtml, systemHtml, trayHtml, tabsHtml, worksOf } from '../src/ui/bar';
+import { SPECIES } from '../src/entities/races';
 import { fullName } from '../src/entities/life';
 import { legalCase } from '../src/sim/cases';
 import { S, type Army } from '../src/sim/state';
@@ -35,6 +36,21 @@ describe('barra de herramientas', () => {
   it('en básico oculta algo, dice cuánto, y con «ver todo» no falta nada', () => {
     const p = { ...defaults(), mode: 'basico' as const }; let few = 0, hid = 0; for (const c of CATEGORIES) for (const s of c.subs) { few += toolsOf(s, p).length; hid += hiddenIn(s, p); expect(toolsOf(s, p, true).length).toBe(s.tools.length); } expect(few + hid).toBe(placed.length); expect(hid).toBeGreaterThan(50); expect(few).toBeGreaterThan(50); for (const id of placed) if (isBasic(id)) expect(homeOf(id)).toBeTruthy();
   });
+  it('cada ventana está una sola vez: a la vista o en «Más», en todos los modos', () => {
+    const ids = PANELS.map((p) => p[0]).sort(); expect(FRONT).toEqual(['cronica', 'favoritos', 'historias', 'reinos', 'ciudades', 'personas', 'guerras']); expect(BEHIND.map(([n]) => n)).toEqual(['Poder', 'Saber y fe', 'Fantasía', 'Análisis']);
+    for (const m of ['basico', 'avanzado', 'admin'] as const) { const w = windows(m); expect([...w.front, ...w.behind.flatMap(([, l]) => l)].sort(), m).toEqual(ids); for (const [n, l] of w.behind) expect(l.length, n).toBeGreaterThan(0); } expect(windows('admin').front.slice(0, 2)).toEqual(['comparar', 'datos']);
+    const shut = trayHtml('mundo'); for (const p of FRONT) expect(shut).toContain(`data-panel="${p}"`); for (const [, l] of BEHIND) for (const p of l) expect(shut).not.toContain(`data-panel="${p}"`); expect(shut).toContain('aria-expanded="false"');
+    prefs.world = true; const all = trayHtml('mundo'); prefs.world = false; for (const p of ids) expect(all.split(`data-panel="${p}"`).length, p).toBe(2); expect(all).toContain('aria-expanded="true"');
+  });
+  it('lo del programa vive en el menú de arriba y no en la barra', () => { for (const a of ['new', 'saves', 'config', 'help']) { expect(systemHtml()).toContain(`data-act="${a}"`); expect(trayHtml('mundo') + tabsHtml()).not.toContain(`data-act="${a}"`); } });
+  it('hay una sola fila de herramientas y, con más de tres subcategorías, una fila fina', () => {
+    for (const id of placed) { const t = toolById(id)!; if (!t.swatch) vi.spyOn(t, 'icon').mockReturnValue('x'); }
+    for (const c of CATEGORIES) for (const s of c.subs) {
+      OPEN.sub[c.id] = s.id; const h = trayHtml(c.id); expect(h.split('class="row"').length, s.id).toBe(2); expect(h.split('class="reel"').length).toBe(2); expect(h.includes('class="thin"'), c.id).toBe(c.subs.length > 3); for (const t of toolsOf(s)) expect(h).toContain(`data-tool="${t.id}"`);
+      for (const p of s.panels ?? []) expect(h).toContain(s.tools.length ? `class="lk" data-panel="${p}"` : `data-panel="${p}"`); expect(h.includes('data-act="opts"')).toBe(!!s.works); expect(h).not.toContain('data-build'); expect(worksOf(c.id)).toBe(s.works ? s : null);
+    } OPEN.sub = {}; vi.restoreAllMocks(); const o = optsHtml(worksOf('mundo', 'e-casa')!); for (const k of ['done:1', 'done:0', 'lvl:1', 'lvl:2', 'lvl:3']) expect(o).toContain(`data-build="${k}"`); expect(o).toContain('data-arq'); expect(worksOf('mundo', 'rayo')).toBeNull();
+  });
+  it('las 45 razas siguen en la barra y en el buscador, con su nombre entero', () => { expect(SPECIES.length).toBe(45); const s = legalCase('liga', 2); SPECIES.forEach((d, i) => { const t = toolById('s' + i)!; expect(homeOf(t.id)?.[0].id, d.plural).toBe('vida'); expect(search(s, t.name).tools.map((q) => q.id)).toContain(t.id); }); });
   it('cada pestaña dibuja su bandeja', () => { for (const id of CATEGORIES.map((c) => c.id)) expect(tabsHtml()).toContain(`data-group="${id}"`); for (const id of ['mano', 'mundo', 'vista']) { expect(tabsHtml()).toContain(`data-group="${id}"`); expect(trayHtml(id).length, id).toBeGreaterThan(40); } });
 });
 
@@ -42,6 +58,10 @@ describe('preferencias', () => {
   it('leen sólo lo que entienden', () => {
     expect(read(null)).toEqual(defaults()); expect(read('{roto')).toEqual(defaults()); expect(read('null')).toEqual(defaults()); const p = read(JSON.stringify({ mode: 'raro', scale: 99, delay: 'x', fav: [1, 'rayo'], keys: { rayo: 'z', a: 3 }, order: { ruina: ['bomba'] } }));
     expect(p.mode).toBe('avanzado'); expect(p.scale).toBe(1.6); expect(p.delay).toBe(defaults().delay); expect(p.fav).toEqual(['rayo']); expect(p.keys).toEqual({ rayo: 'z' });
+  });
+  it('las de una versión anterior conservan lo propio y descartan lo que ya no existe', () => {
+    const p = read(JSON.stringify({ mode: 'basico', scale: 1.15, fold: true, open: false, fav: ['s6', 'rayo'], recent: ['purificar'], order: { guerra: ['t-paz', 't-guerra'] }, keys: { acido: 'z', barra: 'h' } })); expect(p).toEqual({ ...defaults(), mode: 'basico', scale: 1.15, open: false, fav: ['s6', 'rayo'], recent: ['purificar'], order: { guerra: ['t-paz', 't-guerra'] }, keys: { acido: 'z', barra: 'h' } });
+    expect('fold' in p).toBe(false); expect(p.shrink).toBe(true); expect(read('{"shrink":false,"world":true}')).toEqual({ ...defaults(), shrink: false, world: true }); for (const id of [...p.fav, ...p.recent, 'acido']) expect(homeOf(id), id).toBeTruthy(); expect(configHtml({ st: { press: { note: {} }, off: [] } } as never, {} as never)).toContain('data-pref="shrink:');
   });
   it('recuerdan recientes, favoritas y orden', () => {
     const p = defaults(); for (let i = 0; i < 12; i++) used(p, `t${i}`); used(p, 't8'); expect(p.recent.length).toBe(RECENT); expect(p.recent[0]).toBe('t8'); expect(new Set(p.recent).size).toBe(RECENT);

@@ -8,7 +8,7 @@ export interface Prefs {
   mode: Mode; /** Tamaño de la interfaz, 1 es el normal. */ scale: number;
   /** Ficha al pasar el cursor, milisegundos hasta que aparece y hasta que se amplía. */ hover: boolean; delay: number; more: number;
   /** Preguntar antes de un desastre que alcance a gente o edificios. */ ask: boolean;
-  /** Plegar la bandeja al tomar una herramienta. */ fold: boolean; /** Bandeja abierta. */ open: boolean;
+  /** Achicar la bandeja a una línea al tomar un poder. */ shrink: boolean; /** En Mundo, las ventanas de «Más» a la vista. */ world: boolean; /** Bandeja abierta. */ open: boolean;
   /** Dónde se abren las fichas y los paneles grandes. */ sheet: Dock; board: Dock; /** De qué lado van los avisos; el minimapa va del otro. */ feed: 'izquierda' | 'derecha' | 'no'; mini: boolean; counts: boolean;
   /** El mapa va hasta lo que se abre desde un enlace. */ travel: boolean; /** Cuánto detalle se dibuja. */ detail: 'auto' | 'completo' | 'liviano';
   fav: string[]; recent: string[]; /** Orden propio, por subcategoría. */ order: Record<string, string[]>;
@@ -21,13 +21,14 @@ export const MODES: [Mode, string, string][] = [
 ];
 export const DELAYS: [number, string][] = [[150, 'Enseguida'], [350, 'Normal'], [700, 'Con calma'], [1200, 'Lento']];
 export const SCALES: [number, string][] = [[0.85, 'Chica'], [1, 'Normal'], [1.15, 'Grande'], [1.3, 'Muy grande']];
-export const defaults = (): Prefs => ({ mode: 'avanzado', scale: 1, hover: true, delay: 350, more: 1500, ask: true, fold: false, open: true, sheet: 'derecha', board: 'centro', feed: 'izquierda', mini: true, counts: true, travel: false, detail: 'auto', fav: [], recent: [], order: {}, keys: {} });
+export const defaults = (): Prefs => ({ mode: 'avanzado', scale: 1, hover: true, delay: 350, more: 1500, ask: true, shrink: true, world: false, open: true, sheet: 'derecha', board: 'centro', feed: 'izquierda', mini: true, counts: true, travel: false, detail: 'auto', fav: [], recent: [], order: {}, keys: {} });
 
 const DOCKS = ['izquierda', 'centro', 'derecha'], strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((q): q is string => typeof q === 'string') : []);
-/** Lee lo guardado sin confiar en que esté sano: lo que no se entiende vuelve a su valor inicial. */
+/** Lee lo guardado sin confiar en que esté sano: lo que no se entiende vuelve a su valor inicial.
+ * Lo de versiones anteriores sigue valiendo, porque se guarda por identificador. `fold`, que plegaba la barra al tomar un poder, ya no existe: ahora se achica sola. */
 export function read(raw: string | null): Prefs {
   const p = defaults(); let o: Record<string, unknown>; try { o = JSON.parse(raw ?? '{}') as Record<string, unknown>; } catch { return p; } if (!o || typeof o !== 'object') return p;
-  for (const k of ['hover', 'ask', 'fold', 'open', 'mini', 'counts', 'travel'] as const) if (typeof o[k] === 'boolean') p[k] = o[k];
+  for (const k of ['hover', 'ask', 'shrink', 'world', 'open', 'mini', 'counts', 'travel'] as const) if (typeof o[k] === 'boolean') p[k] = o[k];
   const num = (k: 'scale' | 'delay' | 'more', a: number, b: number) => { const v = o[k]; if (typeof v === 'number' && Number.isFinite(v)) p[k] = Math.max(a, Math.min(b, v)); }; num('scale', 0.7, 1.6); num('delay', 0, 5000); num('more', 200, 10000);
   if (MODES.some(([m]) => m === o.mode)) p.mode = o.mode as Mode; if (DOCKS.includes(o.sheet as string)) p.sheet = o.sheet as Dock; if (DOCKS.includes(o.board as string)) p.board = o.board as Dock; if (['izquierda', 'derecha', 'no'].includes(o.feed as string)) p.feed = o.feed as Prefs['feed'];
   if (['auto', 'completo', 'liviano'].includes(o.detail as string)) p.detail = o.detail as Prefs['detail'];

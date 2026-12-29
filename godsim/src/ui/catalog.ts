@@ -15,7 +15,7 @@ const CLAN_TAB: Record<Clan, string> = { clasica: 'Pueblos clásicos', monstruos
 export const CATEGORIES: Category[] = [
   { id: 'creacion', name: 'Creación', icon: 'terreno', desc: 'Terreno, vegetación, agua, montañas y todo lo que se construye.', subs: [
     { id: 'relieve', name: 'Relieve', tools: ['subir', 'bajar', 'bosque', 'talar', 'fertil', 'r-campo', 'r-camino'] }, { id: 'suelos', name: 'Suelos y agua', tools: from('terreno', 1) }, { id: 'vetas', name: 'Yacimientos', tools: from('terreno', 2) }, { id: 'regiones', name: 'Regiones únicas', tools: from('regiones', 0), panels: ['criaturas'] },
-    ...BUILD_CATS.filter(([c]) => c !== 'defensa').map(([c, n]): Sub => ({ id: c, name: c === 'culturas' ? 'Propios de cada cultura' : n, tools: built(c), works: true })), { id: 'obras', name: 'Obras', tools: ['r-terminar', 'r-subir', 'r-arreglar', 'r-estilo'], works: true }] },
+    ...BUILD_CATS.filter(([c]) => c !== 'defensa').map(([c, n]): Sub => ({ id: c, name: c === 'culturas' ? 'De cada cultura' : n, tools: built(c), works: true })), { id: 'obras', name: 'Obras', tools: ['r-terminar', 'r-subir', 'r-arreglar', 'r-estilo'], works: true }] },
   { id: 'vida', name: 'Vida', icon: 'vida', desc: 'Pueblos, animales y lo que les pasa a sus cuerpos.', subs: [
     ...(Object.keys(CLAN_TAB) as Clan[]).map((c) => ({ id: c, name: CLAN_TAB[c], tools: SPECIES.flatMap((d, i) => (d.clan === c ? ['s' + i] : [])) })), { id: 'animales', name: 'Animales', tools: from('vida', 1), panels: ['datos'] }, { id: 'cuerpos', name: 'Salud y edad', tools: ['curacion', 'cordura', 'g-joven', 'g-viejo', 'c-hijos', 'copiar', 'resurreccion'] }] },
   { id: 'civilizaciones', name: 'Civilizaciones', icon: 'ciudades', desc: 'Ciudades, reinos, culturas y personajes.', subs: [
@@ -49,6 +49,13 @@ export const categories = (mode: Mode = prefs.mode): Category[] => (mode === 'ad
 export const handy = (p: Prefs = prefs): { fav: Tool[]; recent: Tool[] } => { const f = (l: string[]) => l.map(toolById).filter((t): t is Tool => !!t); return { fav: f(p.fav), recent: f(p.recent.filter((q) => !p.fav.includes(q))) }; };
 /** Ids del grupo que se está ordenando. */
 export const idsOf = (group: string): string[] => (group === FAV ? prefs.fav : CATEGORIES.flatMap((c) => c.subs).find((s) => s.id === group)?.tools ?? []);
+
+/** Las ventanas de Mundo: las de todos los días a la vista y el resto detrás de «Más», por tema. Cada una está una sola vez. */
+export const FRONT: PanelId[] = ['cronica', 'favoritos', 'historias', 'reinos', 'ciudades', 'personas', 'guerras'];
+export const BEHIND: [string, PanelId[]][] = [['Poder', ['ejercitos', 'casas', 'destacados']], ['Saber y fe', ['tecnica', 'credos', 'culturas']], ['Fantasía', ['criaturas', 'gremios']], ['Análisis', ['comparar', 'datos', 'normas']]];
+/** En administración se adelanta lo que sirve para gobernar. */
+const RULE: PanelId[] = ['comparar', 'datos', 'reinos', 'ciudades', 'guerras'];
+export function windows(mode: Mode = prefs.mode): { front: PanelId[]; behind: [string, PanelId[]][] } { if (mode !== 'admin') return { front: FRONT, behind: BEHIND }; return { front: [...RULE, ...FRONT.filter((p) => !RULE.includes(p))], behind: BEHIND.map(([n, l]): [string, PanelId[]] => [n, l.filter((p) => !RULE.includes(p))]) }; }
 
 /** Poderes que arrasan: preguntan antes si hay algo que perder. Los que se pintan arrastrando no preguntan. */
 export const RUINOUS = new Set(['fuego', 'tornado', 'terremoto', 'tsunami', 'inundacion', 'sequia', 'meteorito', 'volcan', 'plaga', 'radiacion', 'corrupcion', 'acido', 'bomba', 'atomica', 't-unir', 'c-vaciar']);

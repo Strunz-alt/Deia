@@ -8,11 +8,12 @@
 <link rel="stylesheet" href="/src/ui/style.css">
 <link rel="stylesheet" href="/src/ui/tema.css">
 <link rel="stylesheet" href="/src/ui/ventanas.css">
+<link rel="stylesheet" href="/src/ui/barra.css">
 </head>
 <body>
 <canvas id="map" aria-label="Mapa del mundo"></canvas>
 <header id="top">
-  <div id="when"><b id="wname"></b><span><span id="date"></span><span id="season" class="long"></span><em id="mode">Normal</em></span></div>
+  <div id="when"><b id="wname"></b><span><span id="date"></span><span id="season" class="long"></span><em id="mode">Normal</em></span></div><button id="sys" data-act="sys" aria-haspopup="dialog" aria-expanded="false" aria-controls="sysmenu">Menú</button>
   <div id="speed" role="group" aria-label="Velocidad"></div>
   <dl id="counts"></dl>
 </header>
@@ -22,13 +23,15 @@
 <nav id="bar" aria-label="Barra de poderes">
   <div id="find" class="menu" role="search" hidden></div>
   <div id="ask" role="alertdialog" aria-label="Confirmar" hidden></div>
-  <div id="hint" hidden><img id="hint-img" alt=""><p><b id="hint-name"></b><span id="hint-text" role="status"></span></p><label id="size" hidden>Radio <input type="range" min="0" max="24"><output></output></label><button data-act="star" id="star" class="x" aria-pressed="false" aria-label="Poner en A mano" title="Poner en A mano">★</button><button data-act="drop" aria-label="Soltar la herramienta" class="x">×</button></div>
+  <div id="opts" class="menu" role="dialog" aria-label="Opciones de construcción" hidden></div>
+  <div id="hint" hidden><button id="hint-open" data-act="tray" class="lk" aria-expanded="false" aria-controls="tray" title="Volver a la bandeja"><img id="hint-img" alt=""><b id="hint-name"></b></button><p><span id="hint-text" role="status"></span></p><label id="size" hidden>Radio <input type="range" min="0" max="24"><output></output></label><button id="hint-opts" class="optb" data-act="opts" aria-controls="opts" aria-expanded="false" hidden>Opciones</button><button id="hint-more" data-act="tray" aria-controls="tray" aria-expanded="false">Otros poderes</button><button data-act="star" id="star" class="x" aria-pressed="false" aria-label="Poner en A mano" title="Poner en A mano">★</button><button data-act="drop" aria-label="Soltar la herramienta" class="x">×</button></div>
   <div id="play" hidden></div><div id="groups" role="group" aria-label="Pestañas"></div><div id="tray" hidden></div>
 </nav>
 <div id="pad" role="img" aria-label="Cruceta para caminar"><i></i><i></i><i></i><i></i></div>
 <div id="feed" aria-live="polite"></div>
 <button id="pend" class="lk" data-act="nw" data-id="tales:historias" hidden></button>
 <section id="recap" role="dialog" aria-label="Resumen" hidden></section>
+<div id="sysmenu" class="menu" role="dialog" aria-label="Menú del juego" hidden></div>
 <div id="legend" class="menu" hidden></div>
 <div id="glance" role="tooltip" hidden></div>
 <div id="slotmenu" class="menu" role="dialog" aria-label="Opciones del poder" hidden></div>
