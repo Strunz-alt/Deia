@@ -27,18 +27,22 @@ export function stepCost(w: WorldData, i: number, boat: boolean, climb: number):
 
 // Memoria de trabajo reutilizada entre búsquedas. No es estado: no afecta el resultado.
 let g = new Float32Array(0), from = new Int32Array(0), stamp = new Uint32Array(0), closed = new Uint32Array(0), run = 0;
-const hk: number[] = [], hv: number[] = [];
+// Montículo en arreglos fijos: mucho más rápido que empujar y sacar de listas.
+let hk = new Float64Array(4096), hv = new Int32Array(4096), hn = 0;
 function push(k: number, v: number) {
-  let i = hk.length; hk.push(k); hv.push(v);
+  if (hn === hk.length) { const a = new Float64Array(hn * 2), b = new Int32Array(hn * 2); a.set(hk); b.set(hv); hk = a; hv = b; }
+  let i = hn++;
   while (i > 0) { const p = (i - 1) >> 1; if (hk[p] <= k) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; }
   hk[i] = k; hv[i] = v;
 }
 function pop(): number {
-  const top = hv[0], k = hk.pop()!, v = hv.pop()!, n = hk.length;
+  const top = hv[0], n = --hn, k = hk[n], v = hv[n];
   if (n) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && hk[c + 1] < hk[c]) c++; if (hk[c] >= k) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; } hk[i] = k; hv[i] = v; }
   return top;
 }
 
+/** Un poco menos que el paso más barato que existe (el camino). */
+const CHEAP = 0.59;
 /** Línea recta si el terreno es fácil: resuelve la mayoría de los viajes cortos sin A*. */
 function straight(w: WorldData, x0: number, y0: number, x1: number, y1: number, climb: number): number[] | null {
   const out: number[] = []; let x = x0, y = y0;
@@ -60,13 +64,13 @@ export function findPath(w: WorldData, x0: number, y0: number, x1: number, y1: n
   if (!boat && Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) < 40) { const s = straight(w, x0, y0, x1, y1, climb); if (s && !(avoid && s.some(avoid))) return s; }
   const n = w.w * w.h, W = w.w, H = w.h;
   if (g.length !== n) { g = new Float32Array(n); from = new Int32Array(n); stamp = new Uint32Array(n); closed = new Uint32Array(n); run = 0; }
-  run++; hk.length = 0; hv.length = 0;
+  run++; hn = 0;
   const s = y0 * W + x0, goal = y1 * W + x1;
   if (stepCost(w, goal, boat, climb) >= 99) return null;
   const h = (i: number) => { const dx = Math.abs((i % W) - x1), dy = Math.abs(((i / W) | 0) - y1); return (Math.max(dx, dy) + 0.41 * Math.min(dx, dy)) * 0.95; };
   g[s] = 0; stamp[s] = run; push(h(s), s);
   let count = 0;
-  while (hk.length) {
+  while (hn) {
     const i = pop(); if (closed[i] === run) continue; closed[i] = run;
     if (i === goal) { const out: number[] = []; let c = i; while (c !== s) { out.push(c); c = from[c]; } return out.reverse(); }
     if (++count > budget) return null;
@@ -75,9 +79,10 @@ export function findPath(w: WorldData, x0: number, y0: number, x1: number, y1: n
       if (!dx && !dy) continue;
       const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
       const j = ny * W + nx; if (closed[j] === run) continue;
+      const seen = stamp[j] === run; if (seen && g[i] + (dx && dy ? CHEAP * 1.41 : CHEAP) >= g[j]) continue; // Ni por el mejor suelo mejora lo que ya se sabe.
       let c = stepCost(w, j, boat, climb); if (c >= 99) continue; if (avoid) { c += avoid(j); if (c >= 1e5) continue; }
       const ng = g[i] + c * (dx && dy ? 1.41 : 1);
-      if (stamp[j] !== run || ng < g[j]) { stamp[j] = run; g[j] = ng; from[j] = i; push(ng + h(j), j); }
+      if (!seen || ng < g[j]) { stamp[j] = run; g[j] = ng; from[j] = i; push(ng + h(j), j); }
     }
   }
   return null;

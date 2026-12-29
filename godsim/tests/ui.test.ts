@@ -6,7 +6,7 @@ import { GROUPS, toolById } from '../src/ui/tools';
 import { hasIcon } from '../src/ui/icons';
 import { PANELS } from '../src/ui/panels';
 import { LAYERS, LAYER_SETS, legend } from '../src/render/overlay';
-import { setPref } from '../src/ui/settings';
+import { configHtml, setPref } from '../src/ui/settings';
 import { dwell, place, rest } from '../src/ui/hover';
 import { diplomacy, glance, glanceHtml, landOf, refAt, type Glance } from '../src/ui/glance';
 import { fit, search } from '../src/ui/find';
@@ -107,5 +107,8 @@ describe('buscar y comparar', () => {
     for (const c of REALM_COLS) for (const k of sim.livingKings()) { const v = c.val(sim, k); expect(v === null || Number.isFinite(v), c.id).toBe(true); } const u = newCompareUi(); setCompare(u, 'sort:pop'); expect(u.up).toBe(true); setCompare(u, 'what:reinos'); expect([u.what, u.sort, u.up]).toEqual(['reinos', 'pop', false]); expect(comparePanel(sim, u)).toContain(sim.livingKings()[0].name); expect(comparePanel(sim, newCompareUi())).not.toMatch(/undefined|NaN/);
   });
   it('todas las capas están en un grupo y tienen leyenda; todos los hechos, un tema', () => { expect(LAYER_SETS.flatMap(([, l]) => l).sort()).toEqual(LAYERS.map((l) => l.id).sort()); for (const l of LAYERS) if (l.id !== 'ninguna') { const g = legend(sim, l.id)!; expect(g.items.length + (g.ramp ? 1 : 0), l.id).toBeGreaterThan(0); } for (const e of sim.st.events) expect(CATS[catOf(e)]).toBeTruthy(); for (const [n, i] of Object.values(CATS)) { expect(n).toBeTruthy(); expect(hasIcon(i), i).toBe(true); } });
+  it('el detalle del dibujo se elige, se guarda y no acepta cualquier cosa', () => {
+    const p = defaults(); expect(p.detail).toBe('auto'); setPref(p, 'detail:liviano', defaults()); expect(read(JSON.stringify(p)).detail).toBe('liviano'); expect(read('{"detail":"raro"}').detail).toBe('auto'); expect(configHtml(sim, {} as never)).toContain('data-pref="detail:completo"');
+  });
   it('las ventanas no se pisan y no tapan lo que se tocó', () => { expect(freeDock('derecha', null)).toBe('derecha'); expect(freeDock('derecha', null, 0.9)).toBe('izquierda'); expect(freeDock('derecha', 'izquierda', 0.9)).toBe('centro'); expect(freeDock('centro', 'centro')).toBe('derecha'); });
 });

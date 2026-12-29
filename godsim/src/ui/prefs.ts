@@ -10,7 +10,7 @@ export interface Prefs {
   /** Preguntar antes de un desastre que alcance a gente o edificios. */ ask: boolean;
   /** Plegar la bandeja al tomar una herramienta. */ fold: boolean; /** Bandeja abierta. */ open: boolean;
   /** Dónde se abren las fichas y los paneles grandes. */ sheet: Dock; board: Dock; /** De qué lado van los avisos; el minimapa va del otro. */ feed: 'izquierda' | 'derecha' | 'no'; mini: boolean; counts: boolean;
-  /** El mapa va hasta lo que se abre desde un enlace. */ travel: boolean;
+  /** El mapa va hasta lo que se abre desde un enlace. */ travel: boolean; /** Cuánto detalle se dibuja. */ detail: 'auto' | 'completo' | 'liviano';
   fav: string[]; recent: string[]; /** Orden propio, por subcategoría. */ order: Record<string, string[]>;
   /** Tecla de cada herramienta y de cada acción cambiada. */ keys: Record<string, string>;
 }
@@ -21,7 +21,7 @@ export const MODES: [Mode, string, string][] = [
 ];
 export const DELAYS: [number, string][] = [[150, 'Enseguida'], [350, 'Normal'], [700, 'Con calma'], [1200, 'Lento']];
 export const SCALES: [number, string][] = [[0.85, 'Chica'], [1, 'Normal'], [1.15, 'Grande'], [1.3, 'Muy grande']];
-export const defaults = (): Prefs => ({ mode: 'avanzado', scale: 1, hover: true, delay: 350, more: 1500, ask: true, fold: false, open: true, sheet: 'derecha', board: 'centro', feed: 'izquierda', mini: true, counts: true, travel: false, fav: [], recent: [], order: {}, keys: {} });
+export const defaults = (): Prefs => ({ mode: 'avanzado', scale: 1, hover: true, delay: 350, more: 1500, ask: true, fold: false, open: true, sheet: 'derecha', board: 'centro', feed: 'izquierda', mini: true, counts: true, travel: false, detail: 'auto', fav: [], recent: [], order: {}, keys: {} });
 
 const DOCKS = ['izquierda', 'centro', 'derecha'], strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((q): q is string => typeof q === 'string') : []);
 /** Lee lo guardado sin confiar en que esté sano: lo que no se entiende vuelve a su valor inicial. */
@@ -30,6 +30,7 @@ export function read(raw: string | null): Prefs {
   for (const k of ['hover', 'ask', 'fold', 'open', 'mini', 'counts', 'travel'] as const) if (typeof o[k] === 'boolean') p[k] = o[k];
   const num = (k: 'scale' | 'delay' | 'more', a: number, b: number) => { const v = o[k]; if (typeof v === 'number' && Number.isFinite(v)) p[k] = Math.max(a, Math.min(b, v)); }; num('scale', 0.7, 1.6); num('delay', 0, 5000); num('more', 200, 10000);
   if (MODES.some(([m]) => m === o.mode)) p.mode = o.mode as Mode; if (DOCKS.includes(o.sheet as string)) p.sheet = o.sheet as Dock; if (DOCKS.includes(o.board as string)) p.board = o.board as Dock; if (['izquierda', 'derecha', 'no'].includes(o.feed as string)) p.feed = o.feed as Prefs['feed'];
+  if (['auto', 'completo', 'liviano'].includes(o.detail as string)) p.detail = o.detail as Prefs['detail'];
   p.fav = strs(o.fav); p.recent = strs(o.recent).slice(0, RECENT);
   if (o.order && typeof o.order === 'object') for (const [k, v] of Object.entries(o.order)) p.order[k] = strs(v); if (o.keys && typeof o.keys === 'object') for (const [k, v] of Object.entries(o.keys)) if (typeof v === 'string') p.keys[k] = v;
   return p;

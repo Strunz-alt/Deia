@@ -261,7 +261,7 @@ export function gather(sim: Sim, p: Person, s: Settlement): void {
   const i = findBush(sim, s, p); if (i >= 0 && at(sim, p, i, W.GATHER, days(sim, p, 5, S.FIELD, true))) return; fish(sim, p, s);
 }
 export function cart(sim: Sim, p: Person, s: Settlement): boolean { const b = campToEmpty(sim, s); return !!b && Math.max(Math.abs(b.x - p.x), Math.abs(b.y - p.y)) < 70 && sim.rng.chance(0.6) && at(sim, p, sim.idx(b.x, b.y), W.CART, 2, b.id); }
-function patient(sim: Sim, s: Settlement, doc: Person): Person | undefined { let b: Person | undefined, bv = 0; for (const q of sim.mem(s.id)) { if (q.dead || q === doc || q.army || q.exp || !(q.sick || q.hp < maxLife(q) * 0.45 || needsCare(q) > 30) || sim.claimed(sim.idx(q.x, q.y))) continue; const v = 60 - Math.max(Math.abs(q.x - doc.x), Math.abs(q.y - doc.y)) + (q.sick ? 20 : 0) + needsCare(q) * 0.3; if (v > bv) { bv = v; b = q; } } return b; }
+function patient(sim: Sim, s: Settlement, doc: Person): Person | undefined { let b: Person | undefined, bv = 0; for (const q of sim.mem(s.id)) { if (q.dead || q === doc || q.army || q.exp || !(q.sick || needsCare(q) > 30 || q.hp < maxLife(q) * 0.45)) continue; const v = 60 - Math.max(Math.abs(q.x - doc.x), Math.abs(q.y - doc.y)) + (q.sick ? 20 : 0) + needsCare(q) * 0.3; if (v > bv && !sim.claimed(sim.idx(q.x, q.y))) { bv = v; b = q; } } return b; }
 
 // ------------------------------------------------------------------ resultado de cada jornada
 /** Resuelve el final de una labor. 'mas' si encadena otra sin volver, 'suelo' si dejó algo para recoger, 'fin' si no. */

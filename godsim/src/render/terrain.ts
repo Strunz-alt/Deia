@@ -7,6 +7,7 @@ import { ORE } from '../world/world';
 import { GROUND, abgr, mix } from './palette';
 import { ready } from './art/atlas';
 import { Ground } from './ground';
+import { Slabs } from './slabs';
 import { where } from './soil';
 import { TREE, unit, treeSprite } from './sprites';
 
@@ -34,31 +35,32 @@ export const treeX = (i: number, w: number) => (i % w) * TS + 4 + Math.round((ha
  */
 export class Terrain {
   /** Suelo, y aparte los árboles: de cerca los dibuja el renderizador uno por uno para que se muevan. */
-  canvas: HTMLCanvasElement; wood: HTMLCanvasElement; kind: Uint8Array; felled: { i: number; kind: number }[] = []; sprouted: number[] = [];
-  private wx: CanvasRenderingContext2D; private cx: CanvasRenderingContext2D; private img: ImageData; private px: Uint32Array;
+  canvas: Slabs; wood: Slabs; kind: Uint8Array; felled: { i: number; kind: number }[] = []; sprouted: number[] = [];
+  private img: ImageData; private px: Uint32Array;
   private W: number; private H: number; private sweep = 0; private month = -1;
   /** Suelo de cerca; sólo existe si se cargó la hoja de dibujos. */ ground: Ground | null = null;
   constructor(private sim: Sim) {
-    this.W = sim.w.w; this.H = sim.w.h; this.canvas = document.createElement('canvas'); this.canvas.width = this.W * TS; this.canvas.height = this.H * TS;
-    this.kind = new Uint8Array(this.W * this.H); this.wood = document.createElement('canvas'); this.wood.width = this.canvas.width; this.wood.height = this.canvas.height; this.wx = this.wood.getContext('2d')!;
-    this.cx = this.canvas.getContext('2d')!; this.img = this.cx.createImageData(this.W * TS, this.H * TS); this.px = new Uint32Array(this.img.data.buffer); if (ready()) this.ground = new Ground(sim, { kind: this.kind, x: (i) => treeX(i, this.W), y: (i) => treeY(i, this.W) }); this.full();
+    this.W = sim.w.w; this.H = sim.w.h; this.canvas = new Slabs(this.W * TS, this.H * TS);
+    this.kind = new Uint8Array(this.W * this.H); this.wood = new Slabs(this.W * TS, this.H * TS);
+    this.img = new ImageData(this.W * TS, this.H * TS); this.px = new Uint32Array(this.img.data.buffer); if (ready()) this.ground = new Ground(sim, { kind: this.kind, x: (i) => treeX(i, this.W), y: (i) => treeY(i, this.W) }); this.full();
   }
   /** Cuadros del mapa de lejos que falta pasar por el pintor de cerca, y los que ya pasaron. */
   private queue = new Set<number>(); private fine = new Set<number>(); private signs: number[] = [];
   private get cols(): number { return Math.ceil(this.W / 8); }
   /** Repasa de a poco, sin trabar el juego. `mt` cambia cada mes: sólo se repintan los cuadros donde se nota. */
-  private refine(): void { const g = this.ground; if (!g || !this.queue.size) return; const t = performance.now(); for (const k of this.queue) { this.queue.delete(k); g.shrink(this.cx, k % this.cols, (k / this.cols) | 0); this.fine.add(k); if (performance.now() - t > 4) break; } }
+  /** Milisegundos por cuadro para el repaso. */ haste = 4;
+  private refine(): void { const g = this.ground; if (!g || !this.queue.size) return; const t = performance.now(); for (const k of this.queue) { this.queue.delete(k); { const a = k % this.cols, b = (k / this.cols) | 0; this.canvas.on(a * 64, b * 64, 64, 64, (cx) => g.shrink(cx, a, b)); } this.fine.add(k); if (performance.now() - t > this.haste) break; } }
   private months(all: boolean): void { const g = this.ground; if (!g) return; const mt = MONTH_TEMP[monthOf(this.sim.tick)] + this.sim.st.climate; for (let b = 0; b < Math.ceil(this.H / 8); b++) for (let a = 0; a < this.cols; a++) { const k = b * this.cols + a, s = g.sign(a, b, mt); if (all || s !== this.signs[k]) { this.signs[k] = s; this.queue.add(k); g.stale(a, b); } } }
   /** Bioma con que se pintó cada tile. */
   private land!: Uint8Array;
-  full(): void { this.ground?.all(); this.waves.clear(); this.land = Uint8Array.from(this.sim.w.biome); for (let i = 0; i < this.kind.length; i++) this.kind[i] = this.treeKind(i); for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) this.tile(x, y); this.cx.putImageData(this.img, 0, 0); this.plant(0, 0, this.W, this.H); this.sim.dirty.clear(); this.sweep = this.H; this.month = monthOf(this.sim.tick); this.fine.clear(); this.months(true); }
+  full(): void { this.ground?.all(); this.waves.clear(); this.land = Uint8Array.from(this.sim.w.biome); for (let i = 0; i < this.kind.length; i++) this.kind[i] = this.treeKind(i); for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) this.tile(x, y); this.canvas.put(this.img, 0, 0, this.W * TS, this.H * TS); this.plant(0, 0, this.W, this.H); this.sim.dirty.clear(); this.sweep = this.H; this.month = monthOf(this.sim.tick); this.fine.clear(); this.months(true); }
 
   update(): void {
     const { W, H } = this, m = monthOf(this.sim.tick); if (m !== this.month) { this.month = m; if (this.sweep >= H) this.sweep = 0; }
     if (this.sweep < H) {
       const a = this.sweep, b = Math.min(H, a + Math.ceil(H / 24)); let changed = false;
       for (let y = a; y < b; y++) for (let x = 0; x < W; x++) { const i = y * W + x, k = this.treeKind(i); if (k !== this.kind[i]) { this.kind[i] = k; changed = true; if (this.ground) { this.ground.touch(x, y); this.queue.add((y >> 3) * this.cols + (x >> 3)); } } if (!this.ground) this.tile(x, y); }
-      if (!this.ground) this.cx.putImageData(this.img, 0, 0, 0, a * TS, W * TS, (b - a) * TS); if (changed) this.plant(0, a - 2, W, b + 1); this.sweep = b; if (b >= H) this.months(false);
+      if (!this.ground) this.canvas.put(this.img, 0, a * TS, W * TS, (b - a) * TS); if (changed) this.plant(0, a - 2, W, b + 1); this.sweep = b; if (b >= H) this.months(false);
     }
     const d = this.sim.dirty; if (!d.size) { this.refine(); return; }
     if (d.size > W * H * 0.25) { this.full(); return; }
@@ -68,16 +70,16 @@ export class Terrain {
       if (k !== was) { this.kind[i] = k; if (!k && this.felled.length < 40) this.felled.push({ i, kind: was }); if (!was && this.sprouted.length < 40) this.sprouted.push(i); this.plant(x - 1, y - 2, x + 2, y + 1); }
       // El agua y los acantilados reaccionan a sus vecinos, pero sólo si cambió el bioma: lo demás se repinta en su lugar.
       const v = this.sim.w.biome[i], e = v === this.land[i] ? 0 : 1; this.land[i] = v;
-      for (let b = y - e; b <= y + e; b++) for (let a = x - e; a <= x + e; a++) if (a >= 0 && b >= 0 && a < W && b < H) { if (e) this.waves.delete(b * W + a); const q = (b >> 3) * this.cols + (a >> 3); if (this.ground) this.queue.add(q); if (this.fine.has(q)) continue; this.tile(a, b); this.cx.putImageData(this.img, 0, 0, a * TS, b * TS, TS, TS); }
+      for (let b = y - e; b <= y + e; b++) for (let a = x - e; a <= x + e; a++) if (a >= 0 && b >= 0 && a < W && b < H) { if (e) this.waves.delete(b * W + a); const q = (b >> 3) * this.cols + (a >> 3); if (this.ground) this.queue.add(q); if (this.fine.has(q)) continue; this.tile(a, b); this.canvas.put(this.img, a * TS, b * TS, TS, TS); }
       if (++n > 900) break;
     }
     this.refine();
   }
   /** Redibuja los árboles que asoman en un rectángulo de tiles. */
   private plant(x0: number, y0: number, x1: number, y1: number): void {
-    const { wx, W, H } = this; wx.save(); wx.beginPath(); wx.rect(x0 * TS, y0 * TS, (x1 - x0) * TS, (y1 - y0) * TS); wx.clip(); wx.clearRect(x0 * TS, y0 * TS, (x1 - x0) * TS, (y1 - y0) * TS); wx.imageSmoothingEnabled = true;
+    const { W, H } = this; this.wood.on(x0 * TS, y0 * TS, (x1 - x0) * TS, (y1 - y0) * TS, (wx) => { wx.save(); wx.beginPath(); wx.rect(x0 * TS, y0 * TS, (x1 - x0) * TS, (y1 - y0) * TS); wx.clip(); wx.clearRect(x0 * TS, y0 * TS, (x1 - x0) * TS, (y1 - y0) * TS); wx.imageSmoothingEnabled = true;
     for (let y = Math.max(0, y0 - 1); y < Math.min(H, y1 + 3); y++) for (let x = Math.max(0, x0 - 2); x < Math.min(W, x1 + 2); x++) { const i = y * W + x, k = this.kind[i]; if (!k) continue; const s = treeSprite(k, treeV(i)), w = s.width * unit(s), h = s.height * unit(s); wx.drawImage(s, treeX(i, W) - w / 2, treeY(i, W) - h, w, h); }
-    wx.restore();
+    wx.restore(); });
   }
 
   private treeKind(i: number): number {

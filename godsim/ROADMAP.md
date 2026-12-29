@@ -259,6 +259,7 @@ Cada etapa se cierra con pruebas propias, guardado compatible y su informe antes
 
 ## Técnica
 
+- [x] Aligerar el dibujo con mucha gente: mapa en losas, detalle automático o elegido en Ajustes y caminos más baratos, sin cambiar la historia.
 - [ ] Dibujar con WebGL: el arte nuevo cuesta entre 10 y 20 % más que el anterior en multitudes sin placa gráfica.
 - [ ] Sprites a mano que faltan en la hoja: mandoble, martillo de guerra y las cinco máquinas de guerra (`maquina_ariete`, `maquina_catapulta`, `maquina_trabuquete`, `maquina_torre`, `maquina_balista`; hoy se dibujan en código).
 - [ ] Ataque con arma propia de cada unidad y cuadros de animación distintos por especie de animal.

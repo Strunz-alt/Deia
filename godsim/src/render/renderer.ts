@@ -1,3 +1,5 @@
+import { stamp } from './stamp';
+import type { Slabs } from './slabs';
 import { ANIMALS } from '../entities/species';
 import { canvas, memo } from './art/base';
 import { unseen } from '../ai/inside';
@@ -42,7 +44,7 @@ const favStar = (): HTMLCanvasElement => memo('favorito', () => { const [c, x] =
 export interface Pick { kind: 'persona' | 'animal' | 'criatura' | 'guarida' | 'edificio' | 'maquina' | 'barco' | 'asentamiento' | 'tile'; id: number }
 export interface Brush { x: number; y: number; r: number; color: string; /** Lo que se va a colocar, a media tinta. */ ghost?: HTMLCanvasElement; /** Acá no se puede usar. */ no?: boolean; /** Color de lo que va a quedar pintado. */ tint?: string }
 /** Posición suavizada y gestos: `go` 0-1 cuánto camina, `ph` fase del paso, `age` desde que se lo ve, `hit` y `atk` golpes recién recibidos y dados (s). */
-interface Pos { x: number; y: number; face: number; go: number; ph: number; seen: number; age: number; hp: number; cd: number; hit: number; atk: number }
+interface Pos { x: number; y: number; face: number; go: number; ph: number; seen: number; age: number; hp: number; cd: number; hit: number; atk: number; /** Figura ya elegida, para no buscarla en cada cuadro. */ fig?: HTMLCanvasElement; fk?: number; ft?: number }
 /** Alguien que acaba de morir: cae, queda un momento y se desvanece. */
 interface Body { s: HTMLCanvasElement; x: number; y: number; face: number; t: number; sc: number }
 interface Built { key: number; hp: number; t: number; hit: number; seen: number }
@@ -51,19 +53,6 @@ interface Fall { s: HTMLCanvasElement; x: number; y: number; dir: number; t: num
 interface Seen { p: Person; q: Pos; x: number; y: number }
 interface Live extends Fx { age: number; life: number }
 
-type Img = ImageBitmap | HTMLCanvasElement;
-const BMP = new WeakMap<HTMLCanvasElement, (Img | undefined)[]>(), OFF = typeof OffscreenCanvas !== 'undefined';
-/** Figura lista para estampar miles de veces: imagen inmutable (más barata que un lienzo). kind: 0 tal cual, 1 con sombra en los pies, 2 destello de golpe. */
-function stamp(s: HTMLCanvasElement, face = 1, kind = 0): Img {
-  let m = BMP.get(s); if (!m) BMP.set(s, (m = [])); const k = kind * 2 + (face < 0 ? 1 : 0); let r = m[k];
-  if (!r) {
-    const h = s.height + (kind === 1 ? 1 : 0), c = OFF ? new OffscreenCanvas(s.width, h) : Object.assign(document.createElement('canvas'), { width: s.width, height: h }), x = c.getContext('2d') as CanvasRenderingContext2D;
-    if (kind === 1) { x.fillStyle = 'rgba(20,12,30,.3)'; x.fillRect(1, s.height - 1, s.width - 2, 2); }
-    if (face < 0) { x.translate(s.width, 0); x.scale(-1, 1); } x.drawImage(s, 0, 0); if (kind === 2) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,90,70,.72)'; x.fillRect(0, 0, s.width, s.height); }
-    r = m[k] = 'transferToImageBitmap' in c ? c.transferToImageBitmap() : c as HTMLCanvasElement;
-  }
-  return r;
-}
 /** Andan a saltos altos: conejo, ciervo, oveja, gallina. */
 // Especies que se mueven a saltos.
 const HOPPER = new Set([0, 1, 2, 10, 15, 23]);
@@ -96,7 +85,7 @@ export class Renderer {
   constructor(public canvas: HTMLCanvasElement, public sim: Sim) {
     this.borders = new Borders(sim, TS); this.cx = canvas.getContext('2d')!; this.terrain = new Terrain(sim); this.overlay = new Overlay(sim); this.cam = new Camera(sim.w.w * TS, sim.w.h * TS); this.resize(); this.cam.z = this.cam.tz = Math.max(this.cam.minZ, 1.2);
   }
-  resize(): void { this.dpr = Math.min(2, devicePixelRatio || 1); const r = this.canvas.getBoundingClientRect(); this.canvas.width = Math.max(1, Math.round(r.width * this.dpr)); this.canvas.height = Math.max(1, Math.round(r.height * this.dpr)); this.cam.resize(r.width, r.height); }
+  resize(): void { this.dpr = Math.min(this.lite ? 1 : 2, devicePixelRatio || 1); const r = this.canvas.getBoundingClientRect(); this.canvas.width = Math.max(1, Math.round(r.width * this.dpr)); this.canvas.height = Math.max(1, Math.round(r.height * this.dpr)); this.cam.resize(r.width, r.height); }
 
   private ease(m: Map<number, Pos>, id: number, tx: number, ty: number, k: number, hp: number, cd: number, fresh: boolean, pace: number): Pos {
     let q = m.get(id); if (!q) { q = { x: tx, y: ty, face: hash2(id, 3) > 0.5 ? 1 : -1, go: 0, ph: 0, seen: 0, age: fresh ? 0 : 9, hp, cd, hit: 0, atk: 0 }; m.set(id, q); }
@@ -108,20 +97,28 @@ export class Renderer {
     return q;
   }
 
-  draw(dt: number, now: number, rate: number): void {
+  /** Cuánto cuesta dibujar un cuadro, en milisegundos, y si por eso se ahorra detalle. `detail` lo elige quien juega. */
+  detail: 'auto' | 'completo' | 'liviano' = 'auto'; lite = false; ms = 0; private fit = false;
+  /** El ahorro entra y sale con margen, para que no parpadee. */
+  private pace(ms: number): void {
+    this.ms += (ms - this.ms) * 0.08; const want = this.detail === 'liviano' || (this.detail === 'auto' && (this.lite ? this.ms > 6 : this.ms > 14)); if (want === this.lite) return;
+    this.lite = want; this.terrain.haste = want ? 6 : 4; this.fit = devicePixelRatio > 1;
+  }
+  draw(dt: number, now: number, rate: number): void { if (this.fit) { this.fit = false; this.resize(); } const t = performance.now(); this.paint(dt, now, rate); this.pace(performance.now() - t); }
+  private paint(dt: number, now: number, rate: number): void {
     const { cx, cam, sim } = this, { st, w } = sim; this.frame++; this.dt = dt; this.now = now;
     this.run = rate > 0; if (rate > 0 && !this.calm) this.clock = (this.clock + dt) % 120;
-    cam.update(dt); this.terrain.update(); this.overlay.update(this.layer, now);
+    cam.update(dt); if (!this.lite || this.frame % 3 === 0) this.terrain.update(); this.overlay.update(this.layer, now);
     const sh = cam.shake && !this.calm ? cam.shake : 0, ox = (Math.random() - 0.5) * sh * 3, oy = (Math.random() - 0.5) * sh * 3;
     cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); cx.imageSmoothingEnabled = cam.z < 0.9; cx.fillStyle = this.abyss; cx.fillRect(0, 0, cam.vw, cam.vh);
     const z = cam.z, X = cam.vw / 2 - cam.x * z + ox, Y = cam.vh / 2 - cam.y * z + oy;
     cx.setTransform(this.dpr * z, 0, 0, this.dpr * z, Math.round(X * this.dpr), Math.round(Y * this.dpr));
-    cx.drawImage(this.terrain.canvas, 0, 0);
+    const flat = (s: Slabs) => s.draw(cx, this.dpr * z, Math.round(X * this.dpr), Math.round(Y * this.dpr)); flat(this.terrain.canvas);
     const [wx0, wy0] = cam.toWorld(0, 0), [wx1, wy1] = cam.toWorld(cam.vw, cam.vh);
     const x0 = Math.max(0, Math.floor(wx0 / TS) - 1), y0 = Math.max(0, Math.floor(wy0 / TS) - 1), x1 = Math.min(w.w - 1, Math.ceil(wx1 / TS) + 1), y1 = Math.min(w.h - 1, Math.ceil(wy1 / TS) + 2);
     const close = z * this.dpr >= 1.7 ? this.terrain.ground : null; close?.draw(cx, x0, y0, x1, y1); cx.imageSmoothingEnabled = cam.z < 0.9;
     if (z > 1.1) this.water(x0, y0, x1, y1, now);
-    const near = z > 2 && !this.calm; if (!near) cx.drawImage(this.terrain.wood, 0, 0);
+    const near = z > 2 && !this.calm; if (!near) flat(this.terrain.wood);
     if (this.layer === 'politica' || (this.layer === 'ninguna' && z < FAR)) this.borders.draw(cx, z, now, this.calm, this.layer === 'politica', [x0, y0, x1, y1], z < FAR ? this.focused() : 0);
     if (this.layer !== 'ninguna' && this.layer !== 'politica') { cx.imageSmoothingEnabled = false; cx.drawImage(this.overlay.canvas, 0, 0, w.w * TS, w.h * TS); }
     cx.imageSmoothingEnabled = cam.z < 0.9;
@@ -181,7 +178,7 @@ export class Renderer {
       if (p.dead || !inV(p.x, p.y) || (!this.everyone && unseen(sim, p) && !this.starred.has(p.id) && !(this.selected?.kind === 'persona' && this.selected.id === p.id) && !manual(sim, p.id))) continue; const run = p.task?.k === 'huir' || p.task?.k === 'cazar', q = this.ease(this.pos, p.id, p.x, p.y, k, p.hp, p.cd, sim.tick - p.born < 2, run ? 15 : 10.5), px = q.x * TS + 4 + (hash2(p.id, 5) - 0.5) * 6, py = q.y * TS + 7 + (hash2(p.id, 6) - 0.5) * 5;
       const v = { p, q, x: px, y: py }; this.vis.push(v); if (near && p.task?.a === W.CHOP && p.task.ph === PH.WORK) this.chopped.add(p.y * w.w + p.x);
       // En una casilla llena, del quinto en adelante no se distingue a nadie: no se dibuja.
-      if (crowd) { const at = p.y * w.w + p.x, n = Math.max(0, this.heap[at] - this.frame * 8); if (n >= 4 && !p.army && !this.starred.has(p.id) && !(this.selected?.kind === 'persona' && this.selected.id === p.id)) continue; this.heap[at] = this.frame * 8 + Math.min(4, n + 1); }
+      if (crowd) { const at = p.y * w.w + p.x, n = Math.max(0, this.heap[at] - this.frame * 8); if (n >= (this.lite ? 2 : 4) && !p.army && !this.starred.has(p.id) && !(this.selected?.kind === 'persona' && this.selected.id === p.id)) continue; this.heap[at] = this.frame * 8 + Math.min(4, n + 1); }
       if (z <= 0.6) { cx.fillStyle = kcol(sim.kingOf(p)?.color ?? 7); cx.fillRect(px - 1.5, py - 3, 3, 3); continue; }
       this.row(py).push(v);
     }
@@ -221,7 +218,7 @@ export class Renderer {
     const kid = small(p.sp, sim.age(p)), fighting = !!p.army || p.task?.k === 'defender', run = p.task?.k === 'huir' || p.task?.k === 'cazar', sn = Math.sin(q.ph), up = Math.abs(sn) * q.go, hop = up * (run ? 2.6 : kid ? 2.2 : 1.7), f = q.go > 0.3 && up > 0.35 ? (sn > 0 ? 1 : 2) : 0;
     const beat = (step + p.id) & 3, busy = !still && !q.go && p.task?.k === (p.task?.k === 'construir' ? 'construir' : 'trabajar') && p.task?.ph === PH.WORK; let sq = q.go ? 1 - 0.14 * q.go * (1 - up) + 0.05 * up : still ? 1 : busy ? (beat === 2 ? 0.9 : beat < 2 ? 1.05 : 1) : 1 + Math.sin(now / 380 + p.id) * 0.03; if (q.age < 0.6) sq *= spring(q.age);
     const foot = y, k = q.face, flash = q.hit > 0 && !this.calm, near = this.rich && this.cam.z > 1.9; if (q.atk > 0) x += Math.sin(q.atk / 0.26 * 3.14) * 3.2 * k; if (flash) x += Math.sin(q.hit * 60) * 0.9;
-    const s = this.figure(p, f), lean = !near || still ? 0 : q.atk > 0 ? 0.28 * k : q.go > 0.3 ? sn * 0.1 + (run ? 0.14 * k : 0) : busy && beat === 2 ? 0.1 * k : 0, h = s.height * unit(s) * sq - 1; let ride = 0;
+    const s = q.fig && q.fk === sim.tick * 4 + f && this.frame < q.ft! ? q.fig : (q.fk = sim.tick * 4 + f, q.ft = this.frame + 20, q.fig = this.figure(p, f)), lean = !near || still ? 0 : q.atk > 0 ? 0.28 * k : q.go > 0.3 ? sn * 0.1 + (run ? 0.14 * k : 0) : busy && beat === 2 ? 0.1 * k : 0, h = s.height * unit(s) * sq - 1; let ride = 0;
     if (own) { this.afloat(p, s, x, y, k); return; }
     if (p.unit === 2 && p.army && SPECIES[p.sp].size < 1.3 && SPECIES[p.sp].key !== 'centauro') { this.sprite(animalSprite(4, f), x, y, k, 1, hop * 0.7, 1, flash, lean * 0.4); ride = 3.4 + hop * 0.7; cx.drawImage(stamp(s, k), x - s.width * unit(s) / 2, y - s.height * unit(s) - ride, s.width * unit(s), s.height * unit(s)); }
     else this.sprite(s, x, y, k, 1, hop, sq, flash, lean); y -= ride || hop;
@@ -230,7 +227,7 @@ export class Renderer {
       const hit = q.atk > 0; drawArms(cx, p, x, y, k, hit ? 1 - Math.min(1, q.atk / 0.26) : 0, kcol(sim.kingOf(p)?.color ?? 0), Math.pow(SPECIES[p.sp].size, 0.8));
       if (hit && near && ARMS[p.arm].reach < 3) { cx.globalAlpha = Math.min(1, q.atk * 5); const cutf = cut('efecto_tajo', once('efecto_tajo', 1 - q.atk / 0.26)); cx.drawImage(stamp(cutf ?? slashSprite(), k), k > 0 ? x + 4 : x - 10, y - 8, 6, 7.4); cx.globalAlpha = 1; }
     }
-    if (this.cam.z < 1) { if (p.carry >= 0) carried(cx, p, x, y, k); return; } // De lejos sólo se distingue la carga.
+    if (this.cam.z < 1 || (this.lite && this.cam.z < 2 && !p.army)) { if (p.carry >= 0) carried(cx, p, x, y, k); return; } // De lejos sólo se distingue la carga.
     if (!fighting && !kid) laboring(cx, sim, p, x, y, k, still ? 1 : beat, this.calm); carried(cx, p, x, y, k);
     if (sim.kingOf(p)?.ruler === p.id && !(ready() && p.sp < 4 && p.job === 'gobernante' && !p.army && p.task?.k !== 'defender')) { const t = y - h - 0.6; cx.fillStyle = '#6b4310'; cx.fillRect(x - 2.7, t - 2.5, 5.4, 3); cx.fillStyle = '#ffd23f'; cx.fillRect(x - 2.2, t - 0.9, 4.4, 1); for (const d of [-2.2, -0.45, 1.3]) cx.fillRect(x + d, t - 2, 0.9, 1.2); cx.fillStyle = '#e0473c'; cx.fillRect(x - 0.4, t - 0.8, 0.8, 0.7); }
     if (p.sick && ready()) { const v = cut('efecto_veneno', at('efecto_veneno', still ? 0 : now, 260, p.id))!; cx.globalAlpha = 0.8; cx.drawImage(v, x - 2.4, y - h - 3.6, 5, 5); cx.globalAlpha = 1; } else if (p.sick) { cx.fillStyle = '#8bdc4a'; const b = still ? 0 : (now / 700 + p.id) % 1; cx.globalAlpha = 1 - b * 0.7; cx.fillRect(x + 1.6, y - h - 1 - b * 2.5, 1.6, 1.6); cx.globalAlpha = 1; }

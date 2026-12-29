@@ -5,6 +5,7 @@ import { RES } from '../sim/state';
 import { at, cut, slug } from './art/atlas';
 import { FINE } from './art/base';
 import { RESCOL } from './palette';
+import { lay } from './stamp';
 
 type Cx = CanvasRenderingContext2D;
 /** Caja relativa a la persona: `k` es hacia dónde mira; los pies están en (x, y). */
@@ -29,7 +30,7 @@ export function carried(cx: Cx, p: Person, x: number, y: number, k: number): voi
   const own = cut('carga_' + (n > 13 ? 'carretilla' : LOGS.includes(r) ? 'tronco' : r === R.WATER ? 'baldes' : ROCKS.includes(r) ? 'canasto' : 'bolsa'));
   if (own) { // Lo que se lleva asoma arriba del canasto, la bolsa o la carretilla.
     const [dx, dy] = n > 13 ? [-7, 0.6] : LOGS.includes(r) ? [0, -5.2] : r === R.WATER ? [0, -1.6] : [-3.4, -2.6], w = own.width * FINE, h = own.height * FINE, good = LOGS.includes(r) || r === R.WATER ? null : cut('recurso_' + slug(RES[r]));
-    if (good) { const s = n > 13 ? 5 : 3; cx.drawImage(good, x + dx * k - s / 2, y + dy - h - s * 0.45, s, s); } cx.save(); cx.translate(x + dx * k, y + dy); cx.scale(k, 1); cx.drawImage(own, -w / 2, -h, w, h); cx.restore(); return;
+    if (good) { const s = n > 13 ? 5 : 3; cx.drawImage(good, x + dx * k - s / 2, y + dy - h - s * 0.45, s, s); } lay(cx, own, x + dx * k, y + dy, k, 0, -w / 2, -h, w, h); return;
   }
   if (n > 13) { box(cx, '#7a5a35', x, y, k, -9, -3, 6, 1.6); box(cx, '#3a2b20', x, y, k, -7.5, -1.6, 1.8, 1.8); box(cx, '#7a5a35', x, y, k, -3.5, -3, 2.5, 0.6); pile(cx, x - 6 * k, y - 2.8, r, n); return; }
   if (LOGS.includes(r)) { box(cx, col, x, y, k, -4, -6.2, 8, 1.5); box(cx, r === R.WOOD ? '#d9b07a' : '#a87c4a', x, y, k, 3.2, -6.2, 0.9, 1.5); if (n > 6) box(cx, col, x, y, k, -3.4, -7.5, 6.6, 1.2); }
@@ -43,7 +44,7 @@ export function working(cx: Cx, sim: Sim, p: Person, x: number, y: number, k: nu
   const t = p.task; if (!t) return; const b = (col: string, dx: number, dy: number, w: number, h: number) => box(cx, col, x, y, k, dx, dy, w, h), hit = s === 2 && !calm, up = s < 2;
   const swing = (head: string, wide = 2) => { if (up) { b('#7a5230', 2, -7.5, 0.8, 4.5); b(head, 1.6, -8.3, wide, 1.2); } else { b('#7a5230', 2, -3.6, 3.6, 0.8); b(head, 5, -4.2, 1.2, wide); } };
   /** Herramienta de la hoja en la mano: `rot` la inclina, `low` la deja más abajo. */
-  const hold = (id: string, rot = 0, dx = 2.7, dy = -2.2): boolean => { const o = cut('herramienta_' + id); if (!o) return false; cx.save(); cx.translate(x + dx * k, y + dy); cx.scale(k, 1); if (rot) cx.rotate(rot); cx.drawImage(o, -o.width * FINE / 2, -o.height * FINE + 1, o.width * FINE, o.height * FINE); cx.restore(); return true; };
+  const hold = (id: string, rot = 0, dx = 2.7, dy = -2.2): boolean => { const o = cut('herramienta_' + id); if (!o) return false; lay(cx, o, x + dx * k, y + dy, k, rot, -o.width * FINE / 2, -o.height * FINE + 1, o.width * FINE, o.height * FINE); return true; };
   const wield = (id: string) => hold(id, up ? -0.35 : 1.25);
   /** Globito sobre la cabeza: 0 charla, 1 sueño, 2 hambre, 3 enojo, 4 amor, 5 rezo. */
   const say = (f: number): boolean => { const o = cut('efecto_globo', f); if (!o) return false; const w = o.width * FINE; cx.drawImage(o, x + 1.4 * k - w / 2, y - 14.6 - (s % 2) * 0.5, w, w); return true; };
@@ -63,8 +64,8 @@ export function working(cx: Cx, sim: Sim, p: Person, x: number, y: number, k: nu
       case W.SMITH: wield('martillo'); if (hit) chip('#ffd05a'); break; case W.SMELT: case W.BRICK: hold('pala_horno', 1.2, 2.4, -3); break; case W.SAW: hold('sierra', 1.3, 2.2 + (s % 2) * 1.4, -3); break; case W.WEAVE: hold('huso', (s % 2) * 0.4 - 0.2); break;
       case W.COOK: hold('olla', 0, 3.8, 0.2); { const h = cut('efecto_humo', at('efecto_humo', sim.tick + s, 1)); if (h) { cx.globalAlpha = 0.5; cx.drawImage(h, x + 3.8 * k - 2, y - 9.5, 4, 4); cx.globalAlpha = 1; } } break;
       case W.STUDY: hold('libro', 0, 3); break; case W.PRIEST: hold('baculo'); break; case W.HEAL: hold('botiquin', 0, 3.4, -0.4); break; case W.HERD: hold('cayado'); break; case W.RULE: hold('rollo', 0, 3); break;
-      case W.DRILL: { const o = cut('arma_espada'); if (o) { cx.save(); cx.translate(x + 2.7 * k, y - 2.6); cx.scale(k, 1); cx.rotate(up ? -0.3 : 1.3); cx.drawImage(o, -o.width * FINE / 2, -o.height * FINE + 1, o.width * FINE, o.height * FINE); cx.restore(); } break; }
-      case W.WATER: hold('balde', 0, 3.4, -(s % 2)); break; case W.CART: { const o = cut('carga_carretilla'); if (o) { cx.save(); cx.translate(x + 7 * k, y + 0.6); cx.scale(-k, 1); cx.drawImage(o, -o.width * FINE / 2, -o.height * FINE, o.width * FINE, o.height * FINE); cx.restore(); } break; }
+      case W.DRILL: { const o = cut('arma_espada'); if (o) { lay(cx, o, x + 2.7 * k, y - 2.6, k, up ? -0.3 : 1.3, -o.width * FINE / 2, -o.height * FINE + 1, o.width * FINE, o.height * FINE); } break; }
+      case W.WATER: hold('balde', 0, 3.4, -(s % 2)); break; case W.CART: { const o = cut('carga_carretilla'); if (o) { lay(cx, o, x + 7 * k, y + 0.6, -k, 0, -o.width * FINE / 2, -o.height * FINE, o.width * FINE, o.height * FINE); } break; }
       case W.EXPLORE: hold('mapa', 0, 3); break;
     } return;
   }

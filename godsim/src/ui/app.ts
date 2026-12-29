@@ -102,7 +102,7 @@ export class App {
     if (old) { this.r.layer = old.layer; this.r.night = old.night; this.r.labels = old.labels; this.r.weather = old.weather; this.r.bonds = old.bonds; this.r.everyone = old.everyone; }
     this.mini.reset(); this.acc = 0; this.follow = 0; this.asking = null; this.hov.clear(); for (const w of [this.wins[1], this.wins[0]]) { this.w = w; this.show(null); } this.seen = sim.st.events.length; this.seenNews = sim.st.press.news.length; this.pending = []; this.missed = 0; $('#feed').textContent = ''; this.savedAt = performance.now();
     const s = sim.livingSetts().sort((a, b) => b.pop - a.pop)[0] ?? sim.st.people[0]; if (s) this.r.cam.centerTile(s.x, s.y, innerWidth < 700 ? 2.2 : 3); else this.r.cam.centerTile(sim.w.w / 2, sim.w.h / 2, this.r.cam.minZ * 1.3);
-    this.play.reset(); this.refresh(true);
+    this.r.detail = prefs.detail; this.play.reset(); this.refresh(true);
   }
 
   // ------------------------------------------------------------------ bucle
@@ -126,13 +126,13 @@ export class App {
   /** Rumbo de la cruceta táctil. */ private pad: [number, number] = [0, 0];
   private cost = 1; private spent = 0;
   private simulate(days: number): void {
-    const { sim } = this, t0 = performance.now(), share = this.acc > 2 ? BUDGET : Math.min(BUDGET, Math.max(4, this.cost * days * 1.3));
+    const { sim } = this, t0 = performance.now(), room = Math.max(10, Math.min(BUDGET, 34 - this.r.ms)), share = this.acc > 2 ? room : Math.min(room, Math.max(4, this.cost * days * 1.3));
     while (this.acc >= 1) {
       const t = performance.now(), left = share - (t - t0); if (left <= 0) break;
       const done = sim.advance(left); this.spent += performance.now() - t; if (!done) break;
       this.cost += (this.spent - this.cost) * 0.2; this.spent = 0; this.acc--;
     }
-    if (performance.now() - t0 >= BUDGET) this.acc = Math.min(this.acc, 2.5);
+    if (performance.now() - t0 >= room) this.acc = Math.min(this.acc, 2.5);
   }
 
   private async autosave(): Promise<void> {
@@ -150,6 +150,7 @@ this.group = 'mundo'; this.apply();
   private apply(): void {
     const d = document.documentElement, b = document.body; d.style.setProperty('--ui', String(prefs.scale)); b.dataset.mode = prefs.mode; b.dataset.feed = prefs.feed; $('#mini').hidden = !prefs.mini; $('#counts').hidden = !prefs.counts;
     this.drawBar(); for (const w of this.wins) w.html = ''; if (this.sim) { this.docks(); this.each(() => this.drawBody(true)); }
+    if (this.r) this.r.detail = prefs.detail;
   }
   private drawBar(): void { $('#groups').innerHTML = tabsHtml(); const t = $('#tray'), top = t.scrollLeft; t.hidden = !prefs.open || !this.group; t.innerHTML = trayHtml(this.group); t.scrollLeft = top; if (this.sim) this.marks(); }
   private marks(): void {

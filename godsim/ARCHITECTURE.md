@@ -417,6 +417,9 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 - Con 569 soldados en dos huestes dentro de ese imperio, el día pasa de unos 120 a unos 127 ms.
 - `Sim.advance(ms)` reparte un día entre varios cuadros sin cambiar el resultado (lo verifica `tests/determinism.test.ts`). Guardar o dar una orden completa antes el día a medias.
 - El dibujo de personas usa sellos ya pintados y filas en vez de ordenar; con más de 1.500 habitantes dibuja hasta 4 figuras por casilla.
+- El mapa pintado (`render/slabs.ts`) está partido en losas de 512 píxeles: al tocar un lienzo ya dibujado el navegador lo copia entero, y así copia sólo la losa que cambió. Las figuras con herramientas y armas se apoyan con `lay` (`render/stamp.ts`), sin guardar y restaurar el lienzo por persona.
+- **Detalle automático**: `Renderer.pace` promedia lo que cuesta cada cuadro; por encima de 14 ms entra el modo liviano (`lite`) y por debajo de 6 sale. En liviano hay hasta 2 civiles por casilla, sin gestos de trabajo a menos de 2 aumentos (los soldados siguen con sus armas), el terreno se repasa cada 3 cuadros y se dibuja a un píxel por punto. Se fija en Ajustes, «Detalle del dibujo»; no toca la simulación. El tiempo por cuadro para simular (`room`) baja de 22 a 10 ms según lo que cueste dibujar.
+- Medido antes y después con el imperio de 10.000, a ×1 y sin placa gráfica: con el mapa entero, de unos 80 a unos 55 ms por cuadro; de cerca, de unos 50 a unos 43. `findPath` usa un montículo en arreglos fijos y saltea vecinos que no pueden mejorar: con las demás mejoras, el día baja alrededor de un 7 % y la historia queda idéntica byte por byte.
 
 **No** se simulan con menos detalle las zonas fuera de cámara: la historia dependería de dónde se mira y se perdería la reproducibilidad.
 

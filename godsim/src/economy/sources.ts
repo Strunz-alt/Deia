@@ -65,7 +65,7 @@ export const campLoad = (b: Building) => b.inv.reduce((a, n) => a + n, 0);
 /** Elige entre candidatos el mejor por cercanía, sin pisar objetivos ajenos. */
 function best(sim: Sim, list: number[], p: Person, s: Settlement, ok: (i: number) => boolean, slots: number, camp?: Building): number {
   const w = sim.w, far = s.radius > 20 ? 0.3 : 0.7; let b = -1, bd = 1e9; const hx = camp?.x ?? s.x, hy = camp?.y ?? s.y;
-  for (const i of list) { if (!ok(i) || w.fire[i] || w.flood[i] || w.bld[i]) continue; const c = sim.claimed(i); if (c >= slots) continue; const d = cheb(w.w, i, p.x, p.y) + cheb(w.w, i, hx, hy) * far + BIOMES[w.biome[i]].cost * 1.5 + c * 5 + ((i * 7 + p.id) % 5) * 0.6; if (d < bd) { bd = d; b = i; } }
+  for (const i of list) { const near = cheb(w.w, i, p.x, p.y) + cheb(w.w, i, hx, hy) * far + BIOMES[w.biome[i]].cost * 1.5; if (near >= bd || !ok(i) || w.fire[i] || w.flood[i] || w.bld[i]) continue; const c = sim.claimed(i); if (c >= slots) continue; const d = near + c * 5 + ((i * 7 + p.id) % 5) * 0.6; if (d < bd) { bd = d; b = i; } }
   return b;
 }
 function around(sim: Sim, b: Building, r: number, ok: (i: number) => boolean): number[] {

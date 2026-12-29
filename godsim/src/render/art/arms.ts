@@ -5,6 +5,7 @@ import { ARMS } from '../../entities/gear';
 
 import { A, SUITS } from '../../entities/arsenal';
 import { ARMORS } from '../../entities/arsenal';
+import { lay } from '../stamp';
 import { ARSENAL, dummy, forged, type Q } from './arsenal';
 
 const INK = '#2f262b', WOOD = '#6d4f34', GOLD = '#c9a24a', METAL = ['#8f6b42', '#a9b0b8', '#d5dade'];
@@ -63,5 +64,6 @@ const GRIP: Record<string, number> = { arco: 4, arco_recurvo: 4, ballesta: 3, la
 export function drawArms(cx: CanvasRenderingContext2D, p: Person, x: number, y: number, k: number, sw: number, col: string, big = 1): void {
   const a = ARMS[p.arm], q: Q = (X, Y, w, h, c) => { cx.fillStyle = c; cx.fillRect(X, Y, w, h); };
   const own = cut('arma_' + a.id); if (p.shield) { const e = cut('escudo', 0, realm(col)); if (e) cx.drawImage(e, x - 2.6 * k - e.width * FINE / 2, y - 5.4, e.width * FINE, e.height * FINE); else { const s = x - 2.4 * k; q(s - 1.4, y - 4.4, 2.8, 3.5, INK); q(s - 1.05, y - 4.05, 2.1, 2.4, col); q(s - 0.7, y - 1.65, 1.4, 0.5, col); q(s - 0.4, y - 3.4, 0.8, 1, GOLD); } }
-  cx.save(); cx.translate(x + 2.7 * k * big, y - 2.4 * big); if (own) cx.scale(k * big, big); else cx.scale(k * 0.74 * big, 0.74 * big); if (sw > 0 && a.reach < 4) cx.rotate(a.kind === 'punta' ? 1.35 : -0.5 + sw * 2); if (own) cx.drawImage(own, -own.width * FINE / 2, -own.height * FINE + (GRIP[a.id] ?? 1), own.width * FINE, own.height * FINE); else drawOf(a.id)(q, METAL[p.weapon]); cx.restore();
+  if (own) { const w = own.width * FINE * big, h = own.height * FINE * big; lay(cx, own, x + 2.7 * k * big, y - 2.4 * big, k, sw > 0 && a.reach < 4 ? (a.kind === 'punta' ? 1.35 : -0.5 + sw * 2) : 0, -w / 2, -h + (GRIP[a.id] ?? 1) * big, w, h); return; }
+  cx.save(); cx.translate(x + 2.7 * k * big, y - 2.4 * big); cx.scale(k * 0.74 * big, 0.74 * big); if (sw > 0 && a.reach < 4) cx.rotate(a.kind === 'punta' ? 1.35 : -0.5 + sw * 2); drawOf(a.id)(q, METAL[p.weapon]); cx.restore();
 }
