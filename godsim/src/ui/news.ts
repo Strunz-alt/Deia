@@ -9,6 +9,7 @@ import { guess } from '../news/quotes';
 import { STYLES, headline, story, truthOf } from '../news/story';
 import type { Sim } from '../sim/sim';
 import type { HistEvent, Medium, News } from '../sim/state';
+import { beliefsOf } from './faith';
 import { bar, esc, link, row, sec, tile, tiles } from './html';
 import { flagPic, ico, portrait, townPic } from './icons';
 import { kingLink, settLink, who } from './inspector';
@@ -124,7 +125,7 @@ export function eventSheet(sim: Sim, id: number): string {
   return `<header class="c-${catOf(e)}"><span class="meta">${chip(e)}<i>${LEVELS[levelOf(e)]}</i><time>${dateText(e.t)}</time></span><h2>${esc(title(sim, e))}</h2></header>
     <div class="acts"><button data-act="nw" data-id="fav:${e.id}" aria-pressed="${!!e.fav}">${e.fav ? 'Guardada' : 'Guardar'}</button>${doors(sim, e)}</div>
     ${sec('Qué pasó', `<p>${esc(e.s)}</p>${secret(e) ? '<p class="warn">Es un secreto: en el mundo nadie lo sabe todavía.</p>' : ''}${all && e.truth ? `<p class="warn">Lo que sólo vos sabés: ${esc(e.truth)}</p>` : ''}${links(sim, e)}`)}
-    ${e.say ? sec('Declaración', `<blockquote>«${esc(e.say.s)}» <small>${esc(e.say.n)}</small></blockquote>`) : g ? sec('Reconstrucción', `<p>${esc(g.s)}</p>${mute('No es una declaración real.')}`) : ''}
+    ${beliefsOf(sim, e.id)}${e.say ? sec('Declaración', `<blockquote>«${esc(e.say.s)}» <small>${esc(e.say.n)}</small></blockquote>`) : g ? sec('Reconstrucción', `<p>${esc(g.s)}</p>${mute('No es una declaración real.')}`) : ''}
     ${sec('Qué lo provocó', why.length ? li(why) : mute('No hay una causa comprobada en el registro.'))}${sec('Qué provocó', then.length ? li(then) : mute('Nada comprobado por ahora.'))}${next.length && sim.tick - e.t < TPY * 5 ? sec('Qué podría pasar', `<ul class="plain">${next.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>${mute('Son conjeturas, no hechos.')}`) : ''}
     ${sec('Cómo se contó', c ? paper(c) + rest.slice(0, 12).map((n) => `<details class="fold" data-key="ver-${n.id}"><summary><b>${esc(ix.med.get(n.med)!.name)}</b><span>${STYLES[n.sty]}</span></summary>${paper({ n, m: ix.med.get(n.med)! })}</details>`).join('') : mute(all ? 'Ningún medio lo contó.' : 'No llegó ninguna noticia hasta acá.'))}
     ${sec('Siguen en esto', still(sim, e))}${line_.length > 1 ? sec('Cadena de hechos', li(line_)) : ''}${side.length ? sec('Del mismo proceso', li(side.slice(-20)) + mute('Pasaron en la misma historia. Que estén juntos no prueba que uno causara al otro.')) : ''}`;

@@ -1,3 +1,4 @@
+import { blankGod } from '../faith/awe';
 import { blankStars } from '../society/renown';
 import { fullName } from '../entities/life';
 import { blankEdu, blankWis } from '../lore/types';
@@ -199,6 +200,10 @@ export function migrate(st: State): State {
   if (st.version === 29) {
     // La versión 30 hace que cada ciudad recuerde cómo terminó su última separación. De las que ya pasaron no quedó registro: se empieza a contar ahora.
     for (const s of st.settlements) s.quit ??= null; st.version = 30;
+  }
+  if (st.version === 30) {
+    // La versión 31 le da nombre a quien juega. De lo que hizo antes nadie guardó testigos: la fe empieza a contar desde acá.
+    st.god ??= { ...blankGod(st.opts.seed), upto: st.events.at(-1)?.id ?? 0 }; st.version = 31;
   }
   return st;
 }

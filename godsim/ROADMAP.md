@@ -53,6 +53,20 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **Biomas como ecosistemas y regiones únicas** (`docs/pedidos/biomas.md`): 27 terrenos con suelo, aire, salud, rastro y recursos propios; 42 animales con hábitat, cadena alimentaria, migración y extinción local; terreno que se gasta y se recupera con causa conocida; volcanes; el terreno pesa en epidemias, obras, víveres, fiebres y visión de los ejércitos. Ocho regiones únicas posibles, pocas por mapa, con recurso exclusivo y una criatura legendaria con edad, historia, carácter y memoria, que duerme, se enoja, pacta, comercia, cobra tributo y defiende aliados. Expediciones y encargos a esas regiones. Ficha, aviso del cursor, nombre en el mapa y herramienta para agregarlas.
   Límites: los ríos no cambian de curso; el abismo sólo se explora desde barcos; las partidas guardadas antes de esta versión no traen regiones, hay que agregarlas a mano.
 
+## Fe y narrador
+
+El pedido está en `docs/pedidos/fe.md` y el diseño en `docs/pedidos/fe-y-narrador.md`. Una etapa por vez, cada una jugable.
+
+- [x] 1. Actos divinos, nombre propio y fe: testigos, versiones que aciertan o se equivocan, credos que te adoptan o se dividen por cómo te entienden, ritos y leyes que cambian por amor o por temor.
+- [ ] 2. Narrador con historias y resumen «Hasta ahora».
+- [ ] 3. Plegarias, pedidos y respuestas.
+- [ ] 4. Profetas y ofrendas.
+- [ ] 5. Hecatombe, con una situación ya preparada.
+- [ ] 6. Cámara y Espectador.
+- [ ] 7. Modo Fe y objetivos.
+
+Lo que quedó flojo de la etapa 1: castigar a un pueblo sin credo cuesta mucho más fe que ayudarlo, porque un rayo suelto se explica fácil por el azar; un credo que te adopta suele imponerse en su reino a la larga; y los actos repetidos en el mismo pueblo dan lecturas parecidas.
+
 ## Límites de las fronteras y los libros
 
 - La muralla se corre con el territorio sin costo de obra: al crecer la ciudad, el recinto crece con ella y conserva su resistencia.

@@ -213,3 +213,4 @@ kbd { font: 400 12px/1 var(--pixel); background: var(--bg3); color: var(--ink); 
 .races details { border-top: 1px solid var(--line, #0002); padding: 4px 0; } .races summary { cursor: pointer; display: flex; justify-content: space-between; } .races .rg { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px 18px; }
 .race { display: flex; align-items: center; justify-content: space-between; gap: 6px; } .race label { display: flex; align-items: center; gap: 6px; margin: 0; } .race select { width: auto; padding: 2px 4px; font-size: 12px; } .races .line { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 .arq { display: flex; gap: 14px; align-items: end; }
+.godname { margin-bottom: 12px; } .godname label { display: block; } .godname .inline { margin-top: 5px; } .godname input { flex: 1; min-width: 0; }

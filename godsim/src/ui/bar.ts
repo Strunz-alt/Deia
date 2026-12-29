@@ -30,7 +30,7 @@ export const tabsHtml = (): string => ([['mano', 'A mano', 'mano', 'Tus favorita
   + `<button data-act="find" title="Buscar un poder, un lugar o una persona (${keyName(prefs.keys.buscar ?? 'b')})">${ico('estudio')}<span>Buscar</span></button><button data-act="fold" class="foldbar" aria-label="Plegar la barra">${prefs.open ? '▼' : '▲'}</button>`;
 
 /** Ventanas que se ven en modo básico. */
-const FEW: PanelId[] = ['favoritos', 'destacados', 'cronica', 'reinos', 'ciudades', 'personas', 'guerras', 'normas'], RULE: PanelId[] = ['comparar', 'datos', 'reinos', 'ciudades', 'guerras', 'ejercitos', 'tecnica', 'normas'];
+const FEW: PanelId[] = ['historias', 'favoritos', 'destacados', 'cronica', 'reinos', 'ciudades', 'personas', 'guerras', 'normas'], RULE: PanelId[] = ['comparar', 'datos', 'reinos', 'ciudades', 'guerras', 'ejercitos', 'tecnica', 'normas'];
 function world(): string {
   const ids = PANELS.map((p) => p[0]), basic = prefs.mode === 'basico', l = prefs.mode === 'admin' ? [...RULE, ...ids.filter((p) => !RULE.includes(p))] : basic && !OPEN.all ? ids.filter((p) => FEW.includes(p)) : ids, big = (attr: string, n: string, d: string, i: string) => slot(attr, n, d, `<img src="${iconUrl(i)}" alt="">`);
   return set(l.map(panelSlot)) + (basic ? more(ids.length - FEW.length) : '') + set([big('data-act="new" data-name="Mundo nuevo"', 'Nuevo', 'Crear otro mundo o abrir una situación preparada.', 'nuevo'), big('data-act="saves"', 'Partidas', 'Guardar, abrir, exportar e importar.', 'partidas'), big('data-act="config"', 'Ajustes', 'Modo, tamaño, ventanas, avisos y teclas. Se cambia en cualquier momento.', 'ajustes'), big('data-act="help"', 'Ayuda', 'Cómo se juega y atajos de teclado.', 'ayuda')]);

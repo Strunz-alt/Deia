@@ -1,4 +1,5 @@
 import { hashSeed } from '../core/rng';
+import { seedName } from '../faith/awe';
 import { CLANS, SPECIES, type Clan } from '../entities/races';
 import { BANDS, FREQ, SPREADS, uncanny, type Peopling, type Spread } from '../sim/peopling';
 import type { Shape } from '../world/worldgen';
@@ -7,16 +8,18 @@ import { CASES } from '../sim/cases';
 import { ACTIONS, keyName, keyOf, prefs } from './prefs';
 import { esc } from './html';
 
-export interface NewWorld { name: string; seed: number; w: number; h: number; shape: Shape; land: number; warmth: number; popCap: number; species: number[]; how: Peopling; /** Cada reino con un solo pueblo: nace con la fundación de aldeas apagada. */ lone: boolean }
+export interface NewWorld { name: string; seed: number; w: number; h: number; shape: Shape; land: number; warmth: number; popCap: number; species: number[]; how: Peopling; /** Cada reino con un solo pueblo: nace con la fundación de aldeas apagada. */ lone: boolean; /** Nombre divino de quien juega. */ god: string }
 const A = ['Ald', 'Bre', 'Cor', 'Dru', 'Esk', 'Fal', 'Gor', 'Hel', 'Il', 'Kar', 'Lor', 'Mor', 'Nar', 'Or', 'Per', 'Quel', 'Rav', 'Sel', 'Tor', 'Ul', 'Var', 'Zer'], Z = ['adia', 'andar', 'aria', 'enor', 'eth', 'imar', 'ion', 'odia', 'orn', 'una', 'uvia', 'ystra'];
 const any = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)];
 export const randomName = () => any(A) + any(Z);
+export const randomGod = () => seedName(Math.floor(Math.random() * 2 ** 32));
 export const randomSeed = () => `${any(A)}${any(Z)}-${Math.floor(Math.random() * 900 + 100)}`.toLowerCase();
 export const SIZES: [string, number, number][] = [['Pequeño', 128, 96], ['Mediano', 192, 144], ['Grande', 256, 192], ['Enorme', 320, 224]];
 
 export const newWorldHtml = (cancel: boolean) => `<form id="new-form"><h2>Mundo nuevo</h2>
 <div class="two"><label>Nombre<input name="name" maxlength="28" value="${randomName()}"></label>
 <label>Semilla<span class="inline"><input name="seed" maxlength="40" value="${randomSeed()}"><button type="button" data-act="reseed">Otra</button></span></label></div>
+<label>Tu nombre divino<span class="inline"><input name="god" maxlength="24" value="${randomGod()}"><button type="button" data-act="regod">Otro</button></span></label>
 <fieldset><legend>Tamaño</legend><div class="seg">${SIZES.map(([n, w, h], i) => `<label><input type="radio" name="size" value="${i}"${i === 1 ? ' checked' : ''}><span>${n}<small>${w}×${h}</small></span></label>`).join('')}</div></fieldset>
 <fieldset><legend>Forma</legend><div class="seg">${[['continentes', 'Continentes'], ['pangea', 'Pangea'], ['archipielago', 'Archipiélago']].map(([v, n], i) => `<label><input type="radio" name="shape" value="${v}"${i ? '' : ' checked'}><span>${n}</span></label>`).join('')}</div></fieldset>
 <div class="two"><label>Tierra emergida <output>45 %</output><input type="range" name="land" min="20" max="75" value="45" data-unit=" %"></label>
@@ -42,7 +45,7 @@ function peopling(d: FormData): { species: number[]; how: Peopling } {
 }
 export function readNewWorld(f: HTMLFormElement): NewWorld {
   const d = new FormData(f), s = (k: string) => String(d.get(k) ?? ''), [, w, h] = SIZES[+s('size')], seed = s('seed').trim() || randomSeed();
-  return { name: s('name').trim() || randomName(), seed: /^\d{1,10}$/.test(seed) ? +seed >>> 0 : hashSeed(seed), w, h, shape: s('shape') as Shape, land: +s('land') / 100, warmth: +s('warmth'), popCap: +s('cap'), ...peopling(d), lone: !!d.get('lone') };
+  return { name: s('name').trim() || randomName(), seed: /^\d{1,10}$/.test(seed) ? +seed >>> 0 : hashSeed(seed), w, h, shape: s('shape') as Shape, land: +s('land') / 100, warmth: +s('warmth'), popCap: +s('cap'), ...peopling(d), lone: !!d.get('lone'), god: s('god').trim() || randomGod() };
 }
 
 export const savesHtml = (list: SaveMeta[] | null, armed: string) => `<h2>Partidas</h2>
@@ -63,6 +66,7 @@ export const helpHtml = () => `<h2>Cómo se juega</h2>
 <p>Cada escuela de derecho sigue una <b>corriente jurídica</b>, y de ahí salen las leyes que se empujan, los principios que aplican los jueces y las ganas de codificar. En la ventana de un reino, <b>Códigos</b> reúne las leyes sueltas y reparte qué dicta el reino y qué dicta cada ciudad; <b>Doctrina</b> muestra corrientes, principios, costumbres y precedentes; <b>Economía</b> cambia el rumbo económico y compara el antes y el después.</p>
 <p>El trabajo se mide: jornadas largas cansan y se rinde menos, los jornales bajos endeudan a la gente con la despensa y quien debe compra menos. Si el descontento crece, los oficios paran. Está en la pestaña Trabajo de cada pueblo.</p>
 <p><b>Magia</b> suelta criaturas fantásticas, buenas o malas, despierta el don arcano de alguien y llama aventureros. El <b>Bestiario</b>, en Mundo, dice dónde está cada una. Si preferís un mundo sin magia o sin criaturas, apagalas en Reglas.</p>
+<p>Tenés un <b>nombre divino</b>. Quienes ven tus actos deciden si fuiste vos, otro dios, alguien o el azar, y con lo que ven y lo que les cuentan crece o se apaga su fe, con amor o con temor. Está en <b>Historias y plegarias</b>, en Mundo; la ficha de cada hecho compara lo que pasó con lo que creen.</p>
 <p>Con <b>Editar</b>, arriba en la ventana de una persona, un pueblo, un reino o un terreno, cambiás lo que quieras: aptitudes, carácter, bienes, recursos, cargos, régimen, saberes. Cada ciudad tiene además su concejo, sus oficiales, sus arcas y sus ordenanzas en la pestaña Gobierno. En <b>Instituciones</b> está quién integra cada cuerpo (concejo, juzgado, senado, magistraturas, tribunado, escuelas) y en qué edificio se reúne; en <b>Ejército</b>, la cadena de mando de su guarnición.</p>
 <p>Un año tiene 12 meses de 10 días. A ×1 pasa en unos 20 segundos; a ×30, en menos de uno si el equipo acompaña.</p>
 <footer><button data-act="close">Entendido</button></footer>`;

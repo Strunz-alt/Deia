@@ -19,7 +19,7 @@ import type { BillOp, Branch, FactionKind, Seat } from '../law/types';
 import { Renderer, type Pick } from '../render/renderer';
 import { TS } from '../render/terrain';
 import * as store from '../persistence/storage';
-import { helpHtml, newWorldHtml, raceCount, randomSeed, readNewWorld, savesHtml, type NewWorld } from './dialogs';
+import { helpHtml, newWorldHtml, raceCount, randomGod, randomSeed, readNewWorld, savesHtml, type NewWorld } from './dialogs';
 import { $, esc } from './html';
 import { Input } from './input';
 import { inspect } from './inspector';
@@ -284,6 +284,7 @@ this.group = 'mundo'; this.apply();
       case 'vol': u.book = x as 'hechos'; redo(); break; case 'book': u.shelf = y ? `${x}:${y}` : 'mundo'; u.tab = 'libro'; if (this.view && 'panel' in this.view && this.view.panel === 'cronica') redo(); else this.show({ panel: 'cronica' }); this.w.body.scrollTop = 0; break;
       case 'fav': if (x) { this.quiet({ k: 'prensa', op: 'guardar', id: +x }); this.drawBody(true); } else { u.q.fav = !u.q.fav; redo(); } break; case 'seen': this.quiet({ k: 'prensa', op: 'visto', id: 0 }); this.missed = 0; this.drawBody(true); break; case 'eye': this.quiet({ k: 'prensa', op: 'ojos', id: +x }); this.drawBody(true); break;
       case 'note': this.quiet(x === 'off' ? { k: 'aviso', f: 'off', v: y } : { k: 'aviso', f: x as 'min', v: +y }); if (x === 'todo') this.drawControls(); this.drawBody(true); this.redoConfig(); break; case 'gag': this.order({ k: 'prensa', op: 'callar', id: +x }); this.html = ''; this.drawBody(true); break;
+      case 'at': { const [ax, ay] = x.split(','); this.reveal(+ax, +ay); break; }
       case 'laws': this.law.tab = 'leyes'; this.go(`reino:${x}`); break; case 'gov': this.law.tab = 'gobierno'; this.go(`reino:${x}`); break; case 'court': this.law.tab = 'justicia'; this.go(`reino:${x}`); break; case 'eco': this.tab = 'economia'; this.go(`asentamiento:${x}`); break;
     }
   }
@@ -301,7 +302,7 @@ this.group = 'mundo'; this.apply();
     try { return await f(); } catch (e) { this.toast(e instanceof Error ? e.message : 'Algo falló.'); return null; } finally { $('#busy').hidden = true; this.last = performance.now(); }
   }
   private async create(o: NewWorld): Promise<void> {
-    const { species, how, lone, ...g } = o, sim = await this.busy(() => genesis(g, species, how)); if (!sim) return; if (lone) { sim.send({ k: 'norma', id: 'colonias', on: false }); sim.flush(); } this.use(sim); this.closeDialog(); this.setPaused(false); void this.autosave();
+    const { species, how, lone, god, ...g } = o, sim = await this.busy(() => genesis(g, species, how)); if (!sim) return; sim.send({ k: 'dios', v: god }); sim.flush(); if (lone) { sim.send({ k: 'norma', id: 'colonias', on: false }); sim.flush(); } this.use(sim); this.closeDialog(); this.setPaused(false); void this.autosave();
     if (species.length && sim.st.people.length < (how.civs ?? 0) * 10) this.toast('Alguno de los pueblos no encontró dónde vivir. Podés soltarlo a mano desde Vida.'); else if (!species.length) { this.setGroup('vida', false); this.toast('El mundo está vacío. Soltá un pueblo donde quieras.'); }
   }
   private async open(f: () => Promise<Sim>): Promise<void> { const sim = await this.busy(f); if (!sim) return; this.use(sim); this.closeDialog(); this.setPaused(true); void this.autosave(); this.toast(`${sim.st.name}, año ${sim.year}.`); }
@@ -328,6 +329,7 @@ this.group = 'mundo'; this.apply();
       case 'help': this.openDialog(helpHtml()); break;
       case 'close': this.closeDialog(); break;
       case 'races': { const l = [...document.querySelectorAll<HTMLInputElement>('#dlg [name=sp]')], n = new Set([...l].sort(() => Math.random() - 0.5).slice(0, 8)); for (const q of l) q.checked = id === 'todas' || (id === 'azar' && n.has(q)); raceCount(); break; }
+      case 'regod': $<HTMLInputElement>('#dlg [name=god]').value = randomGod(); break;
       case 'reseed': $<HTMLInputElement>('#dlg [name=seed]').value = randomSeed(); break;
       case 'close-side': this.show(null); break; case 'pin': { const w = this.w; w.pin = !w.pin; if (w.pin) this.other.pin = false; this.docks(); if (w.pin) this.toast('Ventana fijada: lo próximo que abras va a otra.'); break; }
       case 'fold-win': this.w.min = !this.w.min; this.docks(); this.html = ''; this.drawBody(true); break; case 'tabs': this.w.all = true; this.html = ''; this.drawBody(true); break;
@@ -536,6 +538,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
     };
     for (const w of this.wins) {
       const side = w.el; if (w === this.wins[0]) addEventListener('resize', () => this.docks()); side.addEventListener('pointerdown', () => { this.w = w; this.holding = true; }, true); side.addEventListener('focusin', () => { this.w = w; }); w.part('controls').addEventListener('input', (e) => { this.w = w; field(e); }); bindDrag(w, (d) => this.dockTo(w, d));
+      side.addEventListener('submit', (e) => { e.preventDefault(); this.w = w; const q = $<HTMLInputElement>('#god-name', w.body); q.blur(); this.quiet({ k: 'dios', v: q.value }); this.toast(`Te conocen como ${this.sim.st.god.name}.`); this.html = ''; this.drawBody(true); });
       side.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.type === 'range') { const o = t.parentElement?.querySelector('output'); if (o) o.textContent = t.value; } });
       side.addEventListener('change', (e) => { this.w = w; const t = e.target as HTMLInputElement, d = t.dataset; if (t.type === 'select-one') t.blur(); if (d.press) { this.quiet({ k: 'prensa', op: 'ojos', id: +t.value }); this.drawBody(true); } else if (d.mente) { const [op, v] = d.mente.split(':'), id = +d.id!; if (t.value) this.mind(op === 'meta' ? { k: 'mente', op, id, v: t.value } : op === 'venganza' ? { k: 'mente', op: 'meta', id, v: op, n: +t.value } : { k: 'mente', op: op as MindOp, id, n: +t.value, ...(v ? { v } : {}) }); } else if (d.casa) { if (t.value) this.lineage({ k: 'casa', op: d.casa as HouseOp, id: +d.id!, ...(d.casa === 'nombre' ? { v: t.value } : { n: +t.value }) }); } else if (d.tropa) this.troops({ k: 'tropa', op: d.tropa as ArmsOp, id: +d.id!, ...(d.by === 'n' ? { n: +t.value } : { v: t.value }) }); else if (d.post && t.value) this.post(d.post as Post, +d.at!, +t.value, true); else if (d.ed && t.type === 'color') this.edit(d.ed, d.i, t.value); else if (d.ed && (t.type === 'text' || t.type === 'select-one' || t.value !== '')) this.edit(d.ed, d.i, t.type === 'text' || t.type === 'select-one' ? t.value : +t.value); });
     }

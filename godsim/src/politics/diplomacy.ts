@@ -1,3 +1,4 @@
+import { rift } from '../faith/awe';
 import { FIELD, settled } from './secession';
 import { seaReach } from '../sea/ships';
 import { TPY } from '../core/calendar';
@@ -48,7 +49,7 @@ export function diplomacyYear(sim: Sim, k: Kingdom): void {
     const near = Math.max(0, 1 - dist / 45), sameRel = k.religion && k.religion === o.religion, diffRel = k.religion && o.religion && k.religion !== o.religion;
     const tolerant = hasTech(k, 'filosofia') ? 0.5 : 1;
     const f = {
-      territorio: -near * 30, religion: diffRel ? -(8 + ruler.pers[P.PIE] / 5) * tolerant : 0, venganza: -Math.min(45, r.grudge),
+      territorio: -near * 30, religion: diffRel ? -(8 + ruler.pers[P.PIE] / 5) * tolerant * rift(sim, k.religion, o.religion) : 0, venganza: -Math.min(45, r.grudge),
       recursos: near > 0.2 ? -Math.max(0, 22 - capitalFood(sim, k) * 25) : 0, ambicion: -(ruler.pers[P.AMB] - 45) * 0.3 * near - (ruler.pers[P.AGR] - 50) * 0.35,
     };
     const goal = 14 + f.territorio + f.religion + f.venganza + f.recursos + f.ambicion + (sameRel ? 16 : 0) + (k.culture === o.culture ? 14 : 0) + (k.sp === o.sp ? 6 : -6) + (r.trade ? 14 : 0) + (has(k, 'embajadas') ? 7 : 0) + (has(o, 'embajadas') ? 4 : 0) + (has(k, 'ec_libre') ? 5 : 0) - (has(o, 'ec_mercant') ? 6 : 0) - (has(o, 'corso') ? 6 : 0) + (r.ally ? 18 : 0) + (k.overlord === o.id || o.overlord === k.id ? 10 : 0);

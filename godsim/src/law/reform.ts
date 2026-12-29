@@ -1,4 +1,5 @@
 import { codeBranch } from './codes';
+import { devotion } from '../faith/awe';
 import { thoughtPull } from '../juris/mind';
 import { passes } from './ranks';
 import { TPY } from '../core/calendar';
@@ -78,8 +79,9 @@ export function agenda(sim: Sim, k: Kingdom, c: Ctx): void {
   // Con menos de seis meses guardados se piensa en cobrar más, no menos. Quien gobierna para lucirse no mira las cuentas.
   const short = hasTaxes(k) ? Math.max(0, 1 - chestOf(sim, k).cover / 6) * (lavish(ruler) ? 0.35 : 1) * (c.hungry > 15 ? 0 : 1) : 0;
   const income = Math.max(1, Object.values(lg.last.paid).reduce((a, b) => a + b, 0));
+  const devout = devotion(sim, k);
   for (const d of CATALOG) {
-    const cur = lg.laws.find((l) => l.id === d.id), good = d.need(c), pol = politics(k, d.id), idea = leaning(k, d.id) * 1.6 + customPull(sim, k, d.id) + thoughtPull(k, d.id, codeBranch(d.id)); if (seatOf(k, d.branch) === 'ciudad' && local(d.id)) continue; // Esa rama la dictan las ciudades.
+    const cur = lg.laws.find((l) => l.id === d.id), good = d.need(c), pol = politics(k, d.id), idea = leaning(k, d.id) * 1.6 + customPull(sim, k, d.id) + thoughtPull(k, d.id, codeBranch(d.id)) + devout.of(d.id); if (seatOf(k, d.branch) === 'ciudad' && local(d.id)) continue; // Esa rama la dictan las ciudades.
     if (!cur) {
       if (fresh(d.id) || !allowed(sim, k, d)) continue; if (d.group === 'Sucesión y mandato' && sim.tick - k.founded < TPY * 5) continue;
       // Reemplazar una ley que hoy funciona cuesta lo que esa ley aporta.
@@ -104,7 +106,7 @@ export function agenda(sim: Sim, k: Kingdom, c: Ctx): void {
   }
   if (!best) return; const b = best as { law: string; op: BillOp; p?: number; ex?: FactionKind[]; s: number }, d = LAW[b.law], sign = b.op === 'derogacion' || b.op === 'suspension' || (b.op === 'reforma' && b.p! < (lg.laws.find((l) => l.id === b.law)?.p ?? 0)) ? -1 : 1;
   let fac: FactionKind = 'gobernantes', fs = d.need(c) * sign * 0.02 + 0.12; for (const f of lg.fac) { const v = (d.like[f.k] ?? 0) * sign * f.infl; if (f.leader && f.k !== 'esclavos' && v > fs) { fs = v; fac = f.k; } }
-  const by = fac === 'gobernantes' ? k.ruler : lg.fac.find((f) => f.k === fac)?.leader || k.ruler, why = sign > 0 && d.cult ? (knowsLaw(sim, k, d.id) === 'aprendida' ? `la aprendieron de vecinos de cultura ${COSMO[d.cult].adj}` : 'es la tradición de su pueblo') : sign > 0 && customPull(sim, k, d.id) > Math.max(d.need(c), 5) ? 'así entiende el mundo su cultura' : sign > 0 && leaning(k, d.id) * 1.6 > Math.max(d.need(c), 4) && school(k, d.id) ? school(k, d.id) : sign > 0 ? REASON(d, c, fac, d.need(c)) : c.hungry > 15 ? 'aliviar a un pueblo con hambre' : over > 0.3 ? 'nadie alcanza a hacerla cumplir' : fac === 'gobernantes' ? 'ya no sirve a su propósito' : REASON(d, c, fac, 0);
+  const by = fac === 'gobernantes' ? k.ruler : lg.fac.find((f) => f.k === fac)?.leader || k.ruler, why = sign > 0 && devout.of(d.id) > Math.max(d.need(c), 4) ? devout.why : sign > 0 && d.cult ? (knowsLaw(sim, k, d.id) === 'aprendida' ? `la aprendieron de vecinos de cultura ${COSMO[d.cult].adj}` : 'es la tradición de su pueblo') : sign > 0 && customPull(sim, k, d.id) > Math.max(d.need(c), 5) ? 'así entiende el mundo su cultura' : sign > 0 && leaning(k, d.id) * 1.6 > Math.max(d.need(c), 4) && school(k, d.id) ? school(k, d.id) : sign > 0 ? REASON(d, c, fac, d.need(c)) : c.hungry > 15 ? 'aliviar a un pueblo con hambre' : over > 0.3 ? 'nadie alcanza a hacerla cumplir' : fac === 'gobernantes' ? 'ya no sirve a su propósito' : REASON(d, c, fac, 0);
   propose(sim, k, { law: b.law, op: b.op, p: b.p, ex: b.ex, by, fac, why: b.ex ? 'repartir de otro modo la carga' : why });
 }
 /** Lo que cada bando pediría y lo que más rechaza, para la negociación y las conjuras. */

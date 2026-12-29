@@ -51,7 +51,7 @@ export interface Person {
   army: number; /** 0 infantería 1 arquero 2 caballería 3 élite */ unit: number; cd: number;
   sick: number; sickT: number; immune: number[];
   home: number; preg: number; pregBy: number; exp: number;
-  bio: BioEntry[]; title: string; fame: number; kills: number;
+  bio: BioEntry[]; title: string; fame: number; kills: number; /** Lo que siente por quien juega (faith/awe.ts). */ awe?: import('../faith/types').Awe;
   /** Tipo de arma (entities/gear.ts), escudo, carga ya hecha, don arcano, escuela de magia, maná y partida de aventureros. */ arm: number; /** Hechura de la armadura (SUITS en entities/arsenal.ts), 0 la común. */ suit: number; shield: number; charge: number; gift: number; magic: string; mana: number; party: number;
   dead: number; cause: string;
   // ---- Situación jurídica (law/types.ts, blankCivic) ----
@@ -213,7 +213,7 @@ export interface Kingdom {
 }
 
 export interface Culture { id: number; name: string; sp: number; parent: number; born: number; values: string[]; customs: string[]; myth: string; lang: number; /** Cosmovisión (culture/cosmos.ts) y madurez, 0-100. */ cosmos: string; ripe: number; /** Armas aprendidas de otras culturas (índices de ARMS). */ know: number[]; /** Cómo se defiende (culture/defense.ts): cuánto aprecia los muros, 0-100, y qué prefiere levantar. */ fort: { v: number; way: import('../culture/defense').Way } }
-export interface Religion { id: number; name: string; parent: number; born: number; dead: number; founder: number; gods: { name: string; domain: string }[]; virtue: string; taboo: string; rite: string; festival: number; myth: string; color: number; followers: number; peak: number }
+export interface Religion { id: number; name: string; parent: number; born: number; dead: number; founder: number; gods: { name: string; domain: string; /** Es quien juega. */ me?: boolean }[]; /** Cómo entiende a quien juega, si lo tiene entre sus dioses, y si sus ritos salen del amor o del temor. */ view?: import('../faith/types').View; tone?: 'amor' | 'temor'; virtue: string; taboo: string; rite: string; festival: number; myth: string; color: number; followers: number; peak: number }
 
 /** `golpe`: desobedece y marcha sobre su propia capital. */
 export type ArmyState = 'reunion' | 'marcha' | 'asedio' | 'retirada' | 'golpe';
@@ -273,17 +273,18 @@ export interface State {
   counters: { births: number; deaths: number; byCause: Record<string, number> };
   /** Personaje que maneja quien juega. */ player: Avatar | null;
   /** A quiénes sigue de cerca quien juega (news/favs.ts). */ favs: Fav[];
+  /** El nombre divino de quien juega y sus actos (faith/). */ god: import('../faith/types').God;
 }
 export type FavKind = 'persona' | 'criatura' | 'animal' | 'asentamiento' | 'reino';
 export interface Fav { k: FavKind; id: number; /** Desde cuándo. */ t: number; name: string; /** Última posición conocida. */ x: number; y: number; end: number; how: string }
 
 /** Los campos opcionales de una persona, siempre en el mismo orden. Darles lugar al nacer mantiene igual la forma interna de todos los objetos: sin esto el motor de JavaScript lee cada persona mucho más despacio. */
 export function roomy(p: Person): Person {
-  p.items = p.items; p.bleed = p.bleed; p.creed = p.creed; p.jur = p.jur; p.adv = p.adv; p.gen = p.gen; p.sk = p.sk; p.bent = p.bent; p.body = p.body; p.fight = p.fight; p.helm = p.helm; p.limb = p.limb; p.wear = p.wear; p.ench = p.ench; p.alt = p.alt; p.nick = p.nick; p.look = p.look; p.ink = p.ink; p.up = p.up; p.ford = p.ford; p.oath = p.oath; p.band = p.band; p.pow = p.pow; p.know = p.know; p.guide = p.guide; return p;
+  p.items = p.items; p.bleed = p.bleed; p.creed = p.creed; p.jur = p.jur; p.adv = p.adv; p.gen = p.gen; p.sk = p.sk; p.bent = p.bent; p.body = p.body; p.fight = p.fight; p.helm = p.helm; p.limb = p.limb; p.wear = p.wear; p.ench = p.ench; p.alt = p.alt; p.nick = p.nick; p.look = p.look; p.ink = p.ink; p.up = p.up; p.ford = p.ford; p.oath = p.oath; p.band = p.band; p.pow = p.pow; p.know = p.know; p.guide = p.guide; p.awe = p.awe; return p;
 }
 /** Al cargar: los opcionales vuelven al final, en su orden, así guardar y seguir da lo mismo que seguir sin guardar. */
 /** Una pelea siempre lleva sus campos en el mismo orden: guardar y abrir no altera nada. */
 export const fightOf = (f: Fight): Fight => ({ foe: f.foe, to: f.to, t: f.t, last: f.last, why: f.why, wind: f.wind, guard: f.guard, gt: f.gt, until: f.until, open: f.open, feint: f.feint, flee: f.flee, first: f.first });
 /** Lo mismo para el estado del cuerpo. */
 export const bodyShape = (b: Body): Body => ({ w: b.w, sta: b.sta, ko: b.ko, down: b.down, fx: b.fx, won: b.won, lost: b.lost, fled: b.fled });
-export function reshape(p: Person): Person { const { items, bleed, creed, jur, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, up, ford, oath, band, pow, know, guide, ...core } = p; return { ...core, items, bleed, creed, jur, adv, gen, sk, bent, body: body && bodyShape(body), fight: fight && fightOf(fight), helm, limb, wear, ench, alt, nick, look, ink, up, ford, oath: oath && (oath.from ? { k: oath.k, to: oath.to, from: oath.from } : { k: oath.k, to: oath.to }), band, pow, know, guide }; }
+export function reshape(p: Person): Person { const { items, bleed, creed, jur, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, up, ford, oath, band, pow, know, guide, awe, ...core } = p; return { ...core, items, bleed, creed, jur, adv, gen, sk, bent, body: body && bodyShape(body), fight: fight && fightOf(fight), helm, limb, wear, ench, alt, nick, look, ink, up, ford, oath: oath && (oath.from ? { k: oath.k, to: oath.to, from: oath.from } : { k: oath.k, to: oath.to }), band, pow, know, guide, awe }; }

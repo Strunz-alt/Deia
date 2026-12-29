@@ -441,6 +441,16 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 - `culture/ornaments.ts` define los adornos urbanos: portal, monumento y detalle de cada cultura. Viven en `Settlement.deco` (casilla, cuál y desde cuándo), no son edificios, cuestan madera o piedra y suben un poco el ánimo. `ornamentMonth` los suma y los cuida; quedan aunque cambie la cultura. Su dibujo está en `render/art/ornaments.ts`; para agregar uno alcanza una entrada en `ORNAMENTS` y su trazo en `DRAW`.
 - `economy/heritage.ts` define los 28 edificios culturales y qué aporta cada uno; `culture/works.ts` aplica esos aportes. `planWorks` los propone sólo a los pueblos de esa cultura: el de todos los días con madurez 15 y la obra mayor con madurez 55. Su dibujo está en `render/art/relics.ts`.
 
+## Fe
+
+Quien juega es un dios que la gente interpreta como puede. Todo está en `src/faith/`.
+
+- **Actos** (`deeds.ts`): `runCommand` envuelve cada orden con `before` y `after`. Si alguien pudo ver lo que cambió, queda un `Act` en `st.god.acts` con testigos, alcanzados, muertos y su hecho de la crónica. Lo que se hace antes del primer día no cuenta. Tope: 160.
+- **Lecturas** (`read.ts`): `godMonth` reparte a los testigos de cada pueblo entre cuatro versiones (vos, otro dios, alguien, nadie). El peso sale del credo, la religiosidad, los enemigos y lo claro del prodigio; el motivo, de un problema real del pueblo (`faults`, `merits`). Lo natural pasa por el mismo camino, así que pueden cargártelo.
+- **Fe de cada persona** (`awe.ts`): `Person.awe` guarda fe, amor, temor y de dónde le vino. `aweYear` la gasta, la pasa de boca en boca y la enseña en los credos. El total no se guarda: se suma. Sin actos nuevos se apaga más rápido y se cuenta menos.
+- **Credos** (`creeds.ts`): uno te tiene como dios si alguno de sus `gods` lleva `me`; `view` dice cómo te entiende y `tone` si sus ritos salen del amor o del temor. `devotion` empuja leyes suaves o severas, y `rift` enfrenta a reinos que te entendieron distinto.
+- **Azar**: mientras nadie crea en vos, interpretar no toca `sim.rng`. Un mundo que nadie tocó es idéntico con y sin este sistema.
+
 ## Reservas, revueltas y secesiones
 
 Los tres sistemas se alimentan entre sí: sin reserva no hay guardia, sin guardia el poder cae solo, y una secesión mal cerrada vuelve.
