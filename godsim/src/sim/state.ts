@@ -169,7 +169,7 @@ export interface Settlement {
   /** Campamento que pide escolta. */ escort: number; sold: number; bought: number;
   /** Bienes del Estado guardados acá, grano del templo y grano guardado en las casas. */ fisc: number[]; tithe: number; hoard: number;
   /** La muralla ya cedió en este sitio; quien juega pidió reforzar la plaza. */ breached: boolean; fort: boolean;
-  /** Revuelta en curso, las que ya pasaron y malestar, 0-100 (politics/revolt.ts). */ riot: import("../law/types").Riot | null; riots: { t: number; end: number; cause: string; foe: string; n: number; dead: number; res: string }[]; unrest: number;
+  /** Revuelta en curso, las que ya pasaron y malestar, 0-100 (politics/revolt.ts). */ riot: import("../law/types").Riot | null; riots: import("../law/types").PastRiot[]; unrest: number;
   /** Traza de la muralla (tramos y puertas), partes dañadas (`hp` 0: brecha) y salida en curso contra una máquina enemiga (siege/). */ ring: Ring; /** Obra, conservación y abandono de las defensas (siege/fortify.ts). */ def: DefState; holes: { i: number; hp: number }[]; sally: { m: number; men: number[]; t: number } | null;
   parcels: Parcel[]; /** Derecho civil que una provincia conserva; null si rige el del reino. */ statute: string[] | null; status: 'propia' | 'provincia' | 'municipio'; judges: number[]; /** Gobierno municipal propio. */ city: City;
 }
@@ -180,7 +180,7 @@ export interface Relation { op: number; war: number; truce: number; ally: boolea
 /** Orden en camino o en curso de una unidad: llega el día `due`, si llega. */
 export interface Order { k: OrderKind; x: number; y: number; due: number; /** Se perdió el mensaje. */ lost: boolean }
 /** `to`: la casa, la fe, el reino o la plaza a la que se debe. */
-export interface Oath { k: 'mesnada' | 'orden' | 'real' | 'plaza'; to: number }
+export interface Oath { k: 'mesnada' | 'orden' | 'real' | 'plaza'; to: number; /** De qué ciudad salió quien está destacado: ahí vuelve. */ from?: number }
 /** Compañía mercenaria (military/bands.ts): gente de carne y hueso que pelea por contrato y se acuerda de quién pagó. */
 export interface Band { id: number; name: string; born: number; dead: number; lead: number; men: number[]; seat: number; /** Fama, y lo que saben hacer juntos, 0 a 100. */ rep: number; xp: number; disc: number; coh: number;
   /** Contrato: reino, guerra, monedas por persona y por mes, desde y hasta cuándo, meses que le deben. */ boss: number; war: number; fee: number; from: number; until: number; owed: number; /** Reinos con los que no vuelve a tratar. */ shun: number[]; fights: number; wins: number; idle: number; log: { t: number; s: string }[] }
@@ -283,4 +283,4 @@ export function roomy(p: Person): Person {
 export const fightOf = (f: Fight): Fight => ({ foe: f.foe, to: f.to, t: f.t, last: f.last, why: f.why, wind: f.wind, guard: f.guard, gt: f.gt, until: f.until, open: f.open, feint: f.feint, flee: f.flee, first: f.first });
 /** Lo mismo para el estado del cuerpo. */
 export const bodyShape = (b: Body): Body => ({ w: b.w, sta: b.sta, ko: b.ko, down: b.down, fx: b.fx, won: b.won, lost: b.lost, fled: b.fled });
-export function reshape(p: Person): Person { const { items, bleed, creed, jur, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, up, ford, oath, band, pow, know, guide, ...core } = p; return { ...core, items, bleed, creed, jur, adv, gen, sk, bent, body: body && bodyShape(body), fight: fight && fightOf(fight), helm, limb, wear, ench, alt, nick, look, ink, up, ford, oath: oath && { k: oath.k, to: oath.to }, band, pow, know, guide }; }
+export function reshape(p: Person): Person { const { items, bleed, creed, jur, adv, gen, sk, bent, body, fight, helm, limb, wear, ench, alt, nick, look, ink, up, ford, oath, band, pow, know, guide, ...core } = p; return { ...core, items, bleed, creed, jur, adv, gen, sk, bent, body: body && bodyShape(body), fight: fight && fightOf(fight), helm, limb, wear, ench, alt, nick, look, ink, up, ford, oath: oath && (oath.from ? { k: oath.k, to: oath.to, from: oath.from } : { k: oath.k, to: oath.to }), band, pow, know, guide }; }

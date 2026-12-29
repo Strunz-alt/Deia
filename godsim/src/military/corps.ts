@@ -3,6 +3,7 @@ import { has } from '../law/legal';
 import { garrison } from '../politics/command';
 import { threat } from '../politics/defense';
 import { onBorder } from '../law/empire';
+import { canHost, relief, trouble } from '../politics/order';
 import type { Sim } from '../sim/sim';
 import { P, S, type Kingdom, type Oath, type Person, type Settlement, type Unit } from '../sim/state';
 import { PEOPLE } from '../culture/peoples';
@@ -21,7 +22,7 @@ export const CORPS: Record<Oath['k'], { role: string; name: (sim: Sim, k: Kingdo
 const houseName = (sim: Sim, id: number): string => { const h = sim.st.houses.find((q) => q.id === id); return h ? `la casa ${h.name}` : ''; };
 /** Monedas por mes y por persona. */
 export const KEEP_PAY = 0.02;
-const swear = (sim: Sim, p: Person, k: Oath['k'], to: number): void => { p.oath = { k, to }; if (p.job !== 'soldado') setJob(sim, p, 'soldado'); const u = sim.squad.get(p.id); if (u && !u.army) { u.men = u.men.filter((id) => id !== p.id); sim.squad.delete(p.id); } };
+export const swear = (sim: Sim, p: Person, k: Oath['k'], to: number, from?: number): void => { p.oath = from ? { k, to, from } : { k, to }; if (p.job !== 'soldado') setJob(sim, p, 'soldado'); const u = sim.squad.get(p.id); if (u && !u.army) { u.men = u.men.filter((id) => id !== p.id); sim.squad.delete(p.id); } };
 export const unswear = (p: Person): void => { p.oath = undefined; };
 const sworn = (sim: Sim, s: Settlement, k: Oath['k'], to: number): Person[] => sim.mem(s.id).filter((p) => !p.dead && p.oath?.k === k && p.oath.to === to);
 /** Vecinos sin oficio fijo que aceptarían vivir de las armas. */
@@ -43,7 +44,7 @@ export function corpsMonth(sim: Sim, k: Kingdom): void {
     for (const p of sim.mem(s.id)) if (p.oath?.k === 'orden' && !p.dead) { if (holy && p.oath.to === s.religion && s.tithe >= 0.17) { s.tithe -= 0.17; p.grain += 0.17; p.unpaid = 0; fed++; } else if (!p.army) { unswear(p); setJob(sim, p, 'ninguno'); } }
     if (calm && fed < oc && (fed || oc >= 3)) { const add = takers(sim, s, fed ? 1 : 3).filter((p) => p.religion === s.religion && p.pers[P.PIE] > 45); if (ol.length + add.length >= 3) { for (const p of add) { swear(sim, p, 'orden', s.religion); sim.bio(p, 'Hizo votos en una orden de armas.'); } if (!ol.length) sim.log('guerra', `Nace una orden de armas en ${s.name}: ${add.length} hacen votos y viven del diezmo.`, 2, { set: s.id, k: [k.id] }); } }
   }
-  if (cap) palace(sim, k, cap); posting(sim, k, setts, cap);
+  if (cap) palace(sim, k, cap); posting(sim, k, setts, cap); relief(sim, k, setts);
 }
 /** La guardia de quien gobierna: los mejores y más leales de la capital, con paga aparte. */
 function palace(sim: Sim, k: Kingdom, cap: Settlement): void {
@@ -52,13 +53,13 @@ function palace(sim: Sim, k: Kingdom, cap: Settlement): void {
   for (const p of sim.mem(cap.id)) if (p.oath?.k === 'real' && !l.includes(p)) unswear(p); if (n < max) for (const p of pros.filter((q) => !q.oath && !q.army && q.loyal > 45 && !q.rank).sort((a, b) => b.loyal + b.skills[S.COMBAT] - a.loyal - a.skills[S.COMBAT] || a.id - b.id).slice(0, max - n)) if (max >= 3) { swear(sim, p, 'real', k.id); sim.bio(p, `Entró en la guardia de ${k.name}.`); }
 }
 /** Refuerza la frontera con gente de la capital, y la trae de vuelta cuando el peligro pasa o no hay con qué mantenerla. */
-function posting(sim: Sim, k: Kingdom, setts: Settlement[], cap: Settlement | undefined): void {
+export function posting(sim: Sim, k: Kingdom, setts: Settlement[], cap: Settlement | undefined): void {
   if (!cap || setts.length < 2) return; const need = new Map(setts.map((s) => [s, s === cap ? 0 : threat(sim, s, k) * (onBorder(sim, s) ? 1 : 0.6) * (s.walls > 0 ? 1.1 : 1) * Math.min(1.3, 0.5 + s.pop / 60)]));
-  for (const s of setts) { const l = sim.mem(s.id).filter((p) => p.oath?.k === 'plaza' && !p.dead && !p.army); if (l.length && (need.get(s)! < 0.18 || s === cap || foodYears(s) < 0.3)) { for (const p of l) { unswear(p); if (s !== cap) move(p, cap); } if (s !== cap) sim.log('guerra', `Los ${l.length} soldados destacados en ${s.name} vuelven a ${cap.name}.`, 1, { set: s.id, k: [k.id] }); } }
+  for (const s of setts) { const l = sim.mem(s.id).filter((p) => p.oath?.k === 'plaza' && !p.dead && !p.army); if (l.length && ((need.get(s)! < 0.18 && trouble(sim, s) < 0.1) || (s === cap && trouble(sim, s) < 0.1) || !canHost(s))) { const back = new Map<Settlement, number>(); for (const p of l) { const o = sim.sett(p.oath!.from ?? 0), t = o && o.kingdom === k.id ? o : cap; unswear(p); if (t !== s) { move(p, t); back.set(t, (back.get(t) ?? 0) + 1); } } for (const [t, n] of back) sim.log('guerra', `${n === 1 ? 'Un soldado destacado' : `${n} soldados destacados`} en ${s.name} ${n === 1 ? 'vuelve' : 'vuelven'} a ${t.name}.`, 1, { set: s.id, k: [k.id] }); } }
   if (sim.tick - cap.alarm < 40 || !sim.rng.chance(0.3)) return; const free = garrison(sim, k, cap).filter((p) => !p.army && !p.oath && !p.rank && !p.spouse); if (garrison(sim, k, cap).length < 7 || free.length < 3) return;
   const t = [...need].filter(([s, v]) => v > 0.34 && foodYears(s) > 0.5 && garrison(sim, k, s).length < Math.max(3, s.adults * 0.12)).sort((a, b) => b[1] - a[1] || a[0].id - b[0].id)[0]; if (!t) return; const go = free.slice(0, Math.min(4, Math.floor(free.length * 0.5) + 1)); for (const p of go) { swear(sim, p, 'plaza', t[0].id); move(p, t[0]); } sim.log('guerra', `${k.name} manda ${go.length} soldados de ${cap.name} a reforzar ${t[0].name}.`, 2, { set: t[0].id, k: [k.id] });
 }
-function move(p: Person, s: Settlement): void { p.set = s.id; p.home = 0; p.path = null; p.task = { k: 'migrar', x: s.x, y: s.y, ph: 0, t: 0, id: s.id, a: 0, b: 0 }; }
+export function move(p: Person, s: Settlement): void { p.set = s.id; p.home = 0; p.path = null; p.task = { k: 'migrar', x: s.x, y: s.y, ph: 0, t: 0, id: s.id, a: 0, b: 0 }; }
 
 /** Mensual, antes de encuadrar al resto: cada cuerpo tiene su propia unidad. */
 export function corpsUnits(sim: Sim, k: Kingdom, s: Settlement, U: Unit[]): void {

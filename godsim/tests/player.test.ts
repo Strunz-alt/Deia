@@ -46,7 +46,7 @@ describe('jugar con un personaje', () => {
   });
   it('el teclado mueve, y al soltar se queda quieto', () => {
     const p = as(sim, 'investigador'); let moved = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = p.x, y = p.y; go(sim, { k: 'andar', dx, dy }); run(sim, 6); if (p.x !== x || p.y !== y) moved = true; } expect(moved).toBe(true);
-    go(sim, { k: 'andar', dx: 0, dy: 0 }); heal(p); const x = p.x, y = p.y; run(sim, 12); expect([p.x, p.y]).toEqual([x, y]); go(sim, { k: 'piloto', on: true }); run(sim, 60); expect(p.x !== x || p.y !== y || !!p.task).toBe(true); go(sim, { k: 'jugar', id: 0 }); expect(sim.st.player).toBeNull();
+    go(sim, { k: 'andar', dx: 0, dy: 0 }); heal(p); const x = p.x, y = p.y; run(sim, 12); expect([p.x, p.y]).toEqual([x, y]); go(sim, { k: 'piloto', on: true }); /* se mira cada día: al cabo de sesenta puede estar justo de vuelta */ let went = false; for (let i = 0; i < 60; i++) { run(sim, 1); went ||= p.x !== x || p.y !== y || !!p.task; } expect(went).toBe(true); go(sim, { k: 'jugar', id: 0 }); expect(sim.st.player).toBeNull();
   });
   it('predicar junta gente y convierte; rezar da fervor', () => {
     const p = as(sim, 'sacerdote'), s = sim.sett(p.set)!; const r = p.religion; for (const q of sim.mem(s.id)) if (q !== p && q.id % 2) { q.religion = 0; q.hunger = q.thirst = 0; } p.x = s.x; p.y = s.y; p.skills[S.LEAD] = 80; const n = () => sim.mem(s.id).filter((q) => q.religion === r).length;

@@ -12,6 +12,7 @@ import { magicOn } from '../magic/spells';
 import { onLand } from '../ai/animals';
 import { ANIMALS, SPECIES } from '../entities/species';
 import { atWarAny } from '../politics/kingdom';
+import { extraGuard } from '../politics/order';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import { JOBS, P, R, S, type Job, type Kingdom, type Person, type Settlement } from '../sim/state';
@@ -88,7 +89,7 @@ export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, 
   // Armas: la guardia cuida el pueblo; el ejército profesional sólo crece si se lo puede alimentar.
   const aggr = ruler ? ruler.pers[P.AGR] : 50, fed = Math.max(0.25, Math.min(1, fy / 0.5));
   const edge = has(k, 'fronteras') && onBorder(sim, s), draft = rate(k, 'serv_militar'), cap = s.id === k.capital;
-  j.guardia = A > 14 ? Math.max(1, Math.round(A * (0.035 + (alarm ? 0.035 : 0) + (war ? 0.01 : 0) + (edge ? 0.012 : 0) + Math.min(0.015, k.legal.crime * 0.001)))) + patrols(s) : 0;
+  j.guardia = A > 14 ? Math.max(1, Math.round(A * (0.035 + (alarm ? 0.035 : 0) + (war ? 0.01 : 0) + (edge ? 0.012 : 0) + Math.min(0.015, k.legal.crime * 0.001)))) + patrols(s) + extraGuard(sim, s, k, A) : 0;
   { const extra = (aggr - 50) / 1500 + (val.includes('guerrera') ? 0.03 : 0); j.soldado = A > 5 ? Math.max(0, standingFor(sim, k, s, A, means(sim, k) * Math.max(0, (war ? 0.14 : standing(sim, s, k)) + extra + (s.escort ? 0.02 : 0) + (edge ? 0.015 : 0)) * fed, means(sim, k) * Math.max(0, (war ? 0.1 : 0.045) + extra))) : 0; }
   if (draft && A > 8) j.soldado = Math.max(j.soldado, Math.round(A * draft * Math.max(0.5, fed)));
   // Recaudar, registrar y transportar necesita gente dedicada a eso.
