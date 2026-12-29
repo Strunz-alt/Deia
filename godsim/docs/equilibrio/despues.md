@@ -60,9 +60,32 @@ Mismas semillas (alfa, beta y gamma), 130 años.
 
 Dos semillas que no se usaron para ajustar (delta y epsilon, 90 años): asaltos sin defensores de 10 de 11 a 2 de 9; triunfos de una ciudad en 50 años de 5 a 2; guerras con más de 5 caídos de 3 de 26 a 9 de 19; reinos con 2 meses o más de 66 % a 78 %; guerras de independencia de 9 a 0, y por otras causas de 20 a 22; población de 3464 a 3207 (−7 %).
 
+## Más guerras
+
+Pedido posterior: las guerras habían quedado demasiado raras. Se midió qué las frenaba. En alfa había un solo reino desde el año 40, y en beta los reinos enemistados no llegaban a juntar doce soldados. Cambió esto:
+
+- Un reino con un vecino hostil y sin tregua larga mantiene algunos soldados más en tiempo de paz (`wary`).
+- La enemistad acumulada pesa más al decidir una guerra; sigue haciendo falta poder juntar un ejército.
+- La sucesión de un reino con muchas ciudades se disputa más (`contested`), y la fuerza propia cuenta al separarse.
+
+| 130 años, tres semillas | Antes del pedido | Ahora |
+|---|---|---|
+| Guerras (alfa, beta, gamma) | 27 (1, 25, 1) | 39 (10, 21, 8) |
+| Con más de 5 caídos | 59 % | 24 de 39 (62 %); con nombre, 19 de 25 (76 %) |
+| Caídos | 285 | 813 |
+| Guerras de independencia | 1 | 2 (5 %) |
+| Duración mediana | | 3,3 años |
+| Asaltos sin defensores | 13 % | 1 de 28 (4 %) |
+| Más triunfos de una ciudad en 50 años | 2 | 3 (Dushzahar) |
+| Reinos con 2 meses de reserva o más | 84 % | 80 % |
+| Sueldos impagos | 11 % | 11 % |
+| Revueltas, secesiones, crisis fiscales | 39, 8, 21 | 67, 11, 15 |
+| Población final | 5628 | 5962 |
+
 ## Límites
 
-- Hay muchas menos guerras en total: 27 contra 135. La mayor parte de la baja son las de independencia y las de reinos que no podían juntar doce personas. En una semilla tranquila puede haber una sola en 130 años.
+- Una ciudad (Dushzahar) ganó 3 alzamientos en 50 años; la meta era 2.
+- Los milisegundos por año de la última medición (2355) se tomaron con otras tareas corriendo: no sirven para comparar.
 - La guerra de independencia quedó rara. La corona suele pactar un fuero o castigar una revuelta antes de llegar a una campaña.
 - La población de `beta` crece 35 % (1082 a 1462). La explicación más probable es que hay menos guerras y menos ciudades que cambian de manos; no se aisló. Alfa y gamma no se mueven.
 - Una aldea muy chica y lejos de todo sigue sin defensa si el reino no tiene soldados de sobra.

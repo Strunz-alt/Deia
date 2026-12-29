@@ -6,6 +6,7 @@ import { P, type Kingdom, type Relation, type War } from '../sim/state';
 import { hasTech } from './tech';
 import { startWar } from './war';
 import { has } from '../law/legal';
+import { squeeze } from '../law/reserves';
 
 export function relOf(k: Kingdom, id: number): Relation { return (k.rel[id] ??= { op: 0, war: 0, truce: 0, ally: false, trade: false, grudge: 0, met: 0 }); }
 
@@ -23,6 +24,9 @@ export const power = (sim: Sim, k: Kingdom): number => {
 
 /** Gente que un reino puede poner en campaña: sus soldados y uno de cada cinco adultos. */
 export const host = (sim: Sim, k: Kingdom): number => { let n = 0; for (const s of sim.livingSetts(k.id)) { n += s.adults * 0.2; for (const p of sim.mem(s.id)) if (p.job === 'soldado' && !p.dead) n++; } return n; };
+
+/** ¿Tiene cerca un reino con el que hoy podría terminar en guerra? Quien lo tiene se arma antes, si puede pagarlo. */
+export function wary(sim: Sim, k: Kingdom): boolean { const { off } = sim.st; return !k.overlord && k.pop >= 34 && !off.includes('pactos') && !off.includes('guerras') && sim.livingKings().some((o) => { const r = k.rel[o.id]; return o !== k && !!r?.met && r.op <= -16 && !r.ally && o.overlord !== k.id && sim.tick >= r.truce - TPY * 2; }) && !squeeze(sim, k); }
 
 /** Distancia entre los asentamientos más próximos de dos reinos. */
 export function frontier(sim: Sim, a: number, b: number): number {
@@ -61,7 +65,7 @@ export function diplomacyYear(sim: Sim, k: Kingdom): void {
     const pacifist = sim.religion(k.religion)?.virtue === 'paz' ? 0.35 : sim.religion(k.religion)?.virtue === 'guerra' ? 1.5 : 1;
     const warlike = sim.culture(k.culture)?.values.some((v) => v === 'belicosa' || v === 'guerrera') ? 1.35 : 1;
     const urge = (-r.op - 10) / 100 * (0.4 + ruler.pers[P.AGR] / 100) * Math.min(2, mine / Math.max(1, theirs)) * pacifist * warlike * (k.legit < 25 ? 0.6 : 1);
-    if (mine > theirs * 0.7 && rng.chance(urge * 0.9) && host(sim, k) >= FIELD) { // Sin gente para una campaña, la enemistad no pasa de palabras.
+    if (mine > theirs * 0.7 && rng.chance(Math.min(0.75, urge * 1.7)) && host(sim, k) >= FIELD) { // Sin gente para una campaña, la enemistad no pasa de palabras.
       let key: keyof typeof f = 'territorio'; for (const q of Object.keys(f) as (keyof typeof f)[]) if (f[q] < f[key]) key = q;
       startWar(sim, k, o, key); return;
     }

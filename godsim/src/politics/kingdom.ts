@@ -98,6 +98,9 @@ export function onRulerDeath(sim: Sim, p: Person, killer?: Person): void {
   }
 }
 
+/** Legitimidad con la que una herencia no se discute: cuantas más ciudades, más jefes que contentar y más gente a la que recurrir. */
+export const contested = (cities: number): number => 62 + Math.min(24, Math.max(0, cities - 3) * 1.5);
+
 /** Traspaso del poder según el régimen. Puede derivar en guerra civil. */
 export function succession(sim: Sim, k: Kingdom, prev?: Person): void {
   const all = subjects(sim, k); if (!all.length) return;
@@ -114,7 +117,7 @@ export function succession(sim: Sim, k: Kingdom, prev?: Person): void {
       const minor = !sim.adult(heir); if (minor) k.legit = clamp(k.legit - 12);
       crown(sim, k, heir, `hereda el mando de ${fullName(prev)}${minor ? ', aún menor de edad,' : ''}`);
       const setts = sim.livingSetts(k.id);
-      if (rival && !sim.st.off.includes('rebeliones') && setts.length >= 3 && k.legit < 62 && sim.rng.chance(0.45)) civilWar(sim, k, rival, setts); else if (rival) claim(sim, k, rival, 46, `es de la misma sangre que ${fullName(heir)}`);
+      if (rival && !sim.st.off.includes('rebeliones') && setts.length >= 3 && k.legit < contested(setts.length) && sim.rng.chance(0.45)) civilWar(sim, k, rival, setts); else if (rival) claim(sim, k, rival, 46, `es de la misma sangre que ${fullName(heir)}`);
       return;
     }
     crisis(sim, k, prev, all); return;

@@ -449,6 +449,7 @@ Los tres sistemas se alimentan entre sí: sin reserva no hay guardia, sin guardi
 - **Orden** (`politics/order.ts`): guardias de más por el malestar (`extraGuard`), refuerzos a pie desde otra ciudad (`relief`, con el juramento `plaza` y `from` para volver), la pelea (`fight`) y lo que deja (`scars`). `guards` cuenta sólo a quien ya está en la ciudad. `weary` sube el malestar que hace falta para otra revuelta mientras dure el recuerdo.
 - **Secesión** (`politics/secession.ts`): `Settlement.quit` guarda contra quién se alzó la ciudad, cuántas veces y cómo terminó; vive en la ciudad, así que sobrevive al reino que fundó. `tired` dice por qué hoy no puede alzarse, `answer` elige la respuesta de la corona, y los finales son `recognise`, `pact` y `repress`. Con menos de `FIELD` personas en armas no hay alzamiento sino revuelta.
 - **Nombres**: `startWar` llama «Guerra» al conflicto en que los dos lados pueden juntar `FIELD` personas o que abrió quien juega; a los demás, «Contienda».
+- **Rivales** (`politics/diplomacy.ts`): `wary` dice si un reino tiene un vecino hostil que le conviene vigilar; entonces guarda más soldados en paz. `contested` (`politics/kingdom.ts`) es la legitimidad debajo de la cual una sucesión termina en guerra; sube con la cantidad de ciudades.
 - **Medir**: `npm run balance` corre tres semillas y escribe un informe. Los de cada etapa están en `docs/equilibrio/`.
 
 ## Decisiones

@@ -44,8 +44,9 @@ export type Answer = 'reconocer' | 'autonomia' | 'fuerza';
 export function weigh(sim: Sim, s: Settlement, k: Kingdom): Record<Answer, number> {
   const r = sim.person(k.ruler), agr = r?.pers[P.AGR] ?? 50, amb = r?.pers[P.AMB] ?? 50, loy = r?.pers[P.LOY] ?? 50, c = sim.sett(k.capital), far = c ? Math.hypot(c.x - s.x, c.y - s.y) : 30, ban = has(k, 'prohib_secesion'), busy = sim.st.wars.some((w) => !w.end && (w.a.includes(k.id) || w.d.includes(k.id)));
   const mine = s.adults * 0.5 + s.walls / 60 + 1, ratio = Math.min(6, Math.max(0.2, (power(sim, k) - mine) / mine)), again = s.quit?.foe === k.id ? s.quit.n : 0, soft = ['autonomia', 'ley_pueblos', 'tolerancia'].filter((id) => has(k, id)).length;
+  const arms = Math.min(24, Math.max(0, levy(sim, s) / FIELD - 1) * 10); // Una ciudad que puede formar un ejército propio no se suelta ni se deja armada.
   return {
-    fuerza: 10 + agr * 0.5 + amb * 0.35 + (ratio - 1) * 6 + (ban ? 30 : 0) + (k.legit - 50) * 0.3 - k.exhaustion * 0.5 - (busy ? 25 : 0) - squeeze(sim, k) * 8,
+    fuerza: 10 + arms + agr * 0.5 + amb * 0.35 + (ratio - 1) * 6 + (ban ? 30 : 0) + (k.legit - 50) * 0.3 - k.exhaustion * 0.5 - (busy ? 25 : 0) - squeeze(sim, k) * 8,
     autonomia: 36 + (100 - agr) * 0.32 + loy * 0.2 + soft * 9 + (s.culture === k.culture ? 8 : 0) + Math.min(12, (ratio - 1) * 4) - (ban ? 10 : 0),
     reconocer: 36 + Math.min(24, far * 0.35) + (50 - k.legit) * 0.4 + k.exhaustion * 0.5 + (busy ? 20 : 0) + 24 / ratio + again * 10 - (ban ? 30 : 0) - amb * 0.15,
   };

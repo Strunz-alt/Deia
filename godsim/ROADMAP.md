@@ -252,7 +252,7 @@ Cada etapa se cierra con pruebas propias, guardado compatible y su informe antes
 
 ## Equilibrio por ajustar
 
-- Las guerras de independencia quedaron raras y algunas semillas pasan un siglo casi sin guerras.
+- Las guerras de independencia son raras: la corona suele pactar o castigar antes. Alguna ciudad todavía gana 3 alzamientos en 50 años.
 - Un asedio de criaturas en los primeros años todavía puede costarle diez o doce vidas a un pueblo chico.
 - La traza con calles rige para lo que se construye desde ahora: las ciudades de partidas viejas conservan su apretujamiento.
 - Con la fundación de aldeas apagada, un reino todavía puede sumar ciudades por conquista o tratado.

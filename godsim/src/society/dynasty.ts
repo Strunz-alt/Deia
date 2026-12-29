@@ -4,7 +4,7 @@ import { cash, fact } from '../law/legal';
 import { ruleOf } from '../law/constitution';
 import type { FactionKind } from '../law/types';
 import { meetKingdoms, relOf } from '../politics/diplomacy';
-import { atWarAny, charisma, civilWar, coup, crown } from '../politics/kingdom';
+import { contested, atWarAny, charisma, civilWar, coup, crown } from '../politics/kingdom';
 import { startWar } from '../politics/war';
 import { manual } from '../player/me';
 import type { Sim } from '../sim/sim';
@@ -79,7 +79,7 @@ export function claimsYear(sim: Sim, k: Kingdom): void {
   k.claims = out; if (!ruler || sim.st.off.includes('rebeliones')) return;
   for (const c of [...k.claims]) {
     const p = sim.person(c.p)!; if (!sim.adult(p) || p.army || p.exp || p.jail > sim.tick) continue; const at = sim.kingOf(p), setts = sim.livingSetts(k.id);
-    if (at === k) { if (k.legit > 46 || p.pers[P.AMB] < 50 || c.v < 24 || !rng.chance((0.06 + c.v / 400) * (1.4 - k.legit / 60))) continue;
+    if (at === k) { if (k.legit > contested(setts.length) - 16 || p.pers[P.AMB] < 50 || c.v < 24 || !rng.chance((0.06 + c.v / 400) * (1.4 - k.legit / 60))) continue;
       if (setts.length >= 2) { sim.log('linaje', `${fullName(p)} hace valer su derecho al trono de ${k.name}: ${c.why}.`, 2, { k: [k.id], who: [p.id], set: p.set }); revoltFor(sim, k, p, { p: ruler, v: 40 + k.legit * 0.5, why: '' }, { p, v: c.v + 20, why: c.why }, sim.mem(k.capital).filter((q) => q.rank >= 1 && !q.dead)); return; }
       if (rng.chance(0.4)) { coup(sim, k, ruler, p, 'aristocratas'); return; } }
     else if (at && c.v > 28 && at.ruler && relOf(at, k.id).op < -14 && sim.tick > relOf(at, k.id).truce && !atWarAny(sim, at.id) && at.overlord !== k.id && k.overlord !== at.id && rng.chance(0.12)) { sim.log('linaje', `${at.name} respalda el derecho de ${fullName(p)} al trono de ${k.name}.`, 3, { k: [at.id, k.id], who: [p.id], set: at.capital }); startWar(sim, at, k, 'sucesion'); return; }
