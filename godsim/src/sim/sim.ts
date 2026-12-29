@@ -82,6 +82,8 @@ export class Sim {
   allDirty = true;
   fx: Fx[] = [];
   queue: Command[] = [];
+  /** Quien quiera medir los asaltos (scripts/balance.ts). No es parte del estado ni cambia nada. */
+  watch?: (a: { city: string; rebels: number; guards: number; dead: number; hurt: number; win: boolean }) => void;
   /** Bitácora de órdenes del jugador: misma semilla + misma bitácora = misma historia. */
   journal: { t: number; c: Command }[] = [];
 

@@ -161,7 +161,8 @@ function settle(sim: Sim, s: Settlement, k: Kingdom, how: string): void { s.unre
 
 /** El asalto: gente contra tropa, y después se ve quién manda. */
 export function storm(sim: Sim, s: Settlement, k: Kingdom): void {
-  const r = s.riot!, l = mob(sim, r), g = guards(sim, s, k), A = power(l), D = power(g) * 1.4 + 12 + k.legit * 0.35, n = clashOf(sim, l, g, 0.4, 'una revuelta'); r.dead += n; const L = sim.person(r.lead), win = !!L && !L.dead && sim.rng.chance(clamp(A / (A + D) + 0.05, 0.08, 0.94));
+  const r = s.riot!, l = mob(sim, r), g = guards(sim, s, k), hp = sim.watch ? [...l, ...g].map((p) => p.hp) : [], A = power(l), D = power(g) * 1.4 + 12 + k.legit * 0.35, n = clashOf(sim, l, g, 0.4, 'una revuelta'); r.dead += n; const L = sim.person(r.lead), win = !!L && !L.dead && sim.rng.chance(clamp(A / (A + D) + 0.05, 0.08, 0.94));
+  sim.watch?.({ city: s.name, rebels: l.length, guards: g.length, dead: n, hurt: [...l, ...g].filter((p, i) => p.hp < hp[i]).length, win });
   if (win) { triumph(sim, s, k, L, l.filter((p) => !p.dead)); return; }
   const e = sim.log('rebelion', `La gente de ${s.name} asalta el poder y la tropa la rechaza: ${r.dead} ${r.dead === 1 ? 'muerte' : 'muertes'}.`, 4, { set: s.id, k: [k.id], who: L ? [L.id] : [], ...riotOf(sim, s) }); fact(sim, k, 'revuelta', e.s); note(sim, s, e.s); let m = 0; for (const p of [L, ...l]) if (p && !p.dead && m < 4 && (p === L || sim.rng.chance(0.12))) { openCase(sim, s, k, { crime: 'rebelion', author: p.id, suspect: p.id, ev: p === L ? 85 : 60, x: p.x, y: p.y, note: 'participó en una revuelta' }); m++; }
   for (const p of l) if (!p.dead) p.happy = clamp(p.happy - 8); s.loyalty = clamp(s.loyalty - 6); k.legit = clamp(k.legit - 3); s.unrest = 32; close(sim, s, 'La tropa la aplastó');
