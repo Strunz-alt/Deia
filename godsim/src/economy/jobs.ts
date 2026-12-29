@@ -2,7 +2,7 @@ import { mastered } from '../lore/arts';
 import { lesson, lore } from '../lore/index';
 import { PAGES, desk } from '../lore/tomes';
 import { offered } from '../econ/market';
-import { SCARCE, wildNow } from '../ai/animals';
+import { SCARCE, onLand, wildNow } from '../ai/animals';
 import { remember } from '../mind/memory';
 import { kindAt, mend } from '../siege/walls';
 import { clear, quarryAt, raiseSeg, wallTasks } from '../siege/fortify';
@@ -18,7 +18,7 @@ import { openTrial } from '../player/ballots';
 import { manual } from '../player/me';
 import { arm } from '../entities/gear';
 import { MONTH_TEMP, monthOf, seasonOf } from '../core/calendar';
-import { ANIMALS, SPECIES } from '../entities/species';
+import { ANIMALS, SPECIES, oneOf } from '../entities/species';
 import { convert, hurt } from '../entities/life';
 import { mkTask, refresh } from '../ai/people';
 import { goTo, stepToward, walk } from '../ai/move';
@@ -26,6 +26,8 @@ import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import { P, R, S, type Animal, type Building, type BuildingType, type Drop, type Job, type Person, type Settlement, type Task } from '../sim/state';
 import { isDeepWater, walkable } from '../world/biomes';
+import { felled } from '../world/ecology';
+import { trespass } from '../regions/life';
 import { PORTS, portLevel } from '../sea/ports';
 import { blockaded, freeShips, pier, waters } from '../sea/ships';
 import { PER_BERRY, PER_FISH, PER_WOOD } from '../world/deposits';
@@ -290,7 +292,7 @@ function yieldWork(sim: Sim, p: Person, t: Task, s: Settlement): 'mas' | 'suelo'
       return 'fin';
     }
     case W.CHOP: {
-      if (w.trees[i] < 40) return 'fin'; const n = Math.min(Math.floor(carryCap(p, R.WOOD)), Math.floor(w.trees[i] / PER_WOOD)); const left = w.trees[i] - n * PER_WOOD; w.trees[i] = left < 45 ? 6 : left; sim.touch(i); learn(sim, p, S.CRAFT, 12);
+      if (w.trees[i] < 40) return 'fin'; const n = Math.min(Math.floor(carryCap(p, R.WOOD)), Math.floor(w.trees[i] / PER_WOOD)); const left = w.trees[i] - n * PER_WOOD; w.trees[i] = left < 45 ? 6 : left; if (left < 45) { felled(sim, i); trespass(sim, i, sim.kingOf(p)?.id ?? 0, 1.2); } sim.touch(i); learn(sim, p, S.CRAFT, 12);
       drop(sim, p.x, p.y, R.WOOD, n); rent(sim, p, s, i, R.WOOD, n); return 'suelo';
     }
     case W.MINE: {
@@ -479,7 +481,7 @@ export function hunt(sim: Sim, p: Person, s: Settlement): void {
   const wild = wildNow(sim), own = sim.herd(s.id), horses = own.filter((a) => ANIMALS[a.sp].tame === 'montura').length, tameG = hasTech(sim.king(s.kingdom), 'domesticacion') && own.length - horses < herdCap(sim, s), tameM = horses < mountCap(sim, s);
   const wantTame = (sp: number) => (ANIMALS[sp].tame === 'montura' ? tameM : ANIMALS[sp].tame !== '' && tameG);
   if (!taboo || tameG || tameM) sim.agrid.near(s.x, s.y, s.radius + 9, (a, d) => {
-    if (a.hp <= 0 || a.owner || wild.n[a.sp] <= SCARCE) return; const def = ANIMALS[a.sp], tame = wantTame(a.sp); if ((taboo || full(s, R.FOOD)) && !tame) return;
+    if (a.hp <= 0 || a.owner || wild.n[a.sp] <= SCARCE || !onLand(sim, a)) return; const def = ANIMALS[a.sp], tame = wantTame(a.sp); if ((taboo || full(s, R.FOOD)) && !tame) return;
     const sc = def.meat * 1.35 - d * 1.2 - def.dmg * 0.8 + (tame ? 30 : 0) + (def.diet === 'c' && d < 7 ? 14 : 0) + (wild.n[a.sp] < wild.q[a.sp] * 0.6 ? -30 : 24) - Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)); if (sc > bs) { bs = sc; best = a.id; }
   });
   if (best) { const a = sim.animals.get(best)!; if (sim.regions()[sim.idx(a.x, a.y)] === sim.regions()[sim.idx(p.x, p.y)]) { p.task = mkTask('cazar', a.x, a.y, 70, best, wantTame(a.sp) ? 1 : 0); return; } }
@@ -495,7 +497,7 @@ export function stepHunt(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   if (d > 1) sim.fx.push({ k: 'flecha', x: p.x, y: p.y, x2: a.x, y2: a.y });
   if (sim.rng.chance(0.4 + p.skills[S.COMBAT] / 320 + sk(p, 'caza') / 260 + edge(p, AT.PER) * 0.3)) {
     a.hp -= 15 * pace(sim, p, S.COMBAT);
-    if (a.hp <= 0) { if (def.dmg > 18) sim.bio(p, `Abatió ${def.name === 'Oso' ? 'un oso' : `un ${def.name.toLowerCase()}`} en una cacería.`); drop(sim, a.x, a.y, R.FOOD, def.meat); if (def.meat >= 12) drop(sim, a.x, a.y, R.LEATHER, def.meat / 6); if (!at(sim, p, sim.idx(a.x, a.y), W.PICK, 2)) return quit(); return; }
+    if (a.hp <= 0) { if (def.dmg > 18) sim.bio(p, `Abatió ${oneOf(a.sp)} en una cacería.`); drop(sim, a.x, a.y, R.FOOD, def.meat); if (def.meat >= 12) drop(sim, a.x, a.y, R.LEATHER, def.meat / 6); if (!at(sim, p, sim.idx(a.x, a.y), W.PICK, 2)) return quit(); return; }
   }
-  if (def.dmg > 7 && d <= 2 && sim.rng.chance(0.35)) { const n = def.dmg * sim.rng.float(0.4, 1), why = `el ataque de un ${def.name.toLowerCase()}`; hurt(sim, p, n, why); injure(sim, p, n, 'mordida', why); }
+  if (def.dmg > 7 && d <= 2 && sim.rng.chance(0.35)) { const n = def.dmg * sim.rng.float(0.4, 1), why = `el ataque de ${oneOf(a.sp)}`; hurt(sim, p, n, why); injure(sim, p, n, 'mordida', why); }
 }

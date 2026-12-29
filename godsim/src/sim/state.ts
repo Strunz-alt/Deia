@@ -1,6 +1,8 @@
 import type { Bent, Goal, OrderKind, Plan, Way } from '../military/tables';
 import type { Harm } from '../myth/bestiary';
 import type { WorldData } from '../world/world';
+import type { Mood, RegionKind } from '../regions/data';
+import type { Vent } from '../world/volcano';
 import type { Case, City, Debt, Legal, Parcel, Usage, Work } from '../law/types';
 import type { GenOptions } from '../world/worldgen';
 import type { Avatar } from '../player/types';
@@ -72,7 +74,7 @@ export interface Animal {
   id: number; sp: number; x: number; y: number; hp: number; hunger: number; born: number; sex: 0 | 1;
   /** Asentamiento dueño, si es doméstico. */
   owner: number; cd: number;
-  /** Próximo día en que rinde leche, huevos o lana. */ ripe: number; /** Jinete que lo monta en campaña. */ rider: number;
+  /** Próximo día en que rinde leche, huevos o lana. */ ripe: number; /** Jinete que lo monta en campaña. */ rider: number; /** Casilla a la que migra. */ way?: number;
 }
 
 /** Edificios que sólo levanta la cultura que los inventó (economy/heritage.ts). */
@@ -89,7 +91,12 @@ export interface Drop { x: number; y: number; r: number; n: number; t: number }
 export interface Ruin { set: number; name: string; x: number; y: number; t: number; at: number[]; /** Cuándo la exploró una partida. */ dug?: number }
 /** Criatura mítica (myth/bestiary.ts). `hx,hy` es su guarida; `aim` el pueblo que ataca o la persona de la que huye; `set` la ciudad de un gólem; `boss` el nigromante que la levantó. */
 export interface Creature { id: number; sp: number; x: number; y: number; hx: number; hy: number; hp: number; name: string; born: number; goal: 'ronda' | 'ataque' | 'huida' | 'visita'; aim: number; until: number; cd: number; gold: number; kills: number; set: number; boss: number; vx?: number; vy?: number;
-  /** Guarida (myth/lairs.ts), hambre 0-100, presas comidas y, si manda en su zona, su título y rasgos. */ lair?: number; hunger?: number; lord?: { title: string; since: number; trait: string; flaw: Harm; trophies: number } }
+  /** Guarida (myth/lairs.ts), hambre 0-100, presas comidas y, si manda en su zona, su título y rasgos. */ lair?: number; hunger?: number; lord?: { title: string; since: number; trait: string; flaw: Harm; trophies: number }; /** Sólo las legendarias de una región única. */ saga?: Saga }
+/** Historia de una criatura legendaria: `rep` va de -100 (terror) a 100 (venerada); `ties`, lo que siente por cada reino y qué trato tienen. */
+export interface Saga { region: number; /** Años que ya tenía al empezar el mundo. */ age: number; past: string; mood: Mood; rep: number; awake: boolean; ties: Record<number, Tie>; log: { t: number; s: string }[] }
+export interface Tie { v: number; deal: '' | 'pacto' | 'comercio' | 'tributo'; since: number }
+/** Región única (regions/). `t`: sus casillas; `vit`: cuánto conserva de su naturaleza; `stock`: su recurso exclusivo; `harm`: daño por reino. */
+export interface Region { id: number; kind: RegionKind; name: string; x: number; y: number; r: number; t: number[]; legend: string; born: number; vit: number; state: 'viva' | 'herida' | 'huerfana' | 'perdida'; lord: number; stock: number; known: number[]; claim: number; harm: Record<number, number>; visits: number; taken: number; dead: number; spot: number; log: { t: number; s: string }[] }
 /** Guarida: un lugar del mapa con historia, habitantes y tesoro. */
 export interface Lair { id: number; kind: 'cueva' | 'nido' | 'cripta' | 'ruina' | 'torre' | 'laberinto' | 'fosa' | 'campamento'; name: string; x: number; y: number; born: number; sp: number; lord: number; state: 'habitada' | 'limpia' | 'sola'; gold: number; items: Item[]; victims: number; known: number[]; /** Pueblos que le pagan para que no ataque. */ tribute: number[]; log: { t: number; s: string }[]; cleared: number }
 /** Objeto con historia: vive en una persona, una partida, un gremio o una guarida. */
@@ -107,9 +114,9 @@ export interface Fight { foe: number; to: 'sangre' | 'muerte'; t: number; last: 
 /** Organización con vida propia: gremio de aventureros o escuela filosófica. */
 export interface Org { id: number; kind: 'aventureros' | 'escuela' | 'derecho'; name: string; born: number; dead: number; set: number; founder: number; head: number; men: number[]; gold: number; rep: number; items: Item[]; log: { t: number; s: string }[]; rel: Record<number, number>; /** Regla interna de un gremio o corriente de una escuela. */ idea: string; branches: number[]; done: number; failed: number; lost: number; inc: number; out: number; broke: number; /** Reino que la protege o la persigue. */ patron: number; foe: number; works: { t: string; s: string; by: number; y: number }[] }
 /** Encargo pagado por adelantado: el oro queda apartado hasta que se cumple o vence. */
-export interface Contract { id: number; t: number; until: number; kind: 'bestia' | 'guarida' | 'ruina' | 'brujo' | 'explorar'; set: number; by: number; who: string; aim: number; x: number; y: number; pay: number; risk: number; org: number; party: number; state: 'abierto' | 'tomado' | 'cumplido' | 'fallido' | 'vencido'; why: string; end: number }
+export interface Contract { id: number; t: number; until: number; kind: 'bestia' | 'guarida' | 'ruina' | 'brujo' | 'explorar' | 'region'; set: number; by: number; who: string; aim: number; x: number; y: number; pay: number; risk: number; org: number; party: number; state: 'abierto' | 'tomado' | 'cumplido' | 'fallido' | 'vencido'; why: string; end: number }
 /** Partida de aventureros. */
-export interface Party { id: number; name: string; leader: number; men: number[]; from: number; goal: 'cazar' | 'ruina' | 'brujo' | 'guarida' | 'explorar' | 'volver' | 'descanso'; aim: number; x: number; y: number; since: number; food: number; gold: number; fame: number; slain: number; dug: number;
+export interface Party { id: number; name: string; leader: number; men: number[]; from: number; goal: 'cazar' | 'ruina' | 'brujo' | 'guarida' | 'explorar' | 'region' | 'volver' | 'descanso'; aim: number; x: number; y: number; since: number; food: number; gold: number; fame: number; slain: number; dug: number;
   /** Gremio, encargo en curso, botín, plan de viaje y daño hecho por cada integrante. */ org?: number; job?: number; stash?: Item[]; plan?: { food: number; prep: number; risk: number; potions: number }; dmg?: Record<number, number> }
 
 /** Barco (sea/ships.ts). `use`: quién lo ocupa (persona, hueste, expedición, partida o flota); `lx,ly`: dónde desembarcó. */
@@ -253,6 +260,9 @@ export interface State {
   /** Anomalía climática global (°C) y su objetivo de largo plazo. */
   climate: number; climateGoal: number; /** Reglas del mundo que el jugador apagó (divine/realm.ts, NORMS). */ off: string[];
   wildlife: number[]; extinct: number[];
+  /** Vida del paisaje: lo que cambió este año cerca de cada pueblo, volcanes, y qué se contó de cada especie y dónde. */
+  regions: Region[];
+  eco: { near: Record<number, { down: number; up: number; to: number; why: string }>; vents: Vent[]; told: Record<string, number>; game: Record<number, number[]> };
   /** Muestra anual: [año, población, animales, asentamientos, reinos vivos, guerras activas]. */
   stats: number[][];
   counters: { births: number; deaths: number; byCause: Record<string, number> };

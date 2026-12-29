@@ -1,7 +1,7 @@
 import type { Sim } from '../sim/sim';
 import type { Person, Ring, Settlement } from '../sim/state';
 import { inMap, type WorldData } from '../world/world';
-import { B } from '../world/biomes';
+import { B, isWater } from '../world/biomes';
 import { RISCO, kindOfLevel } from '../siege/forts';
 
 /**
@@ -87,7 +87,7 @@ export function runs(l: Set<number>): number[] { const o: number[] = []; for (co
 export interface Track { tiles: number[]; /** Tramos con puerta: donde un camino cruza el límite y en los cuatro rumbos, si no hay otra cerca. */ gates: Set<number> }
 /** Por dónde corre el muro: la orilla de lo que encierra. */
 export function ringOf(sim: Sim, s: Settlement, max = 0): Track {
-  const w = sim.w, r = span(s), tiles: number[] = [], gates = new Set<number>(), dry = (b: number) => b > B.RIVER, home = homeOf(w, s, max);
+  const w = sim.w, r = span(s), tiles: number[] = [], gates = new Set<number>(), dry = (b: number) => !isWater(b), home = homeOf(w, s, max);
   for (let y = Math.max(0, s.y - r); y <= Math.min(w.h - 1, s.y + r); y++) for (let x = Math.max(0, s.x - r); x <= Math.min(w.w - 1, s.x + r); x++) {
     const i = sim.idx(x, y); if (!home.has(i) || !dry(w.biome[i])) continue; let edge = false, road = false;
     for (const [a, b] of AROUND) { const u = x + a, v = y + b; if (!inMap(w, u, v)) continue; const j = sim.idx(u, v); if (home.has(j)) continue; edge = true; if ((!a || !b) && w.road[i] && w.road[j]) road = true; }

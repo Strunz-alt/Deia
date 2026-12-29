@@ -114,7 +114,7 @@ function editPerson(sim: Sim, p: Person, f: string, i: number | string | undefin
     case 'magic': { const t = String(v); if (!t) { p.magic = ''; if (p.arm === 11) p.arm = 0; if (p.job === 'hechicero') { p.fix = ''; setJob(sim, p, 'ninguno'); } } else if (SCHOOL[t] && sim.adult(p)) awaken(sim, p, t); break; }
     case 'suit': { const q = Math.round(Number(v)); if (q < 0 && ARMORS[-q]) { p.armor = -q; p.suit = 0; } else if (q > 0 && SUITS[q]) { p.armor = SUITS[q].cls; p.suit = q; } else if (!q) p.armor = p.suit = 0; break; }
     case 'alt': { const q = Math.round(Number(v)); if (!q) p.alt = undefined; else if (ARMS[q]) p.alt = { arm: q, weapon: Math.max(1, p.weapon) }; break; }
-    case 'arm': { const q = Math.round(Number(v)); if (ARMS[q]) { p.arm = q; if (q && !p.weapon && ARMS[q].id !== 'baston') p.weapon = 1; if (ARMS[q].two) p.shield = 0; } break; }
+    case 'arm': { const q = Math.round(Number(v)); if (q === -1) { p.weapon = 0; if (ARMS[p.arm].id === 'baston') p.arm = 0; } else if (ARMS[q]) { p.arm = q; if (!p.weapon && ARMS[q].id !== 'baston') p.weapon = 1; if (ARMS[q].two) p.shield = 0; } break; }
     case 'job': {
       if (v === '') { p.fix = ''; break; } const j = v as Job; if (!FIXABLE.includes(j) || !sim.adult(p) || p.army || p.exp) break;
       const s = sim.sett(p.set); if (!s || sim.king(s.kingdom)?.ruler === p.id) break; if (p.office === 'juez') unseat(sim, p); if (s.mayor === p.id) s.mayor = 0; p.fix = j; if (j === 'hechicero' && !p.magic) awaken(sim, p); setJob(sim, p, j); break;

@@ -13,7 +13,7 @@ import { enclosed, layout, redraw } from '../politics/ring';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import { P, R, type Culture, type Kingdom, type Ring, type Settlement } from '../sim/state';
-import { B } from '../world/biomes';
+import { B, isWater } from '../world/biomes';
 import { inMap } from '../world/world';
 import { EMPALIZADA, KINDS, PIEDRA, RISCO, TERRAPLEN, TORREADA, made, segCost } from './forts';
 import { fearMonth, pride } from './shelter';
@@ -55,7 +55,7 @@ export function want(sim: Sim, s: Settlement, k: Kingdom): Want {
 }
 /** Parte del contorno que ya cierran montes, ríos, lagos o mar, 0-1. */
 export function barrier(sim: Sim, s: Settlement): number {
-  const w = sim.w, r = s.radius; let n = 0; for (let a = 0; a < 32; a++) { const u = Math.cos((a / 16) * Math.PI), v = Math.sin((a / 16) * Math.PI); for (let d = r - 1; d <= r + 2; d++) { const x = Math.round(s.x + u * d), y = Math.round(s.y + v * d); if (!inMap(w, x, y) || w.biome[sim.idx(x, y)] <= B.RIVER || w.biome[sim.idx(x, y)] >= B.MOUNTAIN) { n++; break; } } } return n / 32;
+  const w = sim.w, r = s.radius; let n = 0; for (let a = 0; a < 32; a++) { const u = Math.cos((a / 16) * Math.PI), v = Math.sin((a / 16) * Math.PI); for (let d = r - 1; d <= r + 2; d++) { const x = Math.round(s.x + u * d), y = Math.round(s.y + v * d); if (!inMap(w, x, y) || isWater(w.biome[sim.idx(x, y)]) || w.biome[sim.idx(x, y)] >= B.MOUNTAIN) { n++; break; } } } return n / 32;
 }
 const makes = (sim: Sim, s: Settlement, r: number): boolean => s.stock[r] >= 2 || !!(r === R.MATS ? hasBuilding(sim, s, 'horno') : r === R.INGOTS ? hasBuilding(sim, s, 'herreria') || hasBuilding(sim, s, 'horno') : r === R.STONE ? s.ores.length > 0 : true);
 /** ¿Sabe hacerlo y tiene de dónde sacar los materiales? */

@@ -18,6 +18,7 @@ import { holds } from '../law/principles';
 import { jurisMonth } from '../law/thought';
 import { usageMonth } from '../law/usage';
 import { BIOMES, isDeepWater } from '../world/biomes';
+import { landOf } from '../world/ecology';
 import { SPECIES } from '../entities/species';
 import { customs, schoolMonth } from '../law/schools';
 import { plague } from '../history/prose';
@@ -75,7 +76,8 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
 
 function epidemics(sim: Sim, s: Settlement, m: Person[]): void {
   // El hacinamiento y la falta de agua limpia multiplican el riesgo.
-  const filth = (s.pop > s.housing * 1.2 ? 2 : 1) * (s.stock[R.WATER] < s.pop * 0.05 ? 1.6 : 1) * (ruled(s, 'limpieza') ? 0.5 : 1) * (hasBuilding(sim, s, 'banos') ? 0.5 : 1) * (1 - Math.min(60, boon(sim, s, 'salud')) / 100) * (has(sim.king(s.kingdom), 'sanidad') ? 0.67 : 1);
+  const land = landOf(sim, s), med = hasTech(sim.king(s.kingdom), 'medicina'); // Los pantanos y la selva enferman; las hierbas del monte ayudan a quien sabe usarlas.
+  const filth = (1 + land.sick * 1.6) * (1 - land.herb * (med ? 0.35 : 0.1)) * (s.pop > s.housing * 1.2 ? 2 : 1) * (s.stock[R.WATER] < s.pop * 0.05 ? 1.6 : 1) * (ruled(s, 'limpieza') ? 0.5 : 1) * (hasBuilding(sim, s, 'banos') ? 0.5 : 1) * (1 - Math.min(60, boon(sim, s, 'salud')) / 100) * (has(sim.king(s.kingdom), 'sanidad') ? 0.67 : 1);
   if (s.pop > 45 && !sim.st.off.includes('pestes') && !sim.st.diseases.some((d) => d.id === s.plague && !d.end) && sim.rng.chance(Math.min(0.004, 0.00022 * (s.pop / 60) * filth))) startEpidemic(sim, s);
   if (s.plague) {
     const d = sim.st.diseases.find((q) => q.id === s.plague);

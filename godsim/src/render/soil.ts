@@ -13,17 +13,18 @@ export const TONES: Record<number, [number, number, number, number]> = Object.fr
 const FOAM = abgr('#e9fbff'), SHOAL = abgr('#6fcbf0'), WETSAND = abgr('#dcbd77');
 const EARTH = [abgr('#9a6b40'), abgr('#7c5232'), abgr('#b98552')], ROCK = [abgr('#7d7b86'), abgr('#605e6b'), abgr('#9d9ba6')], BASALT = [abgr('#4a3740'), abgr('#38292f'), abgr('#65505a')];
 const SNOWS = [abgr('#f3f8ff'), abgr('#d3e2f3')], ASHES = [abgr('#4d4646'), abgr('#3a3436')], RADS = [abgr('#8be04e'), abgr('#5fb236')], CORS = [abgr('#6b3a7d'), abgr('#4d2560')];
+const EMBER = abgr('#ff8a3c'), GLOW = abgr('#b6fff0'), CORAL = ['#e8788a', '#f0a37c', '#c987d6', '#f3d38a'].map(abgr);
 const SPROUT = [abgr('#6f8f3a'), abgr('#8fae4a')];
 export const FIELD = [abgr('#b07f4e'), abgr('#8d6038'), abgr('#c4955f')], ROADS = [abgr('#d8b67c'), abgr('#b08a54'), abgr('#e9cd99')], MUD = [abgr('#9a6c42'), abgr('#7a5130'), abgr('#ae8052')];
 
 /** Altura en píxeles de cada escalón: agua, llano, loma, montaña y cumbre. */
 const RISE = [0, 2, 4, 7, 10];
-export const step = (b: number): number => (isWater(b) || b === B.LAVA || b === B.BEACH ? 0 : b === B.HILLS ? 2 : b === B.MOUNTAIN || b === B.VOLCANO ? 3 : b === B.PEAK ? 4 : 1);
-const wallOf = (b: number): number[] => (b === B.VOLCANO ? BASALT : b === B.HILLS || b === B.MOUNTAIN || b === B.PEAK || b === B.SNOW || b === B.TUNDRA ? ROCK : EARTH);
+export const step = (b: number): number => (isWater(b) || b === B.LAVA || b === B.BEACH ? 0 : b === B.HILLS || b === B.CLIFF ? 2 : b === B.MOUNTAIN || b === B.VOLCANO ? 3 : b === B.PEAK ? 4 : 1);
+const wallOf = (b: number): number[] => (b === B.VOLCANO || b === B.ASH ? BASALT : b === B.CLIFF || b === B.HILLS || b === B.MOUNTAIN || b === B.PEAK || b === B.SNOW || b === B.TUNDRA ? ROCK : EARTH);
 
 /** Marcas chicas: `d` tono de marca, `s` sombra, `l` luz. */
 const MARK = {
-  tuft: ['d.d', '.d.'], blade: ['d', 'd'], tall: ['d.d', 'ddd'], lit: ['l.', '.l'], speck: ['ss'], dash: ['lll'], ripple: ['.ss', 's..'], long: ['.sss', 's...'], pebble: ['ls', 'sd'], leaf: ['ll', 'sd'], needle: ['d.d'], crack: ['d.', '.d'], spark: ['l'], puddle: ['.ss.', 'ssss'], chip: ['ld'],
+  tuft: ['d.d', '.d.'], blade: ['d', 'd'], tall: ['d.d', 'ddd'], lit: ['l.', '.l'], speck: ['ss'], dash: ['lll'], ripple: ['.ss', 's..'], long: ['.sss', 's...'], pebble: ['ls', 'sd'], leaf: ['ll', 'sd'], needle: ['d.d'], crack: ['d.', '.d'], spark: ['l'], puddle: ['.ss.', 'ssss'], chip: ['ld'], ember: ['e'], glow: ['.g.', 'g.g'],
 };
 type Mark = keyof typeof MARK;
 /** Marcas de cada bioma y qué parte de las celdas de 12 px las lleva. */
@@ -32,6 +33,7 @@ const DRESS: Record<number, [number, Mark[]]> = {
   [B.JUNGLE]: [0.55, ['leaf', 'leaf', 'tall', 'tuft']], [B.DESERT]: [0.2, ['long', 'ripple', 'speck', 'pebble']], [B.TUNDRA]: [0.26, ['pebble', 'blade', 'speck', 'lit']], [B.TAIGA]: [0.38, ['needle', 'tuft', 'lit', 'speck']],
   [B.SNOW]: [0.12, ['long', 'spark', 'speck']], [B.SWAMP]: [0.42, ['puddle', 'tall', 'blade', 'puddle']], [B.HILLS]: [0.32, ['tuft', 'pebble', 'lit', 'blade']], [B.MOUNTAIN]: [0.38, ['crack', 'chip', 'pebble', 'speck']], [B.PEAK]: [0.2, ['crack', 'spark', 'long']],
   [B.VOLCANO]: [0.4, ['crack', 'chip', 'speck']], [B.LAVA]: [0.35, ['long', 'dash', 'spark']], [B.WASTE]: [0.3, ['crack', 'pebble', 'speck']],
+  [B.STEPPE]: [0.36, ['blade', 'tall', 'blade', 'speck', 'lit']], [B.COLD]: [0.28, ['pebble', 'chip', 'crack', 'speck']], [B.ASH]: [0.4, ['crack', 'speck', 'chip', 'ember']], [B.MAGIC]: [0.5, ['leaf', 'glow', 'tuft', 'glow', 'tall']], [B.OASIS]: [0.42, ['tuft', 'tall', 'leaf', 'lit']], [B.CLIFF]: [0.36, ['chip', 'pebble', 'crack', 'blade']],
 };
 
 /** Ruido suave que se repite cada 384 puntos; cada píxel del suelo avanza tres. */
@@ -74,7 +76,7 @@ export function paint(l: Land, tx0: number, ty0: number, n: number, out: Uint32A
       else {
         const grit = hash2(gx, gy, 88), s = get(SPOT!, (gx / 2) | 0, (gy / 2) | 0) * 0.65 + get(SPOT!, gx + 31, gy + 16) * 0.35 + (grit - 0.5) * 0.1, k = grit < 0.05 ? 1 : grit > 0.96 ? 2 : s < 0.36 ? 1 : s > 0.66 ? 2 : 0; // Tramado: los tonos se mezclan píxel a píxel.
         c = tone[k];
-        const fine = get(FINE, gx + 6, gy + 2) * 0.4 + get(SPOT!, gx + 67, gy + 40) * 0.6; if (b >= B.PLAINS && b <= B.HILLS && l.bare(i) && fine > 0.52) c = mix(c, EARTH[2], 0.42);
+        const fine = get(FINE, gx + 6, gy + 2) * 0.4 + get(SPOT!, gx + 67, gy + 40) * 0.6; if (((b >= B.PLAINS && b <= B.HILLS) || b === B.STEPPE || b === B.MAGIC || b === B.OASIS || b === B.CLIFF) && l.bare(i) && fine > 0.52) c = mix(c, EARTH[2], 0.42);
         const cover = (v: number, p: number[]) => { if (v <= 0 || fine > v) return; c = fine > v - 0.035 ? p[1] : p[0]; }; cover(l.cold(i) * 1.5, SNOWS); cover(l.ash(i), ASHES); cover(l.rad(i), RADS); cover(l.cor(i), CORS);
         let wall = 0, tall = 0; for (let u = t - 1; u >= 0 && !wall; u--) { const k2 = near[u] - y, r = RISE[t] - RISE[u]; if (k2 > 0 && k2 <= r) { wall = k2; tall = r; } }
         if (wall) { const p = wallOf(b), v = hash2(gx, wall, 71); c = wall === 1 ? mix(p[1], INK, 0.4) : wall === tall ? mix(c, LIGHT, 0.3) : v < 0.28 ? p[1] : v > 0.8 ? p[2] : p[0]; if (tall > 3 && wall < tall * 0.45) c = mix(c, INK, 0.16); }
@@ -97,6 +99,7 @@ function water(l: Land, o: number, _x: number, _y: number, wide: number, b: numb
   const dry = (r: number) => !isWater(l.biome[zone[o - r * wide]]) || !isWater(l.biome[zone[o + r * wide]]) || !isWater(l.biome[zone[o - r]]) || !isWater(l.biome[zone[o + r]]), t = TONES[b], n = get(SPOT!, gx, gy) + (hash2(gx, gy, 89) - 0.5) * 0.1, rim = Math.min(gx, gy, l.w * T - 1 - gx, l.h * T - 1 - gy) / T + (n - 0.5) * 3; if (dry(1)) return b === B.RIVER ? mix(t[2], FOAM, 0.55) : FOAM;
   if (b === B.RIVER) return dry(2) ? t[2] : n < 0.4 ? t[1] : t[0]; const v = d + (n - 0.5) * 0.9;
   if (rim < 1.6) return TONES[B.DEEP][0]; if (rim < 3 && d > 1.2) return TONES[B.DEEP][2]; // El mapa se pierde en mar abierto, sin corte.
+  if (b === B.REEF) { const c = hash2(gx >> 1, gy >> 1, 92), m = get(SPOT!, gx + 90, gy + 13); return dry(1) ? SHOAL : m > 0.6 && c > 0.42 ? CORAL[Math.floor(hash2(gx >> 3, gy >> 3, 93) * CORAL.length)] : m > 0.52 ? t[2] : n < 0.4 ? t[1] : t[0]; }
   if (b === B.LAKE) return v < 1 ? mix(t[2], SHOAL, 0.6) : v < 2 ? t[2] : n < 0.38 ? t[1] : t[0];
   if (v < 1.15) return SHOAL; if (v < 2.1) return TONES[B.SEA][2]; if (v < 3.4) return TONES[B.SEA][0]; if (v < 4.6) return b === B.DEEP ? mix(TONES[B.SEA][1], t[2], 0.5) : TONES[B.SEA][1]; return n < 0.36 ? t[1] : n > 0.7 ? t[2] : t[0];
 }
@@ -104,7 +107,7 @@ function water(l: Land, o: number, _x: number, _y: number, wide: number, b: numb
 function dress(l: Land, tx0: number, ty0: number, n: number, side: number, out: Uint32Array, wide: number): void {
   const G = 6, X0 = tx0 * T, Y0 = ty0 * T; for (let b = Math.floor(Y0 / G) - 1; b <= (Y0 + side) / G; b++) for (let a = Math.floor(X0 / G) - 1; a <= (X0 + side) / G; a++) {
     const x = a * G + Math.floor(hash2(a, b, 74) * 4) - X0, y = b * G + Math.floor(hash2(a, b, 75) * 4) - Y0, o = (y + 1 + PAD) * wide + x + 1 + PAD, i = zone[o]; if (i === undefined) continue; const k = l.biome[i], d = DRESS[k]; if (!d || hash2(a, b, 76) > d[0] || l.road(i) || l.crop(i) || l.cold(i) > 0.3 || l.ash(i) || l.cor(i) > 0.2) continue;
-    if (biomeAt(l, x + 4, y + 1, wide) !== k || biomeAt(l, x - 1, y + 1, wide) !== k || biomeAt(l, x + 1, y + 5, wide) !== k) continue; const m = MARK[d[1][Math.floor(hash2(a, b, 77) * d[1].length)]], t = TONES[k]; m.forEach((r, q) => { for (let p = 0; p < r.length; p++) if (r[p] !== '.') dot(out, side, x + p, y + q, r[p] === 'd' ? t[3] : r[p] === 's' ? t[1] : t[2]); });
+    if (biomeAt(l, x + 4, y + 1, wide) !== k || biomeAt(l, x - 1, y + 1, wide) !== k || biomeAt(l, x + 1, y + 5, wide) !== k) continue; const m = MARK[d[1][Math.floor(hash2(a, b, 77) * d[1].length)]], t = TONES[k]; m.forEach((r, q) => { for (let p = 0; p < r.length; p++) if (r[p] !== '.') dot(out, side, x + p, y + q, r[p] === 'd' ? t[3] : r[p] === 's' ? t[1] : r[p] === 'e' ? EMBER : r[p] === 'g' ? GLOW : t[2]); });
   }
   // Picos: uno por tile en la montaña, de tamaños distintos, con una cara al sol y la otra en sombra.
   for (let ty = ty0 - 1; ty <= ty0 + n + 1; ty++) for (let tx = tx0 - 1; tx <= tx0 + n; tx++) {

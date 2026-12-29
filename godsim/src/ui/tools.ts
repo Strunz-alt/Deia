@@ -6,10 +6,13 @@ import { playLock } from '../player/control';
 import { partyLock } from '../myth/parties';
 import { MYTHS } from '../myth/bestiary';
 import { mythSprite } from '../render/art/myths';
+import { REGIONS } from '../regions/data';
+import { regionLock } from '../regions/place';
 import { moveLock, townLock, treatyLock, wedLock, type TownDeed, type Treaty } from '../divine/realm';
 import { POWERS, pickPerson } from '../divine/powers';
 import { fullName } from '../entities/life';
 import { ANIMALS, SPECIES } from '../entities/species';
+import { marine, roams } from '../ai/animals';
 import { milLock } from '../politics/command';
 import type { Layer } from '../render/overlay';
 import { GROUND } from '../render/palette';
@@ -62,7 +65,7 @@ const ic = (id: string) => () => iconUrl(id);
 const land = (id: 'subir' | 'bajar' | 'bosque' | 'fertil' | 'talar' | 'calor' | 'frio' | 'borrar', name: string, desc: string, radius: number, color: string): Tool => ({ id, name, desc, radius, drag: true, color, icon: ic(id), cast: (_s, x, y, r) => ({ k: 'terreno', x, y, r, op: id }) });
 const biome = (b: number): Tool => ({ id: 'b' + b, name: BIOMES[b].name, desc: `Transforma el suelo en ${BIOMES[b].name.toLowerCase()}.`, radius: 3, drag: true, color: '#fff6d8', icon: () => '', swatch: GROUND[b][0], cast: (_s, x, y, r) => ({ k: 'terreno', x, y, r, op: 'bioma', b }) });
 const ore = (b: number, id: string, name: string): Tool => ({ id: 'm' + b, name, desc: `Siembra un yacimiento de ${name.toLowerCase()} en tierra firme.`, radius: 2, drag: true, color: '#ffd94a', icon: ic('mena_' + id), layer: 'recursos', cast: (s, x, y, r) => (BIOMES[s.w.biome[s.idx(x, y)]].cost >= 99 ? 'Los yacimientos van en tierra firme.' : { k: 'terreno', x, y, r, op: 'mena', b }) });
-const SHORT = [B.PLAINS, B.FOREST, B.HILLS, B.MOUNTAIN, B.PEAK, B.DESERT, B.SAVANNA, B.JUNGLE, B.SWAMP, B.TAIGA, B.TUNDRA, B.SNOW, B.BEACH, B.RIVER, B.LAKE, B.SEA, B.DEEP];
+const SHORT = [B.PLAINS, B.FOREST, B.HILLS, B.MOUNTAIN, B.PEAK, B.DESERT, B.SAVANNA, B.JUNGLE, B.SWAMP, B.TAIGA, B.TUNDRA, B.SNOW, B.BEACH, B.RIVER, B.LAKE, B.SEA, B.DEEP, B.STEPPE, B.COLD, B.OASIS, B.MAGIC, B.CLIFF, B.ASH, B.REEF];
 
 const pact = (op: Treaty, name: string, desc: string, one: string, two: string, color = '#ffe26b'): Tool => ({ id: 't-' + op, name, desc, radius: 0, drag: false, color, icon: ic(op), layer: 'politica', steps: two ? [{ aim: 'reino', ask: one }, { aim: 'reino', ask: two }] : [{ aim: 'reino', ask: one }], run: (s, [a, b]) => treatyLock(s, op, s.king(a), s.king(b)) || { k: 'trato', op, a, b: b ?? 0 } });
 const deed = (op: TownDeed, name: string, desc: string, ask: string): Tool => ({ id: 'v-' + op, name, desc, radius: 0, drag: false, color: '#ffe26b', icon: ic(op), layer: 'politica', steps: op === 'ceder' ? [{ aim: 'ciudad', ask }, { aim: 'reino', ask: 'Tocá el reino que la recibe.' }] : [{ aim: 'ciudad', ask }], run: (s, [a, b]) => townLock(s, op, s.sett(a), s.king(b)) || { k: 'villa', op, s: a, r: b } });
@@ -91,11 +94,12 @@ export const GROUPS: ToolGroup[] = [
     [ore(ORE.STONE, 'piedra', 'Piedra'), ore(ORE.IRON, 'hierro', 'Hierro'), ore(ORE.COAL, 'carbon', 'Carbón'), ore(ORE.GOLD, 'oro_m', 'Oro'), ore(ORE.COPPER, 'cobre', 'Cobre'), ore(ORE.TIN, 'estano', 'Estaño'), ore(ORE.CLAY, 'arcilla', 'Arcilla')]] },
   { id: 'vida', name: 'Vida', sets: [
     SPECIES.map((d, sp): Tool => ({ id: 's' + sp, name: d.plural, desc: `${d.desc} ${raceText(sp)}`, radius: 0, drag: false, color: '#ffe26b', icon: () => personSprite(sp, 'agricultor', 0, 3, 0, false, ['#3b6fd8', '#17a398', '#ee7b30', '#d8433b'][sp & 3], false).toDataURL(), cast: (s, x, y) => (BIOMES[s.w.biome[s.idx(x, y)]].cost >= 99 ? 'Necesitan tierra firme.' : { k: 'gente', x, y, sp, n: 14 }) })),
-    ANIMALS.map((d, sp): Tool => ({ id: 'a' + sp, name: d.plural, desc: `Suelta una manada. Viven en ${d.biomes.map((b) => BIOMES[b].name.toLowerCase()).join(', ')}.`, radius: 2, drag: false, color: '#ffe26b', icon: () => animalSprite(sp, 0).toDataURL(), cast: (s, x, y) => (BIOMES[s.w.biome[s.idx(x, y)]].cost >= 99 ? 'Los animales necesitan tierra firme.' : { k: 'animal', x, y, sp, n: d.herd }) }))] },
+    ANIMALS.map((d, sp): Tool => ({ id: 'a' + sp, name: d.plural, desc: `Suelta una manada. Viven en ${d.biomes.map((b) => BIOMES[b].name.toLowerCase()).join(', ')}.`, radius: 2, drag: false, color: '#ffe26b', icon: () => animalSprite(sp, 0).toDataURL(), cast: (s, x, y) => (!roams(sp, s.w.biome[s.idx(x, y)]) ? (marine(sp) ? 'Viven en el mar.' : 'Necesitan tierra firme.') : { k: 'animal', x, y, sp, n: d.herd }) }))] },
   { id: 'mitos', name: 'Mitos', sets: [
     myths(false), myths(true),
     [who('arcano', 'Don arcano', 'Despierta la magia en una persona. La escuela que siga depende de su carácter: un ambicioso cruel puede caer en la sombra.', 'Tocá a quien va a recibir el don.', (_s, id) => ({ k: 'arcano', id })),
       { id: 'partida', name: 'Llamar aventureros', desc: 'Una ciudad reúne una partida. Cazan monstruos, persiguen nigromantes y exploran ruinas.', radius: 0, drag: false, color: '#ffe26b', icon: ic('aventura'), steps: [{ aim: 'ciudad', ask: 'Tocá la ciudad de donde van a salir.' }], run: (s, [a]) => partyLock(s, s.sett(a)) || { k: 'partida', s: a } }]] },
+  { id: 'regiones', name: 'Regiones únicas', sets: [REGIONS.map((d): Tool => ({ id: 'z-' + d.id, name: d.name, desc: `${d.geo} ${d.sway}`, radius: 0, drag: false, color: '#ffe26b', icon: () => mythSprite(d.lord, 0).toDataURL(), cast: (s, x, y) => regionLock(s, d.id, x, y) || { k: 'region', kind: d.id, x, y } }))] },
   { id: 'construir', name: 'Construir', sets: [
     [redo('terminar', 'Terminar obra', 'Las obras abiertas del círculo quedan listas en el acto, sin gastar materiales.', 'terminar'), redo('subir', 'Mejorar', 'Sube de nivel viviendas y murallas, y termina obras.', 'mejorar'), redo('arreglar', 'Reparar', 'Deja como nuevos los edificios dañados.', 'reparar'), redo('estilo', 'Cambiar estilo', 'Rehace la fachada con el estilo elegido abajo o, si está en automático, con el de la cultura del pueblo.', 'estilo'), redo('camino', 'Camino', 'Traza caminos: la gente anda más rápido y las cargas llegan antes.', 'camino', 0), redo('campo', 'Campo de cultivo', 'Rotura la tierra para el pueblo más cercano.', 'campo', 1)],
     ...BUILD_CATS.map(([c, , l]) => (c === 'adornos' ? [sweep, ...ORNAMENTS.map(adorn)] : l.map(site)))] },

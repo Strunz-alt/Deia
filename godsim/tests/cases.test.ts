@@ -27,7 +27,7 @@ test('5. crisis política: conjuras o revueltas y reformas', () => {
   const [sim, k] = open('politica'), n = k.legal.laws.length + k.legal.past.length; run(sim, TPY * 7); sound(sim); expect(k.legal.hist.some((h) => h.k === 'revuelta' || h.s.includes('levantamiento'))).toBe(true); expect(k.legal.laws.length + k.legal.past.length).toBeGreaterThan(n);
 });
 test('6. crisis judicial: más impunidad y menos confianza que una ciudad con medios', () => {
-  const [bad, a] = open('judicial'); run(bad, TPY * 5); sound(bad); expect(bad.st.cases.filter((c) => c.stage === 'impune').length).toBeGreaterThan(10); expect(a.legal.impunity).toBeGreaterThan(0.3); expect(a.legal.trust).toBeLessThan(45); expect(bad.st.cases.some((c) => c.crime === 'malversacion' || c.crime === 'corrupcion')).toBe(true);
+  const [bad, a] = open('judicial'); run(bad, TPY * 5); let graft = false; const corrupt = legalCase('judicial', 12); /* Sólo se guardan los últimos casos: se mira en el camino, en un segundo mundo. */ for (let m = 0; m < 60; m++) { run(corrupt, TPY / 12); graft ||= corrupt.st.cases.some((c) => c.crime === 'malversacion' || c.crime === 'corrupcion'); } sound(bad); expect(bad.st.cases.filter((c) => c.stage === 'impune').length).toBeGreaterThan(10); expect(a.legal.impunity).toBeGreaterThan(0.3); expect(a.legal.trust).toBeLessThan(45); expect(graft).toBe(true);
 });
 test('7. crisis tributaria: no se cobra lo que no hay', () => {
   const [sim, k] = open('tributaria'); run(sim, TPY * 3); sound(sim); expect(k.legal.last.due).toBeGreaterThan(total(k.legal.last.paid)); expect(sim.st.people.filter((p) => p.due > 0.5).length).toBeGreaterThan(20); expect(k.legal.fac.find((f) => f.k === 'campesinos')!.support).toBeLessThan(45);

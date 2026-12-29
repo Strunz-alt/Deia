@@ -23,8 +23,8 @@ const ORECOL: Record<number, number> = { [ORE.STONE]: abgr('#e4e0ea'), [ORE.IRON
 const ROCK = abgr('#a9a5b5'), ROCK2 = abgr('#6d687a'), PITC = abgr('#7a6358'), PIT2 = abgr('#54423c'), STUMPC = abgr('#c99a5c'), BARK = abgr('#7d5430'), LEAF = abgr('#3f9a3a'), LEAF2 = abgr('#6cc24a'), PETAL = ['#ffffff', '#ffe04a', '#ff7fae', '#a684f0'].map(abgr), FRUIT = abgr('#f0415f');
 
 /** Altura visual de cada bioma: donde baja, se dibuja un borde de acantilado. */
-const TIER = (b: number) => (isWater(b) || b === B.LAVA ? 0 : b === B.HILLS ? 2 : b === B.MOUNTAIN || b === B.VOLCANO ? 3 : b === B.PEAK ? 4 : 1);
-const GRASSY = new Set<number>([B.PLAINS, B.FOREST, B.SAVANNA, B.JUNGLE, B.TAIGA, B.SWAMP, B.HILLS]);
+const TIER = (b: number) => (isWater(b) || b === B.LAVA ? 0 : b === B.HILLS || b === B.CLIFF ? 2 : b === B.MOUNTAIN || b === B.VOLCANO ? 3 : b === B.PEAK ? 4 : 1);
+const GRASSY = new Set<number>([B.PLAINS, B.FOREST, B.SAVANNA, B.JUNGLE, B.TAIGA, B.SWAMP, B.HILLS, B.STEPPE, B.MAGIC, B.OASIS]);
 /** Pie de cada árbol, corrido del centro del tile para que el bosque no parezca una cuadrícula. */
 export const treeX = (i: number, w: number) => (i % w) * TS + 4 + Math.round((hash2(i, 14) - 0.5) * 5), treeY = (i: number, w: number) => ((i / w) | 0) * TS + 7 + Math.round((hash2(i, 15) - 0.6) * 4), treeV = (i: number) => Math.floor(hash2(i, 16) * 3);
 
@@ -84,7 +84,7 @@ export class Terrain {
     const w = this.sim.w; if (w.trees[i] < 66 || w.bld[i] || w.crop[i]) return TREE.NONE; const b = w.biome[i], v = hash2(i, 3) < 0.72, season = seasonOf(this.sim.tick), T = w.temp[i] + MONTH_TEMP[monthOf(this.sim.tick)] + this.sim.st.climate;
     if (w.corr[i] > 90 || w.rad[i] > 60) return TREE.DEAD; const pine = T < -1 ? TREE.PINE_W : TREE.PINE;
     if (b === B.TAIGA || b === B.TUNDRA || b === B.MOUNTAIN || (b === B.HILLS && v)) return pine;
-    if (b === B.JUNGLE) return v ? TREE.JUNGLE : TREE.PALM; if (b === B.SAVANNA) return TREE.ACACIA; if (b === B.DESERT) return TREE.PALM;
+    if (b === B.JUNGLE) return v ? TREE.JUNGLE : TREE.PALM; if (b === B.SAVANNA) return TREE.ACACIA; if (b === B.DESERT || b === B.OASIS) return TREE.PALM; if (b === B.MAGIC) return v ? TREE.MAGIC : TREE.MAGIC_B; if (b === B.ASH) return v ? TREE.DEAD : pine; if (b === B.COLD || b === B.CLIFF) return pine;
     if (!v) return pine; return T < -1 ? TREE.OAK_W : season === 2 && w.temp[i] < 19 ? TREE.OAK_A : TREE.OAK;
   }
 

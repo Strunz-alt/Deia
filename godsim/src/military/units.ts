@@ -92,7 +92,7 @@ export function command(sim: Sim, k: Kingdom, u: Unit, taken: Set<number>, pool 
     const old = sim.anyone(u.lead); u.leadFix = false; let best: Person | undefined, bv = -1e9, why = '';
     const top = u.kind === 2 && !taken.has(gen) ? pool.find((p) => p.id === gen) : undefined;
     for (const p of pool) { if (taken.has(p.id) || (p.id === gen && pool.length > 3)) continue; const c = claimTo(sim, k, p); if (c.v > bv || (c.v === bv && p.id < best!.id)) { best = p; bv = c.v; why = c.why; } } if (top) { best = top; why = 'porque manda todas las armas'; } best ??= u.kind ? undefined : pool[0];
-    if (best) { u.lead = best.id; if (old || u.fights || u.kind) note(sim, u, `${fullName(best)} toma el mando ${why}${old?.dead ? `, tras la muerte de ${fullName(old)}` : ''}.`); } else u.lead = 0;
+    if (best) { const same = best.id === u.lead; u.lead = best.id; if (!same && (old || u.fights || u.kind)) note(sim, u, `${fullName(best)} toma el mando${why && ' ' + why}${old?.dead ? `, tras la muerte de ${fullName(old)}` : ''}.`); } else u.lead = 0;
   }
   if (u.lead) taken.add(u.lead); if (u.kind) { staff(sim, u, pool); return; }
   const rest = pool.filter((p) => p.id !== u.lead && !taken.has(p.id)); if (!rest.some((p) => p.id === u.aide)) u.aide = rest.reduce<Person | undefined>((a, b) => (!a || b.rank * 60 + b.skills[S.LEAD] > a.rank * 60 + a.skills[S.LEAD] ? b : a), undefined)?.id ?? 0;

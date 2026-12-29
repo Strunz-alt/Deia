@@ -22,7 +22,7 @@ import { mythName, near, spawnCreature, wound } from '../myth/creatures';
 import { formParty } from '../myth/parties';
 import { awaken, mageName } from '../magic/spells';
 import { castPower, type PowerId } from '../divine/powers';
-import { spawnAnimal } from '../ai/animals';
+import { roams, spawnAnimal } from '../ai/animals';
 import { createPerson, fullName, infect, startEpidemic } from '../entities/life';
 import { familyName } from '../entities/names';
 import { SPECIES } from '../entities/species';
@@ -44,6 +44,10 @@ import { enlarge, growLock } from '../sea/demand';
 import { goHome, lurk, sortie } from '../sea/fleets';
 import type { Government, Job, ShipKind } from './state';
 import { makePeace } from '../politics/diplomacy';
+import { wear } from '../world/ecology';
+import { Rng } from '../core/rng';
+import { RDEF, type RegionKind } from '../regions/data';
+import { carve, regionLock } from '../regions/place';
 import { climatic, B, BIOMES, SEA_LEVEL, isWater, walkable } from '../world/biomes';
 import { classify, inMap, settleTile } from '../world/world';
 import type { Sim } from './sim';
@@ -58,6 +62,7 @@ import type { PlayerCommand } from '../player/types';
  */
 export type Command =
   /** Seguir de cerca a alguien. No cambia nada del mundo. */ | { k: 'favorito'; f: import('./state').FavKind; id: number; on: boolean }
+  | { k: 'region'; x: number; y: number; kind: RegionKind }
   | { k: 'terreno'; x: number; y: number; r: number; op: 'subir' | 'bajar' | 'bioma' | 'bosque' | 'fertil' | 'talar' | 'calor' | 'frio' | 'mena' | 'borrar'; b?: number }
   | { k: 'gente'; x: number; y: number; sp: number; n: number }
   | { k: 'criatura'; x: number; y: number; sp: number }
@@ -100,6 +105,7 @@ export function reconcile(sim: Sim, i: number): void {
 export function runCommand(sim: Sim, c: Command): void {
   const { w, rng } = sim;
   switch (c.k) {
+    case 'region': { if (regionLock(sim, c.kind, c.x, c.y)) break; const g = carve(sim, RDEF[c.kind], c.x, c.y, RDEF[c.kind].r[0] + 1, new Rng((sim.rng.int(1 << 30)) >>> 0)); sim.st.regions.push(g); sim.invalidateRegions(); for (const i of g.t) sim.touch(i); sim.log('criatura', `Aparece una región única: ${g.name}. ${g.legend}`, 4, { x: g.x, y: g.y }); break; }
     case 'terreno':
       disc(sim, c.x, c.y, c.r, (i, d) => {
         if (c.op === 'subir' || c.op === 'bajar') {
@@ -107,12 +113,12 @@ export function runCommand(sim: Sim, c: Command): void {
           const fresh = w.biome[i] === B.LAKE || w.biome[i] === B.RIVER; if (fresh && c.op === 'bajar') { if (w.elev[i] >= SEA_LEVEL - 14) return; }
           const nb = classify(w, i); if (nb !== w.biome[i] && !(fresh && w.elev[i] < SEA_LEVEL + 12)) sim.setBiome(i, nb);
         } else if (c.op === 'bioma' && c.b !== undefined) {
-          const b = c.b; w.elev[i] = b === B.DEEP ? 60 : b === B.SEA ? 92 : b === B.PEAK || b === B.VOLCANO ? 235 : b === B.MOUNTAIN ? 205 : b === B.HILLS ? 178 : isWater(b) ? SEA_LEVEL + 3 : Math.max(SEA_LEVEL + 6, Math.min(160, w.elev[i]));
-          const T: Record<number, [number, number]> = { [B.DESERT]: [28, 25], [B.SAVANNA]: [25, 110], [B.JUNGLE]: [26, 190], [B.TUNDRA]: [-4, 80], [B.TAIGA]: [0, 160], [B.SNOW]: [-14, 100], [B.SWAMP]: [18, 235], [B.PLAINS]: [14, 105], [B.FOREST]: [13, 165] };
+          const b = c.b; w.elev[i] = b === B.DEEP ? 60 : b === B.SEA || b === B.REEF ? 92 : b === B.PEAK || b === B.VOLCANO ? 235 : b === B.MOUNTAIN ? 205 : b === B.HILLS ? 178 : isWater(b) ? SEA_LEVEL + 3 : Math.max(SEA_LEVEL + 6, Math.min(160, w.elev[i]));
+          const T: Record<number, [number, number]> = { [B.DESERT]: [28, 25], [B.SAVANNA]: [25, 110], [B.JUNGLE]: [26, 190], [B.TUNDRA]: [-4, 80], [B.TAIGA]: [0, 160], [B.SNOW]: [-14, 100], [B.SWAMP]: [18, 235], [B.PLAINS]: [14, 105], [B.FOREST]: [13, 165], [B.STEPPE]: [11, 66], [B.COLD]: [0, 30], [B.REEF]: [26, 180], [B.OASIS]: [28, 200] };
           if (T[b]) [w.temp[i], w.moist[i]] = T[b];
           sim.setBiome(i, b); settleTile(w, i); if (BIOMES[b].grass) w.grass[i] = BIOMES[b].grass * 0.7; w.trees[i] = BIOMES[b].trees >= 100 && rng.chance(0.75) ? BIOMES[b].trees * rng.float(0.6, 1) : 0;
         } else if (c.op === 'bosque') { if (BIOMES[w.biome[i]].trees > 30 && !w.crop[i] && !w.bld[i] && !w.road[i]) w.trees[i] = Math.max(w.trees[i], BIOMES[w.biome[i]].trees * rng.float(0.6, 1)); }
-        else if (c.op === 'talar') w.trees[i] = 0;
+        else if (c.op === 'talar') { if (w.trees[i] > 60) wear(sim, i, 60); w.trees[i] = 0; }
         else if (c.op === 'calor' || c.op === 'frio') { w.temp[i] = Math.max(-40, Math.min(50, w.temp[i] + (c.op === 'calor' ? 3 : -3))); if (climatic(w.biome[i])) { const nb = classify(w, i); if (nb !== w.biome[i] && !isWater(nb)) sim.setBiome(i, nb); } }
         else if (c.op === 'mena') { if (isWater(w.biome[i]) || w.bld[i] || !rng.chance(c.r ? 0.45 : 1)) return; w.ore[i] = c.b ?? 0; w.oreN[i] = c.b ? 90 + rng.int(120) : 0; w.crop[i] = 0; w.trees[i] = 0; const s = sim.sett(w.owner[i]); if (s && c.b && !s.ores.includes(i)) s.ores.push(i); }
         else if (c.op === 'borrar') { w.crop[i] = 0; w.road[i] = 0; const b = w.bld[i] ? sim.buildings.get(w.bld[i]) : undefined; if (b) destroyBuilding(sim, b); breakOrnaments(sim, i % w.w, (i / w.w) | 0, 0); }
@@ -135,7 +141,7 @@ export function runCommand(sim: Sim, c: Command): void {
     case 'bestia': { const b = sim.st.creatures.find((q) => q.id === c.id); if (!b) break; const d = MYTHS[b.sp]; if (c.op === 'curar') { b.hp = d.hp; sim.fx.push({ k: 'cura', x: b.x, y: b.y }); } else if (c.op === 'abatir') { sim.fx.push({ k: 'rayo', x: b.x, y: b.y }); wound(sim, b, 1e9); sim.log('criatura', `Un rayo sin nubes fulmina a ${mythName(b)}.`, 2, { x: b.x, y: b.y }); } else if (c.op === 'calmar') { b.goal = 'huida'; b.aim = 0; b.until = sim.tick + 120; } else if (!d.good) { const t = near(sim, b.x, b.y, 200); if (t) { b.goal = 'ataque'; b.aim = t.id; b.until = sim.tick + 160; sim.log('criatura', `${mythName(b).replace(/^./, (q) => q.toUpperCase())}, fuera de sí, va hacia ${t.name}.`, 2, { x: b.x, y: b.y, set: t.id }); } } break; }
     case 'arcano': { const p = sim.person(c.id); if (p && !p.dead) { if (sim.adult(p) && !p.magic) awaken(sim, p); else { p.gift = Math.min(100, Math.max(50, p.gift + 20)); if (!p.traits.includes('don arcano')) p.traits.push('don arcano'); } sim.fx.push({ k: 'milagro', x: p.x, y: p.y, r: 2 }); sim.log('magia', `Una luz se posa sobre ${fullName(p)}: ${p.magic ? `ahora es ${mageName(p).toLowerCase()}` : 'crecerá con un don arcano'}.`, 2, { who: [p.id], set: p.set }); } break; }
     case 'partida': { const s = sim.sett(c.s); if (s) formParty(sim, s); break; }
-    case 'animal': for (let n = 0; n < c.n; n++) { const x = c.x + rng.range(-2, 2), y = c.y + rng.range(-2, 2); if (inMap(w, x, y) && walkable(w.biome[sim.idx(x, y)])) spawnAnimal(sim, c.sp, x, y); } break;
+    case 'animal': for (let n = 0; n < c.n; n++) { const x = c.x + rng.range(-2, 2), y = c.y + rng.range(-2, 2); if (inMap(w, x, y) && roams(c.sp, w.biome[sim.idx(x, y)])) spawnAnimal(sim, c.sp, x, y); } break;
     case 'poder': castPower(sim, c.p, c.x, c.y, c.r, c.id); break;
     case 'oficio': {
       const s = sim.sett(c.s); if (!s || !ASSIGNABLE.includes(c.job)) return; if (c.n < 0) delete s.quota[c.job]; else s.quota[c.job] = Math.min(s.adults, Math.round(c.n));

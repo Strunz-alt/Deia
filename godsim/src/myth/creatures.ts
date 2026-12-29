@@ -21,6 +21,8 @@ import { SHIPS, sink } from '../sea/ships';
 import { lairOf, lordFalls } from './lairs';
 import { credit } from '../orgs/guilds';
 import { sealed } from '../politics/ring';
+import { MOODS } from '../regions/data';
+import { dealt, spares } from '../regions/life';
 import { hitPart, nearestPart } from '../siege/walls';
 
 const far = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -48,7 +50,7 @@ export function arrive(sim: Sim, sp: number): boolean {
 /** Censo mensual: el mundo sostiene pocas criaturas, y las peores tardan años en aparecer. */
 export function mythMonth(sim: Sim): void {
   const st = sim.st; for (const c of st.creatures) { if (c.boss) { const b = sim.person(c.boss); if (!b || b.dead) c.hp = 0; } }
-  if (!mythsOn(sim)) return; const { rng } = sim, year = sim.tick / 120, room = (sim.w.w * sim.w.h) / 2600, n = [0, 0]; for (const c of st.creatures) if (!c.set && !c.boss) n[MYTHS[c.sp].good ? 1 : 0] += MYTHS[c.sp].pack[1] > 2 ? 0.25 : 1;
+  if (!mythsOn(sim)) return; const { rng } = sim, year = sim.tick / 120, room = (sim.w.w * sim.w.h) / 2600, n = [0, 0]; for (const c of st.creatures) if (!c.set && !c.boss) if (!c.saga) n[MYTHS[c.sp].good ? 1 : 0] += MYTHS[c.sp].pack[1] > 2 ? 0.25 : 1;
   for (const good of [0, 1]) {
     if (n[good] >= Math.max(2, room * (good ? 0.6 : 0.8)) || !rng.chance(0.09)) continue;
     const l = MYTHS.map((d, i) => ({ d, i })).filter(({ d, i }) => Number(d.good) === good && d.weight && year >= (d.good ? (d.rank - 1) : d.rank * 2) && st.creatures.filter((c) => c.sp === i).length < d.pack[1] * 1.6 && !(d.rank === 5 && st.creatures.some((c) => c.sp === i)) && !(i === M.fenix && st.creatures.some((c) => c.sp === i))); if (!l.length) continue;
@@ -83,7 +85,7 @@ function maul(sim: Sim, c: Creature, p: Person, mult = 1): void {
 }
 /** Quien pelea busca una criatura enemiga cerca y la enfrenta. Devuelve true si gastó su día. */
 export function fightBeast(sim: Sim, p: Person, range: number, only = 0, step?: (x: number, y: number) => void, mv: MoveDef = MOVES.golpe): boolean {
-  let b: Creature | undefined, bd = range + 1; for (const c of sim.st.creatures) { if (c.hp <= 0 || (only ? c.id !== only : MYTHS[c.sp].good)) continue; const d = far(c.x, c.y, p.x, p.y); if (d < bd) { bd = d; b = c; } } if (!b) return false;
+  let b: Creature | undefined, bd = range + 1; for (const c of sim.st.creatures) { if (c.hp <= 0 || (only ? c.id !== only : MYTHS[c.sp].good && !(c.saga?.awake && c.goal !== 'ronda'))) continue; const d = far(c.x, c.y, p.x, p.y); if (d < bd) { bd = d; b = c; } } if (!b) return false;
   const c = b, a = ARMS[p.arm], d = MYTHS[c.sp], old = p.party > 0 || !!p.army || p.skills[S.COMBAT] >= 24 || p.job === 'soldado' || p.task?.k === 'defender';
   if (d.rank >= 4 && !old) return false; // Contra algo así, el vecino común sólo pelea si salió con los demás (myth/mob.ts).
 
@@ -121,11 +123,11 @@ export function updateCreatures(sim: Sim): void {
     if (c.hp <= 0) continue; const d = MYTHS[c.sp]; if (c.cd > 0) c.cd--; const day = (sim.tick + c.id) % 10 === 0;
     if (w.fire[sim.idx(c.x, c.y)] && c.sp !== M.dragon && c.sp !== M.fenix) wound(sim, c, 6 * taken(c, 'fuego'));
     if (day && c.hp < maxHpOf(c) && c.hp > 0) c.hp = Math.min(maxHpOf(c), c.hp + d.hp * (c.sp === M.hidra || c.sp === M.trol || can(c.sp, 'regenera') ? 0.06 : 0.015));
-    if (c.hp > 0) (d.good ? goodDay : can(c.sp, 'mar') ? seaDay : evilDay)(sim, c, day);
+    if (c.hp > 0) (d.good && !(c.saga?.awake && c.goal === 'ataque') ? goodDay : can(c.sp, 'mar') ? seaDay : evilDay)(sim, c, day);
   }
   if (st.creatures.some((c) => c.hp <= 0)) st.creatures = st.creatures.filter((c) => c.hp > 0); void rng;
 }
-function prey(sim: Sim, c: Creature, r: number): Person | undefined { let b: Person | undefined, bd = 99; sim.pgrid.near(c.x, c.y, r, (p, d) => { if (!p.dead && p.id !== c.boss && p.party >= 0 && d < bd) { bd = d; b = p; } }); return b; }
+function prey(sim: Sim, c: Creature, r: number): Person | undefined { let b: Person | undefined, bd = 99; sim.pgrid.near(c.x, c.y, r, (p, d) => { if (!p.dead && p.id !== c.boss && p.party >= 0 && d < bd && !(c.saga && spares(sim, c, p))) { bd = d; b = p; } }); return b; }
 
 function evilDay(sim: Sim, c: Creature, day: boolean): void {
   const { rng, w } = sim, d = MYTHS[c.sp], s = c.goal === 'ataque' ? sim.sett(c.aim) : undefined, hurtBad = c.hp < d.hp * 0.32 && c.sp !== M.esqueleto;
@@ -141,7 +143,7 @@ function evilDay(sim: Sim, c: Creature, day: boolean): void {
   if (p && c.cd <= 0) { go(sim, c, p.x, p.y); if (far(c.x, c.y, c.hx, c.hy) > 14) c.goal = 'huida', c.until = sim.tick + 30; return; }
   if (day) {
     // De vez en cuando el hambre o la codicia lo empujan hacia el pueblo más cercano al que se atreve.
-    if (rng.chance((c.boss ? 0.06 : 0.02 + d.rank * 0.003) * (1 + Math.max(0, (c.hunger ?? 0) - 50) / 40))) { const t = near(sim, c.hx, c.hy, 26 + d.rank * 7); if (t && !lairOf(sim, c)?.tribute.includes(t.id) && sim.tick - t.alarm > 90 && t.pop > 28 + d.rank * 12 && t.pop < d.rank * d.rank * 260 + 60) { c.goal = 'ataque'; c.aim = t.id; c.until = sim.tick + 90; if (d.pack[1] > 2) for (const o of sim.st.creatures) if (o !== c && o.sp === c.sp && far(o.hx, o.hy, c.hx, c.hy) < 5) { o.goal = 'ataque'; o.aim = t.id; o.until = c.until; } if (d.rank >= 4) say(sim, c, `${the(c)} sale de su guarida rumbo a ${t.name}.`, 3, t); return; } }
+    if (rng.chance((c.boss ? 0.06 : 0.02 + d.rank * 0.003) * (c.saga ? (c.saga.awake ? MOODS[c.saga.mood].fury : 0) : 1) * (1 + Math.max(0, (c.hunger ?? 0) - 50) / 40))) { const t = near(sim, c.hx, c.hy, 26 + d.rank * 7); if (t && !lairOf(sim, c)?.tribute.includes(t.id) && sim.tick - t.alarm > 90 && !(c.saga && dealt(c, t.kingdom)) && t.pop > 28 + d.rank * 12 && t.pop < d.rank * d.rank * 260 + 60) { c.goal = 'ataque'; c.aim = t.id; c.until = sim.tick + 90; if (d.pack[1] > 2) for (const o of sim.st.creatures) if (o !== c && o.sp === c.sp && far(o.hx, o.hy, c.hx, c.hy) < 5) { o.goal = 'ataque'; o.aim = t.id; o.until = c.until; } if (d.rank >= 4) say(sim, c, `${the(c)} sale de su guarida rumbo a ${t.name}.`, 3, t); return; } }
   }
   if (rng.chance(0.4)) go(sim, c, far(c.x, c.y, c.hx, c.hy) > 6 ? c.hx : c.x + rng.range(-1, 1), far(c.x, c.y, c.hx, c.hy) > 6 ? c.hy : c.y + rng.range(-1, 1)); void w;
 }
@@ -157,7 +159,7 @@ function raid(sim: Sim, c: Creature, s: Settlement, rank: number): void {
 
 /** Lo que vive en el agua: persigue barcos, hunde pescadores y nunca pisa tierra. */
 function seaDay(sim: Sim, c: Creature, day: boolean): void {
-  const { rng } = sim, d = MYTHS[c.sp], big = d.rank >= 5; let q, bd = big ? 13 : 8; for (const o of sim.st.ships) { if (!o.out || !o.use) continue; const D = far(o.x, o.y, c.x, c.y); if (D < bd && far(o.x, o.y, c.hx, c.hy) < 34) { bd = D; q = o; } }
+  const { rng } = sim, d = MYTHS[c.sp], big = d.rank >= 5; let q, bd = big ? 13 : 8; for (const o of sim.st.ships) { if (!o.out || !o.use) continue; const D = far(o.x, o.y, c.x, c.y); if (D < bd && far(o.x, o.y, c.hx, c.hy) < (c.saga && !c.saga.awake ? 9 : 34) && !(c.saga && dealt(c, sim.sett(o.set)?.kingdom ?? 0))) { bd = D; q = o; } }
   if (c.hp < maxHpOf(c) * 0.3) { go(sim, c, c.hx, c.hy); return; }
   if (q) {
     if (bd > 1) { go(sim, c, q.x, q.y); return; } if (c.cd > 0) return; c.cd = 3; sim.fx.push({ k: 'ola', x: q.x, y: q.y }); q.hp -= d.str * rng.float(0.35, 0.8); const l: Person[] = []; sim.pgrid.near(q.x, q.y, 1.6, (p) => { if (!p.dead && l.length < (big ? 4 : 2) && isWater(sim.w.biome[sim.idx(p.x, p.y)])) l.push(p); }); for (const p of l) if (rng.chance(0.5)) maul(sim, c, p, 0.7);
@@ -170,7 +172,7 @@ function seaDay(sim: Sim, c: Creature, day: boolean): void {
 function goodDay(sim: Sim, c: Creature, day: boolean): void {
   const { rng, w } = sim, d = MYTHS[c.sp];
   // Guardianes, grifos y gólems pelean contra lo que amenaza su lugar.
-  if (c.sp === M.guardian || c.sp === M.grifo || c.sp === M.golem || c.sp === M.centauro) { let e: Creature | undefined, bd = c.sp === M.grifo ? 26 : 12; for (const o of sim.st.creatures) { if (o.hp <= 0 || MYTHS[o.sp].good) continue; const q = far(o.x, o.y, c.x, c.y); if (q < bd && far(o.x, o.y, c.hx, c.hy) < 24) { bd = q; e = o; } } if (e && c.hp > d.hp * 0.3) { if (bd <= 1) { if (c.cd <= 0) { c.cd = 3; sim.fx.push({ k: 'golpe', x: e.x, y: e.y }); wound(sim, e, d.str * rng.float(1.4, 2.6)); wound(sim, c, MYTHS[e.sp].str * rng.float(0.4, 1) * (1 - d.hide)); if (e.hp <= 0 && MYTHS[e.sp].rank >= 3) say(sim, c, `${mythName(c).replace(/^./, (q) => q.toUpperCase())} vence a ${mythName(e)}.`, 2); } } else go(sim, c, e.x, e.y); return; } }
+  if (c.sp === M.guardian || c.sp === M.grifo || c.sp === M.golem || c.sp === M.centauro || c.saga) { let e: Creature | undefined, bd = c.sp === M.grifo || c.saga ? 26 : 12; for (const o of sim.st.creatures) { if (o.hp <= 0 || MYTHS[o.sp].good || (o.saga && !o.saga.awake)) continue; const q = far(o.x, o.y, c.x, c.y), owed = !!c.saga && o.goal === 'ataque' && dealt(c, sim.sett(o.aim)?.kingdom ?? 0); if (q < (owed ? 45 : bd) && (owed || far(o.x, o.y, c.hx, c.hy) < 24)) { bd = q; e = o; } } if (e && c.hp > d.hp * 0.3) { if (bd <= 1) { if (c.cd <= 0) { c.cd = 3; sim.fx.push({ k: 'golpe', x: e.x, y: e.y }); wound(sim, e, d.str * rng.float(1.4, 2.6)); wound(sim, c, MYTHS[e.sp].str * rng.float(0.4, 1) * (1 - d.hide)); if (e.hp <= 0 && MYTHS[e.sp].rank >= 3) say(sim, c, `${mythName(c).replace(/^./, (q) => q.toUpperCase())} vence a ${mythName(e)}.`, 2); } } else go(sim, c, e.x, e.y); return; } }
   if (c.aim) { const p = sim.person(c.aim); if (!p || p.dead || far(p.x, p.y, c.x, c.y) > 6) c.aim = 0; else { if (d.rank > 2 && far(p.x, p.y, c.x, c.y) <= d.reach && c.cd <= 0) { c.cd = 3; maul(sim, c, p); } else go(sim, c, c.x + Math.sign(c.x - p.x), c.y + Math.sign(c.y - p.y)); return; } }
   if (day) {
     const s = near(sim, c.x, c.y, 12), safe = !!s && has(sim.king(s.kingdom), 'criat_proteg');
@@ -178,10 +180,11 @@ function goodDay(sim: Sim, c: Creature, day: boolean): void {
     if (c.sp === M.hada) { for (let y = c.y - 3; y <= c.y + 3; y++) for (let x = c.x - 3; x <= c.x + 3; x++) if (inMap(w, x, y)) { const i = sim.idx(x, y); if (w.crop[i] > 1 && w.crop[i] < 90) w.crop[i] += 5; if (w.fert[i] && w.fert[i] < 95 && rng.chance(0.2)) w.fert[i]++; } sim.pgrid.near(c.x, c.y, 4, (p) => { if (p.dead) return; p.happy = Math.min(100, p.happy + 3); if (!p.gift && !sim.adult(p) && rng.chance(0.002)) { p.gift = 45 + rng.int(45); p.traits.push('don arcano'); sim.bio(p, 'Un hada lo miró a los ojos y le dejó un don.'.replace('lo miró', p.sex ? 'lo miró' : 'la miró')); } }); }
     if (c.sp === M.fenix) sim.pgrid.near(c.x, c.y, 7, (p) => { if (!p.dead && p.sick) { p.immune.push(p.sick); p.sick = 0; p.sickT = 0; sim.fx.push({ k: 'cura', x: p.x, y: p.y }); } });
     if (c.sp === M.guardian) for (let n = 0; n < 4; n++) { const x = c.x + rng.range(-3, 3), y = c.y + rng.range(-3, 3); if (inMap(w, x, y)) { const i = sim.idx(x, y); if (walkable(w.biome[i]) && !w.bld[i] && !w.crop[i] && w.trees[i] < 230) { w.trees[i] = Math.min(255, w.trees[i] + 12); sim.touch(i); } } }
+    if (c.sp === M.driade) for (let n = 0; n < 3; n++) { const x = c.x + rng.range(-3, 3), y = c.y + rng.range(-3, 3); if (inMap(w, x, y)) { const i = sim.idx(x, y); if (w.wear[i]) w.wear[i] = Math.max(0, w.wear[i] - 12); if (walkable(w.biome[i]) && !w.bld[i] && !w.crop[i] && w.trees[i] && w.trees[i] < 180) { w.trees[i] += 14; sim.touch(i); } } }
     if (c.sp === M.sirena) for (let y = c.y - 4; y <= c.y + 4; y++) for (let x = c.x - 4; x <= c.x + 4; x++) if (inMap(w, x, y)) { const i = sim.idx(x, y); if (w.fish[i] && w.fish[i] < 200) w.fish[i] = Math.min(220, w.fish[i] + 10); }
     if (c.sp === M.centauro) sim.pgrid.near(c.x, c.y, 6, (p) => { if (!p.dead && sim.adult(p) && p.skills[S.COMBAT] < 55 && rng.chance(0.25)) p.skills[S.COMBAT]++; });
     // Se acercan a los pueblos en paz; más si la ley las protege.
-    if (c.sp !== M.golem && c.sp !== M.guardian && c.sp !== M.sirena) { const t = near(sim, c.hx, c.hy, safe ? 40 : 26); if (t && sim.tick - t.alarm > 60 && rng.chance(safe ? 0.35 : 0.15)) { c.goal = 'visita'; c.until = sim.tick + 25; c.set = 0; c.vx = t.x + rng.range(-5, 5); c.vy = t.y + rng.range(-5, 5); } }
+    if (!c.saga && c.sp !== M.golem && c.sp !== M.guardian && c.sp !== M.sirena) { const t = near(sim, c.hx, c.hy, safe ? 40 : 26); if (t && sim.tick - t.alarm > 60 && rng.chance(safe ? 0.35 : 0.15)) { c.goal = 'visita'; c.until = sim.tick + 25; c.set = 0; c.vx = t.x + rng.range(-5, 5); c.vy = t.y + rng.range(-5, 5); } }
   }
   if (c.goal === 'visita') { if (sim.tick > c.until + 25) c.goal = 'ronda'; else if (sim.tick < c.until) { go(sim, c, c.vx ?? c.hx, c.vy ?? c.hy); return; } }
   const R0 = c.sp === M.golem ? 4 : 8; if (far(c.x, c.y, c.hx, c.hy) > R0) go(sim, c, c.hx, c.hy); else if (rng.chance(0.4)) go(sim, c, c.x + rng.range(-1, 1), c.y + rng.range(-1, 1));

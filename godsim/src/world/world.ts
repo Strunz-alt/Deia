@@ -27,9 +27,11 @@ export interface WorldData {
   flood: Uint8Array;
   /** Frutos en los arbustos y peces en el agua. */
   berry: Uint8Array; fish: Uint8Array;
+  /** El bioma que le toca por naturaleza y cuánto lo gastaron la sequía, el hacha y el ganado (world/ecology.ts). */
+  base: Uint8Array; wear: Uint8Array;
 }
 
-const LAYERS = ['elev', 'moist', 'temp', 'fert', 'biome', 'grass', 'trees', 'ore', 'oreN', 'owner', 'bld', 'road', 'traffic', 'crop', 'fire', 'rad', 'corr', 'flood', 'berry', 'fish'] as const;
+const LAYERS = ['elev', 'moist', 'temp', 'fert', 'biome', 'grass', 'trees', 'ore', 'oreN', 'owner', 'bld', 'road', 'traffic', 'crop', 'fire', 'rad', 'corr', 'flood', 'berry', 'fish', 'base', 'wear'] as const;
 export const WORLD_LAYERS = LAYERS;
 
 export function emptyWorld(w: number, h: number): WorldData {
@@ -37,7 +39,7 @@ export function emptyWorld(w: number, h: number): WorldData {
   return {
     w, h, elev: u8(), moist: u8(), temp: new Int8Array(n), fert: u8(), biome: u8(), grass: u8(), trees: u8(),
     ore: u8(), oreN: u8(), owner: new Uint16Array(n), bld: new Int32Array(n), road: u8(),
-    traffic: new Uint16Array(n), crop: u8(), fire: u8(), rad: u8(), corr: u8(), flood: u8(), berry: u8(), fish: u8(),
+    traffic: new Uint16Array(n), crop: u8(), fire: u8(), rad: u8(), corr: u8(), flood: u8(), berry: u8(), fish: u8(), base: u8(), wear: u8(),
   };
 }
 

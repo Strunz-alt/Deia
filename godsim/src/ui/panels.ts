@@ -3,6 +3,7 @@ import { culturesPanel } from './culture';
 import { MYTHS } from '../myth/bestiary';
 import { MAGIC, mageName } from '../magic/spells';
 import { guildsPanel, lairList } from './guilds';
+import { regionList } from './wilds';
 import { partyCard } from './inspector';
 import { myth } from './icons';
 import { prose } from '../history/prose';
@@ -73,7 +74,7 @@ export function panel(sim: Sim, id: PanelId, s: PanelState): string {
       const L = [...st.creatures].filter((c) => c.hp > 0).sort((a, b) => MYTHS[b.sp].rank - MYTHS[a.sp].rank || a.id - b.id), mages = st.people.filter((p) => !p.dead && p.magic), dark = mages.filter((p) => p.party < 0), by = MAGIC.map((m) => [m, mages.filter((p) => p.magic === m.id).length] as const);
       const one = (good: boolean) => MYTHS.map((d, sp) => [d, L.filter((c) => c.sp === sp)] as const).filter(([d, l]) => d.good === good && l.length).map(([d, l]) => `<div class="card myth">${myth(d.id)}<div><b>${esc(l.length > 1 ? d.plural : d.name)}</b> <span class="mute">${l.length > 1 ? `${l.length}, ` : ''}peligro ${d.rank}</span><p>${esc(d.does)}</p><p>${l.slice(0, 8).map((c, i) => `${link('criatura', c.id, c.name || `${d.name.toLowerCase()} ${i + 1}`)}${c.goal === 'ataque' ? ` (va a ${esc(sim.sett(c.aim)?.name ?? '')})` : ''}`).join(', ')}</p></div></div>`).join('');
       return tiles(tile('criaturas', 'Criaturas', L.length), tile('aventura', 'Partidas de aventureros', st.parties.length), tile('magia', 'Hechiceros', mages.length), tile('desastres', 'Nigromantes sueltos', dark.length, dark.length > 0))
-        + lairList(sim) + sec('Malignas', one(false) || mute('Ninguna a la vista.')) + sec('Bondadosas', one(true) || mute('Ninguna a la vista.')) + sec('Aventureros', st.parties.map((a) => partyCard(sim, a)).join('') || mute('No hay partidas. Salen de pueblos con gente valiente, o las llamás vos desde Mitos.'))
+        + regionList(sim) + lairList(sim) + sec('Malignas', one(false) || mute('Ninguna a la vista.')) + sec('Bondadosas', one(true) || mute('Ninguna a la vista.')) + sec('Aventureros', st.parties.map((a) => partyCard(sim, a)).join('') || mute('No hay partidas. Salen de pueblos con gente valiente, o las llamás vos desde Mitos.'))
         + sec('Hechiceros', (mages.length ? `<dl>${by.filter(([, n]) => n).map(([m, n]) => row(m.name, String(n))).join('')}</dl>` : '') + [...mages].sort((a, b) => b.gift - a.gift).slice(0, 12).map((p) => `<div class="pair">${portrait(sim, p)}${link('persona', p.id, fullName(p))}<span class="mute">${mageName(p).toLowerCase()}, don ${Math.round(p.gift)}${p.party < 0 ? ', prófugo' : ''}</span></div>`).join('') || mute('Nadie despertó un don todavía.'));
     }
     case 'ejercitos': return armiesPanel(sim);
@@ -102,7 +103,7 @@ export function panel(sim: Sim, id: PanelId, s: PanelState): string {
     }
     case 'datos': {
       const c = st.counters, causes = Object.entries(c.byCause).sort((a, b) => b[1] - a[1]), mx = causes[0]?.[1] ?? 1, top = st.people.length || 1, wmax = Math.max(1, ...st.wildlife);
-      return tiles(tile('poblacion', 'Habitantes', st.people.length), tile('ciudades', 'Ciudades', sim.livingSetts().length), tile('reinos', 'Reinos', sim.livingKings().length), tile('animal', 'Animales', st.animals.length)) + sec('Población del mundo', lineChart(st.stats.map((r) => [r[0], r[1]]), 'Habitantes')) + sec('Pueblos', SPECIES.map((d, k) => bar(d.plural, sim.spCount[k], top)).join('')) + sec('Balance', `<dl>${row('Nacimientos', String(c.births))}${row('Muertes', String(c.deaths))}${row('Rutas comerciales', String(st.routes.length))}${row('Clima global', `${st.climate > 0 ? '+' : ''}${st.climate.toFixed(1)} °C`)}${row('Sequías activas', String(st.droughts.length))}${row('Semilla', String(st.opts.seed))}</dl>`) + sec('De qué muere la gente', causes.map(([n, v]) => bar(n, v, mx)).join('')) + sec('Fauna', ANIMALS.map((a, k) => (st.extinct[k] ? `<div class="kv"><dt>${a.plural}</dt><dd class="warn">extintos en ${yearOf(st.extinct[k])}</dd></div>` : st.wildlife[k] ? bar2(k, a.plural, st.wildlife[k], wmax, st.wildlife[k] < 12) : '')).join(''));
+      return tiles(tile('poblacion', 'Habitantes', st.people.length), tile('ciudades', 'Ciudades', sim.livingSetts().length), tile('reinos', 'Reinos', sim.livingKings().length), tile('animal', 'Animales', st.animals.length)) + sec('Población del mundo', lineChart(st.stats.map((r) => [r[0], r[1]]), 'Habitantes')) + sec('Pueblos', SPECIES.map((d, k) => bar(d.plural, sim.spCount[k], top)).join('')) + sec('Balance', `<dl>${row('Nacimientos', String(c.births))}${row('Muertes', String(c.deaths))}${row('Rutas comerciales', String(st.routes.length))}${row('Clima global', `${st.climate > 0 ? '+' : ''}${st.climate.toFixed(1)} °C`)}${row('Sequías activas', String(st.droughts.length))}${row('Semilla', String(st.opts.seed))}</dl>`) + sec('De qué muere la gente', causes.map(([n, v]) => bar(n, v, mx)).join('')) + sec('Fauna', ANIMALS.map((a, k) => (st.extinct[k] ? `<div class="kv"><dt>${a.plural}</dt><dd class="warn">extintos en ${yearOf(st.extinct[k])}</dd></div>` : st.wildlife[k] ? bar2(k, a.plural, st.wildlife[k], wmax, st.wildlife[k] < 4) : '')).join(''));
     }
   }
 }

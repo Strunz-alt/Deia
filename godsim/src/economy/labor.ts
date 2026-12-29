@@ -9,6 +9,7 @@ import { standingFor } from '../military/service';
 import { standing } from '../politics/defense';
 import { cradle } from '../culture/ancient';
 import { magicOn } from '../magic/spells';
+import { onLand } from '../ai/animals';
 import { ANIMALS, SPECIES } from '../entities/species';
 import { atWarAny } from '../politics/kingdom';
 import { hasTech } from '../politics/tech';
@@ -54,7 +55,7 @@ export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, 
   // Sustento: la parte del trabajo que se lleva la comida depende de la reserva.
   const share = full(s, R.FOOD) ? 0.2 : fy < 0.2 ? 0.76 : fy < 0.45 ? 0.6 : fy < 0.8 ? 0.47 : 0.34, food = Math.max(1, Math.round(A * share));
   const herd = sim.herd(s.id), cattle = herd.filter((a) => ANIMALS[a.sp].tame === 'ganado').length, room = cattle < herdCap(sim, s) * 0.8 || herd.length - cattle < mountCap(sim, s) * 0.6;
-  const diet = SPECIES[s.sp].food, hunt = diet === 'carne' ? 1.8 : diet === 'planta' ? 0.35 : 1; let wild = 0; sim.agrid.near(s.x, s.y, s.radius + 9, (a) => { if (!a.owner && a.hp > 0 && ANIMALS[a.sp].meat > 6) wild++; });
+  const diet = SPECIES[s.sp].food, hunt = diet === 'carne' ? 1.8 : diet === 'planta' ? 0.35 : 1; let wild = 0; sim.agrid.near(s.x, s.y, s.radius + 9, (a) => { if (!a.owner && a.hp > 0 && onLand(sim, a) && ANIMALS[a.sp].meat > 6) wild++; });
   j.pastor = cattle ? Math.min(Math.ceil(food * 0.3 * Math.max(1, hunt)), Math.ceil(cattle / 4)) : 0;
   j.cazador = Math.min(Math.round(food * 0.22 * hunt), Math.ceil(wild / 3)) + (room && wild && hasTech(k, 'domesticacion') && A > 8 ? 1 : 0);
   j.pescador = Math.min(Math.round(food * (hasBuilding(sim, s, 'puerto') ? 0.35 : 0.25) * (SPECIES[s.sp].swim ? 1.8 : hunt)), Math.floor(s.near.fish.length / 5));

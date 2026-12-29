@@ -32,7 +32,7 @@ describe('saberes', () => {
 
   it('una mejora metalúrgica nace de un artesano, sube lo que rinde, se enseña y llega a otra ciudad', () => {
     const { sim, k, s, adults } = town(); for (const r of [R.LEATHER, R.CLAY, R.COAL]) s.stock[r] = 20; const smiths = adults.filter((p) => !p.army && p.id !== k.ruler).slice(0, 4); for (const p of smiths) { p.job = 'herrero'; know(p, 'metalurgia', 40); } know(smiths[0], 'metalurgia', 80); k.techs.metalurgia ??= sim.tick;
-    for (const x of CRAFTS) delete s.edu.n[x.id]; expect(hurdle(sim, s, k, CRAFT.fuelle)).toBe(''); const p = inventor(sim, s, CRAFT.fuelle)!, was = pace(sim, p, S.CRAFT, false), clay = s.stock[R.CLAY]; const f = invent(sim, s, k, CRAFT.fuelle, p, 'experimento');
+    for (const x of CRAFTS) delete s.edu.n[x.id]; expect(hurdle(sim, s, k, CRAFT.fuelle)).toBe(''); const p = inventor(sim, s, CRAFT.fuelle)!; p.job = 'herrero'; const was = pace(sim, p, S.CRAFT, false), clay = s.stock[R.CLAY]; const f = invent(sim, s, k, CRAFT.fuelle, p, 'experimento');
     expect(f.by).toBe(p.id); expect(f.set).toBe(s.id); expect(f.y).toBe(sim.tick); expect(s.stock[R.CLAY]).toBe(clay - 3); const now = pace(sim, p, S.CRAFT, false); expect(now).toBeGreaterThan(was * 1.05); expect(now).toBeLessThan(was * 1.13);
     // Se enseña: el resto de la herrería la aprende de quien la ideó.
     const other = smiths.find((q) => q !== p)!; for (let i = 0; i < 72; i++) month(sim, s, k); expect(lore(other, 'fuelle')).toBeGreaterThanOrEqual(KNOWS); expect(other.guide).toBeGreaterThan(0); expect(mastered(other)).toBeGreaterThan(1);

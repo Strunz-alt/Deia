@@ -20,6 +20,7 @@ import { ANIMALS, SPECIES } from '../entities/species';
 import type { Sim } from '../sim/sim';
 import { P, R, S, type Army, type Battle, type Kingdom, type Person, type Settlement, type Unit, type War } from '../sim/state';
 import { B, isDeepWater } from '../world/biomes';
+import { hardship } from '../military/ground';
 import { leaveRuin, releaseLand } from '../economy/expansion';
 import { campLoad } from '../economy/sources';
 import { A, ARMS, arm, blow, chooseForm, dull, loot as strip, ranged, suitOf } from '../entities/gear';
@@ -196,7 +197,7 @@ export function updateArmies(sim: Sim): void {
         ambush(sim, a, gen, own, men, units); plunder(sim, a, gen, own, men);
       }
       for (const s of st.settlements) if (!s.dead && sim.atWar(s.kingdom, a.kingdom) && Math.max(Math.abs(s.x - gen.x), Math.abs(s.y - gen.y)) < Math.max(12, s.walls > 0 ? span(s) + 6 : 0)) { s.alarm = sim.tick; }
-      const eat = units.length ? units.reduce((x, u) => x + (ROLE[u.role]?.eat ?? 1), 0) / units.length : 1, fed = feedGroup(men, a, eat * (1.1 - talents(sim, gen)[TAL.LOG] / 400)); if (!fed) a.morale -= 1.4; else if (a.morale < 60) a.morale += 0.08;
+      const eat = units.length ? units.reduce((x, u) => x + (ROLE[u.role]?.eat ?? 1), 0) / units.length : 1, fed = feedGroup(men, a, eat * hardship(sim, men, gen.x, gen.y) * (1.1 - talents(sim, gen)[TAL.LOG] / 400)); if (!fed) a.morale -= 1.4; else if (a.morale < 60) a.morale += 0.08;
       if (a.state !== 'reunion') { logistics(sim, a, k, gen, men, units, fed); if (gen.army !== a.id || !a.men.length) continue; men = a.men.map((id) => sim.person(id)!); }
     }
     if (a.sea) { crossDay(sim, a, k, men); if (a.sea) continue; }

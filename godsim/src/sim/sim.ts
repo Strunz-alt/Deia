@@ -15,6 +15,10 @@ import { ANIMALS, SPECIES } from '../entities/species';
 import { computeRegions, settleTile, type WorldData } from '../world/world';
 import { generateWorld, type GenOptions } from '../world/worldgen';
 import { updateAnimals, seedWildlife, censusWildlife } from '../ai/animals';
+import { placeRegions } from '../regions/place';
+import { abyssDay, regionsMonth } from '../regions/life';
+import { gameYear, herdsMonth } from '../ai/migrate';
+import { isDeepWater } from '../world/biomes';
 import { updatePerson } from '../ai/people';
 import { monthlyPerson } from '../entities/life';
 import { settlementMonth } from '../economy/settlement';
@@ -35,7 +39,7 @@ import type { Animal, Building, BuildingType, Culture, Drop, EventType, HistEven
 export interface Fx { k: 'rayo' | 'explosion' | 'golpe' | 'milagro' | 'humo' | 'temblor' | 'flecha' | 'ola' | 'roca' | 'fuego' | 'hielo' | 'arcano' | 'cura' | 'dano'; x: number; y: number; x2?: number; y2?: number; r?: number; /** Cifra de daño o palabra que flota sobre quien la recibe. */ n?: number; c?: 'mal' | 'bien' | 'critico' | 'nada'; t?: string }
 
 /** 2: economía física (nuevos recursos, capas de frutos y peces, obras con materiales). 3: orden jurídico, propiedad y hacienda. 4: gobierno de las ciudades y edición. Ver persistence/migrate.ts. */
-export const VERSION = 27;
+export const VERSION = 28;
 const NONE: Building[] = [], NO_CASES: Case[] = [];
 
 export class Sim {
@@ -68,7 +72,7 @@ export class Sim {
   /** Barcos ocupados, por quien los lleva. */
   sailing = new Map<number, Ship[]>();
   /** ¿Hay alguien de ese grupo en el agua? Lo usa el dibujo. */
-  afloat(use: number): boolean { const p = this.person(use) ?? this.person(this.st.armies.find((a) => a.id === use)?.general ?? this.st.fleets.find((f) => f.id === use)?.lead ?? this.st.expeditions.find((e) => e.id === use)?.leader ?? this.st.parties.find((a) => a.id === use)?.leader ?? 0); return !!p && !p.dead && this.w.biome[this.idx(p.x, p.y)] < 3; }
+  afloat(use: number): boolean { const p = this.person(use) ?? this.person(this.st.armies.find((a) => a.id === use)?.general ?? this.st.fleets.find((f) => f.id === use)?.lead ?? this.st.expeditions.find((e) => e.id === use)?.leader ?? this.st.parties.find((a) => a.id === use)?.leader ?? 0); return !!p && !p.dead && isDeepWater(this.w.biome[this.idx(p.x, p.y)]); }
   /** Habitantes vivos por especie. */
   spCount: number[] = SPECIES.map(() => 0);
   private regionCache: Int32Array | null = null;
@@ -101,10 +105,10 @@ export class Sim {
       people: [], graves: [], animals: [], buildings: [], settlements: [], kingdoms: [], cultures: [], religions: [],
       units: [], camps: [], brass: {}, machines: [], armies: [], battles: [], wars: [], expeditions: [], diseases: [], storms: [], droughts: [], fires: [], lava: [], press: blankPress(), events: [], routes: [], drops: [], ruins: [], cases: [], debts: [],
       climate: 0, climateGoal: 0, off: [], creatures: [], bands: [], parties: [], orgs: [], texts: [], finds: [], contracts: [], houses: [], lairs: [], ships: [], fleets: [], wildlife: ANIMALS.map(() => 0), extinct: ANIMALS.map(() => 0), stats: [],
-      counters: { births: 0, deaths: 0, byCause: {} }, player: null, favs: [],
+      counters: { births: 0, deaths: 0, byCause: {} }, player: null, favs: [], regions: [], eco: { near: {}, vents: [], told: {}, game: {} },
     };
     const sim = new Sim(st);
-    if (!map) seedWildlife(sim); sim.reindex(); censusWildlife(sim);
+    if (!map) { placeRegions(sim); seedWildlife(sim); } sim.reindex(); censusWildlife(sim);
     st.rng = sim.rng.s;
     return sim;
   }
@@ -133,8 +137,9 @@ export class Sim {
   // ---------------------------------------------------------------- mundo
   touch(i: number): void { this.dirty.add(i); }
   /** Cambia el bioma de un tile manteniendo coherentes sus demás capas. */
-  setBiome(i: number, b: number): void {
-    const w = this.st.w; if (w.biome[i] === b) return;
+  /** Cambia el suelo. `worn`: es desgaste o recuperación, y el lugar recuerda qué era por naturaleza. */
+  setBiome(i: number, b: number, worn = false): void {
+    const w = this.st.w; if (!worn) { w.base[i] = b; w.wear[i] = 0; } if (w.biome[i] === b) return;
     w.biome[i] = b; settleTile(w, i); this.regionCache = null; this.touch(i);
   }
   invalidateRegions(): void { this.regionCache = null; }
@@ -247,7 +252,7 @@ export class Sim {
       if ((st.tick + k.id) % 10 === 0) { kingdomMonth(this, k); if (!k.dead) navyMonth(this, k); }
       if (!k.dead && (st.tick + k.id * 7) % TPY === 0) kingdomYear(this, k);
     }
-    if (st.tick % 10 === 5) warMonth(this); if (st.tick % 10 === 7) pressMonth(this); if (st.tick % 10 === 3) { mythMonth(this); lairMonth(this); orgMonth(this); }
+    if (st.tick % 10 === 5) warMonth(this); if (st.tick % 10 === 7) pressMonth(this); abyssDay(this); if (st.tick % 10 === 8) { herdsMonth(this); regionsMonth(this); } if (st.tick % 10 === 3) { mythMonth(this); lairMonth(this); orgMonth(this); }
     if (st.favs.length) favDay(this); if (st.tick % TPY === 0) this.yearEnd();
     this.rot(); this.bury();
     st.rng = this.rng.s;
@@ -255,7 +260,7 @@ export class Sim {
 
   private yearEnd(): void {
     const st = this.st;
-    beliefsYear(this); culturesYear(this); findsYear(this); housesYear(this); censusWildlife(this);
+    beliefsYear(this); culturesYear(this); findsYear(this); housesYear(this); censusWildlife(this); gameYear(this);
     st.stats.push([yearOf(st.tick) - 1, st.people.length, st.animals.length, this.livingSetts().length, this.livingKings().length, st.wars.filter((w) => !w.end).length]);
     for (const k of this.livingKings()) k.stats.push([yearOf(st.tick) - 1, k.pop, this.livingSetts(k.id).length, Math.round(k.treasury)]);
     st.routes = st.routes.filter((r) => st.tick - r.last < TPY * 6);

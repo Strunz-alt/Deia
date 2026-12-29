@@ -1,4 +1,4 @@
-import { B } from '../world/biomes';
+import { B, kin } from '../world/biomes';
 
 /** Familias en que se agrupan las razas al elegirlas. */
 export type Clan = 'clasica' | 'monstruosa' | 'sobrenatural' | 'animal' | 'acuatica';
@@ -28,7 +28,7 @@ export interface SpeciesDef {
 type Rest = 'size' | 'eat' | 'drink' | 'food' | 'ill' | 'breed' | 'fly' | 'swim' | 'school' | 'gift' | 'line';
 type V = [life: number, adult: number, fertility: number, fertEnd: number, speed: number, hp: number, str: number, tmin: number, tmax: number, climb: number];
 const race = (clan: Clan, key: string, [name, plural, adj]: [string, string, string], v: V, likes: number[], pers: number[], skill: number[], values: string, desc: string, o: Partial<Pick<SpeciesDef, Rest>> = {}): SpeciesDef =>
-  ({ key, clan, line: key, name, plural, adj, life: v[0], adult: v[1], fertility: v[2], fertEnd: v[3], speed: v[4], hp: v[5], str: v[6], tmin: v[7], tmax: v[8], climb: v[9], likes, pers, skill, values: values.split(' '), size: 1, eat: 1, drink: 1, food: 'todo', ill: 1, breed: 'par', fly: false, swim: false, school: '', gift: 0.02, desc, ...o });
+  ({ key, clan, line: key, name, plural, adj, life: v[0], adult: v[1], fertility: v[2], fertEnd: v[3], speed: v[4], hp: v[5], str: v[6], tmin: v[7], tmax: v[8], climb: v[9], likes: kin(likes), pers, skill, values: values.split(' '), size: 1, eat: 1, drink: 1, food: 'todo', ill: 1, breed: 'par', fly: false, swim: false, school: '', gift: 0.02, desc, ...o });
 const { PLAINS: PL, FOREST: FO, SAVANNA: SA, TAIGA: TA, JUNGLE: JU, HILLS: HI, MOUNTAIN: MO, TUNDRA: TU, DESERT: DE, SWAMP: SW, BEACH: BE, SEA, LAKE: LA, RIVER: RI, SNOW: SN, WASTE: WA, VOLCANO: VO } = B;
 const elf = { line: 'elfo' } as const, sea = { swim: true } as const;
 

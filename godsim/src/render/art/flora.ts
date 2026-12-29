@@ -3,7 +3,7 @@ import { hash2 } from '../../core/rng';
 import { canvas, fine, inked, memo, outline, tone } from './base';
 
 /** Tipos de árbol; 0 es «no hay». Cada uno tiene tres siluetas. */
-export const TREE = { NONE: 0, OAK: 1, OAK_A: 2, OAK_W: 3, PINE: 4, PINE_W: 5, PALM: 6, JUNGLE: 7, ACACIA: 8, DEAD: 9 } as const;
+export const TREE = { NONE: 0, OAK: 1, OAK_A: 2, OAK_W: 3, PINE: 4, PINE_W: 5, PALM: 6, JUNGLE: 7, ACACIA: 8, DEAD: 9, MAGIC: 10, MAGIC_B: 11 } as const;
 type Blob = [number, number, number];
 const CROWN: Record<string, Blob[][]> = {
   oak: [[[17, 13, 10], [9, 18, 7], [25, 18, 7.5], [17, 21, 8]], [[14, 12, 9], [23, 16, 9], [9, 20, 6.5], [18, 22, 7]], [[17, 11, 8.5], [10, 17, 8], [24, 17, 8], [17, 22, 8.5]]],
@@ -26,12 +26,13 @@ function conifer(v: number, snow: boolean): HTMLCanvasElement {
   const top = v * 2; for (let y = top; y < H - 4; y++) { const t = (y - top) / (H - 4 - top), k = (y - top) % 7, half = Math.max(0, t * 10.5 * (0.55 + (k / 6) * 0.55)); for (let i = -Math.ceil(half); i <= half; i++) { if (Math.abs(i) > half - 1 && hash2(i, y, v) > 0.6) continue; const l = -i / (half + 1) * 0.5 - (k > 4 ? 0.5 : k < 2 ? -0.2 : 0) + (hash2(i + 20, y >> 1, 5) - 0.5) * 0.7; px(snow && k < 3 && l > -0.35 ? (l > 0.1 ? '#eef2f4' : '#c9d4da') : tone(g, l > 0.45 ? 0.2 : l > 0.05 ? 0.06 : l > -0.35 ? -0.1 : -0.34), m + i, y); } }
   return fine(outline(c, 0.72));
 }
-const LEAF_OF = ['', 'roble', 'roble_otono', 'roble_invierno', 'pino', 'pino_nieve', 'palmera', 'selva', 'acacia', 'muerto'];
+const LEAF_OF = ['', 'roble', 'roble_otono', 'roble_invierno', 'pino', 'pino_nieve', 'palmera', 'selva', 'acacia', 'muerto', 'encantado', 'encantado_b'];
 export function treeSprite(kind: number, v: number): HTMLCanvasElement {
   return cut('arbol_' + LEAF_OF[kind], v) ?? memo(`t${kind}|${v}`, () => {
     switch (kind) {
       case TREE.OAK: return leafy('oak', v, ['#4fb53c', '#42a63a', '#66c645'][v], '#94633a', 13); case TREE.OAK_A: return leafy('oak', v, ['#f08a2c', '#e2542f', '#f7b932'][v], '#94633a', 13);
       case TREE.JUNGLE: return leafy('jungle', v, ['#249a4c', '#1c8a48', '#37ad4f'][v], '#7d5736', 14); case TREE.ACACIA: return leafy('acacia', v, ['#a9bf3a', '#9bb036', '#bccb48'][v], '#a0713f', 20);
+      case TREE.MAGIC: return leafy('oak', v, ['#5fc7b4', '#49b0a8', '#83ddc2'][v], '#8a7f9e', 15); case TREE.MAGIC_B: return leafy('oak', v, ['#a78be0', '#8f74cf', '#c3a6ee'][v], '#7d7392', 15);
       case TREE.PINE: return conifer(v, false); case TREE.PINE_W: return conifer(v, true);
       case TREE.PALM: return inked([['..ggg..gg...', '.gglgg.glgg.', 'gg.gglgglggg', 'g..gggkgg.gg', '..gg.ckc.g.g', '..g...kk.g..', '......kK....', '......kK....', '.....kK.....', '.....kK.....', '.....kK.....', '....kkK.....', '....kkKK....'], ['...gggg.....', '.gglglgg.gg.', 'gg.ggglggg.g', 'g.gg.kgg.g..', '..g.ckk..gg.', '....kK....g.', '....kK......', '.....kK.....', '.....kK.....', '......kK....', '......kK....', '.....kkKK...'], ['.....ggg....', '..gg.glgg...', '.gglgggggg..', 'gg.gggkg.gg.', 'g.gg.kkc..g.', '..g..kK..g..', '.....kK.....', '.....kK.....', '.....kK.....', '....kkKK....']][v], { g: '#5b8a4c', l: '#83a860', k: '#93754c', K: '#6d5236', c: '#6d4a30' }, 0.66);
       default: { const d = kind === TREE.DEAD, k = d ? '#6d6250' : '#77604a'; return inked([['..k....k..', '..kk..kk..', 'k..kkkk..k', 'kk..kk..kk', '.kkkkkkkk.', '...kkK....', '....kK....', '....kK....', '....kK....', '...kkKK...'], ['....k...k.', '.k..k..kk.', '.kk.kkkk..', '..kkkK..k.', '...kkkkkk.', '....kK....', '....kK....', '....kK....', '...kkKK...'], ['...k..k...', 'k..kkkk.k.', '.k..kk.kk.', '.kkkkkkk..', '....kK....', '....kK....', '....kK....', '...kkKK...']][v], { k, K: tone(k, -0.25) }, 0.6); }

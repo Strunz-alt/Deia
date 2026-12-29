@@ -28,7 +28,7 @@ import { blankCity, blankCivic, blankCivil, blankDef, blankLegal, blankRing, bla
 const OLD_LAWS: Record<string, string> = { 'Ley del talión': 'talion', 'Tolerancia de cultos': 'tolerancia', 'Leva general': 'leva_extra', 'Tierras comunales': 'prop_comunal', 'Mecenazgo del saber': 'mecenazgo' };
 
 /** Capas que no existían en la versión 1: un archivo viejo puede no traerlas. */
-export const LATE_LAYERS: string[] = ['berry', 'fish'];
+export const LATE_LAYERS: string[] = ['berry', 'fish', 'base', 'wear'];
 const pad = (a: number[], n: number, v = 0) => { while (a.length < n) a.push(v); };
 
 /** Lleva una partida guardada con una versión anterior al formato actual, sin tocar su historia. */
@@ -186,5 +186,9 @@ export function migrate(st: State): State {
     st.finds ??= []; for (const s of st.settlements) s.edu ??= blankEdu(); for (const k of st.kingdoms) k.wis ??= blankWis(); st.version = 26;
   }
   if (st.version === 26) { st.favs ??= []; st.version = 27; } // La versión 27 trae los favoritos.
+  if (st.version === 27) {
+    // La versión 28 trae los ecosistemas: lo que hay hoy en cada lugar pasa a ser lo suyo por naturaleza, y las especies nuevas todavía no llegaron.
+    st.w.base ??= Uint8Array.from(st.w.biome); st.w.wear ??= new Uint8Array(st.w.w * st.w.h); st.regions ??= []; st.eco ??= { near: {}, vents: [], told: {}, game: {} }; pad(st.wildlife, ANIMALS.length); pad(st.extinct, ANIMALS.length); st.version = 28;
+  }
   return st;
 }

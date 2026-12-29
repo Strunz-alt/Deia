@@ -1,13 +1,14 @@
 import { ARMS } from '../entities/gear';
 import { TPY } from '../core/calendar';
-import { ANIMALS, SPECIES } from '../entities/species';
+import { ANIMALS, SPECIES, oneOf } from '../entities/species';
 import { hurt } from '../entities/life';
 import { hale } from '../myth/mob';
 import { herdCap, mountCap } from '../economy/jobs';
 import type { Sim } from '../sim/sim';
 import type { Animal } from '../sim/state';
 import { tempNow } from '../world/environment';
-import { walkable } from '../world/biomes';
+import { B, BIOMES, isDeepWater, isSalt, walkable } from '../world/biomes';
+import { trek } from './migrate';
 
 /** Cada animal piensa cada PACE días (escalonado por id): reparte la carga sin depender de la cámara. */
 const PACE = 3;
@@ -19,27 +20,46 @@ export function spawnAnimal(sim: Sim, sp: number, x: number, y: number, owner = 
   return a;
 }
 
-/** Cuántos animales salvajes sostiene el mapa. Pocos a propósito: que se los vea es un hallazgo, no un estorbo. */
-export const wildCap = (sim: Sim): number => Math.min(180, Math.max(22, Math.round(sim.w.w * sim.w.h / 400)));
-/** Parte de cada especie en el total: los herbívoros son más y los cazadores, contados. */
-const SHARE = (k: number): number => (ANIMALS[k].diet === 'c' ? 0.5 : ANIMALS[k].diet === 'o' ? 0.65 : ANIMALS[k].size < 2 ? 1.2 : 1);
+/** ¿Puede estar parado ahí? Cada especie se mueve por su medio. */
+export function roams(sp: number, b: number): boolean { const e = ANIMALS[sp].env; return e === 'mar' ? isSalt(b) : e === 'costa' ? isSalt(b) || b === B.BEACH || b === B.CLIFF : e === 'aire' ? b !== B.LAVA : walkable(b); }
+export const marine = (sp: number): boolean => ANIMALS[sp].env === 'mar' || ANIMALS[sp].env === 'costa';
+/** Está en tierra, al alcance de quien caza a pie. */
+export const onLand = (sim: Sim, a: Animal): boolean => ANIMALS[a.sp].env !== 'mar' && !isDeepWater(sim.w.biome[sim.idx(a.x, a.y)]);
+
+/** Cuántos animales salvajes sostiene el mapa. Pocos a propósito: que se los vea es un hallazgo, no un estorbo. Los del mar van aparte. */
+export const wildCap = (sim: Sim): number => Math.min(190, Math.max(24, Math.round(sim.w.w * sim.w.h / 380)));
+const seaCap = (sim: Sim): number => Math.min(60, Math.max(8, Math.round(sim.w.w * sim.w.h / 900)));
+/** Parte de cada especie en el total: los herbívoros son más y los cazadores, contados; los enormes comen por varios. */
+const SHARE = (k: number): number => { const d = ANIMALS[k]; return (d.diet === 'c' ? 0.5 : d.diet === 'o' ? 0.65 : d.size < 2 ? 1.2 : 1) * (d.size > 4 ? 0.7 : 1); };
 /** Menos que esto y la especie está en peligro: nadie la caza y vuelve a criar aunque ande sola. */
 export const SCARCE = 3;
-/** Cupo de cada especie entre las que viven hoy en el mundo. */
-export function wildQuota(sim: Sim, alive: (k: number) => boolean = (k) => sim.st.wildlife[k] > 0): number[] { const cap = wildCap(sim), sum = ANIMALS.reduce((n, _, k) => n + (alive(k) ? SHARE(k) : 0), 0) || 1; return ANIMALS.map((_, k) => Math.max(SCARCE + 1, Math.round((cap * SHARE(k)) / sum))); }
+/** Cuánto del mapa le sirve a cada especie, en casillas. */
+export function habitat(sim: Sim): number[] { const n = BIOMES.map(() => 0), b = sim.w.biome; for (let i = 0; i < b.length; i++) n[b[i]]++; return ANIMALS.map((d) => d.biomes.reduce((a, q) => a + n[q], 0)); }
+/** Cupo de cada especie entre las que viven hoy en el mundo: sube con la tierra que le sirve, y baja si esa tierra se pierde. */
+export function wildQuota(sim: Sim, alive: (k: number) => boolean = (k) => sim.st.wildlife[k] > 0): number[] {
+  const land = habitat(sim), v = ANIMALS.map((_, k) => (alive(k) ? SHARE(k) * Math.sqrt(land[k] + 1) : 0)), sum = [0, 0]; v.forEach((q, k) => { sum[marine(k) ? 1 : 0] += q; });
+  return ANIMALS.map((_, k) => Math.max(SCARCE + 1, Math.round(((marine(k) ? seaCap(sim) : wildCap(sim)) * v[k]) / (sum[marine(k) ? 1 : 0] || 1))));
+}
 /** Salvajes por especie, contados una vez por día. */
 const COUNT = new WeakMap<Sim, { t: number; n: number[]; q: number[] }>();
 export function wildNow(sim: Sim): { n: number[]; q: number[] } { let c = COUNT.get(sim); if (!c || c.t !== sim.tick) { const n = ANIMALS.map(() => 0); for (const a of sim.st.animals) if (a.hp > 0 && !a.owner) n[a.sp]++; COUNT.set(sim, (c = { t: sim.tick, n, q: wildQuota(sim) })); } return c; }
-const suits = (sim: Sim, k: number, i: number): boolean => ANIMALS[k].biomes.includes(sim.w.biome[i]) && sim.w.temp[i] > ANIMALS[k].tmin + 6 && sim.w.temp[i] < ANIMALS[k].tmax - 6;
+export const suits = (sim: Sim, k: number, i: number): boolean => ANIMALS[k].biomes.includes(sim.w.biome[i]) && sim.w.temp[i] > ANIMALS[k].tmin + 6 && sim.w.temp[i] < ANIMALS[k].tmax - 6;
 
-/** Puebla el mundo recién generado: una manada de cada especie que tenga dónde vivir, y después más hasta llegar a poco más de la mitad del cupo. */
+/**
+ * Puebla el mundo recién generado. Primero elige qué especies hay: cada bioma, del más grande al más chico, trae un herbívoro propio, después un cazador
+ * y después lo que quepa. Así ningún bioma queda vacío, y dos mundos distintos no tienen la misma fauna. Luego suelta una manada de cada una.
+ */
 export function seedWildlife(sim: Sim): void {
-  const { w, rng } = sim, goal = wildCap(sim) * 0.6, n = ANIMALS.map(() => 0), land: number[] = []; for (let t = 0; t < 2400; t++) { const i = rng.int(w.w * w.h); if (walkable(w.biome[i])) land.push(i); }
-  const spots = ANIMALS.map((_, k) => land.filter((i) => suits(sim, k, i))), here = ANIMALS.map((_, k) => k).filter((k) => spots[k].length > 4), quota = wildQuota(sim, (k) => here.includes(k));
-  for (let r = 0; r < 60 && here.length; r++) {
-    if (r && sim.st.animals.length >= goal) break;
-    for (const k of here) { const d = ANIMALS[k], herd = Math.max(3, Math.ceil(d.herd * 0.4)); if ((r && sim.st.animals.length >= goal) || n[k] + herd > Math.max(herd, quota[k])) continue; const c = rng.pick(spots[k]), x = c % w.w, y = (c / w.w) | 0;
-      for (let q = 0; q < herd; q++) { const u = x + rng.range(-3, 3), v = y + rng.range(-3, 3); if (u >= 0 && v >= 0 && u < w.w && v < w.h && walkable(w.biome[sim.idx(u, v)])) { const o = spawnAnimal(sim, k, u, v); o.sex = q % 2 ? 1 : 0; n[k]++; } } }
+  const { w, rng } = sim, N = w.w * w.h, n = ANIMALS.map(() => 0), spots: number[][] = ANIMALS.map(() => []), area = BIOMES.map(() => 0); for (let i = 0; i < N; i++) area[w.biome[i]]++;
+  for (let t = 0; t < 7000; t++) { const i = rng.int(N); for (let k = 0; k < ANIMALS.length; k++) if (ANIMALS[k].biomes.includes(w.biome[i]) && roams(k, w.biome[i]) && suits(sim, k, i)) spots[k].push(i); }
+  const can = (k: number) => spots[k].length > 4, chosen = new Set<number>(), rank = area.map((q, b) => ({ q, b })).filter(({ q, b }) => q > N * 0.0015 && ANIMALS.some((d) => d.sign?.includes(b))).sort((a, b) => b.q - a.q).map(({ b }) => b), room = Math.max(12, Math.round(wildCap(sim) / 5.5)), sea = Math.max(3, Math.round(seaCap(sim) / 6)); let land = 0, wet = 0;
+  const pick = (l: number[], must = false): void => { l = l.filter((k) => can(k) && !chosen.has(k) && (must || (marine(k) ? wet < sea : land < room))); if (!l.length) return; const k = rng.pick(l); chosen.add(k); if (marine(k)) wet++; else land++; }, all = ANIMALS.map((_, k) => k);
+  pick(all.filter((k) => ANIMALS[k].tame === 'ganado')); pick(all.filter((k) => ANIMALS[k].tame === 'montura'));
+  for (const diet of ['h', 'c', 'o', '']) for (const b of rank) { const own = all.filter((k) => ANIMALS[k].sign!.includes(b)); if (diet === 'h' ? own.some((k) => chosen.has(k)) : diet && own.some((k) => chosen.has(k) && ANIMALS[k].diet === diet)) continue; const l = own.filter((k) => !diet || ANIMALS[k].diet === diet); pick(l.some(can) ? l : own, diet === 'h'); }
+  const quota = wildQuota(sim, (k) => chosen.has(k));
+  for (const k of [...chosen].sort((a, b) => a - b)) while (n[k] < quota[k] * 0.62) {
+    const d = ANIMALS[k], herd = Math.max(3, Math.ceil(d.herd * 0.45)), home = spots[k].filter((i) => d.sign!.includes(w.biome[i])), c = rng.pick(home.length ? home : spots[k]), x = c % w.w, y = (c / w.w) | 0; n[k] += 0.5; // Un lugar imposible no traba la siembra.
+    for (let q = 0; q < herd; q++) for (let t = 0; t < 4; t++) { const u = x + rng.range(-2, 2), v = y + rng.range(-2, 2); if (u < 0 || v < 0 || u >= w.w || v >= w.h || !suits(sim, k, sim.idx(u, v)) || !roams(k, w.biome[sim.idx(u, v)])) continue; const o = spawnAnimal(sim, k, u, v); o.sex = q % 2 ? 1 : 0; n[k]++; break; }
   }
 }
 
@@ -47,18 +67,18 @@ export function censusWildlife(sim: Sim): void {
   const st = sim.st, c = ANIMALS.map(() => 0);
   for (const a of st.animals) if (a.hp > 0) c[a.sp]++;
   for (let k = 0; k < c.length; k++) {
-    if (!c[k] && st.wildlife[k] > 0) { st.extinct[k] = sim.tick; sim.log('extincion', `Se extinguen ${ANIMALS[k].plural.endsWith('as') ? 'las' : 'los'} ${ANIMALS[k].plural.toLowerCase()}: ya no quedan en el mundo.`, 4); }
+    if (!c[k] && st.wildlife[k] > 0) { st.extinct[k] = sim.tick; sim.log('extincion', `Se extinguen ${ANIMALS[k].fem || ANIMALS[k].name === 'Águila' ? 'las' : 'los'} ${ANIMALS[k].plural.toLowerCase()}: ya no quedan en el mundo.`, 4); }
     if (c[k]) st.extinct[k] = 0;
   }
   st.wildlife = c;
 }
 
-function go(sim: Sim, a: Animal, dx: number, dy: number): boolean {
+export function go(sim: Sim, a: Animal, dx: number, dy: number): boolean {
   const w = sim.w, x = a.x + Math.sign(dx), y = a.y + Math.sign(dy);
   for (const [nx, ny] of [[x, y], [x, a.y], [a.x, y]]) {
     if ((nx === a.x && ny === a.y) || nx < 0 || ny < 0 || nx >= w.w || ny >= w.h) continue;
     const i = sim.idx(nx, ny);
-    if (walkable(w.biome[i]) && !w.fire[i] && !w.flood[i]) { a.x = nx; a.y = ny; return true; }
+    if (roams(a.sp, w.biome[i]) && (!w.fire[i] || ANIMALS[a.sp].env === 'aire') && (!w.flood[i] || ANIMALS[a.sp].env)) { a.x = nx; a.y = ny; return true; }
   }
   return false;
 }
@@ -74,7 +94,7 @@ export function updateAnimals(sim: Sim): void {
     const T = tempNow(sim, i); if (T < d.tmin - 8 || T > d.tmax + 8) a.hp -= 0.6;
     if (age > d.life * 0.75 && rng.chance(0.012)) a.hp = 0;
     if (a.hp <= 0) continue;
-    if (!walkable(w.biome[i])) { a.hp -= 6; }
+    if (!roams(a.sp, w.biome[i])) { a.hp -= 6; }
     if (a.owner) { domestic(sim, a, age); continue; }
 
     const steps = d.speed * PACE * 0.5 > 1 && rng.chance(d.speed * PACE * 0.5 - 1) ? 2 : 1;
@@ -86,11 +106,14 @@ export function updateAnimals(sim: Sim): void {
     }
     // 2. Alimentarse.
     if (a.hunger > 38 && d.diet !== 'c' && w.grass[i] >= 24) { w.grass[i] -= 18; a.hunger -= 34; continue; }
+    if (d.env === 'mar' || d.env === 'costa') { // El mar da de comer mientras haya peces: los mismos que buscan los pescadores.
+      if (a.hunger > 38 && w.fish[i] >= 20) { w.fish[i] -= Math.min(w.fish[i], d.size * 2); a.hunger -= 34; continue; }
+    }
     if (a.hunger > 42 && d.diet !== 'h') {
       // Entre presa y presa vive de ratones, peces y carroña: alcanza para durar, no para criar.
       if (a.hunger > 60 && rng.chance(w.owner[i] ? 0.1 : 0.16)) { a.hunger -= 30; continue; }
       let prey: Animal | null = null, bd = 99;
-      sim.agrid.near(a.x, a.y, 11, (o, dist) => { const od = ANIMALS[o.sp]; if (o.hp > 0 && o.sp !== a.sp && od.diet !== 'c' && od.size <= d.size + 1 && dist < bd && (o.owner || wild.n[o.sp] > SCARCE)) { bd = dist; prey = o; } });
+      sim.agrid.near(a.x, a.y, 11, (o, dist) => { const od = ANIMALS[o.sp]; if (o.hp > 0 && o.sp !== a.sp && (od.diet !== 'c' || (marine(a.sp) && od.size < d.size)) && od.size <= d.size + 1 && dist < bd && roams(a.sp, w.biome[sim.idx(o.x, o.y)]) && (d.env !== 'aire' || od.size < 2) && (o.owner || wild.n[o.sp] > SCARCE)) { bd = dist; prey = o; } });
       const pr = prey as Animal | null;
       if (pr) {
         if (bd <= 1) { pr.hp -= d.dmg * rng.float(0.8, 2); if (pr.hp <= 0) { a.hunger = Math.max(0, a.hunger - 25 - ANIMALS[pr.sp].meat * 2.4); } }
@@ -98,13 +121,13 @@ export function updateAnimals(sim: Sim): void {
         continue;
       }
       // Hambriento y sin presas: puede atacar gente, si no lo escarmentaron ya.
-      if (a.hunger > 82 && d.dmg > 12 && a.hp > d.hp * 0.5 && rng.chance(0.35)) {
+      if (a.hunger > 82 && d.dmg > 10 && !marine(a.sp) && a.hp > d.hp * 0.5 && rng.chance(0.35)) {
         let done = false;
         sim.pgrid.near(a.x, a.y, 6, (p, dist) => {
           if (p.dead || p.army) return;
           done = true;
           if (dist <= 1) {
-            hurt(sim, p, d.dmg * rng.float(0.5, 1), `el ataque de un ${d.name.toLowerCase()}`);
+            hurt(sim, p, d.dmg * rng.float(0.5, 1), `el ataque de ${oneOf(a.sp)}`);
             a.hp -= SPECIES[p.sp].str * (0.4 + (p.weapon ? p.weapon * 0.4 * ARMS[p.arm].dmg : 0) + p.skills[2] / 80) * rng.float(0.6, 1.6);
             sim.pgrid.near(a.x, a.y, 3, (q) => { if (q !== p && !q.army && hale(sim, q)) a.hp -= SPECIES[q.sp].str * (0.3 + (q.weapon ? q.weapon * 0.4 * ARMS[q.arm].dmg : 0) + q.skills[2] / 80) * rng.float(0.6, 1.6); }); // Los que están al lado no miran: ayudan.
             if (p.dead) a.hunger = 10;
@@ -122,13 +145,14 @@ export function updateAnimals(sim: Sim): void {
       a.cd = sim.tick + 18;
       if (mate && dens < Math.max(SCARCE + 1, d.herd * 0.8) && (d.diet !== 'c' || a.hunger < 45 || few) && rng.chance(d.breed * 0.36 * (few ? 2.6 : 1 - (wild.n[a.sp] / wild.q[a.sp]) * 0.6))) { spawnAnimal(sim, a.sp, a.x, a.y, 0, false); wild.n[a.sp]++; a.cd = sim.tick + TPY * 0.4; a.hunger += 10; }
     }
+    if (a.way !== undefined && trek(sim, a, steps)) continue;
     // 4. Desplazarse: mejor pasto, bioma y temperatura (esto produce las migraciones estacionales).
     let bx = 0, by = 0, bs = -1e9;
     const pinch = T < d.tmin + 4 ? 1 : T > d.tmax - 4 ? -1 : 0;
     for (let k = 0; k < 5; k++) {
       const x = a.x + rng.range(-6, 6), y = a.y + rng.range(-6, 6); if (x < 0 || y < 0 || x >= w.w || y >= w.h) continue;
-      const j = sim.idx(x, y); if (!walkable(w.biome[j])) continue;
-      const sc = (d.diet === 'c' ? 0 : w.grass[j] * (a.hunger > 30 ? 0.5 : 0.1)) + (d.biomes.includes(w.biome[j]) ? 45 : 0) + pinch * w.temp[j] * 14 - (w.owner[j] ? 35 : 0) - w.rad[j] + rng.int(30);
+      const j = sim.idx(x, y); if (!roams(a.sp, w.biome[j])) continue;
+      const sc = (marine(a.sp) ? w.fish[j] * 0.3 : d.diet === 'c' ? 0 : w.grass[j] * (a.hunger > 30 ? 0.5 : 0.1)) + (d.biomes.includes(w.biome[j]) ? 45 : 0) + pinch * w.temp[j] * 14 - (w.owner[j] ? 35 : 0) - w.rad[j] + rng.int(30);
       if (sc > bs) { bs = sc; bx = x - a.x; by = y - a.y; }
     }
     if (bs > -1e9) for (let k = 0; k < steps; k++) go(sim, a, bx, by);

@@ -3,6 +3,7 @@ export const B = {
   DEEP: 0, SEA: 1, LAKE: 2, RIVER: 3, BEACH: 4, PLAINS: 5, SAVANNA: 6, FOREST: 7, JUNGLE: 8,
   DESERT: 9, TUNDRA: 10, TAIGA: 11, SNOW: 12, SWAMP: 13, HILLS: 14, MOUNTAIN: 15, PEAK: 16,
   VOLCANO: 17, LAVA: 18, WASTE: 19,
+  STEPPE: 20, COLD: 21, REEF: 22, ASH: 23, MAGIC: 24, OASIS: 25, CLIFF: 26,
 } as const;
 
 export interface BiomeDef {
@@ -39,32 +40,43 @@ export const BIOMES: BiomeDef[] = [
   d('Volcán', 99, 0, 0, 0, 0),
   d('Lava', 99, 0, 0, 0, 0),
   d('Yermo', 1.4, 10, 0, 6, 10),
+  d('Estepa', 1, 185, 12, 48, 68),
+  d('Desierto frío', 1.45, 26, 6, 12, 18),
+  d('Arrecife', 99, 0, 0, 0, 0),
+  d('Tierra volcánica', 1.9, 45, 24, 62, 38),
+  d('Bosque encantado', 1.5, 150, 245, 70, 62),
+  d('Oasis', 1.1, 170, 130, 72, 74),
+  d('Costa rocosa', 2, 60, 30, 28, 44),
 ];
+/** Terrenos parecidos: a quien le gusta uno de la derecha, le va el de la izquierda. Así razas y criaturas ya definidas entienden los biomas nuevos. */
+const LIKE: [number, number[]][] = [[B.STEPPE, [B.PLAINS]], [B.COLD, [B.TUNDRA, B.SNOW]], [B.REEF, [B.SEA]], [B.ASH, [B.VOLCANO]], [B.OASIS, [B.DESERT]], [B.CLIFF, [B.BEACH, B.MOUNTAIN]]];
+export const kin = (l: number[]): number[] => [...l, ...LIKE.filter(([b, of]) => !l.includes(b) && of.some((q) => l.includes(q))).map(([b]) => b)];
 
-export const isSalt = (b: number) => b <= 1;
-export const isWater = (b: number) => b <= 3;
+export const isSalt = (b: number) => b <= 1 || b === B.REEF;
+export const isWater = (b: number) => b <= 3 || b === B.REEF;
 export const isFresh = (b: number) => b === B.LAKE || b === B.RIVER;
 /** Agua que sólo se cruza navegando. */
-export const isDeepWater = (b: number) => b <= 2;
+export const isDeepWater = (b: number) => b <= 2 || b === B.REEF;
 export const walkable = (b: number) => BIOMES[b].cost < 99;
-export const buildable = (b: number) => b >= B.BEACH && b <= B.HILLS && b !== B.SNOW || b === B.WASTE;
-export const farmable = (b: number) => b === B.PLAINS || b === B.SAVANNA || b === B.FOREST || b === B.TAIGA || b === B.JUNGLE || b === B.HILLS || b === B.SWAMP || b === B.TUNDRA;
+export const buildable = (b: number) => b >= B.BEACH && b <= B.HILLS && b !== B.SNOW || (b >= B.WASTE && b !== B.REEF);
+export const farmable = (b: number) => b === B.PLAINS || b === B.SAVANNA || b === B.FOREST || b === B.TAIGA || b === B.JUNGLE || b === B.HILLS || b === B.SWAMP || b === B.TUNDRA || b === B.STEPPE || b === B.ASH || b === B.MAGIC || b === B.OASIS;
 /** Biomas que el clima puede transformar entre sí. */
-export const climatic = (b: number) => (b >= B.PLAINS && b <= B.SWAMP) || b === B.WASTE;
+export const climatic = (b: number) => (b >= B.PLAINS && b <= B.SWAMP) || b === B.WASTE || b === B.STEPPE || b === B.COLD;
 
 export const SEA_LEVEL = 100;
 
 /** Bioma que corresponde a un suelo llano según temperatura (°C) y humedad (0-255). */
 export function climateBiome(temp: number, moist: number): number {
   if (temp < -9) return B.SNOW;
-  if (temp < -2) return moist > 120 ? B.TAIGA : B.TUNDRA;
-  if (temp < 5) return moist > 115 ? B.TAIGA : moist > 60 ? B.PLAINS : B.TUNDRA;
+  if (temp < -2) return moist > 120 ? B.TAIGA : moist < 70 ? B.COLD : B.TUNDRA;
+  if (temp < 5) return moist > 115 ? B.TAIGA : moist > 88 ? B.PLAINS : moist > 60 ? B.STEPPE : B.COLD;
   if (temp > 21) {
     if (moist < 85) return B.DESERT;
     if (moist < 140) return B.SAVANNA;
     return moist > 215 ? B.SWAMP : B.JUNGLE;
   }
-  if (moist < 48) return B.DESERT;
+  if (moist < 48) return temp < 13 ? B.COLD : B.DESERT;
+  if (moist < 84) return B.STEPPE;
   if (moist < 128) return B.PLAINS;
   return moist > 222 ? B.SWAMP : B.FOREST;
 }

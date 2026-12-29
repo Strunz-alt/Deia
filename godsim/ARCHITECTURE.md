@@ -260,6 +260,22 @@ La muralla no es un edificio: es el conjunto de tramos de `Settlement.ring` (`t`
 - **Favoritos**: `news/favs.ts` (`State.favs`, orden `favorito`) y `ui/favs.ts`. Nada de la simulación los lee.
 - `ai/animals.ts` reparte un cupo por especie (`wildQuota`). Por debajo de `SCARCE` ejemplares nadie la caza.
 
+## Biomas y ecosistemas
+
+- `world/biomes.ts` nombra los terrenos y `kin()` agrupa los parecidos. `world/ecology.ts` tiene la tabla `ECO`: suelo, aire, enfermedad, hierbas, costo de obra, estorbo y en qué se convierte cada uno al gastarse. **Todo sistema que quiera saber cuánto pesa la tierra le pregunta a `ECO` o a `landOf(sim, s)`**; no se repiten listas de biomas en otros archivos.
+- `w.base` guarda el bioma original y `w.wear` el desgaste. Talar, pastar y labrar suman; el descanso resta. `ecoYear` cambia el terreno y cuenta la causa en la crónica.
+- `entities/species.ts` da el hábitat y la dieta de cada animal; `ai/animals.ts` los mueve, `ai/migrate.ts` los hace migrar y anota extinciones locales. Tope de 190 animales por mundo.
+- `world/survey.ts` arma lo que muestran el cursor y las fichas. Sólo lee.
+
+## Regiones únicas (`src/regions/`)
+
+- `data.ts` es el catálogo (`REGIONS`, `MOODS`). `place.ts` las ubica al crear el mundo con un azar propio, para no alterar el del resto, y pinta el terreno. `life.ts` es su vida mensual y las expediciones.
+- Estado en `st.regions`; la legendaria es una `Creature` común con `saga` (edad, historia, carácter, tratos por reino). Combate, guaridas y rutas son los de siempre: `myth/creatures.ts` sólo consulta `spares` y `dealt`.
+- `harm[reino]` sube al talar, sacar o matar adentro (`trespass`) y baja con los meses. De ahí salen el enojo y la ruptura de pactos.
+- El recurso exclusivo es un objeto (`Item`) que sale de `stock`; crece sólo mientras la región conserva su naturaleza. Comerciar con la criatura cuesta comida real del pueblo.
+- Las partidas llegan por `visit`; `chances` depende de saber, combate, magia y peligro. Puede no haber premio.
+- Para sumar una región: ficha en `REGIONS`, su pincel en `carve` si hace falta y su efecto en `regionsMonth`.
+
 ## Escuelas y dificultad de las leyes
 
 `law/tiers.ts` da a cada ley y ordenanza una dificultad de 1 a 3 y calcula el lugar que tiene un reino (`realmRoom`) o una ciudad (`cityRoom`) según su escuela de derecho y sus juristas. `possible` mira los requisitos de siempre; `allowed` suma el lugar. Quien legisla dentro del mundo usa `allowed`; la orden del jugador usa `possible`. `law/schools.ts` lleva las corrientes filosóficas (`THOUGHTS`) y sus efectos mensuales.

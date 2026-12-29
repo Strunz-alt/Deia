@@ -4,6 +4,7 @@ import type { Person } from '../../sim/state';
 import { ARMS } from '../../entities/gear';
 
 import { A, SUITS } from '../../entities/arsenal';
+import { ARMORS } from '../../entities/arsenal';
 import { ARSENAL, dummy, forged, type Q } from './arsenal';
 
 const INK = '#2f262b', WOOD = '#6d4f34', GOLD = '#c9a24a', METAL = ['#8f6b42', '#a9b0b8', '#d5dade'];
@@ -54,6 +55,8 @@ export function armSprite(id: string): HTMLCanvasElement {
 }
 /** Una armadura sola, sobre un maniquí. */
 export const suitSprite = (i: number): HTMLCanvasElement => { const k = 's' + i, old = shown.get(k); if (old) return old; const c = dummy(SUITS[i].look, SUITS[i].cls); shown.set(k, c); return c; };
+/** Una de las comunes: cuero, malla o placas. */
+export const commonSuit = (i: number): HTMLCanvasElement => { const k = 'c' + i, old = shown.get(k); if (old) return old; const c = dummy(ARMORS[i].look, ARMORS[i].cls); shown.set(k, c); return c; };
 /** Cuánto baja el arma respecto del puño, en píxeles de mundo: el arco se toma del medio y las astas, a un tercio. */
 const GRIP: Record<string, number> = { arco: 4, arco_recurvo: 4, ballesta: 3, lanza: 4, lanza_cab: 4, pica: 5, alabarda: 4, ge: 4, baston: 3.5, dori: 4 };
 /** Dibuja lo que alguien lleva en las manos. `sw` va de 0 (quieto) a 1 (en mitad del golpe). `k` es hacia dónde mira. */

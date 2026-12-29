@@ -4,6 +4,8 @@ import { burnBuilding } from '../economy/buildings';
 import { hurt } from '../entities/life';
 import type { Sim } from '../sim/sim';
 import { bushCap, growFish } from './deposits';
+import { ecoYear, strainTile, wear } from './ecology';
+import { ventsMonth } from './volcano';
 import { B, BIOMES, climateBiome, climatic, isDeepWater, isWater, walkable } from './biomes';
 
 /** El mapa se recorre por franjas: cada tile se actualiza cada STRIPE días. */
@@ -29,11 +31,13 @@ export function environmentTick(sim: Sim): void {
   if (st.fires.length) fires(sim);
   if (st.lava.length) st.lava = st.lava.filter((l) => {
     if (sim.tick < l.t) return true;
-    if (sim.w.biome[l.i] === B.LAVA) { sim.setBiome(l.i, B.HILLS); sim.w.fert[l.i] = 90; }
+    if (sim.w.biome[l.i] === B.LAVA) { sim.setBiome(l.i, B.ASH); sim.w.fert[l.i] = 90; }
     return false;
   });
   storms(sim);
+  if (sim.tick % 120 === 0) ecoYear(sim);
   if (sim.tick % 10 === 0) {
+    ventsMonth(sim);
     st.droughts = st.droughts.filter((d) => d.until > sim.tick);
     // Clima global: deriva lenta hacia un objetivo que cambia cada varias décadas.
     const calm = st.off.includes('desastres');
@@ -91,11 +95,12 @@ function vegetation(sim: Sim): void {
         if (x >= 0 && y >= 0 && x < W && y < w.h) { const j = y * W + x; if (!w.trees[j] && BIOMES[w.biome[j]].trees > 60 && !w.crop[j] && !w.bld[j] && !w.road[j] && crowd(w, x, y) < 5) { w.trees[j] = 12; sim.touch(j); } }
       }
     }
+    strainTile(sim, i, dry, !dry && rainAt(sim, i % W, (i / W) | 0), T > 4);
     if (w.fert[i] < def.fert * 0.8 && !poison && rng.chance(0.2)) w.fert[i]++;
     // Cambio climático persistente: el bioma migra si el clima real difiere del que lo formó.
     if (climatic(b) && rng.chance(0.02) && Math.abs(sim.st.climate) > 1.2) {
       const nb = climateBiome(w.temp[i] + sim.st.climate, w.moist[i]);
-      if (nb !== b && !poison) sim.setBiome(i, nb);
+      if (nb !== w.base[i] && !poison) sim.setBiome(i, nb);
     } else if (b === B.WASTE && !poison && rng.chance(0.05)) sim.setBiome(i, climateBiome(w.temp[i], w.moist[i]));
     if (w.grass[i] >> 5 !== g0 || w.trees[i] >> 5 !== t0 || w.berry[i] > 60 !== r0) sim.touch(i);
   }
@@ -137,6 +142,7 @@ function fires(sim: Sim): void {
     sim.agrid.near(x, y, 0, (a) => { a.hp -= 7; });
     if (wet && rng.chance(0.4)) w.fire[i] = 0;
     if (!w.fire[i]) {
+      if (w.trees[i] > 60) wear(sim, i, 26);
       w.trees[i] = 0; w.grass[i] = 0; w.berry[i] = 0; w.crop[i] = w.crop[i] ? 1 : 0; w.fert[i] = Math.min(100, w.fert[i] + 6);
     } else keep.push(i);
     sim.touch(i);

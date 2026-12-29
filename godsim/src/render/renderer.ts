@@ -1,3 +1,4 @@
+import { ANIMALS } from '../entities/species';
 import { canvas, memo } from './art/base';
 import { unseen } from '../ai/inside';
 import { manual } from '../player/me';
@@ -22,7 +23,7 @@ import { hash2 } from '../core/rng';
 import { maxHp, working } from '../economy/buildings';
 import type { Fx, Sim } from '../sim/sim';
 import type { Animal, Building, Person } from '../sim/state';
-import { B, isDeepWater } from '../world/biomes';
+import { B, isDeepWater, isWater } from '../world/biomes';
 import { Camera } from './camera';
 import { Overlay, type Layer } from './overlay';
 import { R } from '../sim/state';
@@ -64,7 +65,8 @@ function stamp(s: HTMLCanvasElement, face = 1, kind = 0): Img {
   return r;
 }
 /** Andan a saltos altos: conejo, ciervo, oveja, gallina. */
-const HOPPER = new Set([0, 1, 2, 10]);
+// Especies que se mueven a saltos.
+const HOPPER = new Set([0, 1, 2, 10, 15, 23]);
 /** Rebote elástico de 0 a 1 que se pasa un poco y vuelve. */
 export const hull = (k: ShipKind, col: string, f: number) => (k === 'galera' ? galleySprite(col, f) : k === 'barca' ? skiffSprite(col, f) : boatSprite(col, f));
 const spring = (t: number) => 1 - Math.exp(-t * 9) * Math.cos(t * 17);
@@ -160,7 +162,8 @@ export class Renderer {
     if (z > 0.6) for (const a of st.animals) {
       if (a.rider || a.hp <= 0 || !inV(a.x, a.y)) continue; const q = this.ease(this.apos, a.id, a.x, a.y, k * 0.5, a.hp, a.cd, sim.tick - a.born < 2, 11), baby = sim.tick - a.born < 90 ? 0.62 : 1, sn = Math.sin(q.ph), spr = animalSprite(a.sp, q.go > 0.3 && Math.abs(sn) > 0.35 ? (sn > 0 ? 1 : 2) : 0);
       const px = q.x * TS + 4 + (hash2(a.id, 1) - 0.5) * 6, py = q.y * TS + 7 + (hash2(a.id, 2) - 0.5) * 5, sc = baby * (q.age < 0.6 ? spring(q.age) : 1); this.avis.push({ a, q, x: px, y: py, s: spr, sc });
-      items.push({ y: py, f: () => { const hop = Math.abs(sn) * q.go * (HOPPER.has(a.sp) ? 2.6 : 1.1), graze = !q.go && !this.calm && hash2(a.id, Math.floor(now / 1400)) > 0.7 ? 0.05 * Math.sin(now / 130) : 0; this.sprite(spr, px + (q.atk > 0 ? Math.sin(q.atk / 0.26 * 3.14) * 3 * q.face : 0), py, q.face, sc, hop, 1 - 0.12 * q.go * (1 - Math.abs(sn)) + graze, q.hit > 0 && !this.calm, 0); if (a.owner) { cx.fillStyle = kcol(sim.king(sim.setts.get(a.owner)?.kingdom ?? 0)?.color ?? 0); cx.fillRect(px - 1.4, py - spr.height * FINE * baby - 1.6 - hop, 2.8, 1.4); } } });
+      const env = ANIMALS[a.sp].env, wet = isWater(w.biome[sim.idx(a.x, a.y)]) && env !== 'aire', air = env === 'aire' ? 7 + (this.calm ? 0 : Math.sin(now / 420 + a.id) * 1.4) : 0;
+      items.push({ y: py, f: () => { if (wet && env) { cx.globalAlpha = 0.72; this.sprite(spr, px, py + (this.calm ? 0 : Math.sin(now / 500 + a.id) * 0.8), q.face, sc, 0, 1, q.hit > 0 && !this.calm, 0); cx.globalAlpha = 1; cx.fillStyle = 'rgba(255,255,255,.45)'; cx.fillRect(px - 3, py, 6, 0.8); return; } if (air) { cx.fillStyle = 'rgba(20,14,34,.22)'; cx.fillRect(px - 2, py - 0.6, 4, 1.2); this.sprite(spr, px, py - air, q.face, sc, 0, 1, q.hit > 0 && !this.calm, 0); return; } const hop = Math.abs(sn) * q.go * (HOPPER.has(a.sp) ? 2.6 : 1.1), graze = !q.go && !this.calm && hash2(a.id, Math.floor(now / 1400)) > 0.7 ? 0.05 * Math.sin(now / 130) : 0; this.sprite(spr, px + (q.atk > 0 ? Math.sin(q.atk / 0.26 * 3.14) * 3 * q.face : 0), py, q.face, sc, hop, 1 - 0.12 * q.go * (1 - Math.abs(sn)) + graze, q.hit > 0 && !this.calm, 0); if (a.owner) { cx.fillStyle = kcol(sim.king(sim.setts.get(a.owner)?.kingdom ?? 0)?.color ?? 0); cx.fillRect(px - 1.4, py - spr.height * FINE * baby - 1.6 - hop, 2.8, 1.4); } } });
     }
     for (const c of st.creatures) {
       if (c.hp <= 0 || c.x < x0 - 4 || c.x > x1 + 4 || c.y < y0 - 6 || c.y > y1 + 6) continue; const d = MYTHS[c.sp], q = this.ease(this.mpos, c.id, c.x, c.y, k * 0.6, c.hp, c.cd, sim.tick - c.born < 2, d.fly ? 7 : 9), px = q.x * TS + 4, py = q.y * TS + 7, big = mythScale(d.id) * (z < 0.9 ? 1.5 : 1);
@@ -291,7 +294,7 @@ export class Renderer {
   private walls(s: Settlement, inV: (x: number, y: number) => boolean, items: { y: number; f: () => void }[]): void {
     const { cx, sim } = this, W = sim.w.w, col = kcol(sim.king(s.kingdom)?.color ?? 0), harm = new Map(s.holes.map((h) => [h.i, h.hp])), work = new Map(s.def.works.map((g) => [g.i, g])), live = s.def.st === 'obra' || s.def.st === 'pausada', gates = new Set(s.ring.g), wild = s.def.st === 'abandonada' ? Math.min(1, (sim.tick - s.def.since) / 2400) : 0;
     const each = (i: number, f: (X: number, Y: number, x: number, y: number) => void) => { const x = i % W, y = (i / W) | 0; if (inV(x, y)) items.push({ y: y * TS + 5, f: () => f(x * TS, y * TS, x, y) }); };
-    if (s.def.moat > 0.05) for (const i of s.ring.t) { const x = i % W, y = (i / W) | 0; if (!inV(x, y)) continue; const u = Math.sign(x - s.x), v = Math.sign(y - s.y), o = Math.abs(x - s.x) > Math.abs(y - s.y) ? [u, 0] : [0, v]; if (sim.w.bld[i] || sim.w.biome[i] <= B.RIVER) continue; items.push({ y: y * TS - 40, f: () => { cx.globalAlpha = 0.25 + s.def.moat * 0.5; cx.fillStyle = s.def.moat > 0.6 ? '#3d6b8c' : '#6b5236'; cx.fillRect(x * TS + o[0] * 6, y * TS + 2 + o[1] * 5, TS, o[1] ? 3.4 : TS); cx.globalAlpha = 1; } }); }
+    if (s.def.moat > 0.05) for (const i of s.ring.t) { const x = i % W, y = (i / W) | 0; if (!inV(x, y)) continue; const u = Math.sign(x - s.x), v = Math.sign(y - s.y), o = Math.abs(x - s.x) > Math.abs(y - s.y) ? [u, 0] : [0, v]; if (sim.w.bld[i] || isWater(sim.w.biome[i])) continue; items.push({ y: y * TS - 40, f: () => { cx.globalAlpha = 0.25 + s.def.moat * 0.5; cx.fillStyle = s.def.moat > 0.6 ? '#3d6b8c' : '#6b5236'; cx.fillRect(x * TS + o[0] * 6, y * TS + 2 + o[1] * 5, TS, o[1] ? 3.4 : TS); cx.globalAlpha = 1; } }); }
     for (const o of s.def.old) each(o.i, (X, Y) => { cx.globalAlpha = 0.92; if (o.k === TERRAPLEN) this.bank(X, Y, false, 0.4); else cx.drawImage(wallSprite(false, true, KINDS[o.k].lvl, col), X, Y - 2.67, TS, 10.67); cx.globalAlpha = 1; this.weeds(o.i, X, Y, 0.8); });
     const plan = s.def.plan, stage = (i: number, X: number, Y: number) => { const g = work.get(i); if (g) this.scaffold(X, Y, g.prog / g.need, g.mat.length === 0); else if (live) { cx.fillStyle = '#c9a26a'; cx.fillRect(X + 1, Y + 4, 0.9, 3); cx.fillRect(X + 5.6, Y + 4, 0.9, 3); cx.fillStyle = 'rgba(240,226,190,.75)'; cx.fillRect(X, Y + 4.6, TS, 0.5); } };
     if (plan) for (let j = 0; j < plan.t.length; j++) { const i = plan.t[j], k = plan.k[j]; if (k === RISCO || (made(k) && s.ring.t.includes(i))) continue; each(i, (X, Y) => { if (made(k)) this.part(X, Y, k, false, 1, col); else stage(i, X, Y); }); }
@@ -316,7 +319,7 @@ private bank(X: number, Y: number, stakes: boolean, f: number): void {
   private weeds(i: number, X: number, Y: number, f: number): void { const { cx } = this, n = Math.round(f * 5); for (let q = 0; q < n; q++) { cx.fillStyle = q % 2 ? '#4f8a3a' : '#6aa84c'; const a = hash2(i, q, 5) * 6.6, b = hash2(i, q, 9) * 6; cx.fillRect(X + a, Y + 6.8 - b, 1.5, 1.1 + hash2(i, q, 2)); } }
   private water(x0: number, y0: number, x1: number, y1: number, now: number): void {
     if (this.calm) return; const { cx, sim } = this, w = sim.w, t = Math.floor(now / 420), g = this.cam.z * this.dpr >= 1.7 ? this.terrain.ground : null; if (g) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * w.w + x; if (w.biome[i] <= 3 && hash2(x, y, 77) < 0.3) glint(cx, x * TS, y * TS, now, i); } } else this.terrain.surf(cx, x0, y0, x1, y1, now);
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const b = w.biome[y * w.w + x]; if (b === B.LAVA) { cx.fillStyle = hash2(x, y, t) > 0.5 ? 'rgba(255,200,70,.4)' : 'rgba(255,90,30,.25)'; cx.fillRect(x * TS, y * TS, TS, TS); continue; } if (b > 3 || hash2(x, y, t >> 1) < 0.95) continue; if (g && hash2(x, y, t + 5) >= 0.1) continue; if (b < B.LAKE + 2 && hash2(x, y, t + 5) < 0.1 && w.fish[y * w.w + x] > fishCap(b) * 0.55) { cx.fillStyle = '#d7dee6'; cx.fillRect(x * TS + 3, y * TS + 2, 2.4, 1); cx.fillRect(x * TS + 2.2, y * TS + 1.4, 0.8, 2); } cx.fillStyle = 'rgba(225,245,255,.5)'; const a = x * TS + Math.floor(hash2(x, y, (t >> 1) + 1) * 4), e = y * TS + 2 + Math.floor(hash2(x, y, (t >> 1) + 2) * 4); if (t & 1) { cx.fillRect(a, e, 2, 1); cx.fillRect(a + 2, e - 1, 2, 1); cx.fillRect(a + 4, e, 2, 1); } else cx.fillRect(a + 1, e, 4, 1); }
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const b = w.biome[y * w.w + x]; if (b === B.LAVA) { cx.fillStyle = hash2(x, y, t) > 0.5 ? 'rgba(255,200,70,.4)' : 'rgba(255,90,30,.25)'; cx.fillRect(x * TS, y * TS, TS, TS); continue; } if (!isWater(b) || hash2(x, y, t >> 1) < 0.95) continue; if (g && hash2(x, y, t + 5) >= 0.1) continue; if (b < B.LAKE + 2 && hash2(x, y, t + 5) < 0.1 && w.fish[y * w.w + x] > fishCap(b) * 0.55) { cx.fillStyle = '#d7dee6'; cx.fillRect(x * TS + 3, y * TS + 2, 2.4, 1); cx.fillRect(x * TS + 2.2, y * TS + 1.4, 0.8, 2); } cx.fillStyle = 'rgba(225,245,255,.5)'; const a = x * TS + Math.floor(hash2(x, y, (t >> 1) + 1) * 4), e = y * TS + 2 + Math.floor(hash2(x, y, (t >> 1) + 2) * 4); if (t & 1) { cx.fillRect(a, e, 2, 1); cx.fillRect(a + 2, e - 1, 2, 1); cx.fillRect(a + 4, e, 2, 1); } else cx.fillRect(a + 1, e, 4, 1); }
   }
   private smoke(x: number, y: number, now: number): void { const { cx } = this; const n = this.rich ? 4 : 2; if (ready()) { for (let k = 0; k < (n >> 1); k++) { const f = (now / 2600 + (k * 2) / n) % 1, s = 5 + f * 4; cx.globalAlpha = 0.8 * (1 - f * 0.8); cx.drawImage(cut('efecto_humo', once('efecto_humo', f))!, x + f * 3 - s / 2, y - f * 10 - s + 1, s, s); } cx.globalAlpha = 1; return; } for (let k = 0; k < n; k++) { const f = (now / 2600 + k / n) % 1, r = 1.4 + f * 3.4; cx.globalAlpha = 0.75 * (1 - f); cx.drawImage(stamp(puff(f < 0.5 ? 2 : 3, '#d9d6dc')), x + Math.sin(f * 4 + k) * 1.2 + f * 3 - r / 2, y - f * 12 - r / 2, r, r); } cx.globalAlpha = 1; }
   private fires(inV: (x: number, y: number) => boolean, now: number): void {
@@ -477,6 +480,7 @@ private bank(X: number, Y: number, stakes: boolean, f: number): void {
     const put = (t: string, x: number, y: number, size: number, col: string, font: string) => { cx.font = `${font} ${size}px "Alegreya Sans", sans-serif`; const w = cx.measureText(t).width + 8; if (x < -w || y < -20 || x > cam.vw + w || y > cam.vh + 20) return false; for (const u of used) if (Math.abs(u[0] - x) < (u[2] + w) / 2 && Math.abs(u[1] - y) < (u[3] + size) / 2 + 2) return false; used.push([x, y, w, size]); cx.strokeStyle = 'rgba(28,18,32,.86)'; cx.lineWidth = Math.max(3, size / 4.5); cx.strokeText(t, x, y); cx.fillStyle = col; cx.fillText(t, x, y); return true; };
     if (cam.z < 1.6) for (const k of sim.livingKings().sort((a, b) => b.pop - a.pop)) { let x = 0, y = 0, n = 0; for (const s of sim.livingSetts(k.id)) { x += s.x * s.pop; y += s.y * s.pop; n += s.pop; } if (!n) continue; const [a, b] = cam.toScreen(x / n * TS, y / n * TS); const size = Math.min(25, 14 + Math.sqrt(k.pop) * 0.5); if (put(k.base, a, b - 26, size, foes.has(k.id) ? '#ff8f80' : '#fff3d6', '800')) { const f = cloth(k), h = size * 0.95; cx.drawImage(f, a - (h * 1.45) / 2, b - 30 - size * 0.55 - h, h * 1.45, h); } }
     for (const s of sim.livingSetts().sort((a, b) => b.pop - a.pop)) { const k = sim.king(s.kingdom), [a, b] = cam.toScreen(s.x * TS + 4, s.y * TS - 13); put(`${k?.capital === s.id ? '★ ' : ''}${s.name} ${s.pop}`, a, b - 4, cam.z > 1 ? 14 : 13, '#ffffff', '700'); }
+    for (const g of sim.st.regions) { const [a, b] = cam.toScreen(g.x * TS + 4, g.y * TS + 4); put(g.name, a, b, 13, g.state === 'perdida' ? '#b9b9b9' : '#cfe9ff', 'italic 700'); }
   }
 
   /** Qué hay bajo el puntero, priorizando lo más pequeño y visible. */

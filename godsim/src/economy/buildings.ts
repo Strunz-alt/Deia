@@ -7,6 +7,7 @@ import { walledTile } from '../politics/ring';
 import { ruled } from '../law/types';
 import { has } from '../law/legal';
 import { B, farmable, buildable } from '../world/biomes';
+import { eco } from '../world/ecology';
 import { SPECIES } from '../entities/species';
 import { ORE, coastal, inMap, type WorldData } from '../world/world';
 import type { Sim } from '../sim/sim';
@@ -146,7 +147,7 @@ export function findSite(sim: Sim, s: Settlement, type: BuildingType): number {
 const zeros = () => new Array<number>(NRES).fill(0);
 export function place(sim: Sim, s: Settlement, type: BuildingType, i: number, cost: Cost, res = -1): Building {
   const def = BUILDINGS[type], w = sim.w;
-  const b: Building = { id: sim.id(), type, x: i % w.w, y: (i / w.w) | 0, set: s.id, prog: 0, need: def.need, hp: def.hp, lvl: 0, born: sim.tick, mat: cost.map(([r, n]) => [r, n]), res, inv: res >= 0 ? zeros() : [], arq: cosmosOf(sim, s)?.id ?? '' };
+  const b: Building = { id: sim.id(), type, x: i % w.w, y: (i / w.w) | 0, set: s.id, prog: 0, need: Math.round(def.need * (1 + (eco(w.biome[i]).build ?? 0))), hp: def.hp, lvl: 0, born: sim.tick, mat: cost.map(([r, n]) => [r, n]), res, inv: res >= 0 ? zeros() : [], arq: cosmosOf(sim, s)?.id ?? '' };
   sim.st.buildings.push(b); sim.buildings.set(b.id, b); s.bld.push(b.id); sim.rebuilt(s.id); for (const [r, n] of cost) sim.owe(s.id, r, n);
   s.deco = s.deco.filter((q) => q.i !== i); w.bld[i] = b.id; w.trees[i] = 0; w.road[i] = 0; w.berry[i] = 0; w.crop[i] = 0; sim.touch(i);
   return b;

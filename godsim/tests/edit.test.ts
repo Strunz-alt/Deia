@@ -10,6 +10,8 @@ import type { Sim } from '../src/sim/sim';
 import { R, S } from '../src/sim/state';
 import { ORE } from '../src/world/world';
 import { isWater } from '../src/world/biomes';
+import { ARMS, SUITS } from '../src/entities/gear';
+import { wardrobe } from '../src/ui/wardrobe';
 
 const big = (sim: Sim) => sim.livingKings().sort((a, b) => b.pop - a.pop)[0], cap = (sim: Sim) => sim.sett(big(sim).capital)!;
 const doer = (sim: Sim) => (...l: Command[]) => { for (const c of l) sim.send(c); sim.flush(); };
@@ -83,4 +85,11 @@ test('una partida editada se guarda, se abre y sigue igual', () => {
 test('una partida de la versión 3 recibe gobierno de ciudad', () => {
   const a = legalCase('republica'), o = JSON.parse(toText(a)); o.version = 3; for (const s of o.settlements) delete s.city; for (const p of [...o.people, ...o.graves]) delete p.fix; for (const k of o.kingdoms) delete k.legal.heirFix;
   const b = fromText(JSON.stringify(o)); for (let i = 0; i < TPY; i++) b.step(); expect(b.livingSetts().filter((s) => s.pop >= 30).every((s) => s.city.council.length > 0)).toBe(true);
+});
+
+test('el vestidor muestra todas las piezas y cada ficha viste a la persona', () => {
+  const sim = legalCase('republica'), p = sim.st.people.find((q) => sim.adult(q))!, go = doer(sim), at = (f: string, v: number) => new RegExp(`data-id="${f}" data-n="${v}" aria-pressed="true"`); const h = () => wardrobe(sim, p);
+  const n = (f: string) => h().split(`data-id="${f}"`).length - 1; expect(n('arm')).toBe(ARMS.length + 1); expect(n('alt')).toBe(ARMS.length); expect(n('suit')).toBe(SUITS.length + 3);
+  go({ k: 'editar', what: 'persona', id: p.id, f: 'arm', v: 2 }); expect([p.weapon > 0, p.arm]).toEqual([true, 2]); expect(h()).toMatch(at('arm', 2)); go({ k: 'editar', what: 'persona', id: p.id, f: 'arm', v: -1 }); expect(p.weapon).toBe(0); expect(h()).toMatch(at('arm', -1));
+  go({ k: 'editar', what: 'persona', id: p.id, f: 'suit', v: -2 }); expect([p.armor, p.suit]).toEqual([2, 0]); expect(h()).toMatch(at('suit', -2)); go({ k: 'editar', what: 'persona', id: p.id, f: 'suit', v: 5 }); expect(p.suit).toBe(5); expect(h()).toMatch(at('suit', 5));
 });

@@ -14,6 +14,7 @@ import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import { NRES, P, R, type Person, type Settlement } from '../sim/state';
 import { B, buildable, isDeepWater } from '../world/biomes';
+import { dread } from '../regions/life';
 import { ORE, inMap, nearestFresh } from '../world/world';
 import { buildingsOf } from './buildings';
 import { cityComfort } from '../entities/life';
@@ -40,6 +41,7 @@ export function siteScore(sim: Sim, sp: number, x: number, y: number): number {
   }
   if (land < n * (d.swim || d.fly ? 0.3 : 0.45)) return -1; if (d.swim) sc += Math.min(30, wet * 3) - (wet ? 0 : 60);
   sc += fert / n * 0.62 * Math.min(1, 0.25 + d.eat * 0.75) + like / n * 34 + Math.min(16, ore * 2) + Math.min(12, wood * 1.5);
+  if (sim.st.regions.length) sc -= dread(sim, x, y);
   // Las ruinas atraen: hay piedra cortada, tierra roturada y caminos.
   if (sim.st.ruins.some((r) => Math.max(Math.abs(r.x - x), Math.abs(r.y - y)) < 5)) sc += 22;
   const t = w.temp[i]; if (t < d.tmin + 8) sc -= (d.tmin + 8 - t) * 2.2; if (t > d.tmax - 6) sc -= (t - d.tmax + 6) * 3;

@@ -14,6 +14,7 @@ import { mageName, magicOn } from '../magic/spells';
 import type { Sim } from '../sim/sim';
 import { P, R, S, fightOf, type Kingdom, type Party, type Person, type Settlement } from '../sim/state';
 import { walkable } from '../world/biomes';
+import { eco } from '../world/ecology';
 import { inMap } from '../world/world';
 import { M, MYTHS, can } from './bestiary';
 import { fightBeast, near, spawnCreature } from './creatures';
@@ -21,11 +22,12 @@ import { manual } from '../player/me';
 import { hoard } from '../entities/items';
 import { contract } from '../orgs/contracts';
 import { lairTarget, mishap, reckon, scoutOut, seek, storm, win } from '../orgs/guilds';
+import { chances, gate, visit } from '../regions/life';
 import type { Org } from '../sim/state';
 
 const far = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 const WHO = ['Halcones', 'Lobos', 'Cuervos', 'Hijos', 'Guardianes', 'Errantes', 'Faroles', 'Leones', 'Martillos', 'Zorros'], OF = ['del Alba', 'de la Bruma', 'del Camino Largo', 'de Hierro', 'del Último Fuego', 'de la Luna Rota', 'del Norte', 'sin Rey', 'del Juramento', 'de Ceniza'];
-export const GOALS: Record<Party['goal'], string> = { cazar: 'va tras una criatura', ruina: 'explora unas ruinas', brujo: 'persigue a un nigromante', guarida: 'va a limpiar una guarida', explorar: 'reconoce tierras sin mapa', volver: 'vuelve a casa', descanso: 'descansa en el pueblo' };
+export const GOALS: Record<Party['goal'], string> = { cazar: 'va tras una criatura', ruina: 'explora unas ruinas', brujo: 'persigue a un nigromante', guarida: 'va a limpiar una guarida', explorar: 'reconoce tierras sin mapa', region: 'va hacia una región única', volver: 'vuelve a casa', descanso: 'descansa en el pueblo' };
 export const partyOf = (sim: Sim, p: Person): Party | undefined => (p.party > 0 ? sim.st.parties.find((q) => q.id === p.party) : undefined);
 export const members = (sim: Sim, a: Party): Person[] => a.men.map((id) => sim.person(id)).filter((p): p is Person => !!p && !p.dead && p.party === a.id);
 
@@ -54,6 +56,7 @@ function quest(sim: Sim, a: Party, men: Person[]): boolean {
     const odds = (power * 26) / (d.hp * (0.6 + d.rank * 0.35)), v = odds < 0.75 - Math.min(0.3, a.fame / 120) ? 0 : (d.rank + (k && has(k, 'recompensas') ? 1.5 : 0) + c.kills * 0.2) / (1 + D / 22) * rng.float(0.7, 1.3); if (v > best) { best = v; go = ['cazar', c.id, c.x, c.y]; } }
   for (const p of sim.st.people) if (p.party < 0 && !p.dead) { const D = far(p.x, p.y, s.x, s.y), v = D > 60 || reg[sim.idx(p.x, p.y)] !== here ? 0 : (3.4 / (1 + D / 22)) * rng.float(0.7, 1.3); if (v > best) { best = v; go = ['brujo', p.id, p.x, p.y]; } }
   for (const q of sim.st.ruins) { const D = far(q.x, q.y, s.x, s.y); if (q.dug || D > 70 || near(sim, q.x, q.y, 4) || reg[sim.idx(q.x, q.y)] !== here) continue; const v = ((1.2 + lead.pers[P.CUR] / 70) / (1 + D / 28)) * rng.float(0.7, 1.3); if (v > best) { best = v; go = ['ruina', q.set, q.x, q.y]; } }
+  for (const g of sim.st.regions) { if (!g.known.includes(s.kingdom) || g.state === 'perdida') continue; const D = far(g.x, g.y, s.x, s.y), o = D > 75 ? 0 : chances(sim, men, g); if (o < 0.36 - lead.pers[P.COU] / 700) continue; const i = gate(sim, g, sim.idx(s.x, s.y)), v = i < 0 ? 0 : ((o * 2.4 + lead.pers[P.CUR] / 90) / (1 + D / 28)) * rng.float(0.7, 1.3); if (v > best) { best = v; go = ['region', g.id, i % sim.w.w, (i / sim.w.w) | 0]; } }
   if (!go || s.stock[R.FOOD] < men.length * 6) return false; setOut(sim, a, men, go); return true;
 }
 /** La partida carga víveres, se arma y sale hacia su aventura. */
@@ -69,7 +72,7 @@ export function updateParties(sim: Sim): void {
     if ((sim.tick + a.id) % 5) continue; const men = members(sim, a); a.men = men.map((p) => p.id); if (!men.length) { if (a.fame > 3 && a.goal !== 'descanso') sim.log('muerte', `Nadie volvió de ${a.name.replace('Los', 'los')}.`, 2, { x: a.x, y: a.y, set: a.from }); continue; }
     let lead = sim.person(a.leader); if (!lead || lead.dead || lead.party !== a.id) { lead = men.reduce((x, y) => (y.skills[S.LEAD] > x.skills[S.LEAD] ? y : x)); a.leader = lead.id; }
     let s = sim.sett(a.from); if (!s) { const t = near(sim, lead.x, lead.y, 60); if (!t) { dissolve(sim, a); continue; } a.from = t.id; s = t; for (const p of men) { p.set = t.id; p.home = 0; } }
-    if (a.goal !== 'descanso' && !feedGroup(men, a, 1 - Math.max(...men.map((p) => sk(p, 'supervivencia'))) / 260)) { if (a.goal !== 'volver') home(sim, a); }
+    if (a.goal !== 'descanso' && !feedGroup(men, a, 1 + (eco(sim.w.biome[sim.idx(lead.x, lead.y)]).eat ?? 0) * 0.6 - Math.max(...men.map((p) => sk(p, 'supervivencia'))) / 260)) { if (a.goal !== 'volver') home(sim, a); }
     const weak = men.filter((p) => p.hp > maxLife(p) * 0.45).length < men.length * 0.5;
     if (a.goal === 'descanso' && manual(sim, a.leader)) continue; // Decide quien juega.
     if (a.goal === 'descanso') {
@@ -81,6 +84,7 @@ export function updateParties(sim: Sim): void {
     if (a.goal === 'cazar') { const c = st.creatures.find((q) => q.id === a.aim); if (!c) { home(sim, a); continue; } if (far(c.x, c.y, a.x, a.y) > 4) { a.x = c.x; a.y = c.y; lead.path = null; } }
     if (a.goal === 'brujo') { const b = sim.person(a.aim); if (!b || b.dead || b.party >= 0) { home(sim, a); continue; } a.x = b.x; a.y = b.y; }
     if (a.goal === 'guarida' && far(lead.x, lead.y, a.x, a.y) <= 3 && !lairTarget(sim, a)) { storm(sim, a, a.aim); continue; } if (a.goal === 'explorar' && far(lead.x, lead.y, a.x, a.y) <= 2) { scoutOut(sim, a); continue; }
+    if (a.goal === 'region' && far(lead.x, lead.y, a.x, a.y) <= 2) { visit(sim, a, men, lead); continue; }
     if (a.goal === 'ruina' && far(lead.x, lead.y, a.x, a.y) <= 2) dig(sim, a, men, lead);
   }
   if (st.parties.some((a) => !a.men.length)) st.parties = st.parties.filter((a) => a.men.length);

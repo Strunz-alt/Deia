@@ -9,11 +9,11 @@ export const PER_WOOD = 25, PER_BERRY = 22, PER_FISH = 9;
 /** Un arbolado por debajo de esto es un tocón con brotes. */
 export const STUMP = 11;
 
-const BUSH: Partial<Record<number, number>> = { [B.PLAINS]: 130, [B.FOREST]: 200, [B.SAVANNA]: 120, [B.JUNGLE]: 220, [B.HILLS]: 120, [B.TAIGA]: 130, [B.SWAMP]: 110, [B.TUNDRA]: 70 };
+const BUSH: Partial<Record<number, number>> = { [B.PLAINS]: 130, [B.FOREST]: 200, [B.SAVANNA]: 120, [B.JUNGLE]: 220, [B.HILLS]: 120, [B.TAIGA]: 130, [B.SWAMP]: 110, [B.TUNDRA]: 70, [B.STEPPE]: 80, [B.MAGIC]: 220, [B.OASIS]: 230, [B.ASH]: 60, [B.CLIFF]: 50 };
 /** Frutos que puede dar un tile: sólo algunos tienen arbustos, siempre los mismos. */
 export const bushCap = (w: WorldData, i: number): number => (w.crop[i] || w.bld[i] || w.road[i] || hash2(i, 77) > 0.24 ? 0 : BUSH[w.biome[i]] ?? 0);
 
-export const fishCap = (b: number): number => (b === B.RIVER ? 110 : b === B.LAKE ? 200 : b === B.SEA ? 230 : b === B.DEEP ? 150 : 0);
+export const fishCap = (b: number): number => (b === B.RIVER ? 110 : b === B.LAKE ? 200 : b === B.SEA ? 230 : b === B.DEEP ? 150 : b === B.REEF ? 255 : 0);
 /** Crecimiento logístico: un banco casi vacío tarda años en rehacerse; uno sano repone rápido. */
 export function growFish(w: WorldData, i: number): void {
   const c = fishCap(w.biome[i]), f = w.fish[i];
@@ -34,7 +34,7 @@ export function enrich(w: WorldData, seed: number): void {
     const vein = (s: number) => fbm(x * 0.11, y * 0.11, seed + s, 2), r = rng.next();
     if (w.ore[i] === ORE.STONE && r < 0.55) {
       if (vein(1200) > 0.57) { w.ore[i] = ORE.COPPER; w.oreN[i] = 90 + rng.int(110); } else if (vein(1300) > 0.62) { w.ore[i] = ORE.TIN; w.oreN[i] = 60 + rng.int(80); }
-    } else if (!w.ore[i] && b >= B.PLAINS && b <= B.HILLS && b !== B.SNOW) {
+    } else if (!w.ore[i] && ((b >= B.PLAINS && b <= B.HILLS && b !== B.SNOW) || b >= B.STEPPE)) {
       let wet = b === B.SWAMP; if (!wet) for (const j of [i - 1, i + 1, i - W, i + W]) if (j >= 0 && j < n && isFresh(w.biome[j])) wet = true;
       if (wet && r < 0.16) { w.ore[i] = ORE.CLAY; w.oreN[i] = 120 + rng.int(130); }
       else if (r > 0.984) { w.ore[i] = ORE.STONE; w.oreN[i] = 40 + rng.int(60); }

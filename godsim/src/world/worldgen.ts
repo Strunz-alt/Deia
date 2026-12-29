@@ -1,6 +1,7 @@
 import { fbm, ridged } from '../core/noise';
 import { Rng } from '../core/rng';
 import { B, BIOMES, SEA_LEVEL, isWater } from './biomes';
+import { habitats } from './habitats';
 import { enrich } from './deposits';
 import { ORE, classify, emptyWorld, settleTile, type WorldData } from './world';
 
@@ -138,6 +139,7 @@ export function generateWorld(o: GenOptions): WorldData {
   for (let i = 0; i < n; i++) if (w.biome[i] === B.MOUNTAIN || w.biome[i] === B.PEAK) mts.push(i);
   const nv = mts.length ? Math.min(5, 1 + Math.floor(n / 26000)) : 0;
   for (let k = 0; k < nv; k++) w.biome[rng.pick(mts)] = B.VOLCANO;
+  habitats(w, seed, dist);
 
   for (let i = 0; i < n; i++) {
     settleTile(w, i);
@@ -147,7 +149,7 @@ export function generateWorld(o: GenOptions): WorldData {
     w.trees[i] = def.trees >= 100 ? (rng.chance(patch > 0.56 ? 0.62 : patch > 0.42 ? 0.34 : 0.08) ? Math.round(def.trees * (0.55 + 0.45 * rng.next())) : 0) : (rng.chance(0.03) ? def.trees : 0);
     placeOre(w, i, rng, seed);
   }
-  enrich(w, seed);
+  enrich(w, seed); w.base.set(w.biome);
   return w;
 }
 
@@ -155,8 +157,8 @@ const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
 /** Vetas agrupadas por ruido: la piedra abunda; hierro, carbón y oro forman distritos. */
 function placeOre(w: WorldData, i: number, rng: Rng, seed: number): void {
-  const b = w.biome[i]; if (b !== B.HILLS && b !== B.MOUNTAIN && b !== B.TUNDRA && b !== B.DESERT) return;
-  const x = i % w.w, y = (i / w.w) | 0, rich = b === B.MOUNTAIN ? 1 : b === B.HILLS ? 0.7 : 0.12;
+  const b = w.biome[i]; if (b !== B.HILLS && b !== B.MOUNTAIN && b !== B.TUNDRA && b !== B.DESERT && b !== B.COLD && b !== B.ASH && b !== B.CLIFF) return;
+  const x = i % w.w, y = (i / w.w) | 0, rich = b === B.MOUNTAIN ? 1 : b === B.HILLS || b === B.ASH ? 0.7 : b === B.CLIFF ? 0.35 : b === B.COLD ? 0.2 : 0.12;
   if (!rng.chance(0.5 * rich)) return;
   const vein = (s: number) => fbm(x * 0.11, y * 0.11, seed + s, 2);
   const r = rng.next();

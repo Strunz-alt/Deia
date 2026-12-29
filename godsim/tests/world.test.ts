@@ -18,7 +18,7 @@ test('todo río llega a otra agua', () => {
   const w = make('rios', 160, 120).w; let bad = 0, total = 0; const seen = new Uint8Array(w.biome.length);
   for (let s = 0; s < w.biome.length; s++) {
     if (w.biome[s] !== B.RIVER || seen[s]) continue; const st = [s]; seen[s] = 1; let ok = false; total++;
-    while (st.length) { const i = st.pop()!, x = i % w.w; for (const j of [x ? i - 1 : -1, x < w.w - 1 ? i + 1 : -1, i - w.w, i + w.w]) { if (j < 0 || j >= w.biome.length) continue; if (w.biome[j] <= B.LAKE) ok = true; else if (w.biome[j] === B.RIVER && !seen[j]) { seen[j] = 1; st.push(j); } } }
+    while (st.length) { const i = st.pop()!, x = i % w.w; for (const j of [x ? i - 1 : -1, x < w.w - 1 ? i + 1 : -1, i - w.w, i + w.w]) { if (j < 0 || j >= w.biome.length) continue; if (isWater(w.biome[j]) && w.biome[j] !== B.RIVER) ok = true; else if (w.biome[j] === B.RIVER && !seen[j]) { seen[j] = 1; st.push(j); } } }
     if (!ok) bad++;
   }
   expect(total).toBeGreaterThan(0); expect(bad).toBe(0);
