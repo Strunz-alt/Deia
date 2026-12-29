@@ -248,8 +248,11 @@ Cada etapa se cierra con pruebas propias, guardado compatible y su informe antes
 - [x] Formaciones visibles: columna de marcha, soldados en su puesto y nombre de la formación sobre la tropa.
 - [x] Destacados: generales, abogados y legisladores que doblan el promedio de su oficio. Los juicios tienen abogados pagados por las partes.
 
+- [x] Reservas del Estado, revueltas con costo y secesiones que se cierran (medición en `docs/equilibrio/`).
+
 ## Equilibrio por ajustar
 
+- Las guerras de independencia quedaron raras y algunas semillas pasan un siglo casi sin guerras.
 - Un asedio de criaturas en los primeros años todavía puede costarle diez o doce vidas a un pueblo chico.
 - La traza con calles rige para lo que se construye desde ahora: las ciudades de partidas viejas conservan su apretujamiento.
 - Con la fundación de aldeas apagada, un reino todavía puede sumar ciudades por conquista o tratado.

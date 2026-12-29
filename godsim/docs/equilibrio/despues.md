@@ -40,3 +40,29 @@
 **Ciudades con más alzamientos** (revueltas, triunfos, secesiones): Vado Sol (beta) 5/1/1; Bortark (beta) 5/0/0; Vado Laurel (beta) 5/2/0; Zharghul (beta) 3/1/1; Aelondel (beta) 2/1/1; Gorzahar (beta) 2/2/1; Gorvark (beta) 2/2/1; Karhald (beta) 3/1/0; Puertolaurel (beta) 2/1/1; Zarbazar (beta) 1/1/1.
 
 **Reinos al final** (población, oro, grano público, meses): Imperio de Campoverde 2112, 108, 3, 44,5; Imperio de Cyrondel 902, 33, 11, sin impuestos; Democracia de Gorvark 170, 2, 1, 11,1; Reino de Zarbazar 160, 0, 3, sin impuestos; Tribu de Aelondel 48, 0, 0, sin impuestos; Reino de Gorvark 125, 1, 4, 6,7; Reino de Montenogal 49, 6, 4, 75,3; Imperio de Ríogris 1219, 59, 6, 58,0; República de Aelnemar 601, 6, 4, 8,3; Imperio de Grokzahar 233, 2, 12, 6,0.
+
+
+## Antes y después
+
+Mismas semillas (alfa, beta y gamma), 130 años.
+
+| | Antes | Después |
+|---|---|---|
+| Asaltos sin defensores | 45 de 88 (51 %) | 3 de 23 (13 %) |
+| Más triunfos de una ciudad en 50 años | 7 | 2 |
+| Guerras de independencia | 66 de 135 (49 %) | 1 de 27 (4 %) |
+| Guerras terminadas con más de 5 caídos | 30 de 133 (23 %) | 16 de 27 (59 %); con nombre de guerra, 10 de 13 (77 %) |
+| Reinos en paz y sin hambre con 2 meses de reserva o más | 67 % | 84 % |
+| Sueldos impagos | 32 % | 11 % |
+| Revueltas, secesiones, crisis fiscales | 111, 68, 45 | 39, 8, 21 |
+| Población final | 5253 | 5628 (+7 %) |
+| Milisegundos por año | 1997 | 2048 (+3 %) |
+
+Dos semillas que no se usaron para ajustar (delta y epsilon, 90 años): asaltos sin defensores de 10 de 11 a 2 de 9; triunfos de una ciudad en 50 años de 5 a 2; guerras con más de 5 caídos de 3 de 26 a 9 de 19; reinos con 2 meses o más de 66 % a 78 %; guerras de independencia de 9 a 0, y por otras causas de 20 a 22; población de 3464 a 3207 (−7 %).
+
+## Límites
+
+- Hay muchas menos guerras en total: 27 contra 135. La mayor parte de la baja son las de independencia y las de reinos que no podían juntar doce personas. En una semilla tranquila puede haber una sola en 130 años.
+- La guerra de independencia quedó rara. La corona suele pactar un fuero o castigar una revuelta antes de llegar a una campaña.
+- La población de `beta` crece 35 % (1082 a 1462). La explicación más probable es que hay menos guerras y menos ciudades que cambian de manos; no se aisló. Alfa y gamma no se mueven.
+- Una aldea muy chica y lejos de todo sigue sin defensa si el reino no tiene soldados de sobra.
