@@ -257,7 +257,10 @@ export interface State {
   stats: number[][];
   counters: { births: number; deaths: number; byCause: Record<string, number> };
   /** Personaje que maneja quien juega. */ player: Avatar | null;
+  /** A quiénes sigue de cerca quien juega (news/favs.ts). */ favs: Fav[];
 }
+export type FavKind = 'persona' | 'criatura' | 'animal' | 'asentamiento' | 'reino';
+export interface Fav { k: FavKind; id: number; /** Desde cuándo. */ t: number; name: string; /** Última posición conocida. */ x: number; y: number; end: number; how: string }
 
 /** Los campos opcionales de una persona, siempre en el mismo orden. Darles lugar al nacer mantiene igual la forma interna de todos los objetos: sin esto el motor de JavaScript lee cada persona mucho más despacio. */
 export function roomy(p: Person): Person {

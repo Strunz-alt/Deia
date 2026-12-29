@@ -8,7 +8,7 @@ import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import { NRES, R, type BuildingType, type Settlement } from '../sim/state';
 import { coastal } from '../world/world';
-import { BUILDINGS, buildingName, buildingsOf, costOf, destroyBuilding, findFields, lacking, planBuilding, upgrade, working, type Cost } from './buildings';
+import { BUILDINGS, HOUSE_CAP, buildingName, buildingsOf, costOf, destroyBuilding, findFields, lacking, planBuilding, upgrade, working, type Cost } from './buildings';
 import { foodYears } from './labor';
 import { portProject } from '../sea/demand';
 import { shipsOf } from '../sea/ships';
@@ -66,9 +66,9 @@ export function planWorks(sim: Sim, s: Settlement): void {
   const add = (t: BuildingType, score: number) => { if (score > 0 && can(t) && (t === 'casa' || all.reduce((n, b) => n + (b.type === t && working(b) ? 1 : 0), 0) < 1 + Math.floor(s.pop / 1500))) list.push({ t: BUILDINGS[t].name, score, cost: costOf(sim, s, t), run: () => !!planBuilding(sim, s, t) }); };
   const P = s.pop, war = atWarAny(sim, k.id), front = sim.tick - s.alarm < 1200 || war, sat = (r: number) => s.stock[r] / s.cap[r], mines = s.ores.length > 12, c = hasTech(k, 'construccion');
 
-  let roomy = s.housing; for (const b of all) if (b.type === 'casa' && !b.lvl) roomy += 5; const ahead = fy > 0.35 && s.hungry < 10 ? P * 0.08 : 0, short = P + 3 + ahead - roomy; // Con la despensa llena se edifica para los que vienen.
+  let roomy = s.housing; for (const b of all) if (b.type === 'casa' && !b.lvl) roomy += HOUSE_CAP[1]; const ahead = fy > 0.35 && s.hungry < 10 ? P * 0.08 : 0, short = P + 3 + ahead - roomy; // Con la despensa llena se edifica para los que vienen.
   if (short > 0) {
-    const sc = 62 + Math.min(34, (short / P) * 90), tall = hasTech(k, 'arquitectura'), up = c && P > 40 ? all.find((b) => b.type === 'casa' && !working(b) && b.lvl < (tall ? 3 : 2)) : undefined, cost: Cost = up?.lvl === 2 ? [[R.MATS, 10], [R.PLANKS, 6]] : [[R.STONE, 8], [R.PLANKS, 6]];
+    const sc = (roomy < P ? 62 : 45) + Math.min(34, (short / P) * 90) /* con todos bajo techo, la casa que se hace por si acaso compite con el resto de las obras */, tall = hasTech(k, 'arquitectura'), up = c && P > 40 ? all.find((b) => b.type === 'casa' && !working(b) && b.lvl < (tall ? 3 : 2)) : undefined, cost: Cost = up?.lvl === 2 ? [[R.MATS, 10], [R.PLANKS, 6]] : [[R.STONE, 8], [R.PLANKS, 6]];
     if (up) list.push({ t: 'Ampliar viviendas', score: sc + (lacking(sim, s, cost).length ? -14 : 3), cost, run: () => (upgrade(sim, up, cost, 35), true) });
     add('casa', sc);
   }

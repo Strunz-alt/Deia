@@ -1,3 +1,6 @@
+import { canvas, memo } from './art/base';
+import { unseen } from '../ai/inside';
+import { manual } from '../player/me';
 import { SPECIES } from '../entities/races';
 import { crosses } from '../ai/path';
 import { ENGINES } from '../siege/engines';
@@ -34,6 +37,7 @@ import { FINE, FLAG, FLAG_OWN, SMOKE, unit, animalSprite, bannerSprite, boatSpri
 import { glint } from './ground';
 import { TS, Terrain, treeV, treeX, treeY } from './terrain';
 
+const favStar = (): HTMLCanvasElement => memo('favorito', () => { const [c, x] = canvas(7, 7); const row = ['...#...', '..#o#..', '###o###', '#ooooo#', '.#ooo#.', '#oo#oo#', '##...##']; row.forEach((r, j) => [...r].forEach((k, i) => { if (k !== '.') { x.fillStyle = k === '#' ? '#4a2f08' : '#ffd23f'; x.fillRect(i, j, 1, 1); } })); return c; });
 export interface Pick { kind: 'persona' | 'animal' | 'criatura' | 'guarida' | 'edificio' | 'maquina' | 'barco' | 'asentamiento' | 'tile'; id: number }
 export interface Brush { x: number; y: number; r: number; color: string; /** Lo que se va a colocar, a media tinta. */ ghost?: HTMLCanvasElement; /** Acá no se puede usar. */ no?: boolean; /** Color de lo que va a quedar pintado. */ tint?: string }
 /** Posición suavizada y gestos: `go` 0-1 cuánto camina, `ph` fase del paso, `age` desde que se lo ve, `hit` y `atk` golpes recién recibidos y dados (s). */
@@ -69,7 +73,7 @@ const spring = (t: number) => 1 - Math.exp(-t * 9) * Math.cos(t * 17);
 /** Por debajo de este acercamiento el mapa se lee como mapa político. */
 export const FAR = 1.6;
 export class Renderer {
-  cam: Camera; terrain: Terrain; overlay: Overlay; layer: Layer = 'ninguna'; night = true; labels = true; weather = true; /** Muestra los vínculos entre capitales. */ bonds = false;
+  cam: Camera; terrain: Terrain; overlay: Overlay; layer: Layer = 'ninguna'; night = true; labels = true; weather = true; /** Muestra los vínculos entre capitales. */ bonds = false; /** Dibuja también a quien está puertas adentro o de una puerta a otra (ai/inside.ts). */ everyone = false;
   /** Primer elegido de una herramienta de dos pasos. */ from: { x: number; y: number } | null = null;
   /** Persona con la que se juega, con lo que está señalando. */ mark: { id: number; auto: boolean; range: { r: number; color: string } | null; goal: { x: number; y: number } | null; foe: { on: string; id: number } | null; crowd: number } | null = null;
   private borders: Borders; /** Ciudad bajo el puntero, para resaltar sus guerras de lejos. */ hoverTown = 0;
@@ -168,12 +172,13 @@ export class Renderer {
         if (c.sp === M.hada && !this.calm) for (let n = 0; n < 3; n++) { const a = now / 500 + n * 2.1 + c.id; cx.fillStyle = n ? '#fff6b0' : '#bff4ff'; cx.fillRect(px + Math.cos(a) * 5, py - lift - 5 + Math.sin(a * 1.3) * 5, 0.9, 0.9); }
       } });
     }
+    this.starred.clear(); for (const f of st.favs) if (!f.end) this.starred.add(f.id);
     this.vis.length = 0; const crowd = st.people.length > 1500; if (this.heap.length !== w.w * w.h) this.heap = new Float64Array(w.w * w.h);
     for (const p of st.people) {
-      if (p.dead || !inV(p.x, p.y)) continue; const run = p.task?.k === 'huir' || p.task?.k === 'cazar', q = this.ease(this.pos, p.id, p.x, p.y, k, p.hp, p.cd, sim.tick - p.born < 2, run ? 15 : 10.5), px = q.x * TS + 4 + (hash2(p.id, 5) - 0.5) * 6, py = q.y * TS + 7 + (hash2(p.id, 6) - 0.5) * 5;
+      if (p.dead || !inV(p.x, p.y) || (!this.everyone && unseen(sim, p) && !this.starred.has(p.id) && !(this.selected?.kind === 'persona' && this.selected.id === p.id) && !manual(sim, p.id))) continue; const run = p.task?.k === 'huir' || p.task?.k === 'cazar', q = this.ease(this.pos, p.id, p.x, p.y, k, p.hp, p.cd, sim.tick - p.born < 2, run ? 15 : 10.5), px = q.x * TS + 4 + (hash2(p.id, 5) - 0.5) * 6, py = q.y * TS + 7 + (hash2(p.id, 6) - 0.5) * 5;
       const v = { p, q, x: px, y: py }; this.vis.push(v); if (near && p.task?.a === W.CHOP && p.task.ph === PH.WORK) this.chopped.add(p.y * w.w + p.x);
       // En una casilla llena, del quinto en adelante no se distingue a nadie: no se dibuja.
-      if (crowd) { const at = p.y * w.w + p.x, n = Math.max(0, this.heap[at] - this.frame * 8); if (n >= 4 && !p.army && !(this.selected?.kind === 'persona' && this.selected.id === p.id)) continue; this.heap[at] = this.frame * 8 + Math.min(4, n + 1); }
+      if (crowd) { const at = p.y * w.w + p.x, n = Math.max(0, this.heap[at] - this.frame * 8); if (n >= 4 && !p.army && !this.starred.has(p.id) && !(this.selected?.kind === 'persona' && this.selected.id === p.id)) continue; this.heap[at] = this.frame * 8 + Math.min(4, n + 1); }
       if (z <= 0.6) { cx.fillStyle = kcol(sim.kingOf(p)?.color ?? 7); cx.fillRect(px - 1.5, py - 3, 3, 3); continue; }
       this.row(py).push(v);
     }
@@ -183,7 +188,7 @@ export class Renderer {
     if (this.frame % 240 === 0) { for (const [id, b] of this.built) if (this.frame - b.seen > 600) this.built.delete(id); for (const m of [this.pos, this.apos, this.mpos, this.epos]) for (const [id, q] of m) if (this.frame - q.seen > 120) m.delete(id); }
 
     this.fires(inV, now); this.effects(dt); if (this.weather) { this.storms(now, dt); for (const f of this.sky) f(); this.sky.length = 0; }
-    this.selection(now); if (z > 0.3) this.hosts(now); if (this.mark) this.drawMark(now); if (this.bonds) this.drawBonds(now); if (this.aims.length) this.drawAims(now); if (this.pings.length) this.drawPings(now); if (this.brush) this.drawBrush(); if (this.from) this.drawFrom(now);
+    if (this.starred.size) this.drawStars(now); this.selection(now); if (z > 0.3) this.hosts(now); if (this.mark) this.drawMark(now); if (this.bonds) this.drawBonds(now); if (this.aims.length) this.drawAims(now); if (this.pings.length) this.drawPings(now); if (this.brush) this.drawBrush(); if (this.from) this.drawFrom(now);
     cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (this.night) this.darkness(X, Y); if (this.labels) this.names();
   }
@@ -382,6 +387,14 @@ private bank(X: number, Y: number, stakes: boolean, f: number): void {
     this.sky.push(() => { const { cx } = this, col = kind === 'tormenta' ? '#6d7288' : kind === 'nieve' ? '#f2f6fb' : '#aeb8c8', n = Math.min(14, 3 + Math.floor(r / 14)); for (let k = 0; k < n; k++) { const a = k * 2.4, d = Math.sqrt((k + 0.3) / n) * r * 0.85, c = cloudSprite(k % 4, col), s = (0.75 + hash2(k, id, 5) * 0.55) * (ready() ? 0.6 : 1), bob = this.calm ? 0 : Math.sin(now / 1500 + k) * 2; cx.globalAlpha = this.cam.z > 3 ? 0.4 : 0.78; cx.drawImage(c, x + Math.cos(a) * d - c.width * s / 2 + bob, y + Math.sin(a) * d * 0.7 - 30 - c.height * s / 2, c.width * s, c.height * s); } cx.globalAlpha = 1; });
   }
   private sky: (() => void)[] = [];
+  private starred = new Set<number>();
+  /** La estrella que flota sobre cada favorito; de lejos se agranda para que se lo encuentre. */
+  private drawStars(now: number): void {
+    const { cx, sim } = this, u = Math.max(0.6, 1.5 / this.cam.z), img = favStar(); for (const f of sim.st.favs) {
+      if (f.end || f.k === 'reino') continue; const q = (f.k === 'persona' ? this.pos : f.k === 'animal' ? this.apos : f.k === 'criatura' ? this.mpos : undefined)?.get(f.id), seen = q && this.frame - q.seen < 3, off = f.k === 'persona' ? 5 : f.k === 'animal' ? 1 : 0;
+      const x = (seen ? q.x : f.x) * TS + 4 + (off ? (hash2(f.id, off) - 0.5) * 6 : 0), h = f.k === 'criatura' ? 26 : f.k === 'asentamiento' ? 20 : 13, y = (seen ? q.y : f.y) * TS + 6 - h - (this.calm ? 0 : Math.sin(now / 400 + f.id) * 0.8); cx.drawImage(img, x - 3.5 * u, y - 3.5 * u, 7 * u, 7 * u);
+    }
+  }
   private selection(now: number): void {
     const { cx, sim } = this, s = this.selected; if (!s) return; const pulse = this.calm ? 0 : Math.sin(now / 240) * 0.8; cx.strokeStyle = '#fff7da'; cx.lineWidth = 1;
     const ring = (x: number, y: number, r: number) => { cx.beginPath(); cx.ellipse(x, y, r + pulse, (r + pulse) * 0.55, 0, 0, 7); cx.stroke(); };

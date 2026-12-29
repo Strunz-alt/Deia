@@ -252,6 +252,12 @@ La muralla no es un edificio: es el conjunto de tramos de `Settlement.ring` (`t`
 ### Población y fauna
 
 - `life.recovery` reúne lo que acelera o frena los nacimientos: gente perdida, casas libres, hambre, peste y sitio.
+- **Viviendas**: `HOUSE_CAP` (14, 22 y 32 personas). `foldHouses` (`economy/settlement.ts`) muda a la gente de las casas que sobran y las desarma, con la mitad del material de vuelta. Un lote de cada tres queda para lo que no es vivienda.
+- **Crecer**: `life.elbow` sube los nacimientos si hay lugar y comida; `expansion.growMonth` hace que un pueblo chico con reservas llame a familias de otro del reino y les pague el viaje, y que un caserío sin futuro se una al vecino.
+- **Quién pelea**: `myth/mob.ts`. Contra una criatura sale cualquiera que esté en condiciones y se anime (`joins`), hasta el triple de lo necesario; ante una hueste (`hostAt`) sólo quienes viven de las armas (`armed`).
+- **Quién se ve**: `ai/inside.ts`. `inside` dice quién está bajo techo y `unseen` a quién no se dibuja; el estado no cambia. «Toda la gente», en Vista, muestra a todos.
+- **Fundar aldeas** es la regla `colonias` (`divine/realm.ts`), con interruptor en Ajustes y casilla al crear un mundo.
+- **Favoritos**: `news/favs.ts` (`State.favs`, orden `favorito`) y `ui/favs.ts`. Nada de la simulación los lee.
 - `ai/animals.ts` reparte un cupo por especie (`wildQuota`). Por debajo de `SCARCE` ejemplares nadie la caza.
 
 ## Escuelas y dificultad de las leyes

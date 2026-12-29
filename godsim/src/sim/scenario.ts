@@ -41,7 +41,7 @@ export function valley(n = 100, o: { seed?: number; name?: string; popCap?: numb
   for (let i = 0; i < w * h; i++) { m.fish[i] = fishCap(m.biome[i]); m.berry[i] = m.ore[i] ? 0 : bushCap(m, i); }
   const sim = Sim.create({ seed, w, h, shape: 'continentes', land: 0.5, warmth: 0, name: o.name ?? 'Valle de prueba', popCap: o.popCap ?? Math.max(600, n * 2) }, m);
   const s = populate(sim, cx, cy, n);
-  for (let j = 0; j < 34 * k; j++) { const x = sim.rng.int(w), y = sim.rng.int(h), i = sim.idx(x, y); if (!walkable(m.biome[i]) || Math.hypot(x - cx, y - cy) < 12) continue; spawnAnimal(sim, m.biome[i] === B.FOREST ? sim.rng.pick([0, 1, 5]) : sim.rng.pick([0, 2, 3, 4, 10]), x, y); }
+  for (let j = 0; j < 14 * k; j++) { const x = sim.rng.int(w), y = sim.rng.int(h), i = sim.idx(x, y); if (!walkable(m.biome[i]) || Math.hypot(x - cx, y - cy) < 12) continue; spawnAnimal(sim, m.biome[i] === B.FOREST ? sim.rng.pick([0, 1, 5]) : sim.rng.pick([0, 2, 3, 4, 10]), x, y); }
   sim.st.rng = sim.rng.s; sim.reindex(); s.scouted = 0; return sim;
 }
 
@@ -54,7 +54,7 @@ export function populate(sim: Sim, x: number, y: number, n: number, kingdom = 0)
   const king = sim.king(s.kingdom)!; if (!kingdom) { for (const t of KNOWN) king.techs[t] = 0; king.knowTotal = 900; }
   s.pop = n; s.adults = men.length + women.length; s.radius = Math.min(60, Math.round(4.5 + Math.sqrt(n) * 0.85)); claimLand(sim, s); sim.reindex();
   const add = (t: BuildingType, c: number, lvl = 1) => { for (let i = 0; i < c; i++) prebuilt(sim, s, t, lvl); };
-  add('pozo', Math.ceil(n / 250)); add('granero', n > 400 ? 1 : Math.ceil(n / 130)); add('deposito', Math.ceil(n / 200)); add('almacen', Math.ceil(n / 250)); add('casa', Math.ceil(n / (n > 1500 ? 12 : n > 400 ? 8 : 5.5)), n > 1500 ? 3 : n > 400 ? 2 : 1);
+  add('pozo', Math.ceil(n / 250)); add('granero', n > 400 ? 1 : Math.ceil(n / 130)); add('deposito', Math.ceil(n / 200)); add('almacen', Math.ceil(n / 250)); add('casa', Math.ceil(n / (n > 1500 ? 30 : n > 400 ? 21 : 13.5)), n > 1500 ? 3 : n > 400 ? 2 : 1);
   refreshStores(sim, s); s.stock[R.FOOD] = Math.min(s.cap[R.FOOD] * 0.7, n * 2); s.stock[R.WOOD] = 40 + n * 0.1; s.stock[R.STONE] = 25 + n * 0.1; s.stock[R.TOOLS] = 4 + n * 0.05; s.stock[R.WATER] = s.cap[R.WATER] * 0.6;
   survey(sim, s); setGoals(sim, s); for (let i = 0; i < 18; i++) planWorks(sim, s); for (const f of s.fields) w.crop[f] = 60 + rng.int(60);
   // En una ciudad los graneros van repartidos entre los campos, que recién ahora existen.

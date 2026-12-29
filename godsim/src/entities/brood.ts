@@ -3,7 +3,7 @@ import { R, S, type Person, type Settlement } from '../sim/state';
 import { TPY } from '../core/calendar';
 import { bornStatus } from '../law/family';
 import { strain } from './adapt';
-import { createPerson, fullName, g, plenty, recovery, roomFor } from './life';
+import { createPerson, elbow, fullName, g, plenty, recovery, roomFor } from './life';
 import { SPECIES } from './species';
 
 /** Piedra que lleva un cuerpo tallado, por unidad de talla. */
@@ -23,7 +23,7 @@ export function broodMonth(sim: Sim, s: Settlement, m: Person[]): void {
   for (const sp of kinds) {
     const d = SPECIES[sp], own = m.filter((p) => p.sp === sp && !p.dead && sim.adult(p)), n = own.length; if (n < 2) continue; const able = hands(sim, m, sp); if (!able.length) continue;
     // Tasa por adulto y por mes; el resto son los mismos frenos que pesan sobre cualquier familia.
-    let rate = (d.breed === 'colmena' ? 0.011 : d.breed === 'taller' ? 0.0042 : 0.0045) * d.fertility * recovery(sim, s) * (1 - strain(s, sp) * 0.9) * roomFor(sim, sp) * (d.breed === 'colmena' ? plenty(s) : 1);
+    let rate = (d.breed === 'colmena' ? 0.011 : d.breed === 'taller' ? 0.0042 : 0.0045) * d.fertility * recovery(sim, s) * (1 - strain(s, sp) * 0.9) * roomFor(sim, sp) * (d.breed === 'colmena' ? plenty(s) : elbow(sim, s));
     if (s.pop > s.housing * 1.25 + 8) rate *= 0.4; if (n < 40) rate *= 1.7;
     let births = n * rate; births = Math.floor(births) + (rng.chance(births % 1) ? 1 : 0); births = Math.min(births, d.breed === 'colmena' ? births : Math.ceil(able.length / 2));
     const queens = d.breed === 'colmena' ? own.filter((p) => !p.sex && sim.age(p) < d.fertEnd && !p.traits.includes('estéril')).sort((a, b) => a.born - b.born || a.id - b.id).slice(0, 1 + Math.floor(n / 45)) : [];

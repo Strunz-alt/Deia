@@ -48,6 +48,7 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 - [x] **Guerra y paz sólo por tu mano**: regla del mundo. Con ella ningún reino declara la guerra, se suma a una ni firma la paz por su cuenta.
 - [x] **Repeler un ataque**: los defensores forman una línea entre el enemigo y las casas y mantienen su puesto; se ocupa una plaza cuando la muralla cayó y adentro se es tres veces más que los que resisten. Una hueste que puede tomar la ciudad ya no se va.
 - [x] **Fronteras, banderas y libros**: límites trazados con curvas, murallas sobre la frontera que ningún soldado enemigo cruza en pie, guerras resaltadas en rojo al alejar el mapa, bandera y color de cada reino a elección, dos libros por ciudad y por reino (hechos y personas) y velocidad ×0,5.
+- [x] **Pueblos más ordenados y favoritos**: casas para 14, 22 y 32 personas y muchos menos edificios de vivienda; menos animales con el triple de carne, leche y lana; cualquier vecino enfrenta a una criatura hostil, pero ante un ejército se refugia; los pueblos chicos llaman gente y crecen; en el mapa sólo se ve a quien cultiva, trabaja afuera o anda armado, y a algunos más; interruptor para que los reinos no funden aldeas; favoritos con estrella en el mapa, ventana propia y aviso cuando mueren.
 
 ## Límites de las fronteras y los libros
 
@@ -245,7 +246,8 @@ Cada etapa se cierra con pruebas propias, guardado compatible y su informe antes
 
 - Un asedio de criaturas en los primeros años todavía puede costarle diez o doce vidas a un pueblo chico.
 - La traza con calles rige para lo que se construye desde ahora: las ciudades de partidas viejas conservan su apretujamiento.
-- Los pueblos hijos de una ciudad grande crecen poco (15 a 40 habitantes): la ciudad retiene a la gente.
+- Con la fundación de aldeas apagada, un reino todavía puede sumar ciudades por conquista o tratado.
+- Un pueblo sin soldados cae más fácil: los vecinos ya no pelean contra ejércitos.
 - La falta de agua es la crisis más frecuente en pueblos nuevos lejos de un río; se resuelve al construir pozos.
 - Algunas semillas terminan dominadas por una sola especie (en la semilla `beta` los humanos y los elfos se extinguen antes del año 220).
 - Los grandes carnívoros y los uros suelen extinguirse en dos siglos.

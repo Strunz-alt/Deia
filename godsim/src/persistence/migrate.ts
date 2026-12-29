@@ -185,5 +185,6 @@ export function migrate(st: State): State {
     // La versión 26 pone los saberes en la gente. Lo que un reino ya sabía lo reciben, en su primer mes, quienes trabajan en eso (lore/realm.ts).
     st.finds ??= []; for (const s of st.settlements) s.edu ??= blankEdu(); for (const k of st.kingdoms) k.wis ??= blankWis(); st.version = 26;
   }
+  if (st.version === 26) { st.favs ??= []; st.version = 27; } // La versión 27 trae los favoritos.
   return st;
 }

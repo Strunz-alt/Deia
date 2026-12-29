@@ -33,8 +33,8 @@ test('la lealtad de los mandos decide quién sigue un alzamiento', () => {
 test('con la tropa harta el golpe triunfa y con la tropa leal fracasa', () => {
   let won = 0, lost = 0;
   for (let i = 0; i < 6; i++) {
-    const [sim, k] = open('militar', 900 + i); let g = mood(sim, k, 6, 5); k.legit = 12; const old = k.ruler; send(sim, { k: 'mando', r: k.id, op: 'golpe', id: g.id }); if (k.ruler === g.id) { won++; expect(k.gov).toBe('dictadura'); expect(old).not.toBe(k.ruler); expect(k.legal.hist.some((h) => h.s.includes('Golpe militar'))).toBe(true); expect(general(sim, k)?.id).not.toBe(g.id); } expect(k.mil.plot).toBeNull();
-    const [s2, k2] = open('militar', 900 + i); g = mood(s2, k2, 97, 5); k2.legit = 85; const r = k2.ruler; send(s2, { k: 'mando', r: k2.id, op: 'golpe', id: g.id }); if (k2.ruler === r) { lost++; if (!g.dead) { expect(g.rank).toBe(0); expect(s2.st.cases.some((c) => c.suspect === g.id && c.crime === 'rebelion')).toBe(true); } }
+    const [sim, k] = open('militar', 940 + i); let g = mood(sim, k, 6, 5); k.legit = 12; const old = k.ruler; send(sim, { k: 'mando', r: k.id, op: 'golpe', id: g.id }); if (k.ruler === g.id) { won++; expect(k.gov).toBe('dictadura'); expect(old).not.toBe(k.ruler); expect(k.legal.hist.some((h) => h.s.includes('Golpe militar'))).toBe(true); expect(general(sim, k)?.id).not.toBe(g.id); } expect(k.mil.plot).toBeNull();
+    const [s2, k2] = open('militar', 940 + i); g = mood(s2, k2, 97, 5); k2.legit = 85; const r = k2.ruler; send(s2, { k: 'mando', r: k2.id, op: 'golpe', id: g.id }); if (k2.ruler === r) { lost++; if (!g.dead) { expect(g.rank).toBe(0); expect(s2.st.cases.some((c) => c.suspect === g.id && c.crime === 'rebelion')).toBe(true); } }
   }
   expect(won).toBeGreaterThanOrEqual(5); expect(lost).toBeGreaterThanOrEqual(5);
 });

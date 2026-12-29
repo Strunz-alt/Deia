@@ -1,4 +1,3 @@
-import { spirit } from '../mind/memory';
 import { TPY } from '../core/calendar';
 import { buildingsOf } from '../economy/buildings';
 import { BARE, BITE, ENGINES, HAND, crowd } from '../siege/engines';
@@ -7,7 +6,8 @@ import { fullHp, gateHp, hpAt, partHp } from '../siege/walls';
 import { cultFort } from '../siege/fortify';
 import { fullName, hurt } from '../entities/life';
 import type { Sim } from '../sim/sim';
-import { P, S, type Army, type Kingdom, type Person, type Settlement } from '../sim/state';
+import { armed, hale } from '../myth/mob';
+import { S, type Army, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { frontier, power, relOf } from './diplomacy';
 import { sealed, span } from './ring';
 import { muster, toll } from './war';
@@ -63,12 +63,12 @@ export function aidStep(sim: Sim, a: Army, gen: Person): 'sigue' | 'vuelve' {
   const g = sim.person(foe.general); if (g && a.post && !near(g, a.post, 3)) { a.post = { x: g.x, y: g.y }; gen.path = null; } return 'sigue';
 }
 
-export interface Muster { wall: number; soldiers: number; guards: number; militia: number; towers: number; armed: number; /** Mayor hueste que podría mandar hoy el vecino más peligroso. */ foe: number; foeName: string; danger: number; /** Días que aguantaría la muralla golpeada a mano por esa hueste, y su puerta contra un ariete bien servido. */ days: number; daysRam: number }
+export interface Muster { wall: number; soldiers: number; guards: number; /** Vecinos en condiciones de salir contra una criatura; ante una hueste se refugian. */ militia: number; towers: number; armed: number; /** Mayor hueste que podría mandar hoy el vecino más peligroso. */ foe: number; foeName: string; danger: number; /** Días que aguantaría la muralla golpeada a mano por esa hueste, y su puerta contra un ariete bien servido. */ days: number; daysRam: number }
 /** Cuentas de la plaza, para la interfaz. */
 export function defenses(sim: Sim, s: Settlement, k: Kingdom): Muster {
-  const l = sim.mem(s.id).filter((p) => !p.dead && !p.army), soldiers = l.filter((p) => p.job === 'soldado').length, guards = l.filter((p) => p.job === 'guardia').length, militia = l.filter((p) => p.job !== 'soldado' && p.job !== 'guardia' && stands(sim, p, s)).length; let foe = 0, foeName = '';
+  const l = sim.mem(s.id).filter((p) => !p.dead && !p.army), soldiers = l.filter((p) => p.job === 'soldado').length, guards = l.filter((p) => p.job === 'guardia').length, militia = l.filter((p) => !armed(p) && hale(sim, p)).length; let foe = 0, foeName = '';
   for (const o of sim.livingKings()) { const r = relOf(k, o.id); if (o === k || !r.met || r.ally || o.overlord === k.id) continue; const n = Math.min(300, Math.round(sim.livingSetts(o.id).reduce((a, q) => a + q.adults, 0) * 0.28)); if (n > foe && (frontier(sim, k.id, o.id) < 70 || sim.atWar(k.id, o.id))) { foe = n; foeName = o.name; } }
-  const lvl = wallLevel(s), weak = s.walls > 0 ? sealed(sim, s) ? Math.min(gateHp(lvl), partHp(lvl), ...s.ring.t.map((i) => hpAt(s, i))) : 0 : 0, rate = ((crowd(foe) * HAND * BARE[lvl]) / (1 + ((soldiers + guards + militia) / Math.max(6, foe)) * 0.8)) || 1, ram = (ENGINES[1].gate * BITE.gate[lvl]) / ENGINES[1].every; return { wall: lvl, soldiers, guards, militia, towers: buildingsOf(sim, s, 'torre').filter((b) => b.lvl > 0).length, armed: l.filter((p) => p.weapon && (p.job === 'soldado' || p.job === 'guardia')).length, foe, foeName, danger: threat(sim, s, k), days: foe ? Math.round(weak / rate) : 0, daysRam: s.walls > 0 && sealed(sim, s) ? Math.round(Math.min(gateHp(lvl), ...s.ring.g.map((i) => Math.min(fullHp(s, i), hpAt(s, i)))) / ram) : 0 };
+  const lvl = wallLevel(s), weak = s.walls > 0 ? sealed(sim, s) ? Math.min(gateHp(lvl), partHp(lvl), ...s.ring.t.map((i) => hpAt(s, i))) : 0 : 0, rate = ((crowd(foe) * HAND * BARE[lvl]) / (1 + ((soldiers + guards) / Math.max(6, foe)) * 0.8)) || 1, ram = (ENGINES[1].gate * BITE.gate[lvl]) / ENGINES[1].every; return { wall: lvl, soldiers, guards, militia, towers: buildingsOf(sim, s, 'torre').filter((b) => b.lvl > 0).length, armed: l.filter((p) => p.weapon && (p.job === 'soldado' || p.job === 'guardia')).length, foe, foeName, danger: threat(sim, s, k), days: foe ? Math.round(weak / rate) : 0, daysRam: s.walls > 0 && sealed(sim, s) ? Math.round(Math.min(gateHp(lvl), ...s.ring.g.map((i) => Math.min(fullHp(s, i), hpAt(s, i)))) / ram) : 0 };
 }
-/** ¿Sale a defender su ciudad? Soldados y guardias siempre; el resto, según su coraje y cuánto la quiere. */
-export const stands = (sim: Sim, p: Person, s: Settlement): boolean => sim.adult(p) && p.hp > 40 && (p.job === 'soldado' || p.job === 'guardia' || p.pers[P.COU] + spirit(p) > 52 - (p.loyal - 50) * 0.25 - (s.walls > 0 ? 6 : 0));
+/** ¿Sale a defender su ciudad? Quien vive de las armas, siempre. El vecino no hace fila: si ve venir una criatura sale por su cuenta (`mobWatch`) y ante una hueste se refugia. */
+export const stands = (sim: Sim, p: Person): boolean => sim.adult(p) && p.hp > 40 && armed(p);

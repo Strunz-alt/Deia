@@ -21,7 +21,7 @@ export interface BuildingDef {
 /** Costos y tiempos: son datos de balance y se ajustan sólo acá. */
 export const BUILDINGS: Record<BuildingType, BuildingDef> = {
   ...(Object.fromEntries(HERITAGES.map((h) => { const d = HERITAGE[h]; return [h, { name: d.name, fem: d.fem, cost: ([[R.WOOD, d.wood], [R.STONE, d.stone], [R.MATS, d.mats], [R.PLANKS, d.planks]] as Cost).filter((c) => c[1]), need: d.need, hp: d.hp, tech: d.tech, desc: `${d.about} ${boonText(h)}` }]; })) as Record<Heritage, BuildingDef>),
-  casa: { name: 'Vivienda', fem: true, cost: [[R.WOOD, 20], [R.STONE, 5]], need: 40, hp: 60, rustic: true, desc: 'Aloja 5, 8 o 12 personas según su nivel. Sin vivienda libre nacen menos niños.' },
+  casa: { name: 'Vivienda', fem: true, cost: [[R.WOOD, 24], [R.STONE, 6]], need: 48, hp: 90, rustic: true, desc: 'Aloja 14, 22 o 32 personas según su nivel: varias familias bajo un mismo techo. Sin vivienda libre nacen menos niños.' },
   pozo: { name: 'Pozo', cost: [[R.WOOD, 10], [R.STONE, 20]], need: 45, hp: 120, tech: 'construccion', desc: 'Agua dulce cerca de casa. En una sequía puede secarse.' },
   granja: { name: 'Granja', fem: true, cost: [[R.WOOD, 15], [R.STONE, 5]], need: 35, hp: 70, tech: 'agricultura', rustic: true, desc: 'Guarda aperos y semillas: los campos a 6 pasos rinden un 20 % más.' },
   granero: { name: 'Granero', cost: [[R.WOOD, 25], [R.STONE, 10]], need: 45, hp: 90, tech: 'agricultura', rustic: true, desc: 'Guarda alimento y pan. Si se pierde, se pierde lo que tenía.' },
@@ -69,7 +69,7 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
 };
 /** Un campamento recibe el nombre de lo que explota. */
 export const buildingName = (b: { type: BuildingType; res?: number }): string => (b.type !== 'campamento' ? BUILDINGS[b.type].name : b.res === R.WOOD ? 'Campamento de leñadores' : b.res === R.STONE ? 'Cantera' : b.res === R.CLAY ? 'Barrera de arcilla' : b.res === R.FOOD ? 'Puesto de pesca' : 'Mina');
-export const HOUSE_CAP = [0, 5, 8, 12];
+export const HOUSE_CAP = [0, 14, 22, 32];
 /** Lo que un campamento puede acopiar. */
 export const CAMP_CAP = 90;
 
@@ -94,11 +94,11 @@ export function nearestBuilding(sim: Sim, s: Settlement, type: BuildingType, x: 
   return best;
 }
 
-/** Costo real en este pueblo: sin piedra conocida, lo rústico se hace todo de madera. */
+/** Costo real en este pueblo: sin piedra conocida, lo rústico se hace todo de madera; y las primeras casas de un pueblo sin techo no esperan a que alguien pique piedra. */
 /** Con licitación pública las obras cuestan un quinto menos. */
 export function costOf(sim: Sim, s: Settlement, type: BuildingType): Cost { const c = rawCost(sim, s, type); return has(sim.king(s.kingdom), 'contrat_pub') ? c.map(([r, n]) => [r, Math.max(1, Math.round(n * 0.8))] as [number, number]) : c; }
 function rawCost(sim: Sim, s: Settlement, type: BuildingType): Cost {
-  const d = BUILDINGS[type]; if (!d.rustic || s.stock[R.STONE] >= 12 || s.ores.some((i) => sim.w.ore[i] === ORE.STONE)) return d.cost;
+  const d = BUILDINGS[type]; if (!d.rustic || s.stock[R.STONE] >= 12 || (type === 'casa' && s.housing < s.pop * 0.5 ? false : s.ores.some((i) => sim.w.ore[i] === ORE.STONE))) return d.cost;
   const st = d.cost.find((c) => c[0] === R.STONE)?.[1] ?? 0; return d.cost.filter((c) => c[0] !== R.STONE).map((c) => (c[0] === R.WOOD ? [c[0], c[1] + st] : c) as [number, number]);
 }
 export const lacking = (sim: Sim, s: Settlement, cost: Cost): Cost => cost.map(([r, n]) => [r, n - free(sim, s, r)] as [number, number]).filter((c) => c[1] > 0.01);
@@ -106,8 +106,8 @@ export const lacking = (sim: Sim, s: Settlement, cost: Cost): Cost => cost.map((
 const mod = (v: number, m: number) => ((v % m) + m) % m;
 /** Manzanas desde la plaza: un solar cada cuatro pasos de ancho y tres de fondo, con calles a los cuatro costados. */
 export const isLot = (dx: number, dy: number): boolean => mod(dx, 4) === 2 && mod(dy, 3) === 1;
-/** Uno de cada cinco solares se guarda para edificios públicos y no recibe viviendas. */
-const civic = (dx: number, dy: number): boolean => mod(Math.floor(dx / 4) + 2 * Math.floor(dy / 3), 5) === 0;
+/** Uno de cada tres solares se guarda para edificios que no son viviendas. */
+const civic = (dx: number, dy: number): boolean => mod(Math.floor(dx / 4) + 2 * Math.floor(dy / 3), 3) === 0;
 /** Trazas de la más abierta a la más apretada: se pasa a la siguiente cuando la anterior se llenó. */
 const GRIDS: ((dx: number, dy: number, home: boolean) => boolean)[] = [(a, b, h) => isLot(a, b) && !(h && civic(a, b)), (a, b) => isLot(a, b), (a, b) => mod(a, 4) === 0 && mod(b, 3) === 1 && Math.abs(a) > 4, () => true];
 /** Medio lado, en pasos, de la parte edificada que le corresponde a un pueblo de este tamaño. */

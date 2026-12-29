@@ -29,15 +29,16 @@ import { settlementPolitics } from '../politics/kingdom';
 import type { Sim } from '../sim/sim';
 import { NRES, R, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { nearestFresh } from '../world/world';
-import { hasBuilding, HOUSE_CAP, buildingsOf, burnBuilding, destroyBuilding, maxHp, working } from './buildings';
-import { claimLand, leaveRuin, releaseLand, tryExpand } from './expansion';
+import { manual } from '../player/me';
+import { BUILDINGS, hasBuilding, HOUSE_CAP, buildingsOf, burnBuilding, destroyBuilding, maxHp, working } from './buildings';
+import { claimLand, leaveRuin, growMonth, releaseLand, tryExpand } from './expansion';
 import { assignJobs, payWages } from './labor';
 import { updatePrices } from '../econ/market';
 import { econMonth } from '../econ/town';
 import { assess, planWorks, setGoals } from './planning';
 import { survey } from './sources';
 import { updateCrises, updateStage } from './status';
-import { refreshStores } from './storage';
+import { drop, refreshStores } from './storage';
 import { boon, heritageMonth } from '../culture/works';
 import { civicMonth } from '../law';
 import { cityMonth } from '../law/city';
@@ -62,14 +63,14 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
 
   wallsMonth(sim, s); { const k = sim.king(s.kingdom); if (k && !k.dead) fortMonth(sim, s, k); } upkeep(sim, s); refreshStores(sim, s); spoil(sim, s);
   if (month % 2 === 0 || !s.near.trees.length) survey(sim, s);
-  fieldsMonth(sim, s); homes(sim, s, m); cityMonth(sim, s, adults, cityComfort(sim, s));
+  fieldsMonth(sim, s); foldHouses(sim, s, m); homes(sim, s, m); cityMonth(sim, s, adults, cityComfort(sim, s));
   setGoals(sim, s); updatePrices(sim, s); planWorks(sim, s); setGoals(sim, s); assess(sim, s);
   const own = sim.king(s.kingdom); if (own) { schoolMonth(sim, s, own, adults); guildBirth(sim, s); customs(sim, s, own, adults); heritageMonth(sim, s, own, m); ornamentMonth(sim, s); jurisMonth(sim, s, adults); usageMonth(sim, s, own); green(sim, s, own); magicMonth(sim, s, own, adults); partyMonth(sim, s, own); yardMonth(sim, s, own); eduMonth(sim, s, own, m, adults); }
   assignJobs(sim, s, adults); civicMonth(sim, s, adults); if (month % 3 === 1) payWages(sim, s, adults); { const k = sim.king(s.kingdom); if (k && !k.dead) econMonth(sim, s, k, adults.filter((p) => !p.dead)); }
   epidemics(sim, s, m); updateCrises(sim, s, thirsty); updateStage(sim, s);
   if (month === 0) { if (s.left >= 10) sim.log('migracion', `${s.left} habitantes abandonan ${s.name}${s.hungry > 25 ? ' empujados por el hambre' : ''}.`, 2, { set: s.id, why: s.hungry > 25 ? [lastOf(sim, TPY * 2, (e) => e.type === 'economia' && e.set === s.id && e.s.startsWith('El hambre'))] : [] }); s.left = 0; }
   settlementPolitics(sim, s, m);
-  if (!s.dead) tryExpand(sim, s);
+  if (!s.dead) { tryExpand(sim, s); growMonth(sim, s, m); }
 }
 
 function epidemics(sim: Sim, s: Settlement, m: Person[]): void {
@@ -92,7 +93,12 @@ function upkeep(sim: Sim, s: Settlement): void {
     if (w.flood[sim.idx(b.x, b.y)]) { burnBuilding(sim, b.id, 9, 'la inundación'); continue; }
     if (!working(b) && sim.rng.chance(0.5)) { b.hp -= maxHp(b) * worn * 2; if (b.hp <= 0) burnBuilding(sim, b.id, 1, 'abandono'); }
   }
-  if (s.housing > s.pop * 1.7 + 12 && sim.rng.chance(0.25)) { const used = new Set(sim.mem(s.id).map((p) => p.home)), b = buildingsOf(sim, s, 'casa').find((q) => q.lvl && !used.has(q.id)); if (b) destroyBuilding(sim, b); }
+}
+/** Cuando sobran techos, las familias se juntan en menos casas y la que queda vacía se desarma: el solar vuelve a estar libre y la mitad de la madera y la piedra queda ahí para acarrear. */
+export function foldHouses(sim: Sim, s: Settlement, m: Person[]): void {
+  const h = buildingsOf(sim, s, 'casa').filter((b) => b.lvl > 0); if (h.length < 2 || !sim.rng.chance(0.6)) return; const live = new Map<number, number>(); let cap = 0; for (const b of h) cap += HOUSE_CAP[Math.min(3, b.lvl)]; for (const p of m) if (p.home) live.set(p.home, (live.get(p.home) ?? 0) + (manual(sim, p.id) ? 1000 : 1));
+  const b = h.filter((q) => !working(q) && (live.get(q.id) ?? 0) < 1000 && cap - HOUSE_CAP[Math.min(3, q.lvl)] >= m.length * 1.25 + 8 && !manual(sim, q.own ?? 0)).sort((x, y) => x.lvl - y.lvl || Number(!!x.own) - Number(!!y.own) || (live.get(x.id) ?? 0) - (live.get(y.id) ?? 0) || x.id - y.id)[0]; if (!b) return;
+  for (const p of m) if (p.home === b.id) p.home = 0; const { x, y } = b; destroyBuilding(sim, b); for (const [r, n] of BUILDINGS.casa.cost) drop(sim, x, y, r, n * 0.5);
 }
 /** Lo perecedero se echa a perder; lo que excede la capacidad queda a la intemperie y se pierde de a poco. */
 function spoil(sim: Sim, s: Settlement): void {

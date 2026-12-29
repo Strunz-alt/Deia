@@ -1,4 +1,4 @@
-import { mineral } from '../entities/adapt';
+import { mineral, strain } from '../entities/adapt';
 import { remember } from '../mind/memory';
 import { manual } from '../player/me';
 import { TPY } from '../core/calendar';
@@ -115,7 +115,7 @@ export function scout(sim: Sim, sp: number, x: number, y: number, rMin: number, 
 export function tryExpand(sim: Sim, s: Settlement): void {
   const k = sim.king(s.kingdom)!, { rng } = sim;
   const settle = has(k, 'colonizacion'); if (sim.st.off.includes('colonias')) return;
-  if (sim.tick - s.lastExp < TPY * (settle ? 3.5 : s.pop > s.housing || s.pop > 70 ? 5 : 7) || s.pop < 40 || s.hungry > 25 || s.stock[0] < s.pop * 0.35 || sim.tick - s.alarm < TPY) return;
+  if (sim.tick - s.lastExp < TPY * (settle ? 3.5 : s.pop > s.housing || s.pop > 70 ? 5 : 7) || s.pop < (settle ? 50 : 65) || s.pop < s.peak * 0.85 || s.hungry > 25 || s.stock[0] < s.pop * 0.35 || sim.tick - s.alarm < TPY) return;
   const ruler = sim.person(k.ruler), amb = ruler ? ruler.pers[P.AMB] : 50, crowd = s.pop > s.housing || s.pop > 70 ? 1.8 : 1;
   if (!rng.chance((settle ? 0.055 : 0.035) * crowd * (0.5 + amb / 100))) return;
   const reg0 = sim.regions(), dock = hasTech(k, 'navegacion') ? fleetAt(sim, k, reg0[sim.idx(s.x, s.y)]) : [], sail = capacity(dock) >= 9;
@@ -177,6 +177,33 @@ export function startMigration(sim: Sim, p: Person, s: Settlement): void {
     if (sc > bs) { bs = sc; best = t; }
   }
   if (best) relocate(sim, p, s, best, `Emigró de ${s.name} a ${best.name}${s.hungry > 40 ? ' huyendo del hambre' : ' en busca de una vida mejor'}.`);
+}
+/** Un pueblo que no llega a esto busca gente de afuera. */
+const SMALL = 45;
+/** Una familia que anda con niños chicos, sin cargos ni deudas que la aten. */
+const loose = (sim: Sim, p: Person): boolean => !p.dead && sim.adult(p) && sim.age(p) < SPECIES[p.sp].fertEnd && !p.army && !p.exp && !p.party && !p.office && !p.master && p.jail <= sim.tick && p.held <= sim.tick && p.forced <= sim.tick && p.job !== 'soldado' && p.job !== 'gobernante' && !manual(sim, p.id);
+/**
+ * Los pueblos buscan crecer. El que es chico y tiene comida y techo llama a familias de los pueblos grandes o hambrientos de su reino
+ * y les adelanta el sustento del viaje; el que se quedó casi vacío y sin parejas jóvenes se junta con su vecino.
+ */
+export function growMonth(sim: Sim, s: Settlement, m: Person[]): void {
+  const { rng } = sim, k = sim.king(s.kingdom); if (!k || s.pop >= SMALL || sim.tick - s.alarm < 60 || s.plague || sim.tick - s.founded < TPY) return;
+  const kin = (r: number) => sim.livingSetts(s.kingdom).filter((t) => t !== s && !t.plague && sim.tick - t.alarm > 60 && Math.hypot(t.x - s.x, t.y - s.y) < r);
+  if (s.pop < 9 && sim.tick - s.founded > TPY * 5 && k.capital !== s.id && !m.some((p) => manual(sim, p.id)) && !m.some((p) => p.preg) && rng.chance(0.12)) {
+    const t = kin(60).filter((q) => q.pop > s.pop && q.hungry < 20).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y) || a.id - b.id)[0], heads = m.filter((p) => sim.adult(p)); if (t && heads.length) {
+      let left = 0; for (const p of heads) if (p.set === s.id && relocate(sim, p, s, t, `Dejó ${s.name}, donde ya casi no quedaba nadie, y se fue a vivir a ${t.name}.`)) left++;
+      if (left) sim.log('migracion', `Los últimos vecinos de ${s.name} se mudan a ${t.name}.`, 2, { set: t.id }); return;
+    }
+  }
+  const spare = s.stock[R.FOOD] - s.pop * 1.2; if (s.hungry > 8 || spare < 8 || s.stock[R.WATER] < 1 || !rng.chance(0.14)) return;
+  // Se van de donde sobra gente o falta pan; nunca más de una familia por llamado y sin vaciar al que da.
+  let from: Settlement | undefined, bs = 0; for (const t of kin(70)) { const sc = (t.pop > 60 ? (t.pop - 60) * 0.5 : 0) + (t.pop > t.housing ? 12 : 0) + (t.pop > 20 ? t.hungry : 0) - (t.culture === s.culture ? 0 : 4); if (sc > bs) { bs = sc; from = t; } } if (!from) return;
+  const src = from, fams = sim.mem(src.id).filter((p) => loose(sim, p) && (!p.spouse || loose(sim, sim.person(p.spouse) ?? p)) && SPECIES[p.sp].breed === SPECIES[s.sp].breed && strain(s, p.sp) < 0.3); if (!fams.length) return;
+  // Primero, los solteros que acá tendrían con quién casarse; después, matrimonios jóvenes.
+  let lone = 0; for (const p of m) if (!p.spouse && sim.adult(p) && sim.age(p) < SPECIES[p.sp].fertEnd) lone += p.sex ? 1 : -1; const pool = Math.abs(lone) > 1 ? fams.filter((p) => !p.spouse && (p.sex === 1) === lone < 0) : fams.filter((p) => p.spouse), p = rng.pick(pool.length ? pool : fams);
+  if (!relocate(sim, p, src, s, `Se mudó de ${src.name} a ${s.name}: allá pedían gente y ofrecían comida y tierra.`)) return;
+  let n = 0; for (const id of [p.id, p.spouse, ...p.children]) { const q = sim.person(id); if (!q || q.dead || q.set !== s.id || q.task?.k !== 'migrar') continue; q.grain += take(s, R.FOOD, 1); n++; }
+  if (n > 2) sim.log('migracion', `${s.name} pide pobladores y llega una familia de ${src.name}.`, 1, { set: s.id });
 }
 /** Se muda a otra ciudad con la gente que depende de esta persona. Devuelve false si no pudo salir. */
 export function relocate(sim: Sim, p: Person, s: Settlement, best: Settlement, text: string, alone = false): boolean {

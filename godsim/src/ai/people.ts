@@ -4,6 +4,7 @@ import { bodyDay } from '../entities/body';
 import { stands } from '../politics/defense';
 import { post } from '../politics/line';
 import { fightBeast } from '../myth/creatures';
+import { SIGHT, armed, joins, hostAt, hostile, mobNear, reachOf } from '../myth/mob';
 import { maxLife } from '../entities/items';
 import { partyStep, renegadeStep } from '../myth/parties';
 import { ARMS, arm } from '../entities/gear';
@@ -27,6 +28,7 @@ import { goTo, stepToward, walk } from './move';
 import { has, hasIn } from '../law/legal';
 import { bandStep, playerDay } from '../player/control';
 import { manual } from '../player/me';
+import { inside, shelterOf } from './inside';
 
 export const mkTask = (k: TaskKind, x: number, y: number, t = 0, id = 0, a = 0): Task => ({ k, x, y, ph: 0, t, id, a, b: 0 });
 
@@ -70,9 +72,19 @@ export function updatePerson(sim: Sim, p: Person): void {
   if (s && age < d.adult * 0.35 && p.task?.k !== 'migrar') { toddler(sim, p, s); return; }
   // Lejos de casa se abandona la carga y se huye si aparece una hueste enemiga.
   if (s && p.task && (sim.tick + p.id) % 4 === 0 && (p.task.k === 'trabajar' || p.task.k === 'construir' || p.task.k === 'cazar') && Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) > s.radius && sim.st.armies.length && enemyNear(sim, s, p.x, p.y, 7)) { dropAll(sim, p); p.task = null; if (goTo(sim, p, s.x, s.y)) p.task = mkTask('huir', s.x, s.y, 4); }
+  if (s && !kid && sim.st.creatures.length && (sim.tick + p.id) % 2 === 0 && mobWatch(sim, p, s)) return;
   // Vigía: ninguna tarea dura para siempre.
   if (p.task) { p.task.s ??= sim.tick; if (sim.tick - p.task.s > 260 && p.task.k !== 'comerciar' && p.task.k !== 'migrar') { dropAll(sim, p); p.task = null; p.path = null; } }
   if (p.task) act(sim, p, p.task, s); else decide(sim, p, s, kid);
+}
+
+/** Quien ve venir una criatura hostil deja lo que hacía: la enfrenta si entre los que hay alcanzan; si no, corre al pueblo y avisa. */
+function mobWatch(sim: Sim, p: Person, s: Settlement): boolean {
+  const k = p.task?.k; if (k === 'defender' || k === 'huir' || k === 'migrar' || k === 'comerciar' || p.hunger > 88 || p.thirst > 88 || manual(sim, p.id) || isDeepWater(sim.w.biome[sim.idx(p.x, p.y)])) return false;
+  const c = mobNear(sim, p, SIGHT); if (!c || hostAt(sim, s)) return false; const d = Math.max(Math.abs(c.x - p.x), Math.abs(c.y - p.y)), home = Math.max(Math.abs(c.x - s.x), Math.abs(c.y - s.y));
+  if (home <= s.radius + reachOf(c) && joins(sim, p, c, home <= s.radius)) { if (laden(p)) dropAll(sim, p); if ((!p.weapon || !p.armor) && home <= s.radius) arm(sim, p, s); p.path = null; p.task = mkTask('defender', s.x, s.y, 0, c.id); return true; }
+  if (d > 4 || Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) < 3) return false;
+  if (laden(p)) dropAll(sim, p); if (home <= s.radius + 3) s.alarm = sim.tick; if (!goTo(sim, p, s.x, s.y)) return false; p.task = mkTask('huir', s.x, s.y, 4); return true;
 }
 
 /** Encierro: va a la celda o adonde lo retienen y vive de la ración que le llega. */
@@ -92,8 +104,8 @@ function escapeWater(sim: Sim, p: Person): void {
 /** Los más pequeños no trabajan: los alimenta la despensa común y se quedan en casa. */
 function toddler(sim: Sim, p: Person, s: Settlement): void {
   if (p.hunger > 50 || p.thirst > 60) refresh(p, s);
-  const b = p.home ? sim.buildings.get(p.home) : undefined, hx = b?.x ?? s.x, hy = b?.y ?? s.y;
-  if (Math.abs(p.x - hx) > 2 || Math.abs(p.y - hy) > 2) { if (!p.path) { if (!goTo(sim, p, hx, hy)) { p.x = hx; p.y = hy; } } walk(sim, p); }
+  if (!p.home && !p.path && inside(sim, p)) return; const [hx, hy] = shelterOf(sim, p, s);
+  if (p.x !== hx || p.y !== hy) { if (!p.path) { if (!goTo(sim, p, hx, hy)) { p.x = hx; p.y = hy; } } walk(sim, p); }
   else p.path = null;
 }
 
@@ -104,8 +116,8 @@ function decide(sim: Sim, p: Person, s: Settlement | undefined, kid: boolean): v
   if (p.hunger > 62 || p.thirst > 70) { if (satisfy(sim, p, s)) return; }
   if (!s) { nomad(sim, p); return; }
   if (sim.tick - s.alarm < 14) {
-    // Bajo ataque: pelean los soldados y los valientes; el resto se refugia.
-    if (!kid && stands(sim, p, s)) { p.task = mkTask('defender', s.x, s.y); return; }
+    // Bajo ataque de una hueste pelean los soldados y los vecinos se refugian; contra una criatura sale cualquiera que se anime.
+    if (!kid && stands(sim, p)) { p.task = mkTask('defender', s.x, s.y); return; }
     if (goTo(sim, p, s.x, s.y)) { p.task = mkTask('huir', s.x, s.y, 8); return; }
   }
   if (p.energy < 22) { const [x, y] = homeSpot(sim, p, s); if (goTo(sim, p, x, y)) { p.task = mkTask('descansar', x, y); return; } }
@@ -113,6 +125,7 @@ function decide(sim: Sim, p: Person, s: Settlement | undefined, kid: boolean): v
     // Si hay escuela y quien enseñe, van a clase; si no, los chicos grandes juegan entre sí y así nacen las amistades de toda la vida.
     if (s.jobs.maestro && rng.chance(0.4)) { const b = hasBuilding(sim, s, 'escuela'); if (b && goTo(sim, p, b.x, b.y)) { p.task = mkTask('pasear', b.x, b.y, 14 + rng.int(8)); return; } }
     if (rng.chance(0.12)) { socialize(sim, p); if (p.task) return; }
+    if (rng.chance(0.75) && stayIn(sim, p, s)) return;
     const x = s.x + rng.range(-4, 4), y = s.y + rng.range(-4, 4);
     if (inMap(w, x, y) && goTo(sim, p, x, y)) { p.task = mkTask('pasear', x, y, 6 + rng.int(12)); return; }
   } else {
@@ -123,9 +136,12 @@ function decide(sim: Sim, p: Person, s: Settlement | undefined, kid: boolean): v
       if (goTo(sim, p, x, y)) { p.task = mkTask('rezar', x, y, 5); return; }
     }
     startWork(sim, p, s); if (p.task) return;
+    if (rng.chance(0.88) && stayIn(sim, p, s)) return; // Sin tarea que hacer se queda puertas adentro; sólo alguno sale a dar una vuelta.
   }
   p.task = mkTask('pasear', p.x, p.y, 5 + rng.int(6));
 }
+/** Se mete en su casa, o bajo el techo público más cercano, hasta que haya algo que hacer. */
+function stayIn(sim: Sim, p: Person, s: Settlement): boolean { const [x, y] = shelterOf(sim, p, s); if ((p.x !== x || p.y !== y) && !goTo(sim, p, x, y)) return false; p.task = mkTask('pasear', x, y, sim.adult(p) ? 5 + sim.rng.int(7) : 14 + sim.rng.int(16)); return true; }
 export const isFestival = (sim: Sim, s: Settlement) => { const r = s.religion ? sim.religion(s.religion) : undefined; return !!r && Math.floor((sim.tick % 120) / 10) === r.festival; };
 
 /** Resuelve hambre y sed: despensa, agua cercana o forrajeo personal. */
@@ -194,7 +210,13 @@ export function act(sim: Sim, p: Person, t: Task, s?: Settlement): void {
     case 'rezar': { const r = walk(sim, p); if (r < 0) return done(); if (r && --t.t <= 0) { p.happy = Math.min(100, p.happy + 3); p.pers[P.PIE] = Math.min(100, p.pers[P.PIE] + (rng.chance(0.1) ? 1 : 0)); done(); } return; }
     case 'huir': { const r = walk(sim, p, 1.2); if (r < 0) return done(); if (r) { if (s) refresh(p, s); if (--t.t <= 0) done(); } return; }
     case 'defender': {
-      if (!s || sim.tick - s.alarm > 14 || p.hp < 18) return done();
+      if (!s || p.hp < 18) return done();
+      if (!manual(sim, p.id) && !armed(p) && hostAt(sim, s)) { done(); if (goTo(sim, p, s.x, s.y)) p.task = mkTask('huir', s.x, s.y, 8); return; } // Llegó una hueste: esto ya no es asunto de vecinos.
+      if (t.id) { // Salió contra una criatura que vio venir.
+        const c = sim.st.creatures.find((q) => q.id === t.id); if (!c || !hostile(c) || p.hp < 35 || Math.max(Math.abs(c.x - p.x), Math.abs(c.y - p.y)) > 14 || Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) > s.radius + reachOf(c) + 4) return done();
+        if (!fightBeast(sim, p, 14, c.id, (x, y) => { if (!stepToward(sim, p, x, y, 1.2)) t.b++; }) || t.b > 8) done(); return;
+      }
+      if (sim.tick - s.alarm > 14) return done();
       if (Math.abs(p.x - s.x) + Math.abs(p.y - s.y) < 8) {
         if (!p.weapon || !p.armor) arm(sim, p, s);
       }

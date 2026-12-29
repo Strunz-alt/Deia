@@ -55,7 +55,7 @@ test('4. un jurista piensa algo, lo escribe y lo pasa a sus discípulos', () => 
 }, 60000);
 
 test('5. la escuela pesa en los tribunales y en el gobierno', () => {
-  const condemned = (cur: string) => { const sim = legalCase('ciudad', 5), k = big(sim), s = cap(sim, k), j = jurist(sim, s), p = sim.mem(s.id).find((q) => !q.dead && sim.adult(q) && q !== j && q.civ === 1 && !q.office && q.id !== k.ruler)!; j.jur = { cur, org: 0, master: 0, won: 0, lost: 0, last: 0 }; j.pers[5] = 90; found(sim, s, j); let n = 0; for (let i = 0; i < 160; i++) { const c = openCase(sim, s, k, { crime: 'hurto', author: p.id, suspect: p.id, x: s.x, y: s.y, ev: 34 + (i % 30) }); k.legal.prec = {}; sentence(sim, c, j, k); if (c.pen.length) n++; p.jail = 0; p.forced = 0; p.hp = 100; } return n; };
+  const condemned = (cur: string) => { const sim = legalCase('ciudad', 6), k = big(sim), s = cap(sim, k), j = jurist(sim, s), p = sim.mem(s.id).find((q) => !q.dead && sim.adult(q) && q !== j && q.civ === 1 && !q.office && q.id !== k.ruler)!; j.jur = { cur, org: 0, master: 0, won: 0, lost: 0, last: 0 }; j.pers[5] = 90; found(sim, s, j); let n = 0; for (let i = 0; i < 160; i++) { const c = openCase(sim, s, k, { crime: 'hurto', author: p.id, suspect: p.id, x: s.x, y: s.y, ev: 34 + (i % 30) }); k.legal.prec = {}; sentence(sim, c, j, k); if (c.pen.length) n++; p.jail = 0; p.forced = 0; p.hp = 100; } return n; };
   const soft = condemned('garantismo'), hard = condemned('decisionismo'); expect(hard).toBeGreaterThan(soft + 15);
   const sim = legalCase('liga', 5); expect(until(sim, 25, () => sim.livingKings().some((k) => [...k.legal.done, ...k.legal.bills].some((b) => /la Escuela de/.test(b.why))))).toBe(true); expect(living(sim, 'derecho').some((o) => sim.livingKings().some((k) => sway(sim, k, o) > 0.05))).toBe(true);
 }, 120000);
@@ -91,7 +91,7 @@ test('11. cada civilización hace su propia historia jurídica', () => {
 }, 120000);
 
 test('12. las ideas sobreviven a la caída del Estado que las produjo', () => {
-  const sim = legalCase('antiguo', 5), [a, b] = sim.livingKings(), s = cap(sim, a), t = cap(sim, b), p = jurist(sim, s); learn(sim, a, 'contrato', 80, 'propio', p.id); const o = found(sim, s, p), w = publish(sim, a, s, p, 'tratado', 'De los contratos', ['contrato']); t.culture = s.culture; carry(sim, w, s, t); expect(w.at).toContain(t.id);
+  const sim = legalCase('antiguo', 6), [a, b] = sim.livingKings(), s = cap(sim, a), t = cap(sim, b), p = jurist(sim, s); learn(sim, a, 'contrato', 80, 'propio', p.id); const o = found(sim, s, p), w = publish(sim, a, s, p, 'tratado', 'De los contratos', ['contrato']); t.culture = s.culture; carry(sim, w, s, t); expect(w.at).toContain(t.id);
   treaty(sim, 'unir', sim.livingKings()[2].id, a.id); run(sim, 15); expect(a.dead).toBeGreaterThan(0); expect(worksIn(sim, b)).toContain(w); expect(o.dead).toBe(0); expect(until(sim, 25, () => knows(b, 'contrato') > 0)).toBe(true); expect(sim.st.kingdoms.find((k) => k.id === a.id)!.legal.mind.con.length).toBeGreaterThan(0); // Su historia queda registrada.
 }, 120000);
 

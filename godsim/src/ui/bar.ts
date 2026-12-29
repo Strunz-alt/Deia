@@ -11,7 +11,7 @@ import { FAV, keyName, prefs } from './prefs';
 import { BUILD, type Tool } from './tools';
 
 /** La barra: arriba las categorías, abajo lo que hay en la que está abierta. Qué va en cada una lo dice `catalog.ts`. */
-export const TOGGLES: [string, string, string, string][] = [['labels', 'Nombres', 'nombres', 'Nombres de reinos y ciudades.'], ['bonds', 'Vínculos', 'vinculos', 'Líneas entre capitales: rojo guerra, verde alianza, dorado vasallaje.'], ['night', 'Noche', 'noche', 'Oscurece el mapa de noche.'], ['weather', 'Clima', 'clima', 'Nubes, lluvia y nieve.']];
+export const TOGGLES: [string, string, string, string][] = [['labels', 'Nombres', 'nombres', 'Nombres de reinos y ciudades.'], ['bonds', 'Vínculos', 'vinculos', 'Líneas entre capitales: rojo guerra, verde alianza, dorado vasallaje.'], ['night', 'Noche', 'noche', 'Oscurece el mapa de noche.'], ['weather', 'Clima', 'clima', 'Nubes, lluvia y nieve.'], ['everyone', 'Toda la gente', 'poblacion', 'Muestra también a quienes están adentro de un edificio o van de una puerta a otra.']];
 /** Qué subcategoría está abierta en cada categoría, y dónde se pidió ver todo en modo básico. */
 export const OPEN: { sub: Record<string, string>; all: boolean } = { sub: {}, all: false };
 export const subOf = (c: Category): Sub => c.subs.find((s) => s.id === OPEN.sub[c.id]) ?? c.subs[0];
@@ -30,7 +30,7 @@ export const tabsHtml = (): string => ([['mano', 'A mano', 'mano', 'Tus favorita
   + `<button data-act="find" title="Buscar un poder, un lugar o una persona (${keyName(prefs.keys.buscar ?? 'b')})">${ico('estudio')}<span>Buscar</span></button><button data-act="fold" class="foldbar" aria-label="Plegar la barra">${prefs.open ? '▼' : '▲'}</button>`;
 
 /** Ventanas que se ven en modo básico. */
-const FEW: PanelId[] = ['cronica', 'reinos', 'ciudades', 'personas', 'guerras', 'normas'], RULE: PanelId[] = ['comparar', 'datos', 'reinos', 'ciudades', 'guerras', 'ejercitos', 'tecnica', 'normas'];
+const FEW: PanelId[] = ['favoritos', 'cronica', 'reinos', 'ciudades', 'personas', 'guerras', 'normas'], RULE: PanelId[] = ['comparar', 'datos', 'reinos', 'ciudades', 'guerras', 'ejercitos', 'tecnica', 'normas'];
 function world(): string {
   const ids = PANELS.map((p) => p[0]), basic = prefs.mode === 'basico', l = prefs.mode === 'admin' ? [...RULE, ...ids.filter((p) => !RULE.includes(p))] : basic && !OPEN.all ? ids.filter((p) => FEW.includes(p)) : ids, big = (attr: string, n: string, d: string, i: string) => slot(attr, n, d, `<img src="${iconUrl(i)}" alt="">`);
   return set(l.map(panelSlot)) + (basic ? more(ids.length - FEW.length) : '') + set([big('data-act="new" data-name="Mundo nuevo"', 'Nuevo', 'Crear otro mundo o abrir una situación preparada.', 'nuevo'), big('data-act="saves"', 'Partidas', 'Guardar, abrir, exportar e importar.', 'partidas'), big('data-act="config"', 'Ajustes', 'Modo, tamaño, ventanas, avisos y teclas. Se cambia en cualquier momento.', 'ajustes'), big('data-act="help"', 'Ayuda', 'Cómo se juega y atajos de teclado.', 'ayuda')]);

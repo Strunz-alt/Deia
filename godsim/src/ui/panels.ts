@@ -1,3 +1,4 @@
+import { favPanel } from './favs';
 import { culturesPanel } from './culture';
 import { MYTHS } from '../myth/bestiary';
 import { MAGIC, mageName } from '../magic/spells';
@@ -25,8 +26,8 @@ import { armiesPanel } from './legion';
 import { compareControls, comparePanel, newCompareUi, type CompareUi } from './compare';
 
 const mute = (t: string) => `<p class="mute">${t}</p>`;
-export type PanelId = 'reinos' | 'ciudades' | 'guerras' | 'personas' | 'cronica' | 'tecnica' | 'datos' | 'credos' | 'culturas' | 'normas' | 'criaturas' | 'gremios' | 'ejercitos' | 'casas' | 'comparar';
-export const PANELS: [PanelId, string, string][] = [['cronica', 'Crónica', 'Noticias, rumores, crónicas y toda la historia del mundo.'], ['reinos', 'Reinos', 'Todos los reinos, vivos y desaparecidos.'], ['ciudades', 'Ciudades', 'Todas las ciudades y cómo están.'], ['guerras', 'Diplomacia', 'Guerras, alianzas, vasallajes y qué piensa cada reino de los demás.'], ['ejercitos', 'Ejércitos', 'Huestes en campaña, unidades, generales y doctrinas de cada reino.'], ['personas', 'Gente', 'Buscar gente célebre, rica o longeva.'], ['casas', 'Casas', 'Familias ilustres, dinastías, alianzas y rencores.'], ['tecnica', 'Técnica', 'Qué sabe cada reino y qué investiga.'], ['credos', 'Credos', 'Religiones vivas y olvidadas.'], ['culturas', 'Culturas', 'Cómo entiende el mundo cada pueblo, con sus armas y sus leyes.'], ['criaturas', 'Bestiario', 'Criaturas míticas, guaridas, partidas y hechiceros.'], ['gremios', 'Gremios', 'Gremios de aventureros, encargos y escuelas filosóficas.'], ['comparar', 'Comparar', 'Todas las ciudades o todos los reinos en una tabla que se ordena por cualquier columna.'], ['datos', 'Datos', 'Población, muertes y fauna.'], ['normas', 'Reglas', 'Edades del clima y reglas del mundo que se pueden apagar.']];
+export type PanelId = 'reinos' | 'ciudades' | 'guerras' | 'personas' | 'cronica' | 'tecnica' | 'datos' | 'credos' | 'culturas' | 'normas' | 'criaturas' | 'gremios' | 'ejercitos' | 'casas' | 'comparar' | 'favoritos';
+export const PANELS: [PanelId, string, string][] = [['favoritos', 'Favoritos', 'A quiénes seguís de cerca: dónde están, qué hacen y qué fue de los que ya no están.'], ['cronica', 'Crónica', 'Noticias, rumores, crónicas y toda la historia del mundo.'], ['reinos', 'Reinos', 'Todos los reinos, vivos y desaparecidos.'], ['ciudades', 'Ciudades', 'Todas las ciudades y cómo están.'], ['guerras', 'Diplomacia', 'Guerras, alianzas, vasallajes y qué piensa cada reino de los demás.'], ['ejercitos', 'Ejércitos', 'Huestes en campaña, unidades, generales y doctrinas de cada reino.'], ['personas', 'Gente', 'Buscar gente célebre, rica o longeva.'], ['casas', 'Casas', 'Familias ilustres, dinastías, alianzas y rencores.'], ['tecnica', 'Técnica', 'Qué sabe cada reino y qué investiga.'], ['credos', 'Credos', 'Religiones vivas y olvidadas.'], ['culturas', 'Culturas', 'Cómo entiende el mundo cada pueblo, con sus armas y sus leyes.'], ['criaturas', 'Bestiario', 'Criaturas míticas, guaridas, partidas y hechiceros.'], ['gremios', 'Gremios', 'Gremios de aventureros, encargos y escuelas filosóficas.'], ['comparar', 'Comparar', 'Todas las ciudades o todos los reinos en una tabla que se ordena por cualquier columna.'], ['datos', 'Datos', 'Población, muertes y fauna.'], ['normas', 'Reglas', 'Edades del clima y reglas del mundo que se pueden apagar.']];
 export const panelIcon = (p: PanelId): string => (p === 'personas' ? 'poblacion' : p === 'culturas' ? 'cultura' : p === 'casas' ? 'familia' : p === 'gremios' ? 'aventura' : p === 'ejercitos' ? 'espada' : p === 'comparar' ? 'justicia' : p);
 export interface PanelState { news: NewsUi; people: { text: string; sort: 'fama' | 'edad' | 'poder' | 'muertos' }; tech: number; lore: LoreTab; limit: number; cmp: CompareUi }
 export const newPanelState = (): PanelState => ({ news: newNewsUi(), people: { text: '', sort: 'fama' }, tech: 0, lore: 'tecnicas', limit: 160, cmp: newCompareUi() });
@@ -51,6 +52,7 @@ function bookOf(sim: Sim, u: NewsUi): string {
 export function panel(sim: Sim, id: PanelId, s: PanelState): string {
   const st = sim.st;
   switch (id) {
+    case 'favoritos': return favPanel(sim);
     case 'cronica': return newsPanel(sim, s.news, () => bookOf(sim, s.news));
     case 'reinos': {
       const L = sim.livingKings().sort((a, b) => b.pop - a.pop), D = st.kingdoms.filter((k) => k.dead).sort((a, b) => b.peak - a.peak).slice(0, 30), max = Math.max(1, ...L.map((k) => k.pop)); if (!st.kingdoms.length) return '<p class="mute">Todavía no hay reinos.</p>';

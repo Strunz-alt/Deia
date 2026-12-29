@@ -334,6 +334,7 @@ export function captains(sim: Sim, p: Person, f: Person, dare = false): void {
 export const sideOf = (sim: Sim, q: Person): number => (q.army ? sim.st.armies.find((x) => x.id === q.army)?.kingdom ?? 0 : q.task?.k === 'defender' ? sim.sett(q.set)?.kingdom ?? 0 : 0);
 /** Busca al combatiente enemigo más próximo y actúa. Devuelve true si está peleando. */
 export function fightStep(sim: Sim, p: Person, kid: number, range: number, home?: Settlement, siege?: Settlement): boolean {
+  if (!sim.wars.size) return false; // Sin guerras no hay a quién buscar.
   let foe: Person | null = null, bd = 99;
   const mine = p.army ? sim.sett(p.set)?.kingdom : -1;
   sim.pgrid.near(p.x, p.y, range, (q, d) => {

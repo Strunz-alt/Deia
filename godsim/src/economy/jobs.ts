@@ -453,11 +453,11 @@ export function stepBuild(sim: Sim, p: Person, t: Task, s?: Settlement): void {
 }
 
 // ------------------------------------------------------------------ ganado
-export const herdCap = (sim: Sim, s: Settlement): number => (hasBuilding(sim, s, 'corral') ? (6 + s.pop * 0.3) * (hasIn(sim, s, 'pastos_com') ? 1.33 : 1) : 0);
-export const mountCap = (sim: Sim, s: Settlement): number => buildingsOf(sim, s, 'establo').filter((b) => b.lvl).length * 14;
+export const herdCap = (sim: Sim, s: Settlement): number => (hasBuilding(sim, s, 'corral') ? (3 + s.pop * 0.1) * (hasIn(sim, s, 'pastos_com') ? 1.33 : 1) : 0);
+export const mountCap = (sim: Sim, s: Settlement): number => buildingsOf(sim, s, 'establo').filter((b) => b.lvl).length * 10;
 export function startHerd(sim: Sim, p: Person, s: Settlement): boolean {
   const herd = sim.herd(s.id).filter((a) => a.hp > 0 && ANIMALS[a.sp].tame === 'ganado'); if (!herd.length) return false; let best: Animal | undefined, bd = 1e9;
-  const spare = herd.length > herdCap(sim, s) * 0.85 || (herd.length > 4 && s.stock[R.FOOD] < s.pop * 0.3);
+  const spare = herd.length > herdCap(sim, s) * 0.85 || (herd.length > 3 && s.stock[R.FOOD] < s.pop * 0.3);
   if (spare && !full(s, R.FOOD)) { const old = herd.reduce((a, b) => (b.born < a.born ? b : a)); if (at(sim, p, sim.idx(old.x, old.y), W.HERD, 2, old.id)) { p.task!.b = 1; return true; } }
   for (const a of herd) { if (a.ripe > sim.tick || sim.claimed(sim.idx(a.x, a.y))) continue; const d = Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)); if (d < bd) { bd = d; best = a; } }
   return !!best && at(sim, p, sim.idx(best.x, best.y), W.HERD, 2, best.id);
@@ -471,7 +471,7 @@ function shear(sim: Sim, p: Person, t: Task, s: Settlement): 'mas' | 'suelo' | '
   if (p.carryN < 7 && startHerd(sim, p, s)) return 'mas'; return 'fin';
 }
 /** De un animal se aprovechan la carne y el cuero. */
-function carcass(sim: Sim, p: Person, sp: number): void { const m = ANIMALS[sp].meat; heap(sim, p, R.FOOD, m); if (m >= 4) load(p, R.LEATHER, m / 6); }
+function carcass(sim: Sim, p: Person, sp: number): void { const m = ANIMALS[sp].meat; heap(sim, p, R.FOOD, m); if (m >= 12) load(p, R.LEATHER, m / 6); }
 
 // ------------------------------------------------------------------ caza
 export function hunt(sim: Sim, p: Person, s: Settlement): void {
@@ -479,8 +479,8 @@ export function hunt(sim: Sim, p: Person, s: Settlement): void {
   const wild = wildNow(sim), own = sim.herd(s.id), horses = own.filter((a) => ANIMALS[a.sp].tame === 'montura').length, tameG = hasTech(sim.king(s.kingdom), 'domesticacion') && own.length - horses < herdCap(sim, s), tameM = horses < mountCap(sim, s);
   const wantTame = (sp: number) => (ANIMALS[sp].tame === 'montura' ? tameM : ANIMALS[sp].tame !== '' && tameG);
   if (!taboo || tameG || tameM) sim.agrid.near(s.x, s.y, s.radius + 9, (a, d) => {
-    if (a.hp <= 0 || a.owner || wild.n[a.sp] < SCARCE) return; const def = ANIMALS[a.sp], tame = wantTame(a.sp); if ((taboo || full(s, R.FOOD)) && !tame) return;
-    const sc = def.meat * 4 - d * 1.2 - def.dmg * 0.8 + (tame ? 30 : 0) + (def.diet === 'c' && d < 7 ? 14 : 0) + (wild.n[a.sp] < wild.q[a.sp] * 0.6 ? -30 : 24) - Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)); if (sc > bs) { bs = sc; best = a.id; }
+    if (a.hp <= 0 || a.owner || wild.n[a.sp] <= SCARCE) return; const def = ANIMALS[a.sp], tame = wantTame(a.sp); if ((taboo || full(s, R.FOOD)) && !tame) return;
+    const sc = def.meat * 1.35 - d * 1.2 - def.dmg * 0.8 + (tame ? 30 : 0) + (def.diet === 'c' && d < 7 ? 14 : 0) + (wild.n[a.sp] < wild.q[a.sp] * 0.6 ? -30 : 24) - Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)); if (sc > bs) { bs = sc; best = a.id; }
   });
   if (best) { const a = sim.animals.get(best)!; if (sim.regions()[sim.idx(a.x, a.y)] === sim.regions()[sim.idx(p.x, p.y)]) { p.task = mkTask('cazar', a.x, a.y, 70, best, wantTame(a.sp) ? 1 : 0); return; } }
   gather(sim, p, s);
@@ -495,7 +495,7 @@ export function stepHunt(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   if (d > 1) sim.fx.push({ k: 'flecha', x: p.x, y: p.y, x2: a.x, y2: a.y });
   if (sim.rng.chance(0.4 + p.skills[S.COMBAT] / 320 + sk(p, 'caza') / 260 + edge(p, AT.PER) * 0.3)) {
     a.hp -= 15 * pace(sim, p, S.COMBAT);
-    if (a.hp <= 0) { if (def.dmg > 18) sim.bio(p, `Abatió ${def.name === 'Oso' ? 'un oso' : `un ${def.name.toLowerCase()}`} en una cacería.`); drop(sim, a.x, a.y, R.FOOD, def.meat); if (def.meat >= 4) drop(sim, a.x, a.y, R.LEATHER, def.meat / 6); if (!at(sim, p, sim.idx(a.x, a.y), W.PICK, 2)) return quit(); return; }
+    if (a.hp <= 0) { if (def.dmg > 18) sim.bio(p, `Abatió ${def.name === 'Oso' ? 'un oso' : `un ${def.name.toLowerCase()}`} en una cacería.`); drop(sim, a.x, a.y, R.FOOD, def.meat); if (def.meat >= 12) drop(sim, a.x, a.y, R.LEATHER, def.meat / 6); if (!at(sim, p, sim.idx(a.x, a.y), W.PICK, 2)) return quit(); return; }
   }
   if (def.dmg > 7 && d <= 2 && sim.rng.chance(0.35)) { const n = def.dmg * sim.rng.float(0.4, 1), why = `el ataque de un ${def.name.toLowerCase()}`; hurt(sim, p, n, why); injure(sim, p, n, 'mordida', why); }
 }

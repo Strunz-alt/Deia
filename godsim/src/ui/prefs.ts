@@ -50,7 +50,7 @@ export function moveTo(p: Prefs, group: string, ids: string[], id: string, to: n
 export const FAV = 'favoritas';
 
 /** Acciones con tecla propia. Las de moverse, la velocidad y Escape son fijas. */
-export const ACTIONS: [string, string, string][] = [['pausa', 'Pausar y seguir', ' '], ['buscar', 'Buscar', 'b'], ['anterior', 'Herramienta anterior', 'q'], ['barra', 'Plegar o abrir la barra', 'g'], ['volver', 'Volver a la ficha anterior', 'backspace'], ['fijar', 'Fijar la ventana', 'f'], ['achicar', 'Achicar la ventana', 'm'], ['cronica', 'Abrir la crónica', 'n'], ['comparar', 'Comparar ciudades y reinos', 'c'], ['nombres', 'Mostrar u ocultar nombres', 'l'], ['menos', 'Achicar el pincel', '['], ['mas', 'Agrandar el pincel', ']']];
+export const ACTIONS: [string, string, string][] = [['pausa', 'Pausar y seguir', ' '], ['buscar', 'Buscar', 'b'], ['anterior', 'Herramienta anterior', 'q'], ['barra', 'Plegar o abrir la barra', 'g'], ['volver', 'Volver a la ficha anterior', 'backspace'], ['favorito', 'Marcar como favorito', 'v'], ['fijar', 'Fijar la ventana', 'f'], ['achicar', 'Achicar la ventana', 'm'], ['cronica', 'Abrir la crónica', 'n'], ['comparar', 'Comparar ciudades y reinos', 'c'], ['nombres', 'Mostrar u ocultar nombres', 'l'], ['menos', 'Achicar el pincel', '['], ['mas', 'Agrandar el pincel', ']']];
 /** Teclas que ya tienen un uso fijo. */
 const FIXED = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'escape', 'enter', 'shift', 'control', 'alt', 'meta', '0', '1', '2', '3', '4', '5', '+', '-', '=', 'dead', 'unidentified', 'process']);
 export const keyOf = (p: Prefs, id: string): string => p.keys[id] ?? ACTIONS.find(([a]) => a === id)?.[2] ?? '';

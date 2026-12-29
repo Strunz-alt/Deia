@@ -43,7 +43,7 @@ test('repartir el botín no crea ni pierde oro', () => {
   const { sim, s, a, o, men } = house(), sum = () => o.gold + a.gold + s.stock[R.GOLD] + men.reduce((n, p) => n + p.gold, 0); a.gold = 20; const before = sum(); reckon(sim, a, men, s); expect(sum()).toBeCloseTo(before, 6); expect(a.gold).toBe(0);
 });
 test('un grupo muy inferior puede caer: la victoria no está escrita', () => {
-  const { sim, s, a, men } = house(), [x, y] = spot(sim, s, 14), c = spawnCreature(sim, M.dragon, x, y), l = settle(sim, c); for (const p of men) { p.skills[S.COMBAT] = 5; p.weapon = 0; p.armor = 0; } const k = post(sim, s, { kind: 'guarida', aim: l.id, x: l.x, y: l.y, why: 'Prueba.' }, 3, 5)!; accept(sim, a, k); run(sim, 200); expect(k.state).not.toBe('cumplido'); expect(c.hp > 0 || men.some((p) => p.dead)).toBe(true);
+  const { sim, s, a, men } = house(), [x, y] = spot(sim, s, s.radius + 10) /* lejos: adentro del ejido saldría el pueblo entero */, c = spawnCreature(sim, M.dragon, x, y), l = settle(sim, c); for (const p of men) { p.skills[S.COMBAT] = 5; p.weapon = 0; p.armor = 0; } const k = post(sim, s, { kind: 'guarida', aim: l.id, x: l.x, y: l.y, why: 'Prueba.' }, 3, 5)!; accept(sim, a, k); run(sim, 200); expect(k.state).not.toBe('cumplido'); expect(c.hp > 0 || men.some((p) => p.dead)).toBe(true);
 });
 test('los objetos dan ventaja, se heredan y conservan su historia', () => {
   const [sim, s] = open(), l = sim.mem(s.id).filter((p) => !p.dead && sim.adult(p)), p = l[0], q0 = l[1]; p.spouse = q0.id; q0.spouse = p.id;

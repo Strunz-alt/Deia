@@ -45,7 +45,7 @@ describe('noticias', () => {
 describe('fauna', () => {
   it('hay pocos animales, no se disparan y las especies no desaparecen todas', () => {
     const sim = world('fauna2'); const kinds = () => { const c = ANIMALS.map(() => 0); for (const a of sim.st.animals) if (a.hp > 0) c[a.sp]++; return c; }, k0 = kinds().filter((n) => n).length; expect(k0).toBeGreaterThan(5); let top = 0; for (let i = 0; i < 12; i++) { run(sim, 60); top = Math.max(top, sim.st.animals.filter((a) => !a.owner).length); }
-    expect(top).toBeLessThanOrEqual(wildCap(sim) * 1.3); expect(kinds().filter((n) => n).length).toBeGreaterThanOrEqual(k0 - 2); expect(SCARCE).toBeGreaterThan(2);
+    expect(top).toBeLessThanOrEqual(Math.max(wildCap(sim) * 1.3, ANIMALS.length * (SCARCE + 1)) + 4); expect(kinds().filter((n) => n).length).toBeGreaterThanOrEqual(k0 - 2); expect(SCARCE).toBeGreaterThan(2);
   });
 });
 

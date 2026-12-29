@@ -7,7 +7,7 @@ import { CASES } from '../sim/cases';
 import { ACTIONS, keyName, keyOf, prefs } from './prefs';
 import { esc } from './html';
 
-export interface NewWorld { name: string; seed: number; w: number; h: number; shape: Shape; land: number; warmth: number; popCap: number; species: number[]; how: Peopling }
+export interface NewWorld { name: string; seed: number; w: number; h: number; shape: Shape; land: number; warmth: number; popCap: number; species: number[]; how: Peopling; /** Cada reino con un solo pueblo: nace con la fundación de aldeas apagada. */ lone: boolean }
 const A = ['Ald', 'Bre', 'Cor', 'Dru', 'Esk', 'Fal', 'Gor', 'Hel', 'Il', 'Kar', 'Lor', 'Mor', 'Nar', 'Or', 'Per', 'Quel', 'Rav', 'Sel', 'Tor', 'Ul', 'Var', 'Zer'], Z = ['adia', 'andar', 'aria', 'enor', 'eth', 'imar', 'ion', 'odia', 'orn', 'una', 'uvia', 'ystra'];
 const any = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)];
 export const randomName = () => any(A) + any(Z);
@@ -25,6 +25,7 @@ export const newWorldHtml = (cancel: boolean) => `<form id="new-form"><h2>Mundo 
 <fieldset class="races"><legend>Razas del mundo</legend><div class="seg"><button type="button" data-act="races" data-id="todas">Todas</button><button type="button" data-act="races" data-id="ninguna">Ninguna</button><button type="button" data-act="races" data-id="azar">Ocho al azar</button></div>
 ${(Object.keys(CLANS) as Clan[]).map((c, n) => `<details${n ? '' : ' open'}><summary>${CLANS[c]}<span data-clan="${c}"></span></summary><div class="rg">${SPECIES.map((s, i) => (s.clan === c ? `<div class="race"><label title="${esc(s.desc)}"><input type="checkbox" name="sp" data-c="${c}" value="${i}"${FIRST.includes(i) ? ' checked' : ''}> ${s.plural}</label><select name="f${i}" aria-label="Frecuencia de ${esc(s.plural)}">${FREQ.map(([v, t]) => `<option value="${v}"${v === 1 ? ' selected' : ''}>${t}</option>`).join('')}</select></div>` : '')).join('')}</div></details>`).join('')}
 <label class="line"><input type="checkbox" name="uncanny" checked> Permitir razas sobrenaturales <small>muertos que vuelven, seres construidos, hadas, linajes de otros planos</small></label>
+<label class="line"><input type="checkbox" name="lone"> Un solo pueblo por reino <small>nadie funda aldeas nuevas; se cambia cuando quieras en Ajustes</small></label>
 <label>Civilizaciones iniciales <output>6</output><input type="range" name="civs" min="0" max="24" value="6" data-unit=""></label>
 <div class="seg">${SPREADS.map(([v, n, d], i) => `<label title="${d}"><input type="radio" name="spread" value="${v}"${i ? '' : ' checked'}><span>${n}</span></label>`).join('')}</div><h4>Gente de cada una</h4><div class="seg">${BANDS.map(([v, n, d]) => `<label title="${d}"><input type="radio" name="band" value="${v}"${v === 40 ? ' checked' : ''}><span>${n}<small>${v} personas</small></span></label>`).join('')}</div><small>Con menos civilizaciones que razas, entran las más frecuentes. Con una sola raza, el mundo entero es suyo. En cero, poblás a mano desde Vida.</small></fieldset>
 <fieldset><legend>O empezar en el valle de prueba</legend><div class="seg">${[100, 500, 2000, 10000].map((n) => `<button type="button" data-act="valley" data-id="${n}">${n.toLocaleString('es-AR')} hab.</button>`).join('')}</div><small>Un pueblo ya formado entre un bosque, una mina, una cantera, un río y tierra fértil, para mirar la economía de cerca. Con 10.000 habitantes el tiempo corre más lento.</small></fieldset>
@@ -41,7 +42,7 @@ function peopling(d: FormData): { species: number[]; how: Peopling } {
 }
 export function readNewWorld(f: HTMLFormElement): NewWorld {
   const d = new FormData(f), s = (k: string) => String(d.get(k) ?? ''), [, w, h] = SIZES[+s('size')], seed = s('seed').trim() || randomSeed();
-  return { name: s('name').trim() || randomName(), seed: /^\d{1,10}$/.test(seed) ? +seed >>> 0 : hashSeed(seed), w, h, shape: s('shape') as Shape, land: +s('land') / 100, warmth: +s('warmth'), popCap: +s('cap'), ...peopling(d) };
+  return { name: s('name').trim() || randomName(), seed: /^\d{1,10}$/.test(seed) ? +seed >>> 0 : hashSeed(seed), w, h, shape: s('shape') as Shape, land: +s('land') / 100, warmth: +s('warmth'), popCap: +s('cap'), ...peopling(d), lone: !!d.get('lone') };
 }
 
 export const savesHtml = (list: SaveMeta[] | null, armed: string) => `<h2>Partidas</h2>

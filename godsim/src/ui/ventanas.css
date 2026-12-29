@@ -38,3 +38,8 @@
 @media (max-width:980px){:is(#side,#side2)[data-dock]{width:calc(var(--vw) - 12px);left:6px;right:auto;transform:none}:is(#side-head,#side2-head) .pin{display:none}:is(#side-head,#side2-head){cursor:default}#side2:not(.min){z-index:3}#groups button{flex-direction:column}
 [class] #mini,body #mini{left:auto!important;right:8px!important}body #feed{left:8px!important;right:126px!important}.min~#mini,.min~#feed{margin-top:52px}
 .set.named h4{left:8px}#tray:has(.works){align-items:flex-start}#ask{flex-wrap:wrap;width:calc(var(--vw) - 16px)}#ask p{flex:1 0 100%}#legend{width:200px;font-size:13.5px}#find .set{flex-wrap:wrap}#find .pick button{min-height:38px}.note nav{gap:6px 16px}.foldbar{flex:none!important}}
+
+/* favoritos */
+.fav[aria-pressed=true]{background:var(--go);color:var(--go-ink)}.favs{display:grid;gap:6px}.fav-row{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center}.fav-row small{display:block;color:var(--dim)}.fav-row.gone{opacity:.7}
+:is(#side-controls,#side2-controls):has(>.fav){flex:0 0 auto!important;order:0!important}
+@media(max-width:1400px){#tray:has([data-panel=favoritos]) .set{gap:1px}#tray:has([data-panel=favoritos]) .slot{width:58px;min-width:0}#tray:has([data-panel=favoritos]){column-gap:6px}}

@@ -35,5 +35,5 @@ test('reforzar sube la guarnición, y la orden sobrevive al guardado', () => {
 
 test('el peligro crece con la guerra, los soldados siempre defienden y la ficha se lee', () => {
   const sim = legalCase('antiguo', 3); run(sim, 20); const [x, y] = sim.livingKings(), s = sim.sett(x.capital)!, was = threat(sim, s, x); startWar(sim, y, x, 'divina'); expect(threat(sim, s, x)).toBeGreaterThanOrEqual(was); expect(threat(sim, s, x)).toBeGreaterThan(0.4);
-  for (const p of sim.mem(s.id)) if (p.job === 'soldado' && !p.dead && sim.adult(p) && p.hp > 40) expect(stands(sim, p, s)).toBe(true); const d = defenses(sim, s, x); expect(d.foe).toBeGreaterThan(0); expect(cityArmy(sim, s)).toContain('Defensa de la plaza'); expect(cityArmy(sim, s)).not.toMatch(/undefined|NaN/);
+  for (const p of sim.mem(s.id)) if (p.job === 'soldado' && !p.dead && sim.adult(p) && p.hp > 40) expect(stands(sim, p)).toBe(true); const d = defenses(sim, s, x); expect(d.foe).toBeGreaterThan(0); expect(cityArmy(sim, s)).toContain('Defensa de la plaza'); expect(cityArmy(sim, s)).not.toMatch(/undefined|NaN/);
 });

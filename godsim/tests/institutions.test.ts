@@ -45,7 +45,7 @@ test('hay calles: las casas de un pueblo no se tocan', () => {
 
 test('un mundo nuevo tiene bosques abiertos y poca fauna, y se mantiene así', () => {
   const sim = make('fauna'), land = sim.w.biome.filter((b) => b > 3).length, trees = () => sim.w.trees.filter((v) => v > 0).length; expect(trees() / land).toBeLessThan(0.3); expect(trees()).toBeGreaterThan(150);
-  const n = sim.st.animals.length; expect(n).toBeGreaterThan(30); expect(n).toBeLessThan(140); run(sim, 600); expect(sim.st.animals.length).toBeLessThan(200); expect(sim.st.animals.length).toBeGreaterThan(30);
+  const n = sim.st.animals.length; expect(n).toBeGreaterThan(18); expect(n).toBeLessThan(60); run(sim, 600); expect(sim.st.animals.length).toBeLessThan(90); expect(sim.st.animals.length).toBeGreaterThan(18);
 });
 
 test('un pueblo asediado sale igual a buscar agua y comida', () => {

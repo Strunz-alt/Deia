@@ -1,3 +1,5 @@
+import { canFav, farewell, favOf } from '../news/favs';
+import { favButton } from './favs';
 import type { FortOp } from '../siege/fortify';
 import { fullName } from '../entities/life';
 import { CATS, catOf, levelOf, secret } from '../news/events';
@@ -97,7 +99,7 @@ export class App {
   private preview = false; private cn = '';
   private use(sim: Sim, preview = false): void {
     const old = this.r as Renderer | undefined; this.preview = preview; this.sim = sim; this.r = new Renderer($<HTMLCanvasElement>('#map'), sim);
-    if (old) { this.r.layer = old.layer; this.r.night = old.night; this.r.labels = old.labels; this.r.weather = old.weather; this.r.bonds = old.bonds; }
+    if (old) { this.r.layer = old.layer; this.r.night = old.night; this.r.labels = old.labels; this.r.weather = old.weather; this.r.bonds = old.bonds; this.r.everyone = old.everyone; }
     this.mini.reset(); this.acc = 0; this.follow = 0; this.asking = null; this.hov.clear(); for (const w of [this.wins[1], this.wins[0]]) { this.w = w; this.show(null); } this.seen = sim.st.events.length; this.seenNews = sim.st.press.news.length; this.pending = []; this.missed = 0; $('#feed').textContent = ''; this.savedAt = performance.now();
     const s = sim.livingSetts().sort((a, b) => b.pop - a.pop)[0] ?? sim.st.people[0]; if (s) this.r.cam.centerTile(s.x, s.y, innerWidth < 700 ? 2.2 : 3); else this.r.cam.centerTile(sim.w.w / 2, sim.w.h / 2, this.r.cam.minZ * 1.3);
     this.play.reset(); this.refresh(true);
@@ -234,9 +236,17 @@ this.group = 'mundo'; this.apply();
   }
   private drawBody(force: boolean): void {
     if (!this.view || this.w.min) return; const b = this.w.body, ed = this.target(), on = this.editing && !!ed, eb = this.w.part('edit'); eb.hidden = !ed; eb.setAttribute('aria-pressed', String(on)); if (!force && (this.holding || (b.contains(document.activeElement) && !!document.activeElement?.matches('select, input:not([type=range])')) || !!getSelection()?.toString() || b.querySelector('figure:hover'))) return;
-    const h = 'panel' in this.view ? panel(this.sim, this.view.panel, this.ps) : on ? editView(this.sim, ed.what, ed.id) : inspect(this.sim, this.view.target, this.tab, this.law, this.ptab); if (h === this.html) return; this.html = h;
+    const h = 'panel' in this.view ? panel(this.sim, this.view.panel, this.ps) : on ? editView(this.sim, ed.what, ed.id) : inspect(this.sim, this.view.target, this.tab, this.law, this.ptab); if (h === this.html) return; this.html = h; this.stars();
     const top = b.scrollTop, f = document.activeElement, all = 'button, input, select', i = f && b.contains(f) ? [...b.querySelectorAll<HTMLElement>(all)].indexOf(f as HTMLElement) : -1; const open = new Map([...b.querySelectorAll<HTMLDetailsElement>('details[data-key]')].map((d) => [d.dataset.key, d.open])); b.innerHTML = `<div class="${this.layout(on)}">${h}</div>`; this.trim(b); for (const d of b.querySelectorAll<HTMLDetailsElement>('details[data-key]')) d.open = open.get(d.dataset.key) ?? d.open; b.scrollTop = top; const pt = b.querySelector<HTMLElement>('.ptabs'), pq = pt?.querySelector<HTMLElement>('[aria-pressed=true]'); if (pt && pq) pt.scrollLeft = pq.offsetLeft - pt.offsetLeft - 60; if (i >= 0) b.querySelectorAll<HTMLElement>(all)[i]?.focus({ preventScroll: true });
   }
+  /** La estrella de la ficha que está a la vista. */
+  private stars(): void { const w = this.w, t = this.view && 'target' in this.view ? this.view.target : null, e = w.part('controls'); if (!t || !canFav(t.kind)) return; const h = favButton(this.sim, t.kind, t.id); if (e.innerHTML !== h) e.innerHTML = h; }
+  private favIt(v: string): void {
+    const [k, n] = v.split(':'), id = +n; if (!canFav(k)) return; const on = !favOf(this.sim, k, id); this.sim.send({ k: 'favorito', f: k, id, on }); this.sim.flush(); const f = favOf(this.sim, k, id); if (f?.end) this.gone.add(k + id); this.toast(on ? `${f?.name ?? ''} queda en Favoritos.` : 'Ya no está en Favoritos.'); this.each(() => { this.html = ''; this.drawBody(true); });
+  }
+  /** Avisa cuando un favorito muere o cae. */
+  private gone = new Set<string>();
+  private farewells(): void { for (const f of this.sim.st.favs) if (f.end && !this.gone.has(f.k + f.id)) { this.gone.add(f.k + f.id); this.toast(`★ ${farewell(f)}`); } }
   /** En modo básico quedan a la vista las secciones esenciales; el resto, detrás de un botón. */
   private trim(b: HTMLElement): void {
     if (prefs.mode !== 'basico' || this.w.all) return; const l = [...b.querySelectorAll<HTMLElement>('.sub.six > button, .ptabs > button')].filter((q) => !ESSENTIAL.has(q.dataset.id!.replace('tab:', '')) && q.getAttribute('aria-pressed') !== 'true'); if (l.length < 2) return;
@@ -247,7 +257,7 @@ this.group = 'mundo'; this.apply();
     const wars = st.wars.filter((w) => !w.end).length; const cn = ([['Habitantes', 'poblacion', st.people.length, 'personas'], ['Ciudades', 'ciudades', sim.livingSetts().length, 'ciudades'], ['Reinos', 'reinos', sim.livingKings().length, 'reinos'], ['Guerras', 'guerras', wars, 'guerras'], ['Animales', 'animal', st.animals.length, 'datos']] as [string, string, number, PanelId][]).map(([k, i, v, p]) => `<button class="lk" title="${k}" data-panel="${p}">${ico(i)}<dt>${k}</dt><dd>${v}</dd></button>`).join(''); if (cn !== this.cn) $('#counts').innerHTML = this.cn = cn;
     this.each(() => { if (this.view && 'panel' in this.view && !this.w.part('controls').contains(document.activeElement) && this.kings !== sim.livingKings().map((k) => k.id).join()) this.drawControls(); }); this.drawLegend();
     const mo = this.view && this.editing && this.target() ? 'Edición' : this.play.on ? 'Control' : this.tool ? 'Divino' : 'Normal'; const me = $('#mode'); if (me.textContent !== mo) { me.textContent = mo; me.dataset.m = mo; me.title = { Normal: 'Mirás el mundo; nada cambia hasta que toques un poder.', Control: 'Manejás a una persona con sus propias fuerzas.', 'Edición': 'Cambiás valores a mano, sin pasar por las reglas de la vida.', Divino: 'Tenés un poder en la mano: actúa donde toques.' }[mo]!; }
-    this.each(() => this.drawBody(force));
+    this.each(() => this.drawBody(force)); this.farewells();
   }
 
   /** Avisos: de a uno, el más importante primero; lo menor se junta en un contador que abre la crónica. */
@@ -290,7 +300,7 @@ this.group = 'mundo'; this.apply();
     try { return await f(); } catch (e) { this.toast(e instanceof Error ? e.message : 'Algo falló.'); return null; } finally { $('#busy').hidden = true; this.last = performance.now(); }
   }
   private async create(o: NewWorld): Promise<void> {
-    const { species, how, ...g } = o, sim = await this.busy(() => genesis(g, species, how)); if (!sim) return; this.use(sim); this.closeDialog(); this.setPaused(false); void this.autosave();
+    const { species, how, lone, ...g } = o, sim = await this.busy(() => genesis(g, species, how)); if (!sim) return; if (lone) { sim.send({ k: 'norma', id: 'colonias', on: false }); sim.flush(); } this.use(sim); this.closeDialog(); this.setPaused(false); void this.autosave();
     if (species.length && sim.st.people.length < (how.civs ?? 0) * 10) this.toast('Alguno de los pueblos no encontró dónde vivir. Podés soltarlo a mano desde Vida.'); else if (!species.length) { this.setGroup('vida', false); this.toast('El mundo está vacío. Soltá un pueblo donde quieras.'); }
   }
   private async open(f: () => Promise<Sim>): Promise<void> { const sim = await this.busy(f); if (!sim) return; this.use(sim); this.closeDialog(); this.setPaused(true); void this.autosave(); this.toast(`${sim.st.name}, año ${sim.year}.`); }
@@ -332,7 +342,8 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       case 'beast': if (t?.kind === 'criatura') this.order({ k: 'bestia', id: t.id, op: id as 'curar' }); break;
       case 'spot': { const s = this.view && 'target' in this.view ? this.view.target : null; if (!s) break; const q = s.kind === 'persona' ? sim.person(s.id) ?? sim.graves.get(s.id) : s.kind === 'asentamiento' ? sim.setts.get(s.id) : s.kind === 'reino' ? sim.setts.get(sim.king(s.id)?.capital ?? 0) : s.kind === 'casa' ? sim.setts.get(sim.st.houses.find((h) => h.id === s.id)?.seat ?? 0) : s.kind === 'criatura' ? sim.st.creatures.find((c) => c.id === s.id) : s.kind === 'guarida' ? sim.st.lairs.find((l) => l.id === s.id) : s.kind === 'org' ? sim.setts.get(sim.st.orgs.find((o) => o.id === s.id)?.set ?? 0) : s.kind === 'animal' ? sim.animals.get(s.id) : s.kind === 'edificio' ? sim.buildings.get(s.id) : s.kind === 'tile' ? { x: s.id % sim.w.w, y: (s.id / sim.w.w) | 0 } : s.kind === 'maquina' ? sim.st.machines.find((m) => m.id === s.id) : s.kind === 'barco' ? sim.st.ships.find((q) => q.id === s.id) : s.kind === 'hueste' ? hostAt(sim, s.id) : s.kind === 'unidad' ? unitAt(sim, s.id) : undefined; if (q) this.reveal(q.x, q.y); break; }
       case 'nw': this.press(id); break;
-      case 'era': this.order({ k: 'era', v: +id }); this.drawBody(true); break; case 'norm': sim.send({ k: 'norma', id, on: b.dataset.n === '1' }); sim.flush(); this.drawBody(true); break;
+      case 'fav-it': this.favIt(id); break; case 'fav-spot': { const [k, n] = id.split(':'), f = favOf(sim, k, +n); if (f) { if (this.covers(this.w)) this.show(null); this.r.cam.tz = Math.max(this.r.cam.tz, 3); this.r.cam.centerTile(f.x, f.y, this.r.cam.tz); if (k === 'persona' && !f.end) this.follow = f.id; } break; }
+      case 'era': this.order({ k: 'era', v: +id }); this.drawBody(true); break; case 'norm': sim.send({ k: 'norma', id, on: b.dataset.n === '1' }); sim.flush(); this.drawBody(true); this.redoConfig(); break;
       case 'tab': this.unfocus(); this.editing = false; this.tab = id as TownTab; this.drawBody(true); this.w.body.scrollTop = 0; break;
       case 'lui': { const [key, v] = id.split(':'); Object.assign(this.law, { [key]: v }); this.drawBody(true); if (key === 'tab') this.w.body.scrollTop = 0; break; }
       case 'ptab': this.unfocus(); this.ptab = id as PersonTab; this.drawBody(true); break; case 'track': { this.follow = +b.dataset.n!; if (this.covers(this.w)) this.show(null); const c = this.r.cam; c.tz = Math.max(c.tz, 2.6); break; }
@@ -434,6 +445,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
   private shortcut(id: string): void {
     const w = this.w; switch (id) {
       case 'pausa': this.setPaused(!this.paused); break; case 'buscar': this.finder(); break; case 'anterior': if (this.prev && this.prev !== this.tool?.id) this.setTool(this.prev); else this.toast('Todavía no usaste otro poder.'); break; case 'barra': prefs.open = !prefs.open; keep(); this.drawBar(); break; case 'volver': this.back(); break;
+      case 'favorito': { const t = this.view && 'target' in this.view ? this.view.target : null; if (t && canFav(t.kind)) this.favIt(`${t.kind}:${t.id}`); else { this.free(); this.show({ panel: 'favoritos' }); } break; }
       case 'fijar': case 'achicar': if (w.view) this.act($(id === 'fijar' ? '[data-act=pin]' : '[data-act=fold-win]', w.el)); break; case 'nombres': this.r.labels = !this.r.labels; this.marks(); break; case 'menos': this.setRadius(this.radius - 1); break; case 'mas': this.setRadius(this.radius + 1); break;
       case 'cronica': case 'comparar': { const v = this.wins.find((q) => q.view && 'panel' in q.view && q.view.panel === id); if (v) { this.w = v; this.show(null); } else { this.free(); this.stack = []; this.view = null; this.show({ panel: id }); } }
     }
@@ -514,7 +526,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       else if (d.act) { this.act(b); if (d.act === 'nw') this.redoConfig(); } else if (d.speed) { this.speed = +d.speed; this.setPaused(false); } else if (d.group !== undefined) this.setGroup(d.group); else if (d.tool) this.setTool(d.tool);
       else if (d.panel) { const cur = this.view && 'panel' in this.view && this.view.panel === d.panel; this.stack = []; this.view = null; this.w.pin = false; this.show(cur ? null : { panel: d.panel as PanelId }); }
       else if (d.layer) this.setLayer(d.layer as Layer);
-      else if (d.toggle) { const k = d.toggle as 'labels' | 'night' | 'weather' | 'bonds'; this.r[k] = !this.r[k]; this.marks(); this.redoConfig(); }
+      else if (d.toggle) { const k = d.toggle as 'labels' | 'night' | 'weather' | 'bonds' | 'everyone'; this.r[k] = !this.r[k]; this.marks(); this.redoConfig(); }
     });
     const field = (e: Event) => {
       const t = e.target as HTMLInputElement, f = this.ps.news.q, p = this.ps.people; this.ps.limit = 160; this.ps.news.limit = 40;
