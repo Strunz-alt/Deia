@@ -23,14 +23,14 @@ El pedido completo está en `fe.md`. Acá va lo mínimo para construirlo: datos,
 
 Etapas siguientes: `god.pleas` (3 con decisión), `god.rites`, `god.prophets`, `god.goals`.
 
-La versión pasa a 31. Las partidas viejas reciben nombre divino sacado de la semilla y ninguna fe anotada.
+La versión pasa a 31 con la fe y a 32 con el narrador. Las partidas viejas reciben nombre divino sacado de la semilla y ninguna fe anotada.
 
 ## Archivos
 
 | Etapa | Nuevos | Tocados |
 |---|---|---|
 | 1 | `faith/deeds.ts` (registro), `faith/read.ts` (interpretación), `faith/awe.ts` (fe de cada persona y sumas), `faith/creeds.ts` (profetas, cismas, ritos y nombre), `ui/faith.ts` | `sim/commands`, `politics/beliefs`, `politics/diplomacy`, `law/reform`, `ui/news`, `ui/dialogs` |
-| 2 | `tales/kinds.ts` (qué historias hay), `tales/index.ts` (elegir, seguir, cerrar), `tales/recap.ts`, `ui/tales.ts` | `sim/sim`, `ui/app`, `ui/panels` |
+| 2 | `tales/people.ts` y `tales/world.ts` (los ocho tipos), `tales/tell.ts` (redacción), `tales/index.ts` (elegir, seguir, cerrar), `tales/recap.ts`, `ui/tales.ts` | `sim/sim`, `ui/app`, `ui/panels` |
 | 3 | `faith/pleas.ts` | bandeja en `ui/app` |
 | 4 | `faith/prophets.ts`, `faith/rites.ts` | |
 | 5 | `faith/hecatomb.ts` | `sim/cases` |

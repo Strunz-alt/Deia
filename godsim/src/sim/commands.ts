@@ -1,3 +1,4 @@
+import { taleOrder } from '../tales/index';
 import { after, before } from '../faith/deeds';
 import { rename } from '../faith/creeds';
 import { setFav } from '../news/favs';
@@ -63,6 +64,7 @@ import type { PlayerCommand } from '../player/types';
  * encola órdenes y la simulación las aplica al comienzo del siguiente día.
  */
 export type Command =
+  /** Qué cuenta el narrador (tales/). No cambia nada del mundo. */ | { k: 'relato'; op: import('../tales/index').TaleOp; id: number }
   /** Seguir de cerca a alguien. No cambia nada del mundo. */ | { k: 'favorito'; f: import('./state').FavKind; id: number; on: boolean }
   /** El nombre con que se conoce a quien juega. */ | { k: 'dios'; v: string }
   | { k: 'region'; x: number; y: number; kind: RegionKind }
@@ -143,6 +145,7 @@ function apply(sim: Sim, c: Command): void {
     }
     case 'criatura': { const d = MYTHS[c.sp]; if (!d || !inMap(w, c.x, c.y)) break; const n = d.pack[1] > 2 ? d.pack[0] : 1; for (let i = 0; i < n; i++) { const x = c.x + (i % 3) - (n > 1 ? 1 : 0), y = c.y + ((i / 3) | 0); if (inMap(w, x, y) && (d.fly || walkable(w.biome[sim.idx(x, y)]))) spawnCreature(sim, c.sp, x, y, { quiet: i > 0, set: c.sp === M.golem ? near(sim, x, y, 12)?.id ?? 0 : 0 }); } break; }
     case 'dios': rename(sim, c.v); break;
+    case 'relato': taleOrder(sim, c.op, c.id); break;
     case 'favorito': setFav(sim, c.f, c.id, c.on); break;
     case 'bestia': { const b = sim.st.creatures.find((q) => q.id === c.id); if (!b) break; const d = MYTHS[b.sp]; if (c.op === 'curar') { b.hp = d.hp; sim.fx.push({ k: 'cura', x: b.x, y: b.y }); } else if (c.op === 'abatir') { sim.fx.push({ k: 'rayo', x: b.x, y: b.y }); wound(sim, b, 1e9); sim.log('criatura', `Un rayo sin nubes fulmina a ${mythName(b)}.`, 2, { x: b.x, y: b.y }); } else if (c.op === 'calmar') { b.goal = 'huida'; b.aim = 0; b.until = sim.tick + 120; } else if (!d.good) { const t = near(sim, b.x, b.y, 200); if (t) { b.goal = 'ataque'; b.aim = t.id; b.until = sim.tick + 160; sim.log('criatura', `${mythName(b).replace(/^./, (q) => q.toUpperCase())}, fuera de sí, va hacia ${t.name}.`, 2, { x: b.x, y: b.y, set: t.id }); } } break; }
     case 'arcano': { const p = sim.person(c.id); if (p && !p.dead) { if (sim.adult(p) && !p.magic) awaken(sim, p); else { p.gift = Math.min(100, Math.max(50, p.gift + 20)); if (!p.traits.includes('don arcano')) p.traits.push('don arcano'); } sim.fx.push({ k: 'milagro', x: p.x, y: p.y, r: 2 }); sim.log('magia', `Una luz se posa sobre ${fullName(p)}: ${p.magic ? `ahora es ${mageName(p).toLowerCase()}` : 'crecerá con un don arcano'}.`, 2, { who: [p.id], set: p.set }); } break; }

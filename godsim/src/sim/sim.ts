@@ -1,4 +1,5 @@
 import { aweYear, blankGod } from '../faith/awe';
+import { blankTales, talesMonth } from '../tales/index';
 import { godMonth } from '../faith/read';
 import { blankStars } from '../society/renown';
 import { favDay } from '../news/favs';
@@ -42,7 +43,7 @@ import type { Animal, Building, BuildingType, Culture, Drop, EventType, HistEven
 export interface Fx { k: 'rayo' | 'explosion' | 'golpe' | 'milagro' | 'humo' | 'temblor' | 'flecha' | 'ola' | 'roca' | 'fuego' | 'hielo' | 'arcano' | 'cura' | 'dano'; x: number; y: number; x2?: number; y2?: number; r?: number; /** Cifra de daño o palabra que flota sobre quien la recibe. */ n?: number; c?: 'mal' | 'bien' | 'critico' | 'nada'; t?: string }
 
 /** 2: economía física (nuevos recursos, capas de frutos y peces, obras con materiales). 3: orden jurídico, propiedad y hacienda. 4: gobierno de las ciudades y edición. Ver persistence/migrate.ts. */
-export const VERSION = 31;
+export const VERSION = 32;
 const NONE: Building[] = [], NO_CASES: Case[] = [];
 
 export class Sim {
@@ -110,7 +111,7 @@ export class Sim {
       people: [], graves: [], animals: [], buildings: [], settlements: [], kingdoms: [], cultures: [], religions: [],
       units: [], camps: [], brass: {}, stars: blankStars(), machines: [], armies: [], battles: [], wars: [], expeditions: [], diseases: [], storms: [], droughts: [], fires: [], lava: [], press: blankPress(), events: [], routes: [], drops: [], ruins: [], cases: [], debts: [],
       climate: 0, climateGoal: 0, off: [], creatures: [], bands: [], parties: [], orgs: [], texts: [], finds: [], contracts: [], houses: [], lairs: [], ships: [], fleets: [], wildlife: ANIMALS.map(() => 0), extinct: ANIMALS.map(() => 0), stats: [],
-      counters: { births: 0, deaths: 0, byCause: {} }, player: null, favs: [], god: blankGod(opts.seed), regions: [], eco: { near: {}, vents: [], told: {}, game: {} },
+      counters: { births: 0, deaths: 0, byCause: {} }, player: null, favs: [], god: blankGod(opts.seed), tales: blankTales(), regions: [], eco: { near: {}, vents: [], told: {}, game: {} },
     };
     const sim = new Sim(st);
     if (!map) { placeRegions(sim); seedWildlife(sim); } sim.reindex(); censusWildlife(sim);
@@ -257,7 +258,7 @@ export class Sim {
       if ((st.tick + k.id) % 10 === 0) { kingdomMonth(this, k); if (!k.dead) navyMonth(this, k); }
       if (!k.dead && (st.tick + k.id * 7) % TPY === 0) kingdomYear(this, k);
     }
-    if (st.tick % 10 === 5) warMonth(this); if (st.tick % 10 === 2) godMonth(this); if (st.tick % 10 === 7) pressMonth(this); abyssDay(this); if (st.tick % 10 === 8) { herdsMonth(this); regionsMonth(this); } if (st.tick % 10 === 3) { mythMonth(this); lairMonth(this); orgMonth(this); }
+    if (st.tick % 10 === 5) warMonth(this); if (st.tick % 10 === 2) godMonth(this); if (st.tick % 10 === 7) { pressMonth(this); talesMonth(this); } abyssDay(this); if (st.tick % 10 === 8) { herdsMonth(this); regionsMonth(this); } if (st.tick % 10 === 3) { mythMonth(this); lairMonth(this); orgMonth(this); }
     if (st.favs.length) favDay(this); if (st.tick % TPY === 0) this.yearEnd();
     this.rot(); this.bury();
     st.rng = this.rng.s;

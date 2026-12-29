@@ -58,7 +58,7 @@ Estado: **primera versión jugable terminada, con economía física y orden jur�
 El pedido está en `docs/pedidos/fe.md` y el diseño en `docs/pedidos/fe-y-narrador.md`. Una etapa por vez, cada una jugable.
 
 - [x] 1. Actos divinos, nombre propio y fe: testigos, versiones que aciertan o se equivocan, credos que te adoptan o se dividen por cómo te entienden, ritos y leyes que cambian por amor o por temor.
-- [ ] 2. Narrador con historias y resumen «Hasta ahora».
+- [x] 2. Narrador: ocho tipos de historia que se eligen, giran y cierran con epílogo; fijar, descartar y pedir otra; «Hasta ahora» y «Mientras tanto».
 - [ ] 3. Plegarias, pedidos y respuestas.
 - [ ] 4. Profetas y ofrendas.
 - [ ] 5. Hecatombe, con una situación ya preparada.
@@ -66,6 +66,8 @@ El pedido está en `docs/pedidos/fe.md` y el diseño en `docs/pedidos/fe-y-narra
 - [ ] 7. Modo Fe y objetivos.
 
 Lo que quedó flojo de la etapa 1: castigar a un pueblo sin credo cuesta mucho más fe que ayudarlo, porque un rayo suelto se explica fácil por el azar; un credo que te adopta suele imponerse en su reino a la larga; y los actos repetidos en el mismo pueblo dan lecturas parecidas.
+
+Lo que quedó flojo de la etapa 2: la venganza es el tipo más común y muchas terminan porque el otro murió antes; las historias de una vida tranquila tienen pocos giros; y todavía no hay decisiones que te esperen, así que el resumen muestra la pregunta abierta más reciente hasta que lleguen las plegarias.
 
 ## Límites de las fronteras y los libros
 

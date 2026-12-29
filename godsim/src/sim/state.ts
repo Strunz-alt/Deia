@@ -273,7 +273,7 @@ export interface State {
   counters: { births: number; deaths: number; byCause: Record<string, number> };
   /** Personaje que maneja quien juega. */ player: Avatar | null;
   /** A quiénes sigue de cerca quien juega (news/favs.ts). */ favs: Fav[];
-  /** El nombre divino de quien juega y sus actos (faith/). */ god: import('../faith/types').God;
+  /** El nombre divino de quien juega y sus actos (faith/). */ god: import('../faith/types').God; /** Historias que sigue el narrador (tales/). Ningún sistema las lee. */ tales: import('../tales/types').Tales;
 }
 export type FavKind = 'persona' | 'criatura' | 'animal' | 'asentamiento' | 'reino';
 export interface Fav { k: FavKind; id: number; /** Desde cuándo. */ t: number; name: string; /** Última posición conocida. */ x: number; y: number; end: number; how: string }

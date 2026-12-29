@@ -451,6 +451,17 @@ Quien juega es un dios que la gente interpreta como puede. Todo está en `src/fa
 - **Credos** (`creeds.ts`): uno te tiene como dios si alguno de sus `gods` lleva `me`; `view` dice cómo te entiende y `tone` si sus ritos salen del amor o del temor. `devotion` empuja leyes suaves o severas, y `rift` enfrenta a reinos que te entendieron distinto.
 - **Azar**: mientras nadie crea en vos, interpretar no toca `sim.rng`. Un mundo que nadie tocó es idéntico con y sin este sistema.
 
+## Narrador
+
+Está en `src/tales/` y sólo escribe `st.tales`. No usa `sim.rng` ni `sim.id()`, y ningún sistema lo lee: `tests/tales.test.ts` compara el mismo mundo con y sin él.
+
+- **Tipos** (`people.ts`, `world.ts`): cada `Genre` sabe buscar conflictos abiertos (`seek`), presentar (`start`), notar qué cambió desde el mes pasado (`step`, con lo último visto en `Tale.q`), hacer la pregunta abierta (`ask`) y decir qué quedó (`after`).
+- **Elegir** (`index.ts`): `worth` suma el conflicto, 45 si toca a un favorito, algo si se enlaza con otra, y resta por repetir tipo. Quiere tres abiertas; la cuarta entra si vale mucho. Una historia sin novedades se cierra diciéndolo.
+- **Contar** (`tell.ts`): `write` anota un capítulo una sola vez, por su firma. `sure` marca rumor o interpretación, `mine` lo que hizo quien juega. La redacción varía con `mix()`.
+- **Resúmenes** (`recap.ts`): `soFar` al abrir una partida o volver después de diez minutos; `meanwhile` al frenar después de diez años a ×10 o más, o si pasó un año con la ventana tapada. De tres a cinco puntos, completados con `digest()`.
+- **Interfaz** (`ui/tales.ts`): solapas Historias y Tu fe, bandeja `#pend` con lo no leído y tarjeta `#recap`. Fijar, descartar, otra y leer son la orden `relato`, que queda en la bitácora.
+- **Límites**: 4 abiertas, 40 terminadas, 24 capítulos cada una.
+
 ## Reservas, revueltas y secesiones
 
 Los tres sistemas se alimentan entre sí: sin reserva no hay guardia, sin guardia el poder cae solo, y una secesión mal cerrada vuelve.

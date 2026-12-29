@@ -1,3 +1,6 @@
+import { TPY } from '../core/calendar';
+import { meanwhile, soFar, type Recap } from '../tales/recap';
+import { news, recapHtml } from './tales';
 import { canFav, farewell, favOf } from '../news/favs';
 import { favButton } from './favs';
 import type { FortOp } from '../siege/fortify';
@@ -90,7 +93,7 @@ export class App {
   async start(): Promise<void> {
     this.buildChrome(); this.bind();
     let sim: Sim | null = null; try { if ((await store.list()).some((m) => m.id === AUTO)) sim = await store.load(AUTO); } catch { this.canSave = await store.list().then(() => true, () => false); }
-    if (sim) { this.use(sim); this.toast(`Retomaste ${sim.st.name} en el año ${sim.year}.`); this.setPaused(true); }
+    if (sim) { this.use(sim); this.setPaused(true); this.recap(soFar(sim)); }
     else { this.use(genesis({ name: 'Mundo de prueba', seed: Math.floor(Math.random() * 2 ** 32), w: 128, h: 96, shape: 'continentes', land: 0.45, warmth: 0, popCap: 1200 }, []), true); this.openDialog(newWorldHtml(false)); raceCount(); }
     this.last = performance.now(); requestAnimationFrame(this.frame);
   }
@@ -110,7 +113,7 @@ export class App {
   private frame = (now: number): void => {
     const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; const { sim, r } = this, rate = this.paused ? 0 : this.play.tense ? Math.min(RATE * this.speed, 2.5) : RATE * this.speed;
     if (rate && !this.preview && !$<HTMLDialogElement>('#dlg').open) { this.acc = Math.min(this.acc + dt * rate, 12); this.simulate(dt * rate); }
-    sim.flush(); this.input.update(dt);
+    sim.flush(); this.input.update(dt); this.pace();
     if (this.follow) { const p = sim.person(this.follow); if (!p) { if (this.follow !== this.play.id) this.toast('Murió la persona que seguías.'); this.follow = 0; } else { const k = 1 - Math.exp(-dt * 5), c = r.cam; c.x += ((p.x + 0.5) * TS - c.x) * k; c.y += ((p.y + 0.5) * TS + (this.play.on ? this.shade / c.z : 0) - c.y) * k; c.clamp(); } }
     this.play.frame(); this.aimTick(now); this.hov.tick(now); r.draw(dt, now, rate); if (prefs.mini) this.mini.draw(r, now);
     if (now > this.nextUi) { this.nextUi = now + REFRESH_MS; this.refresh(false); this.play.tick(); }
@@ -159,6 +162,15 @@ this.group = 'mundo'; this.apply();
     on('[data-group]', (b) => b.dataset.group === this.group); on('[data-tool]', (b) => b.dataset.tool === this.tool?.id); on('[data-panel]', (b) => this.wins.some((w) => !!w.view && 'panel' in w.view && w.view.panel === b.dataset.panel)); on('[data-layer]', (b) => b.dataset.layer === this.r.layer); on('[data-toggle]', (b) => this.r[b.dataset.toggle as 'labels']);
     document.body.classList.toggle('armed', !!this.tool || this.play.aiming); on('#star', () => !!this.tool && prefs.fav.includes(this.tool.id)); this.drawLegend();
   }
+  // ----------------------------------------------------------- resúmenes
+  /** Desde cuándo se avanza rápido, y qué hora y qué día eran al dejar la ventana. */ private fast = -1; private left: [number, number] = [0, 0];
+  private recap(r: Recap | null): void { const el = $('#recap'); el.hidden = !r || !r.points.length; if (r && !el.hidden) { el.innerHTML = recapHtml(this.sim, r); el.setAttribute('aria-label', r.title); el.scrollTop = 0; } }
+  /** Al bajar la velocidad después de diez años rápidos, cuenta qué cambió. */
+  private pace(): void { const t = this.sim.tick, quick = !this.paused && this.speed >= 10 && !this.preview; if (quick) { if (this.fast < 0) { this.fast = t; this.recap(null); } } else if (this.fast >= 0) { const from = this.fast; this.fast = -1; if (t - from >= TPY * 10 && !this.play.on) this.recap(meanwhile(this.sim, from)); } }
+  private away(): void { if (document.hidden) { this.left = [Date.now(), this.sim.tick]; return; } const [ms, t] = this.left; if (!ms || this.preview || this.play.on) return; if (this.sim.tick - t >= TPY) this.recap(meanwhile(this.sim, t)); else if (Date.now() - ms > 10 * 60_000) this.recap(soFar(this.sim)); }
+  /** Bandeja: cuántas novedades hay sin leer. */
+  private pend(): void { const n = this.preview || this.play.on ? 0 : news(this.sim), b = $('#pend'); b.hidden = !n; if (!n) return; const t = `Historias: ${n} ${n === 1 ? 'novedad' : 'novedades'}`; if (b.textContent !== t) b.textContent = t; const m = $('#mini').getBoundingClientRect(), top = `${Math.round(m.height ? m.bottom + 8 : $('#top').getBoundingClientRect().bottom + 12)}px`; if (b.style.top !== top) b.style.top = top; }
+  private readTales(): void { const T = this.sim.st.tales; this.ps.tales.fresh = Object.fromEntries([...T.open, ...T.done].map((t) => [t.id, t.read])); this.quiet({ k: 'relato', op: 'leer', id: 0 }); }
   private setPaused(p: boolean): void { this.paused = p; this.marks(); }
 
   /** Abre una pestaña de la barra; tocar la que está abierta la pliega. No suelta lo que haya en la mano. */
@@ -215,7 +227,7 @@ this.group = 'mundo'; this.apply();
     const w = this.w, v = w.view; this.html = ''; if (v && this.tool && this.covers(w)) this.drop(); this.docks(); w.part('back').hidden = !this.stack.length; w.part('spot').hidden = !v || !('target' in v) || ['religion', 'cultura', 'org', 'hecho', 'medio'].includes(v.target.kind);
     const pn = v && 'panel' in v ? PANELS.find((p) => p[0] === v.panel) : null; const tg = v && 'target' in v ? KIND[v.target.kind] : null; w.part('title').innerHTML = pn ? ico(panelIcon(pn[0])) + pn[1] : tg ? ico(tg[0]) + tg[1] : ''; this.hint();
     this.r.selected = v && 'target' in v && !LOOSE.has(v.target.kind) ? (v.target as Pick) : null; this.r.host = v && 'target' in v ? (v.target.kind === 'hueste' ? v.target.id : v.target.kind === 'unidad' ? this.sim.units.get(v.target.id)?.army ?? 0 : 0) : 0;
-    this.unfocus(); this.drawControls(); this.drawBody(true); w.body.scrollTop = 0; this.marks();
+    if (pn?.[0] === 'historias') this.readTales(); this.unfocus(); this.drawControls(); this.drawBody(true); w.body.scrollTop = 0; this.marks();
   }
   /** Coloca las ventanas y avisa al resto de la pantalla qué lados quedan ocupados. */
   private docks(): void { for (const w of this.wins) w.settle(); for (const d of ['izquierda', 'centro', 'derecha'] as Dock[]) document.body.classList.toggle(`on-${d}`, this.wins.some((w) => w.view && (!w.min || d !== 'centro') && w.dock === d)); document.body.classList.toggle('low', this.wins.some((w) => w.view && w.min && w.dock === 'centro')); document.body.classList.toggle('tight', innerWidth > 980 && innerWidth / prefs.scale < 1180); document.body.classList.toggle('sided', this.wins.some((w) => this.covers(w))); }
@@ -258,7 +270,7 @@ this.group = 'mundo'; this.apply();
     const wars = st.wars.filter((w) => !w.end).length; const cn = ([['Habitantes', 'poblacion', st.people.length, 'personas'], ['Ciudades', 'ciudades', sim.livingSetts().length, 'ciudades'], ['Reinos', 'reinos', sim.livingKings().length, 'reinos'], ['Guerras', 'guerras', wars, 'guerras'], ['Animales', 'animal', st.animals.length, 'datos']] as [string, string, number, PanelId][]).map(([k, i, v, p]) => `<button class="lk" title="${k}" data-panel="${p}">${ico(i)}<dt>${k}</dt><dd>${v}</dd></button>`).join(''); if (cn !== this.cn) $('#counts').innerHTML = this.cn = cn;
     this.each(() => { if (this.view && 'panel' in this.view && !this.w.part('controls').contains(document.activeElement) && this.kings !== sim.livingKings().map((k) => k.id).join()) this.drawControls(); }); this.drawLegend();
     const mo = this.view && this.editing && this.target() ? 'Edición' : this.play.on ? 'Control' : this.tool ? 'Divino' : 'Normal'; const me = $('#mode'); if (me.textContent !== mo) { me.textContent = mo; me.dataset.m = mo; me.title = { Normal: 'Mirás el mundo; nada cambia hasta que toques un poder.', Control: 'Manejás a una persona con sus propias fuerzas.', 'Edición': 'Cambiás valores a mano, sin pasar por las reglas de la vida.', Divino: 'Tenés un poder en la mano: actúa donde toques.' }[mo]!; }
-    this.each(() => this.drawBody(force)); this.farewells();
+    this.each(() => this.drawBody(force)); this.farewells(); this.pend();
   }
 
   /** Avisos: de a uno, el más importante primero; lo menor se junta en un contador que abre la crónica. */
@@ -284,6 +296,9 @@ this.group = 'mundo'; this.apply();
       case 'vol': u.book = x as 'hechos'; redo(); break; case 'book': u.shelf = y ? `${x}:${y}` : 'mundo'; u.tab = 'libro'; if (this.view && 'panel' in this.view && this.view.panel === 'cronica') redo(); else this.show({ panel: 'cronica' }); this.w.body.scrollTop = 0; break;
       case 'fav': if (x) { this.quiet({ k: 'prensa', op: 'guardar', id: +x }); this.drawBody(true); } else { u.q.fav = !u.q.fav; redo(); } break; case 'seen': this.quiet({ k: 'prensa', op: 'visto', id: 0 }); this.missed = 0; this.drawBody(true); break; case 'eye': this.quiet({ k: 'prensa', op: 'ojos', id: +x }); this.drawBody(true); break;
       case 'note': this.quiet(x === 'off' ? { k: 'aviso', f: 'off', v: y } : { k: 'aviso', f: x as 'min', v: +y }); if (x === 'todo') this.drawControls(); this.drawBody(true); this.redoConfig(); break; case 'gag': this.order({ k: 'prensa', op: 'callar', id: +x }); this.html = ''; this.drawBody(true); break;
+      case 'tales': this.ps.tales.tab = x === 'fe' ? 'fe' : 'historias'; this.recap(null); if (this.view && 'panel' in this.view && this.view.panel === 'historias') redo(); else this.show({ panel: 'historias' }); break;
+      case 'recap': this.recap(null); if (x) { this.ps.tales.tab = 'historias'; this.show({ panel: 'historias' }); const c = this.w.body.querySelector<HTMLElement>(`[data-key="tale-${x}"], #tale-${x}`); if (c instanceof HTMLDetailsElement) c.open = true; c?.scrollIntoView({ block: 'start' }); } break;
+      case 'tale': { const T = this.sim.st.tales, n = T.n; this.quiet({ k: 'relato', op: x as 'fijar', id: +y }); if (x === 'otra') this.toast(T.n > n ? `Nueva historia: ${T.open.at(-1)!.title}.` : 'Ahora no hay otra historia que valga la pena.'); this.drawBody(true); break; }
       case 'at': { const [ax, ay] = x.split(','); this.reveal(+ax, +ay); break; }
       case 'laws': this.law.tab = 'leyes'; this.go(`reino:${x}`); break; case 'gov': this.law.tab = 'gobierno'; this.go(`reino:${x}`); break; case 'court': this.law.tab = 'justicia'; this.go(`reino:${x}`); break; case 'eco': this.tab = 'economia'; this.go(`asentamiento:${x}`); break;
     }
@@ -305,7 +320,7 @@ this.group = 'mundo'; this.apply();
     const { species, how, lone, god, ...g } = o, sim = await this.busy(() => genesis(g, species, how)); if (!sim) return; sim.send({ k: 'dios', v: god }); sim.flush(); if (lone) { sim.send({ k: 'norma', id: 'colonias', on: false }); sim.flush(); } this.use(sim); this.closeDialog(); this.setPaused(false); void this.autosave();
     if (species.length && sim.st.people.length < (how.civs ?? 0) * 10) this.toast('Alguno de los pueblos no encontró dónde vivir. Podés soltarlo a mano desde Vida.'); else if (!species.length) { this.setGroup('vida', false); this.toast('El mundo está vacío. Soltá un pueblo donde quieras.'); }
   }
-  private async open(f: () => Promise<Sim>): Promise<void> { const sim = await this.busy(f); if (!sim) return; this.use(sim); this.closeDialog(); this.setPaused(true); void this.autosave(); this.toast(`${sim.st.name}, año ${sim.year}.`); }
+  private async open(f: () => Promise<Sim>): Promise<void> { const sim = await this.busy(f); if (!sim) return; this.use(sim); this.closeDialog(); this.setPaused(true); void this.autosave(); this.recap(soFar(sim)); }
 
   // ---------------------------------------------------------------- acciones
   private go(v: string): void {
@@ -557,6 +572,6 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
     dlg.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.type === 'range') $('output', t.parentElement!).textContent = t.value + t.dataset.unit; else if (t.name === 'sp') raceCount(); });
     $('#file').addEventListener('change', (e) => { const t = e.target as HTMLInputElement, f = t.files?.[0]; t.value = ''; if (f) void this.open(() => store.importFile(f)); });
     new ResizeObserver(() => this.r?.resize()).observe(map);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) void this.autosave(); else this.last = performance.now(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) void this.autosave(); else this.last = performance.now(); this.away(); });
   }
 }

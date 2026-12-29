@@ -1,4 +1,5 @@
 import { blankGod } from '../faith/awe';
+import { blankTales } from '../tales/types';
 import { blankStars } from '../society/renown';
 import { fullName } from '../entities/life';
 import { blankEdu, blankWis } from '../lore/types';
@@ -204,6 +205,10 @@ export function migrate(st: State): State {
   if (st.version === 30) {
     // La versión 31 le da nombre a quien juega. De lo que hizo antes nadie guardó testigos: la fe empieza a contar desde acá.
     st.god ??= { ...blankGod(st.opts.seed), upto: st.events.at(-1)?.id ?? 0 }; st.version = 31;
+  }
+  if (st.version === 31) {
+    // La versión 32 suma al narrador. Lee desde hoy: no inventa capítulos de lo que nadie siguió.
+    st.tales ??= { ...blankTales(), at: st.tick, act: Math.max(0, ...st.god.acts.map((a) => a.id)) }; st.version = 32;
   }
   return st;
 }
