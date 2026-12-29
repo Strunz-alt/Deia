@@ -1,3 +1,4 @@
+import { berth, trackDay } from '../military/ranks';
 import { lore } from '../lore/learn';
 import { bereave, ordeal, remember } from '../mind/memory';
 import { knows } from '../juris/concepts';
@@ -203,7 +204,7 @@ export function updateArmies(sim: Sim): void {
     if (a.sea) { crossDay(sim, a, k, men); if (a.sea) continue; }
     if (a.state === 'golpe') { const c = sim.sett(k.capital); if (!c || gen.id === k.ruler) { a.state = 'retirada'; a.since = sim.tick; k.mil.plot = null; } else { a.target = c.id; if (Math.max(Math.abs(gen.x - c.x), Math.abs(gen.y - c.y)) <= 4 || sim.tick - a.since > TPY) arrive(sim, k, a); } continue; }
     { const t0 = a.state === 'asedio' ? sim.sett(a.target) : undefined; battleDay(sim, a, k, gen, units, t0); if (a.state !== 'reunion' && a.state !== 'retirada') campaignDay(sim, a, k, gen, men, units); }
-    trainDay(sim, a, k, men);
+    trainDay(sim, a, k, men); trackDay(sim, a, gen);
     if (a.state !== 'retirada' && (!war || war.end)) { rootCamp(sim, a); retreat(sim, a, ''); }
     else if (a.state !== 'retirada' && !taking(sim, a) && (a.morale < 22 || men.length < a.size0 * 0.32)) retreat(sim, a, 'huye');
     const t = sim.sett(a.target), home = sim.sett(a.from) ?? sim.sett(k.capital);
@@ -295,12 +296,12 @@ export function soldierStep(sim: Sim, p: Person): void {
   const m = sim.crews.get(p.id); if (m && m.army === a.id && crewStep(sim, p, a, m, t)) return;
   if (a.bat && a.state !== 'retirada' && a.state !== 'golpe') { // Desplegados: cada uno en su lugar, a la distancia que permite la orden de su unidad.
     const far = leash(sim, p, a); if (!far) { p.charge = 0; if (home && (p.path || goTo(sim, p, home.x, home.y))) walk(sim, p, 1.1); return; } if (fightStep(sim, p, a.kingdom, far, undefined, a.state === 'asedio' ? t : undefined)) { p.path = null; return; }
-    const q = place(sim, p, a); if (q) { const d = Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)); if (d > 2) p.charge = 0; if (!d) return; if (d > 9 && !p.path && (sim.tick + p.id) % 4 === 0) goTo(sim, p, q.x, q.y); if (p.path && d > 4) walk(sim, p, 1.1); else { p.path = null; stepToward(sim, p, q.x, q.y, 1.05); } return; }
+    const q = place(sim, p, a); if (q) { const d = Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)); if (d > 2) p.charge = 0; if (!d) return; if (d > 9 && !p.path && (sim.tick + p.id) % 4 === 0) goTo(sim, p, q.x, q.y); if (p.path && d > 4) walk(sim, p, 1.3); else { p.path = null; stepToward(sim, p, q.x, q.y, d > 2 ? 1.4 : 1.1); } /* Para formar se corre. */ return; }
   }
   if (a.state === 'retirada' && a.orderly && fightStep(sim, p, a.kingdom, 1)) return;
   // Lejos de todo combate alcanza con mirar alrededor día por medio.
   if (a.state !== 'retirada' && (sim.tick - a.lastFight < 12 || (sim.tick + p.id) % 2) && fightStep(sim, p, a.kingdom, a.state === 'marcha' ? (p === gen ? 2 : 5) : 9, undefined, a.state === 'asedio' ? t : undefined)) return; p.charge = 0; if (sim.st.creatures.length && fightBeast(sim, p, 4)) return;
-  if (gen && gen !== p && a.state !== 'asedio') { const lead = sim.person(superior(sim, a, p.id)); follow(sim, p, lead && lead !== p && !lead.dead ? lead : gen, 1 + (p.id % 3)); return; }
+  if (gen && gen !== p && a.state !== 'asedio') { const at = berth(sim, a, p.id); if (at) { follow(sim, p, { x: Math.round(at.x), y: Math.round(at.y) }, 0); return; } const lead = sim.person(superior(sim, a, p.id)); follow(sim, p, lead && lead !== p && !lead.dead ? lead : gen, 1 + (p.id % 3)); return; }
   if (a.state === 'asedio' && t) { if (t.walls > 0 && a.goal !== 'cerco' && !sealed(sim, t)) { storm(sim, p, t); return; } if (t.walls > 0) { // Se rodea la muralla: algunos en la primera fila, el resto detrás.
       if (escort(sim, p, a) || massOn(sim, p, a, t)) return;
       if (gap(sim, t, p) > (a.goal === 'cerco' ? 3 + (p.id % 3) : 1 + (p.id % 2))) { if (p.path) { if (walk(sim, p) < 0) p.path = null; } else if (!stepToward(sim, p, t.x, t.y) && (sim.tick + p.id) % 6 === 0) goTo(sim, p, t.x, t.y, true); } else p.path = null; return; }
@@ -312,7 +313,7 @@ export function soldierStep(sim: Sim, p: Person): void {
   // Una ciudad amurallada en medio del camino: no se la cruza, se la sitia.
   if (p.path && a.state === 'marcha' && !a.post) { const c = barred(sim, p, p.path[p.pi]); if (c && c !== t) { a.target = c.id; p.path = null; return; } }
   // El general espera a los rezagados.
-  if (a.state === 'marcha' && sim.tick % 4 === 0) { let far = 0; for (const id of a.men) { const q = sim.person(id); if (q && Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)) > 7) far++; } a.battle = far > a.men.length * 0.35 ? 1 : 0; }
+  if (a.state === 'marcha' && sim.tick % 4 === 0) { let far = 0; for (const id of a.men) { const q = sim.person(id), at = berth(sim, a, id) ?? p; if (q && Math.max(Math.abs(q.x - at.x), Math.abs(q.y - at.y)) > 6) far++; } a.battle = far > a.men.length * 0.35 ? 1 : 0; }
   if (a.battle && a.state === 'marcha' && sim.tick - a.since < TPY) return;
   if (walk(sim, p, 0.72 * stride(sim, a)) < 0) p.path = null;
 }
@@ -358,7 +359,7 @@ export function strike(sim: Sim, p: Person, f: Person, mult: number): void {
   const { rng, w } = sim, i = sim.idx(f.x, f.y), kf = f.army ? sim.st.armies.find((x) => x.id === f.army)?.kingdom ?? 0 : sim.sett(f.set)?.kingdom ?? 0;
   const ka = p.army ? sim.st.armies.find((x) => x.id === p.army)?.kingdom ?? 0 : sim.sett(p.set)?.kingdom ?? 0;
   const archer = isArcher(sim, p, ka), home = !f.army ? sim.sett(f.set) : undefined;
-  const bat = battleFor(sim, ka, kf, f.x, f.y), ha = hostOf(sim, p), hf = hostOf(sim, f), e = edgeOf(sim, p, f); if (bat) for (const q of [p, f]) { const u = q.army ? sim.squad.get(q.id) : undefined; if (u && u.army === q.army && !bat.units.includes(u.id)) { bat.units.push(u.id); if (!u.n0) u.n0 = u.men.length; } }
+  const bat = battleFor(sim, ka, kf, f.x, f.y), ha = hostOf(sim, p), hf = hostOf(sim, f), e = edgeOf(sim, p, f); if (bat) for (const q of [p, f]) { const u = q.army ? sim.squad.get(q.id) : undefined; if (u && u.army === q.army && !bat.units.includes(u.id)) { bat.units.push(u.id); if (!u.n0) u.n0 = u.men.length; const g = sim.st.armies.find((o) => o.id === q.army)?.general; if (g && !bat.gens?.includes(g)) (bat.gens ??= []).push(g, u.kingdom); } }
   if (ha && archer && ha.ammo > 0) ha.ammo--; if (ha) ha.lastFight = sim.tick; if (hf) hf.lastFight = sim.tick;
   const bl = blow(sim, p, f, ha && !ha.bat ? ha.form : e.fp, hf && !hf.bat ? hf.form : e.ff, e.op, e.of); bl.dmg *= e.dmg; if (hf && shelter(sim, hf) > 1) bl.hit -= 0.08;
   let hit = 0.52 + bl.hit + e.hit + p.skills[S.COMBAT] / 260 - f.skills[S.COMBAT] / 420 - (f.unit === 2 ? 0.06 : 0) - (w.biome[i] === B.HILLS || w.trees[i] > 110 ? 0.09 : 0);

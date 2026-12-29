@@ -257,6 +257,8 @@ La muralla no es un edificio: es el conjunto de tramos de `Settlement.ring` (`t`
 - **Quién pelea**: `myth/mob.ts`. Contra una criatura sale cualquiera que esté en condiciones y se anime (`joins`), hasta el triple de lo necesario; ante una hueste (`hostAt`) sólo quienes viven de las armas (`armed`).
 - **Quién se ve**: `ai/inside.ts`. `inside` dice quién está bajo techo y `unseen` a quién no se dibuja; el estado no cambia. «Toda la gente», en Vista, muestra a todos.
 - **Fundar aldeas** es la regla `colonias` (`divine/realm.ts`), con interruptor en Ajustes y casilla al crear un mundo.
+- **Formaciones a la vista**: `military/ranks.ts` lleva la columna de marcha. Sólo se guarda el rastro del general (`Army.trail`); el puesto de cada uno se reparte con la primera consulta del día (`berth`) y el dibujo lo lee con `berthSeen`, que no calcula nada. `render/banners.ts` pone el nombre de cada formación sobre la tropa («Formaciones», en Vista, los apaga).
+- **Destacados**: `society/renown.ts` anota en `State.stars` cada batalla mandada, juicio llevado y proyecto presentado. El mínimo para figurar es el doble del promedio del oficio, con un piso. `law/counsel.ts` son los abogados: cada parte paga al suyo y el alegato mueve la prueba. `Battle.gens` recuerda quién mandaba, aunque muera o su hueste se disuelva. La ventana es `ui/stars.ts`.
 - **Favoritos**: `news/favs.ts` (`State.favs`, orden `favorito`) y `ui/favs.ts`. Nada de la simulación los lee.
 - `ai/animals.ts` reparte un cupo por especie (`wildQuota`). Por debajo de `SCARCE` ejemplares nadie la caza.
 

@@ -1,4 +1,5 @@
 import { stamp } from './stamp';
+import { Signs, aligned } from './banners';
 import type { Slabs } from './slabs';
 import { ANIMALS } from '../entities/species';
 import { canvas, memo } from './art/base';
@@ -44,7 +45,7 @@ const favStar = (): HTMLCanvasElement => memo('favorito', () => { const [c, x] =
 export interface Pick { kind: 'persona' | 'animal' | 'criatura' | 'guarida' | 'edificio' | 'maquina' | 'barco' | 'asentamiento' | 'tile'; id: number }
 export interface Brush { x: number; y: number; r: number; color: string; /** Lo que se va a colocar, a media tinta. */ ghost?: HTMLCanvasElement; /** Acá no se puede usar. */ no?: boolean; /** Color de lo que va a quedar pintado. */ tint?: string }
 /** Posición suavizada y gestos: `go` 0-1 cuánto camina, `ph` fase del paso, `age` desde que se lo ve, `hit` y `atk` golpes recién recibidos y dados (s). */
-interface Pos { x: number; y: number; face: number; go: number; ph: number; seen: number; age: number; hp: number; cd: number; hit: number; atk: number; /** Figura ya elegida, para no buscarla en cada cuadro. */ fig?: HTMLCanvasElement; fk?: number; ft?: number }
+interface Pos { x: number; y: number; face: number; go: number; ph: number; seen: number; age: number; hp: number; cd: number; hit: number; atk: number; /** Figura ya elegida, para no buscarla en cada cuadro. */ fig?: HTMLCanvasElement; fk?: number; ft?: number; /** Lugar en la fila, si está formado, y el día en que se miró. */ at?: { x: number; y: number; face: number }; day?: number }
 /** Alguien que acaba de morir: cae, queda un momento y se desvanece. */
 interface Body { s: HTMLCanvasElement; x: number; y: number; face: number; t: number; sc: number }
 interface Built { key: number; hp: number; t: number; hit: number; seen: number }
@@ -64,7 +65,7 @@ const spring = (t: number) => 1 - Math.exp(-t * 9) * Math.cos(t * 17);
 /** Por debajo de este acercamiento el mapa se lee como mapa político. */
 export const FAR = 1.6;
 export class Renderer {
-  cam: Camera; terrain: Terrain; overlay: Overlay; layer: Layer = 'ninguna'; night = true; labels = true; weather = true; /** Muestra los vínculos entre capitales. */ bonds = false; /** Dibuja también a quien está puertas adentro o de una puerta a otra (ai/inside.ts). */ everyone = false;
+  cam: Camera; terrain: Terrain; overlay: Overlay; layer: Layer = 'ninguna'; night = true; labels = true; weather = true; /** Muestra los vínculos entre capitales. */ bonds = false; /** Dibuja también a quien está puertas adentro o de una puerta a otra (ai/inside.ts). */ everyone = false; /** Nombres de las formaciones sobre la tropa. */ forms = true; private signs = new Signs();
   /** Primer elegido de una herramienta de dos pasos. */ from: { x: number; y: number } | null = null;
   /** Persona con la que se juega, con lo que está señalando. */ mark: { id: number; auto: boolean; range: { r: number; color: string } | null; goal: { x: number; y: number } | null; foe: { on: string; id: number } | null; crowd: number } | null = null;
   private borders: Borders; /** Ciudad bajo el puntero, para resaltar sus guerras de lejos. */ hoverTown = 0;
@@ -86,6 +87,9 @@ export class Renderer {
     this.borders = new Borders(sim, TS); this.cx = canvas.getContext('2d')!; this.terrain = new Terrain(sim); this.overlay = new Overlay(sim); this.cam = new Camera(sim.w.w * TS, sim.w.h * TS); this.resize(); this.cam.z = this.cam.tz = Math.max(this.cam.minZ, 1.2);
   }
   resize(): void { this.dpr = Math.min(this.lite ? 1 : 2, devicePixelRatio || 1); const r = this.canvas.getBoundingClientRect(); this.canvas.width = Math.max(1, Math.round(r.width * this.dpr)); this.canvas.height = Math.max(1, Math.round(r.height * this.dpr)); this.cam.resize(r.width, r.height); }
+
+  /** Lugar de un soldado en su fila; se pregunta una vez por día. */
+  private rank(p: Person): Pos['at'] { const q = this.pos.get(p.id); if (!q) return aligned(this.sim, p); if (q.day !== this.sim.tick) { q.day = this.sim.tick; q.at = aligned(this.sim, p); } return q.at; }
 
   private ease(m: Map<number, Pos>, id: number, tx: number, ty: number, k: number, hp: number, cd: number, fresh: boolean, pace: number): Pos {
     let q = m.get(id); if (!q) { q = { x: tx, y: ty, face: hash2(id, 3) > 0.5 ? 1 : -1, go: 0, ph: 0, seen: 0, age: fresh ? 0 : 9, hp, cd, hit: 0, atk: 0 }; m.set(id, q); }
@@ -175,7 +179,7 @@ export class Renderer {
     this.starred.clear(); for (const f of st.favs) if (!f.end) this.starred.add(f.id);
     this.vis.length = 0; const crowd = st.people.length > 1500; if (this.heap.length !== w.w * w.h) this.heap = new Float64Array(w.w * w.h);
     for (const p of st.people) {
-      if (p.dead || !inV(p.x, p.y) || (!this.everyone && unseen(sim, p) && !this.starred.has(p.id) && !(this.selected?.kind === 'persona' && this.selected.id === p.id) && !manual(sim, p.id))) continue; const run = p.task?.k === 'huir' || p.task?.k === 'cazar', q = this.ease(this.pos, p.id, p.x, p.y, k, p.hp, p.cd, sim.tick - p.born < 2, run ? 15 : 10.5), px = q.x * TS + 4 + (hash2(p.id, 5) - 0.5) * 6, py = q.y * TS + 7 + (hash2(p.id, 6) - 0.5) * 5;
+      if (p.dead || !inV(p.x, p.y) || (!this.everyone && unseen(sim, p) && !this.starred.has(p.id) && !(this.selected?.kind === 'persona' && this.selected.id === p.id) && !manual(sim, p.id))) continue; const run = p.task?.k === 'huir' || p.task?.k === 'cazar', rank = p.army ? this.rank(p) : undefined, q = this.ease(this.pos, p.id, rank?.x ?? p.x, rank?.y ?? p.y, k, p.hp, p.cd, sim.tick - p.born < 2, run ? 15 : 10.5), px = q.x * TS + 4 + (rank ? 0 : (hash2(p.id, 5) - 0.5) * 6), py = q.y * TS + 7 + (rank ? 0 : (hash2(p.id, 6) - 0.5) * 5); if (p.army) { q.at = rank; if (rank?.face && !q.go) q.face = rank.face; }
       const v = { p, q, x: px, y: py }; this.vis.push(v); if (near && p.task?.a === W.CHOP && p.task.ph === PH.WORK) this.chopped.add(p.y * w.w + p.x);
       // En una casilla llena, del quinto en adelante no se distingue a nadie: no se dibuja.
       if (crowd) { const at = p.y * w.w + p.x, n = Math.max(0, this.heap[at] - this.frame * 8); if (n >= (this.lite ? 2 : 4) && !p.army && !this.starred.has(p.id) && !(this.selected?.kind === 'persona' && this.selected.id === p.id)) continue; this.heap[at] = this.frame * 8 + Math.min(4, n + 1); }
@@ -190,7 +194,7 @@ export class Renderer {
     this.fires(inV, now); this.effects(dt); if (this.weather) { this.storms(now, dt); for (const f of this.sky) f(); this.sky.length = 0; }
     if (this.starred.size) this.drawStars(now); this.selection(now); if (z > 0.3) this.hosts(now); if (this.mark) this.drawMark(now); if (this.bonds) this.drawBonds(now); if (this.aims.length) this.drawAims(now); if (this.pings.length) this.drawPings(now); if (this.brush) this.drawBrush(); if (this.from) this.drawFrom(now);
     cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    if (this.night) this.darkness(X, Y); if (this.labels) this.names();
+    if (this.night) this.darkness(X, Y); if (this.forms && this.cam.z > 0.45) this.signposts(now); if (this.labels) this.names();
   }
 
   /** Un barco que navega: estela, balanceo y, si lleva tropa, las cabezas sobre la borda. */
@@ -399,7 +403,7 @@ private bank(X: number, Y: number, stakes: boolean, f: number): void {
     const { cx, sim } = this, s = this.selected; if (!s) return; const pulse = this.calm ? 0 : Math.sin(now / 240) * 0.8; cx.strokeStyle = '#fff7da'; cx.lineWidth = 1;
     const ring = (x: number, y: number, r: number) => { cx.beginPath(); cx.ellipse(x, y, r + pulse, (r + pulse) * 0.55, 0, 0, 7); cx.stroke(); };
     if (s.kind === 'persona') {
-      const p = sim.person(s.id), q = this.pos.get(s.id); if (!p) return; const x = (q?.x ?? p.x) * TS + 4 + (hash2(p.id, 5) - 0.5) * 6, y = (q?.y ?? p.y) * TS + 7 + (hash2(p.id, 6) - 0.5) * 5; ring(x, y, 5);
+      const p = sim.person(s.id), q = this.pos.get(s.id); if (!p) return; const x = (q?.x ?? p.x) * TS + 4 + (q?.at ? 0 : (hash2(p.id, 5) - 0.5) * 6), y = (q?.y ?? p.y) * TS + 7 + (q?.at ? 0 : (hash2(p.id, 6) - 0.5) * 5); ring(x, y, 5);
       if (p.path && p.pi < p.path.length) { cx.fillStyle = 'rgba(255,247,218,.6)'; for (let k = p.pi; k < p.path.length; k++) { const i = p.path[k]; cx.fillRect((i % sim.w.w) * TS + 3.4, ((i / sim.w.w) | 0) * TS + 3.4, 1.2, 1.2); } }
     } else if (s.kind === 'maquina') { const m = sim.st.machines.find((q) => q.id === s.id), q = m && this.epos.get(m.id); if (m) ring((q?.x ?? m.x) * TS + 4, (q?.y ?? m.y) * TS + 7, 10);
     } else if (s.kind === 'barco') { const h = this.hulls.find((q) => q[0] === s.id), q = sim.st.ships.find((o) => o.id === s.id); if (h) ring(h[1], h[2], 9); if (q?.way) { cx.fillStyle = 'rgba(255,247,218,.6)'; for (let k = q.wi ?? 0; k < q.way.length; k++) cx.fillRect((q.way[k] % sim.w.w) * TS + 3.4, ((q.way[k] / sim.w.w) | 0) * TS + 3.4, 1.2, 1.2); }
@@ -445,7 +449,7 @@ private bank(X: number, Y: number, stakes: boolean, f: number): void {
   }
   /** El personaje en juego: aro, flecha, alcance del conjuro, destino y presa. */
   private drawMark(now: number): void {
-    const { cx, sim, mark: m } = this; if (!m) return; const p = sim.person(m.id), q = this.pos.get(m.id); if (!p) return; const x = (q?.x ?? p.x) * TS + 4 + (hash2(p.id, 5) - 0.5) * 6, y = (q?.y ?? p.y) * TS + 7 + (hash2(p.id, 6) - 0.5) * 5, z = Math.max(1, 1.6 / this.cam.z), bob = this.calm ? 0 : Math.sin(now / 220) * 1.2;
+    const { cx, sim, mark: m } = this; if (!m) return; const p = sim.person(m.id), q = this.pos.get(m.id); if (!p) return; const x = (q?.x ?? p.x) * TS + 4 + (q?.at ? 0 : (hash2(p.id, 5) - 0.5) * 6), y = (q?.y ?? p.y) * TS + 7 + (q?.at ? 0 : (hash2(p.id, 6) - 0.5) * 5), z = Math.max(1, 1.6 / this.cam.z), bob = this.calm ? 0 : Math.sin(now / 220) * 1.2;
     cx.lineWidth = 1.4 * z; cx.strokeStyle = m.auto ? '#c9ced8' : '#ffd24a'; cx.beginPath(); cx.ellipse(x, y, 5.5, 3, 0, 0, 7); cx.stroke(); const top = y - 17 - bob; cx.fillStyle = '#1c1030'; cx.beginPath(); cx.moveTo(x - 4 * z, top - 5 * z); cx.lineTo(x + 4 * z, top - 5 * z); cx.lineTo(x, top + z); cx.fill(); cx.fillStyle = cx.strokeStyle; cx.beginPath(); cx.moveTo(x - 2.6 * z, top - 4.1 * z); cx.lineTo(x + 2.6 * z, top - 4.1 * z); cx.lineTo(x, top - 0.4 * z); cx.fill();
     const R = (r: number, c: string) => { cx.strokeStyle = c; cx.lineWidth = 1.2 * z; cx.setLineDash([5 * z, 4 * z]); cx.strokeRect((p.x - r) * TS, (p.y - r) * TS, (2 * r + 1) * TS, (2 * r + 1) * TS); cx.setLineDash([]); }; if (m.range) R(m.range.r, m.range.color);
     if (m.crowd) { cx.strokeStyle = 'rgba(255,226,107,.55)'; cx.lineWidth = z; cx.beginPath(); cx.arc(x, y, m.crowd * TS * (this.calm ? 1 : ((now / 1800) % 1)), 0, 7); cx.stroke(); }
@@ -471,6 +475,14 @@ private bank(X: number, Y: number, stakes: boolean, f: number): void {
     for (const c of sim.st.creatures) if (c.sp === M.hada || c.sp === M.fenix || c.sp === M.unicornio || c.sp === M.dragon) glow(c.x * TS + 4, c.y * TS, c.sp === M.hada ? 12 : 26, 0.4);
     if (cam.z > 1) for (const b of sim.st.buildings) if (b.lvl && (b.type !== 'casa' || b.id % 2)) glow(b.x * TS + 4, b.y * TS + 4, 13, 0.34);
     for (let k = 0; k < sim.st.fires.length && k < 70; k++) { const i = sim.st.fires[k]; glow((i % sim.w.w) * TS + 4, ((i / sim.w.w) | 0) * TS + 4, 26, 0.35); } cx.globalCompositeOperation = 'source-over';
+  }
+  private signposts(now: number): void {
+    const { cx, cam, sim } = this, used: [number, number, number][] = []; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    for (const s of this.signs.list(sim, now)) {
+      let [x, y] = cam.toScreen(s.x * TS + 4, s.y * TS); if (x < -80 || y < 40 || x > cam.vw + 80 || y > cam.vh) continue; const size = 13 + (this.calm ? 0 : s.fresh * 3); cx.font = `800 ${size}px "Alegreya Sans", sans-serif`; const w = Math.round(cx.measureText(s.text).width) + 18, h = 20 + Math.round(s.fresh * 3); x = Math.round(x); y = Math.round(y);
+      for (let n = 0; n < 6 && used.some((u) => Math.abs(u[0] - x) < (u[2] + w) / 2 && Math.abs(u[1] - y) < h + 2); n++) y -= h + 3; used.push([x, y, w]);
+      cx.globalAlpha = 0.78 + 0.22 * s.fresh; cx.fillStyle = '#1b1d22'; cx.fillRect(x - w / 2 - 2, y - h / 2 - 2, w + 4, h + 4); cx.fillStyle = '#eef0f3'; cx.fillRect(x - w / 2, y - h / 2, w, h); cx.fillStyle = kcol(s.col); cx.fillRect(x - w / 2, y - h / 2, 5, h); cx.fillStyle = '#1b1d22'; cx.fillText(s.text, x + 2, y + 1); cx.globalAlpha = 1;
+    }
   }
   private names(): void {
     const { cx, cam, sim } = this, eye = cam.z < FAR ? this.focused() : 0, foes = new Set(eye ? enemies(sim, eye) : []), used: [number, number, number, number][] = []; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineJoin = 'round';

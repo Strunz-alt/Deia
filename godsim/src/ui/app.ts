@@ -99,7 +99,7 @@ export class App {
   private preview = false; private cn = '';
   private use(sim: Sim, preview = false): void {
     const old = this.r as Renderer | undefined; this.preview = preview; this.sim = sim; this.r = new Renderer($<HTMLCanvasElement>('#map'), sim);
-    if (old) { this.r.layer = old.layer; this.r.night = old.night; this.r.labels = old.labels; this.r.weather = old.weather; this.r.bonds = old.bonds; this.r.everyone = old.everyone; }
+    if (old) { this.r.layer = old.layer; this.r.night = old.night; this.r.labels = old.labels; this.r.weather = old.weather; this.r.bonds = old.bonds; this.r.everyone = old.everyone; this.r.forms = old.forms; }
     this.mini.reset(); this.acc = 0; this.follow = 0; this.asking = null; this.hov.clear(); for (const w of [this.wins[1], this.wins[0]]) { this.w = w; this.show(null); } this.seen = sim.st.events.length; this.seenNews = sim.st.press.news.length; this.pending = []; this.missed = 0; $('#feed').textContent = ''; this.savedAt = performance.now();
     const s = sim.livingSetts().sort((a, b) => b.pop - a.pop)[0] ?? sim.st.people[0]; if (s) this.r.cam.centerTile(s.x, s.y, innerWidth < 700 ? 2.2 : 3); else this.r.cam.centerTile(sim.w.w / 2, sim.w.h / 2, this.r.cam.minZ * 1.3);
     this.r.detail = prefs.detail; this.play.reset(); this.refresh(true);
@@ -527,7 +527,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       else if (d.act) { this.act(b); if (d.act === 'nw') this.redoConfig(); } else if (d.speed) { this.speed = +d.speed; this.setPaused(false); } else if (d.group !== undefined) this.setGroup(d.group); else if (d.tool) this.setTool(d.tool);
       else if (d.panel) { const cur = this.view && 'panel' in this.view && this.view.panel === d.panel; this.stack = []; this.view = null; this.w.pin = false; this.show(cur ? null : { panel: d.panel as PanelId }); }
       else if (d.layer) this.setLayer(d.layer as Layer);
-      else if (d.toggle) { const k = d.toggle as 'labels' | 'night' | 'weather' | 'bonds' | 'everyone'; this.r[k] = !this.r[k]; this.marks(); this.redoConfig(); }
+      else if (d.toggle) { const k = d.toggle as 'labels' | 'night' | 'weather' | 'bonds' | 'everyone' | 'forms'; this.r[k] = !this.r[k]; this.marks(); this.redoConfig(); }
     });
     const field = (e: Event) => {
       const t = e.target as HTMLInputElement, f = this.ps.news.q, p = this.ps.people; this.ps.limit = 160; this.ps.news.limit = 40;

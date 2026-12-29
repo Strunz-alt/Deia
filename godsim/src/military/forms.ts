@@ -52,6 +52,8 @@ export function slot(form: number, i: number, n: number): [number, number] {
   }
 }
 
+/** Las sueltas: cada uno busca a su enemigo. En todas las demás se pelea sin dejar la fila. */
+export const LOOSE = new Set<number>([F.abierto, F.hostigar, F.carga, F.vuelo, F.mole, F.acecho, F.marea]);
 /** Las que al deshacerse dejan a una multitud que no puede moverse. */
 const TIGHT = new Set<number>([F.falange, F.testudo, F.erizo, F.cuadro, F.picas, F.cohortes]);
 /**

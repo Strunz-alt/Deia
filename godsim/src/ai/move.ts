@@ -69,7 +69,7 @@ export function stepToward(sim: Sim, p: Person, x: number, y: number, factor = 1
 }
 
 /** Seguir a un líder: pasos directos y, si se traba o se aleja, ruta completa. */
-export function follow(sim: Sim, p: Person, lead: Person, slack: number): void {
+export function follow(sim: Sim, p: Person, lead: { x: number; y: number }, slack: number): void {
   if (p.path) { const end = p.path[p.path.length - 1], w = sim.w; if (Math.abs((end % w.w) - lead.x) < 8 && Math.abs(((end / w.w) | 0) - lead.y) < 8) { walk(sim, p, 1.15); return; } p.path = null; }
   const d = Math.max(Math.abs(p.x - lead.x), Math.abs(p.y - lead.y)); if (d <= slack) return;
   const seaLead = isDeepWater(sim.w.biome[sim.idx(lead.x, lead.y)]), here = isDeepWater(sim.w.biome[sim.idx(p.x, p.y)]);

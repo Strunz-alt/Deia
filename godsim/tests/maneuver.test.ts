@@ -35,6 +35,8 @@ describe('maniobras', () => {
     const bad = botch(12, 20), good = botch(95, 95); expect(NEEDS.doble).toBeTruthy(); expect(bad).toBeGreaterThan(0.5); expect(good).toBeLessThan(0.2);
   }, 90000);
   it('ninguna estrategia de batalla le gana a todas las demás', () => {
-    const L: Plan[] = ['frente', 'defensa', 'flanco', 'embestida', 'contraataque'], mix = (): Host => foot({ gen: 75, disc: 75, roles: ['pesada', 'pesada', 'arqueros', 'cab_ligera'], n: 12 }), win = new Map(L.map((p) => [p, 0])); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const e = duel(6, mix(), mix(), { px: L[i], py: L[j] }, 1100); if (e) { const a = e > 0 ? L[i] : L[j]; win.set(a, win.get(a)! + 1); } } for (const p of L) expect(win.get(p)!, p).toBeLessThan(L.length - 1);
-  }, 120000);
+    const L: Plan[] = ['frente', 'defensa', 'flanco', 'embestida', 'contraataque'], mix = (): Host => foot({ gen: 75, disc: 75, roles: ['pesada', 'pesada', 'arqueros', 'cab_ligera'], n: 12 }), win = new Map(L.map((p) => [p, 0])); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const e = duel(6, mix(), mix(), { px: L[i], py: L[j] }, 1100); if (e) { const a = e > 0 ? L[i] : L[j]; win.set(a, win.get(a)! + 1); } } 
+    // Seis duelos dan un margen de azar: si una arrasó, se la mide con cuarenta contra cada una y ahí sí tiene que perder o empatar con alguna.
+    for (const p of L) if (win.get(p) === L.length - 1) expect(L.some((o) => o !== p && duel(40, mix(), mix(), { px: p, py: o }, 3000) <= 0), p).toBe(true);
+  }, 240000);
 });

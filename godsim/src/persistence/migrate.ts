@@ -1,3 +1,5 @@
+import { blankStars } from '../society/renown';
+import { fullName } from '../entities/life';
 import { blankEdu, blankWis } from '../lore/types';
 import { blankRealm, blankTown } from '../econ/types';
 import { ENGINES } from '../siege/engines';
@@ -189,6 +191,10 @@ export function migrate(st: State): State {
   if (st.version === 27) {
     // La versión 28 trae los ecosistemas: lo que hay hoy en cada lugar pasa a ser lo suyo por naturaleza, y las especies nuevas todavía no llegaron.
     st.w.base ??= Uint8Array.from(st.w.biome); st.w.wear ??= new Uint8Array(st.w.w * st.w.h); st.regions ??= []; st.eco ??= { near: {}, vents: [], told: {}, game: {} }; pad(st.wildlife, ANIMALS.length); pad(st.extinct, ANIMALS.length); st.version = 28;
+  }
+  if (st.version === 28) {
+    // La versión 29 trae el registro de los más destacados. De los generales ya se sabía cuánto habían peleado; de abogados y legisladores se empieza a contar ahora.
+    st.stars ??= blankStars(); for (const p of st.people) { const b = st.brass[p.id]; if (b?.[0] && p.rank === 4) st.stars.general[p.id] = { name: fullName(p), k: st.settlements.find((s) => s.id === p.set)?.kingdom ?? 0, n: b[0], w: b[1], last: '', t: st.tick, top: 0 }; } st.version = 29;
   }
   return st;
 }

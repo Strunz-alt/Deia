@@ -11,7 +11,8 @@ import { inMap } from '../world/world';
 import { inside, sealed } from '../politics/ring';
 import { seize } from './captives';
 import { TAL, defiance, record, skillOf, talents, temper } from './leaders';
-import { FORMS, grasp, shove, slot } from './forms';
+import { score } from '../society/renown';
+import { LOOSE, FORMS, grasp, shove, slot } from './forms';
 import { ground, high, hilltop, narrow, rough } from './ground';
 import { footing, skyAt } from './sky';
 import { F, NEEDS, ORDERS, PLANS, REPLY, ROLE, WAYS, baseRole, type OrderKind, type Plan } from './tables';
@@ -162,6 +163,8 @@ function unitDay(sim: Sim, a: Army, k: Kingdom, gen: Person, u: Unit, b: Bat, sk
   // Formación: el suelo, el cansancio y los golpes la deshacen; la disciplina la rehace.
   const r = ground(sim, u.x, u.y) * footing(sim, l, u.x, u.y), top = clamp(38 + u.disc * 0.55 + u.coh * 0.12 - sky.mud * (0.4 + form.ask / 100) - (1 - grasp(u.form, u.disc, u.xp)) * 45 - (r * form.ask * 1.25) * (u.trad.includes('veterana') ? 0.7 : 1) - (hot ? 8 : 0) - (c.k === 'cargar' || c.k === 'perseguir' ? (role.unit === 2 ? 16 : 20) : 0) - u.fat * 0.12); u.ord = clamp(u.ord + Math.max(-7, Math.min(4 + u.disc / 25, top - u.ord)));
   if ((sim.tick + u.id) % 4 === 0) { const f = pickForm(sim, a, k, u, l, n, b); if (f !== u.form) { const was = u.form; u.form = f; u.ord = clamp(u.ord - (hot ? 26 : 14) + u.disc * 0.12); if (n.n && n.d <= 4 && was !== F.columna) say(sim, a, `${u.name} cambia a ${FORMS[f].say} en medio del combate.`); } }
+  // El choque empuja la línea: la formación queda donde está su gente, no donde se la dibujó.
+  if (hot) { let sx = 0, sy = 0, m = 0; for (const p of l) { const q = spot(sim, p, a); if (q) { sx += p.x - q.x; sy += p.y - q.y; m++; } } if (m && Math.hypot(sx / m, sy / m) > 0.6) { const x = Math.round((u.x + (sx / m) * 0.35) * 100) / 100, y = Math.round((u.y + (sy / m) * 0.35) * 100) / 100; if (inMap(sim.w, Math.round(x), Math.round(y)) && walkable(sim.w.biome[sim.idx(Math.round(x), Math.round(y))])) { u.x = x; u.y = y; } } }
   // Hacia dónde mira: girar una falange lleva mucho más que girar una fila suelta.
   const tx = n.n ? n.x : c.k === 'retirarse' ? b.x : c.x, ty = n.n ? n.y : c.k === 'retirarse' ? b.y : c.y; turn(u, tx - u.x, ty - u.y, (form.turn + u.disc / 500) * (c.k === 'mantener' ? 0.6 : 1)); if (c.k === 'mantener' && n.bow > 1 && !hot && role.unit !== 1) u.mor = clamp(u.mor - Math.min(1.2, n.bow * 0.12) * (1.3 - u.disc / 100)); // Quedarse quieto bajo las flechas gasta los nervios.
  
@@ -236,15 +239,20 @@ export function headless(sim: Sim, a: Army, old: Person | undefined, now: Person
 // ------------------------------------------------------------------ cada soldado
 /** Busca su lugar en la formación. Devuelve 0 si no pelea con su unidad, o cuántos pasos puede alejarse para golpear. */
 export function leash(sim: Sim, p: Person, a: Army): number {
-  const u = sim.squad.get(p.id), k = u && u.army === a.id ? u.cmd?.k : undefined; if (!u || !k) return p.id === a.general ? 3 : 9; if (k === 'huir') return 0; const far = ranged(p) && a.ammo > 0 ? 8 : 0;
-  return Math.max(far, k === 'mantener' ? 4 : k === 'reserva' ? 2 : k === 'retirarse' || k === 'reagruparse' ? 1 : k === 'avanzar' || k === 'reforzar' ? 3 + (u.disc < 40 ? 3 : 0) : k === 'flanquear' ? 2 : k === 'hostigar' ? 1 : 9);
+  const u = sim.squad.get(p.id), k = u && u.army === a.id ? u.cmd?.k : undefined; if (!u || !k) return p.id === a.general ? 3 : 9; if (k === 'huir') return 0;
+  const far = ranged(p) && a.ammo > 0 ? 8 : 0;
+  // Con la fila armada nadie corre lejos tras un enemigo: tres pasos y vuelve a su lugar.
+  const tied = !LOOSE.has(u.form) && k !== 'perseguir' && !cavalry(p) && u.ord > 28 + (FORMS[u.form]?.ask ?? 0) * 0.3 ? 4 : 9;
+  return Math.max(far, Math.min(tied, k === 'mantener' ? 4 : k === 'reserva' ? 2 : k === 'retirarse' || k === 'reagruparse' ? 1 : k === 'avanzar' || k === 'reforzar' ? 3 + (u.disc < 40 ? 3 : 0) : k === 'flanquear' ? 2 : k === 'hostigar' ? 1 : 9));
 }
-export function place(sim: Sim, p: Person, a: Army): { x: number; y: number } | undefined {
+/** Lugar exacto en la formación, con fracción de casilla: es lo que se dibuja. `place` da la casilla a la que camina. */
+export function place(sim: Sim, p: Person, a: Army): { x: number; y: number } | undefined { const q = spot(sim, p, a); return q && { x: Math.round(q.x), y: Math.round(q.y) }; }
+export function spot(sim: Sim, p: Person, a: Army): { x: number; y: number } | undefined {
   const b = a.bat, u = sim.squad.get(p.id); if (!b) return; if (p.id === a.general && !led(sim, a)) { const bold = b.plan === 'embestida' ? 3 : -5; let x = 0, y = 0, n = 0; for (const q of sim.st.units) if (q.army === a.id && !q.kind && q.cmd?.k !== 'huir') { x += q.x; y += q.y; n++; } return n ? { x: Math.round(x / n + b.fx * bold), y: Math.round(y / n + b.fy * bold) } : undefined; }
   if (!u || u.army !== a.id || !u.cmd) return; let i = 0, n = 0, past = false; const swap = (u.form === F.manipular || u.form === F.cohortes) && u.ord > 35, mine = +(p.hp < 55);
   // Con relevo, los heridos pasan atrás y otro ocupa su lugar.
   for (const id of u.men) { if (id === p.id) { past = true; n++; continue; } const q = sim.person(id); if (!q || q.army !== a.id) continue; n++; const bad = swap ? +(q.hp < 55) : mine; if (bad < mine || (bad === mine && !past)) i++; }
-  const [r, d] = slot(u.form, i, n); return { x: Math.round(u.x - u.fy * r - u.fx * d), y: Math.round(u.y + u.fx * r - u.fy * d) };
+  const [r, d] = slot(u.form, i, n); return { x: u.x - u.fy * r - u.fx * d, y: u.y + u.fx * r - u.fy * d };
 }
 /** Todo lo que la unidad suma o resta a un golpe: oficio, costado, orden, cansancio y suelo. */
 export function edgeOf(sim: Sim, p: Person, f: Person): { hit: number; dmg: number; fp: number; ff: number; op: number; of: number } {
@@ -281,6 +289,7 @@ export function aftermath(sim: Sim, b: Battle, won: (kingdom: number) => boolean
   }
   for (const [id, w] of heads) { record(sim, id, 0); record(sim, id, w ? 1 : 2); const p = sim.person(id); if (p) p.skills[S.LEAD] = Math.min(100, p.skills[S.LEAD] + (w ? 2 : 1)); }
   for (const a of [...sim.st.armies]) if (won(a.kingdom) === false && a.state === 'retirada') captive(sim, b, a);
+  if (b.lossA + b.lossD) for (let i = 0; i < (b.gens?.length ?? 0); i += 2) { const w = won(b.gens![i + 1]); if (w !== undefined) score(sim, 'general', sim.anyone(b.gens![i]), w, `la ${b.name}`); } // Una escaramuza sin bajas no hace a nadie general.
   // El reino anota qué plan probó y cómo le fue.
   if (b.lossA + b.lossD >= 5) for (const a of sim.st.armies) { const w = won(a.kingdom), k = sim.king(a.kingdom), g = sim.person(a.general); if (w === undefined || !a.last || !k || !g || cheb(g.x, g.y, b.x, b.y) > 34) continue; const m = (k.mil.book[a.last] ??= [0, 0]); m[0]++; if (w) m[1]++; }
   // Tras una derrota, los jefes se echan la culpa.

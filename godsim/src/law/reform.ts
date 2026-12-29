@@ -15,6 +15,7 @@ import { allowed, amend, codeOf, enact, fact, has, repeal, suspend } from './leg
 import { COSMO } from '../culture/cosmos';
 import { customPull, knowsLaw } from '../culture/culture';
 import { PERSONAL } from './taxes';
+import { score } from '../society/renown';
 import type { Bill, BillOp, FactionKind } from './types';
 
 export const OPS: Record<BillOp, string> = { sancion: 'Sancionar', derogacion: 'Derogar', reforma: 'Reformar', suspension: 'Suspender', restitucion: 'Restablecer' };
@@ -27,7 +28,7 @@ export function propose(sim: Sim, k: Kingdom, o: { law: string; op: BillOp; p?: 
   const b: Bill = { id: sim.id(), law: o.law, op: o.op, p: o.p ?? cur?.p ?? d.p?.[1] ?? 0, ex: o.ex ?? cur?.ex ?? [], by: o.by, fac: o.fac, why: o.why, t: sim.tick, due: sim.tick + (hurry ? 10 : 20), path, step: 0, votes: [], end: 0, res: '' };
   lg.bills.push(b); lg.lastBill = sim.tick; return b;
 }
-const finish = (sim: Sim, k: Kingdom, b: Bill, res: Bill['res']) => { b.res = res; b.end = sim.tick; k.legal.bills = k.legal.bills.filter((q) => q !== b); k.legal.done.push(b); if (k.legal.done.length > 60) k.legal.done.shift(); };
+const finish = (sim: Sim, k: Kingdom, b: Bill, res: Bill['res']) => { b.res = res; b.end = sim.tick; if (b.by && b.by !== k.ruler) score(sim, 'legislador', sim.person(b.by), res === 'aprobada', `la ${RESULT[b.op]} de «${LAW[b.law].name}»`); k.legal.bills = k.legal.bills.filter((q) => q !== b); k.legal.done.push(b); if (k.legal.done.length > 60) k.legal.done.shift(); };
 export const NAMES: Record<string, string> = { corona: 'quien gobierna', senado: 'el Senado', asamblea: 'la asamblea popular', magistrados: 'los magistrados', tribunado: 'los tribunos', ancianos: 'el consejo de ancianos', sacerdotes: 'el consejo sacerdotal' };
 
 /** Avanza los proyectos en trámite: un cuerpo por vez. */

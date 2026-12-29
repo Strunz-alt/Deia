@@ -245,6 +245,9 @@ Cada etapa se cierra con pruebas propias, guardado compatible y su informe antes
 - [ ] Rutas comerciales dibujadas en el mapa.
 - [ ] Obras de arte, libros y monumentos con autor.
 
+- [x] Formaciones visibles: columna de marcha, soldados en su puesto y nombre de la formación sobre la tropa.
+- [x] Destacados: generales, abogados y legisladores que doblan el promedio de su oficio. Los juicios tienen abogados pagados por las partes.
+
 ## Equilibrio por ajustar
 
 - Un asedio de criaturas en los primeros años todavía puede costarle diez o doce vidas a un pueblo chico.
