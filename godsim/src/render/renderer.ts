@@ -2,6 +2,8 @@ import { stamp } from './stamp';
 import { Signs } from './banners';
 import { Clock, flow } from './motion';
 import { Tracks, shifted, type Track } from './tracks';
+import { FEET, facing, pose, tread, type Build, type Feet } from './steps';
+import { feetOf, legsOf } from './art/legs';
 import type { Slabs } from './slabs';
 import { ANIMALS } from '../entities/species';
 import { canvas, memo } from './art/base';
@@ -46,8 +48,8 @@ import { TS, Terrain, treeV, treeX, treeY } from './terrain';
 const favStar = (): HTMLCanvasElement => memo('favorito', () => { const [c, x] = canvas(7, 7); const row = ['...#...', '..#o#..', '###o###', '#ooooo#', '.#ooo#.', '#oo#oo#', '##...##']; row.forEach((r, j) => [...r].forEach((k, i) => { if (k !== '.') { x.fillStyle = k === '#' ? '#4a2f08' : '#ffd23f'; x.fillRect(i, j, 1, 1); } })); return c; });
 export interface Pick { kind: 'persona' | 'animal' | 'criatura' | 'guarida' | 'edificio' | 'maquina' | 'barco' | 'asentamiento' | 'tile'; id: number }
 export interface Brush { x: number; y: number; r: number; color: string; /** Lo que se va a colocar, a media tinta. */ ghost?: HTMLCanvasElement; /** Acá no se puede usar. */ no?: boolean; /** Color de lo que va a quedar pintado. */ tint?: string }
-/** Movimiento (motion.ts) y gestos: `go` 0-1 cuánto camina, `ph` fase del paso, `age` desde que se lo ve, `hit` y `atk` golpes recién recibidos y dados (s). */
-interface Pos extends Track { go: number; ph: number; seen: number; age: number; hp: number; cd: number; hit: number; atk: number; /** Figura ya elegida, para no buscarla en cada cuadro. */ fig?: HTMLCanvasElement; fk?: number; ft?: number; /** Lo que se dibuja, para no crear un objeto por cuadro. */ view?: Seen }
+/** Movimiento (motion.ts), pisadas (steps.ts) y gestos: `go` 0-1 cuánto camina, `ph` pasos dados (media vuelta cada uno), `age` desde que se lo ve, `hit` y `atk` golpes recién recibidos y dados (s). */
+interface Pos extends Track { go: number; ph: number; feet: Feet; seen: number; age: number; hp: number; cd: number; hit: number; atk: number; /** Figura ya elegida, para no buscarla en cada cuadro. */ fig?: HTMLCanvasElement; fk?: number; ft?: number; /** Lo que se dibuja, para no crear un objeto por cuadro. */ view?: Seen }
 /** Alguien que acaba de morir: cae, queda un momento y se desvanece. */
 interface Body { s: HTMLCanvasElement; x: number; y: number; face: number; t: number; sc: number }
 interface Built { key: number; hp: number; t: number; hit: number; seen: number }
@@ -56,6 +58,10 @@ interface Fall { s: HTMLCanvasElement; x: number; y: number; dir: number; t: num
 interface Seen { p: Person; q: Pos; x: number; y: number }
 interface Live extends Fx { age: number; life: number }
 
+/** Lo que rueda, navega o se arrastra: no tiene pasos. */
+const ROLL: Build = { reach: 4, tall: 8, run: false }, RIDE: Build = { reach: 2.4, tall: 11, run: false }, BUILDS = new Map<number, Build>(), BEASTS: Build[] = [], MYTHIC: Record<string, Build> = {};
+const beast = (sp: number): Build => (BEASTS[sp] ??= ((s) => ({ reach: Math.max(0.6, s.width * unit(s) * 0.13), tall: Math.max(3, s.height * unit(s)), run: false }))(animalSprite(sp, 0)));
+const myth = (id: string): Build => (MYTHIC[id] ??= ((s) => ({ reach: s.width * unit(s) * mythScale(id) * 0.16, tall: s.height * unit(s) * mythScale(id), run: false }))(mythSprite(id, 0)));
 /** Andan a saltos altos: conejo, ciervo, oveja, gallina. */
 // Especies que se mueven a saltos.
 const HOPPER = new Set([0, 1, 2, 10, 15, 23]);
@@ -112,10 +118,13 @@ export class Renderer {
   /** Quien se vio hasta recién; si no, hay que presentarlo de nuevo. */
   private got(m: Map<number, Pos>, id: number): Pos | undefined { const q = m.get(id); return q && this.frame - q.seen < 3 ? q : undefined; }
   /** La figura en este momento, con sus gestos. */
-  private ease(m: Map<number, Pos>, c: { id: number; x: number; y: number; hp: number }, cd: number, fresh: boolean, pace: number, k: Track): Pos {
-    const { dt } = this, q = k as Pos; if (q.seen === undefined) { q.go = q.ph = q.hit = q.atk = 0; q.age = fresh && !m.has(c.id) ? 0 : 9; q.hp = c.hp; q.cd = cd; m.set(c.id, q); } else if (!this.sim.halfway) shifted(q, c);
-    q.seen = this.frame; const x = q.x; flow(q, this.when.t); const mv = q.d > 0, dx = q.x - x;
-    if (this.run) { q.go = mv ? Math.min(1, q.go + dt * 9) : Math.max(0, q.go - dt * 5); if (Math.abs(dx) > 0.001) q.face = dx > 0 ? 1 : -1; if (q.go > 0 && !this.calm) q.ph += dt * pace; else if (!q.go) q.ph = 0; } q.age += dt;
+  private ease(m: Map<number, Pos>, c: { id: number; x: number; y: number; hp: number }, cd: number, fresh: boolean, b: Build, k: Track): Pos {
+    const { dt } = this, q = k as Pos; if (q.seen === undefined) { q.go = q.ph = q.hit = q.atk = 0; q.feet = FEET(); q.age = fresh && !m.has(c.id) ? 0 : 9; q.hp = c.hp; q.cd = cd; m.set(c.id, q); } else if (!this.sim.halfway) shifted(q, c);
+    q.seen = this.frame; const { x, y } = q; flow(q, this.when.t);
+    if (this.run) {
+      const dx = (q.x - x) * TS, dy = (q.y - y) * TS, d = Math.hypot(dx, dy); q.go = d ? Math.min(1, q.go + dt * 9) : Math.max(0, q.go - dt * 5); q.ph += tread(q.feet, q.x * TS, q.y * TS, d > 3 * TS ? 0 : d, d ? dx / d : 0, d ? dy / d : 0, dt, b) * Math.PI;
+      q.face = d ? facing(q.feet, q.face, q.nx[q.nx.length - 1] - q.x, dt) : q.face;
+    } q.age += dt;
     if (c.hp < q.hp - 2.5) q.hit = 0.28; q.hp = c.hp; if (cd > q.cd) q.atk = 0.26; q.cd = cd; if (q.hit > 0) q.hit -= dt; if (q.atk > 0) q.atk -= dt;
     return q;
   }
@@ -135,7 +144,7 @@ export class Renderer {
     const sh = cam.shake && !this.calm ? cam.shake : 0, ox = (Math.random() - 0.5) * sh * 3, oy = (Math.random() - 0.5) * sh * 3;
     cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); cx.imageSmoothingEnabled = cam.z < 0.9; cx.fillStyle = this.abyss; cx.fillRect(0, 0, cam.vw, cam.vh);
     const z = cam.z, D = this.dpr, zs = (this.zs = z * D), X = (Math.round(cam.vw / 2 * D) - Math.round(cam.x * zs) + Math.round(ox * D)) / D, Y = (Math.round(cam.vh / 2 * D) - Math.round(cam.y * zs) + Math.round(oy * D)) / D, T = this.when.t, done = sim.whole;
-    cx.setTransform(this.dpr * z, 0, 0, this.dpr * z, Math.round(X * this.dpr), Math.round(Y * this.dpr));
+    this.ex = Math.round(X * D); this.ey = Math.round(Y * D); this.home();
     const flat = (s: Slabs) => s.draw(cx, this.dpr * z, Math.round(X * this.dpr), Math.round(Y * this.dpr)); flat(this.terrain.canvas);
     const [wx0, wy0] = cam.toWorld(0, 0), [wx1, wy1] = cam.toWorld(cam.vw, cam.vh);
     const x0 = Math.max(0, Math.floor(wx0 / TS) - 1), y0 = Math.max(0, Math.floor(wy0 / TS) - 1), x1 = Math.min(w.w - 1, Math.ceil(wx1 / TS) + 1), y1 = Math.min(w.h - 1, Math.ceil(wy1 / TS) + 2);
@@ -161,18 +170,18 @@ export class Renderer {
     }
     this.hulls.length = 0;
     // Barcos con marineros propios: transportes de tropa y los que vuelven solos a su puerto.
-    if (z > 0.35) for (const q of st.ships) if (q.leg && inV(q.x, q.y)) { const e = this.ease(this.epos, q, 0, false, 6, this.got(this.epos, q.id) ?? this.tracks.ship(q, done, T)), col = kcol(sim.king(sim.setts.get(q.set)?.kingdom ?? 0)?.color ?? 7), mate = q.id % 5 - 2, px = this.snap(e.x * TS + 4 + mate * 2), py = this.snap(e.y * TS + 6 + mate * 3); this.hulls.push([q.id, px, py]); items.push({ y: py, f: () => this.hullAt(q.kind, col, px, py, e.face, e.go, q.id, q.men?.length ?? 0) }); }
+    if (z > 0.35) for (const q of st.ships) if (q.leg && inV(q.x, q.y)) { const e = this.ease(this.epos, q, 0, false, ROLL, this.got(this.epos, q.id) ?? this.tracks.ship(q, done, T)), col = kcol(sim.king(sim.setts.get(q.set)?.kingdom ?? 0)?.color ?? 7), mate = q.id % 5 - 2, px = this.snap(e.x * TS + 4 + mate * 2), py = this.snap(e.y * TS + 6 + mate * 3); this.hulls.push([q.id, px, py]); items.push({ y: py, f: () => this.hullAt(q.kind, col, px, py, e.face, e.go, q.id, q.men?.length ?? 0) }); }
     // Barcos amarrados o a la espera en la costa: los que navegan se dibujan con quien los lleva.
     if (z > 0.6) { const n = new Map<number, number>(); for (const q of st.ships) if (inV(q.x, q.y) && !q.leg && !(q.use && q.out && sim.afloat(q.use))) { const at = q.y * w.w + q.x, m = n.get(at) ?? 0; n.set(at, m + 1); if (m > 5) continue; const col = kcol(sim.king(sim.setts.get(q.set)?.kingdom ?? 0)?.color ?? 7), px = q.x * TS + 4 + ((m % 3) - 1) * 8, py = q.y * TS + 6 + (m > 2 ? 7 : 0); this.hulls.push([q.id, px, py]); items.push({ y: py, f: () => { const b = this.calm ? 0 : Math.sin(now / 700 + q.id); this.sprite(hull(q.kind, col, 0), px, py + b * 0.5, q.id & 1 ? 1 : -1, 1, 0, 1, false, 0); } }); } }
     if (z > 0.5) for (const l of st.lairs) if (inV(l.x, l.y)) { const spr = lairSprite(l.kind, l.state === 'habitada'), px = l.x * TS + 4, py = l.y * TS + 8, big = ready() ? 1 : l.kind === 'fosa' ? 1.7 : 1.5; items.push({ y: l.kind === 'fosa' ? py - 14 : py - 2, f: () => { if (l.kind !== 'fosa') { cx.fillStyle = 'rgba(20,14,34,.25)'; cx.beginPath(); cx.ellipse(px, py, 11, 2.6, 0, 0, 7); cx.fill(); } this.sprite(spr, px, py, 1, big, 0, 1, false, 0); if (l.lord) { cx.fillStyle = '#ffd447'; cx.fillRect(px - 3, py - spr.height * unit(spr) * big - 3, 6, 1.4); for (const o of [-3, -0.6, 1.8]) cx.fillRect(px + o, py - spr.height * unit(spr) * big - 4.6, 1.2, 1.8); } } }); }
     if (z > 0.8) { for (const d of st.drops) if (inV(d.x, d.y)) items.push({ y: d.y * TS + 6, f: () => dropPile(cx, d, TS) }); for (const r of st.ruins) if (r.x > x0 - 12 && r.x < x1 + 12 && r.y > y0 - 12 && r.y < y1 + 12) for (const i of r.at) this.rubble(i, items); }
     if (z > 0.5) this.camps(inV, items);
     for (const m of st.machines) {
-      if (m.hp <= 0 || !inV(m.x, m.y) || isDeepWater(w.biome[sim.idx(m.x, m.y)])) continue; const q = this.ease(this.epos, m, m.cd, false, 6, this.got(this.epos, m.id) ?? this.tracks.being(m, T)), px = this.snap(q.x * TS + 4), py = this.snap(q.y * TS + 8), d = ENGINES[m.e], col = kcol(sim.king(m.k)?.color ?? 7);
+      if (m.hp <= 0 || !inV(m.x, m.y) || isDeepWater(w.biome[sim.idx(m.x, m.y)])) continue; const q = this.ease(this.epos, m, m.cd, false, ROLL, this.got(this.epos, m.id) ?? this.tracks.being(m, T)), px = this.snap(q.x * TS + 4), py = this.snap(q.y * TS + 8), d = ENGINES[m.e], col = kcol(sim.king(m.k)?.color ?? 7);
       const army = m.aim >= 0 ? m.aim : -1; if (army >= 0 && !q.go) q.face = army % w.w >= m.x ? 1 : -1;
       items.push({ y: py - 1, f: () => {
         const spr = engineSprite(m.e, m.dock >= 0 || q.atk > 0 ? 1 : 0, col, m.work > 0), top = py - spr.height * unit(spr) - 2; if (z > 0.9) { cx.fillStyle = 'rgba(20,12,30,.26)'; cx.beginPath(); cx.ellipse(px, py - 0.6, spr.width * unit(spr) * 0.46, 2, 0, 0, 7); cx.fill(); }
-        this.sprite(spr, px + (q.atk > 0 && m.e === 1 ? Math.sin(q.atk / 0.26 * 3.14) * 1.6 * q.face : 0), py, q.face, 1, q.go > 0.3 && !this.calm ? Math.abs(Math.sin(q.ph)) * 0.4 : 0, 1, q.hit > 0 && !this.calm, 0);
+        this.sprite(spr, px + (q.atk > 0 && m.e === 1 ? Math.sin(q.atk / 0.26 * 3.14) * 1.6 * q.face : 0), py, q.face, 1, 0, 1, q.hit > 0 && !this.calm, 0);
         if (m.hp < d.hp * 0.98 || m.work > 0) { const f = m.work > 0 ? 1 - m.work / d.work : m.hp / d.hp; cx.fillStyle = '#2b1c2c'; cx.fillRect(px - 6.6, top - 0.6, 13.2, 2.4); cx.fillStyle = m.work > 0 ? '#f5c542' : f > 0.4 ? '#7fe08a' : '#ff5a4a'; cx.fillRect(px - 6, top, 12 * Math.max(0, f), 1.2); }
       } });
     }
@@ -180,17 +189,17 @@ export class Renderer {
     for (const v of this.vis) if (v.p.dead && this.bodies.length < 90 && !isDeepWater(w.biome[sim.idx(v.p.x, v.p.y)])) this.bodies.push({ s: this.figure(v.p, 0), x: v.x, y: v.y, face: v.q.face, t: 0, sc: 1 });
     this.rich = this.vis.length + this.avis.length < 260; this.avis.length = 0; this.chopped.clear();
     if (z > 0.6) for (const a of st.animals) {
-      if (a.rider || a.hp <= 0 || !inV(a.x, a.y)) continue; const q = this.ease(this.apos, a, a.cd, sim.tick - a.born < 2, 11, this.got(this.apos, a.id) ?? this.tracks.animal(a, T)), baby = sim.tick - a.born < 90 ? 0.62 : 1, sn = Math.sin(q.ph), spr = animalSprite(a.sp, q.go > 0.3 && Math.abs(sn) > 0.35 ? (sn > 0 ? 1 : 2) : 0);
+      if (a.rider || a.hp <= 0 || !inV(a.x, a.y)) continue; const q = this.ease(this.apos, a, a.cd, sim.tick - a.born < 2, beast(a.sp), this.got(this.apos, a.id) ?? this.tracks.animal(a, T)), baby = sim.tick - a.born < 90 ? 0.62 : 1, g = pose(q.feet, q.x * TS, q.y * TS), gf = g.f, gx = g.dx - g.foot * q.face * beast(a.sp).reach * 0.7, gy = g.dy, gd = g.down, air0 = g.air, spr = animalSprite(a.sp, gf);
       const px = this.snap(q.x * TS + 4), py = this.snap(q.y * TS + 7), sc = baby * (q.age < 0.6 ? spring(q.age) : 1); this.avis.push({ a, q, x: px, y: py, s: spr, sc });
       const env = ANIMALS[a.sp].env, wet = isWater(w.biome[sim.idx(a.x, a.y)]) && env !== 'aire', air = env === 'aire' ? 7 + (this.calm ? 0 : Math.sin(now / 420 + a.id) * 1.4) : 0;
-      items.push({ y: py, f: () => { if (wet && env) { cx.globalAlpha = 0.72; this.sprite(spr, px, py + (this.calm ? 0 : Math.sin(now / 500 + a.id) * 0.8), q.face, sc, 0, 1, q.hit > 0 && !this.calm, 0); cx.globalAlpha = 1; cx.fillStyle = 'rgba(255,255,255,.45)'; cx.fillRect(px - 3, py, 6, 0.8); return; } if (air) { cx.fillStyle = 'rgba(20,14,34,.22)'; cx.fillRect(px - 2, py - 0.6, 4, 1.2); this.sprite(spr, px, py - air, q.face, sc, 0, 1, q.hit > 0 && !this.calm, 0); return; } const hop = Math.abs(sn) * q.go * (HOPPER.has(a.sp) ? 2.6 : 1.1), graze = !q.go && !this.calm && hash2(a.id, Math.floor(now / 1400)) > 0.7 ? 0.05 * Math.sin(now / 130) : 0; this.sprite(spr, px + (q.atk > 0 ? Math.sin(q.atk / 0.26 * 3.14) * 3 * q.face : 0), py, q.face, sc, hop, 1 - 0.12 * q.go * (1 - Math.abs(sn)) + graze, q.hit > 0 && !this.calm, 0); if (a.owner) { cx.fillStyle = kcol(sim.king(sim.setts.get(a.owner)?.kingdom ?? 0)?.color ?? 0); cx.fillRect(px - 1.4, py - spr.height * FINE * baby - 1.6 - hop, 2.8, 1.4); } } });
+      items.push({ y: py, f: () => { if (wet && env) { cx.globalAlpha = 0.72; this.sprite(spr, px, py + (this.calm ? 0 : Math.sin(now / 500 + a.id) * 0.8), q.face, sc, 0, 1, q.hit > 0 && !this.calm, 0); cx.globalAlpha = 1; cx.fillStyle = 'rgba(255,255,255,.45)'; cx.fillRect(px - 3, py, 6, 0.8); return; } if (air) { cx.fillStyle = 'rgba(20,14,34,.22)'; cx.fillRect(px - 2, py - 0.6, 4, 1.2); this.sprite(spr, px, py - air, q.face, sc, 0, 1, q.hit > 0 && !this.calm, 0); return; } const hop = this.calm ? 0 : air0 * (HOPPER.has(a.sp) ? 2.2 : FINE), graze = !q.go && !this.calm && hash2(a.id, Math.floor(now / 1400)) > 0.7 ? 0.05 * Math.sin(now / 130) : 0; this.sprite(spr, px + (q.atk > 0 ? Math.sin(q.atk / 0.26 * 3.14) * 3 * q.face : 0), py, q.face, sc, hop, 1 + graze, q.hit > 0 && !this.calm, 0, gd && near && q.feet.on ? legsOf(spr, 0.34) : 0, gx, gy); if (a.owner) { cx.fillStyle = kcol(sim.king(sim.setts.get(a.owner)?.kingdom ?? 0)?.color ?? 0); cx.fillRect(px - 1.4, py - spr.height * FINE * baby - 1.6 - hop, 2.8, 1.4); } } });
     }
     for (const c of st.creatures) {
-      if (c.hp <= 0 || c.x < x0 - 4 || c.x > x1 + 4 || c.y < y0 - 6 || c.y > y1 + 6) continue; const d = MYTHS[c.sp], q = this.ease(this.mpos, c, c.cd, sim.tick - c.born < 2, d.fly ? 7 : 9, this.got(this.mpos, c.id) ?? this.tracks.being(c, T)), px = this.snap(q.x * TS + 4), py = this.snap(q.y * TS + 7), big = mythScale(d.id) * (z < 0.9 ? 1.5 : 1);
-      const beat = this.calm ? 0 : d.fly ? (Math.floor(now / (d.rank > 3 ? 260 : 150) + c.id) & 1) : q.go > 0.3 ? (Math.sin(q.ph) > 0 ? 0 : 1) : Math.floor(now / 900 + c.id) & 1, lift = d.fly ? (d.rank > 3 ? 9 : 5) + (this.calm ? 0 : Math.sin(now / 340 + c.id) * 1.6) : 0, spr = mythSprite(d.id, beat);
+      if (c.hp <= 0 || c.x < x0 - 4 || c.x > x1 + 4 || c.y < y0 - 6 || c.y > y1 + 6) continue; const d = MYTHS[c.sp], q = this.ease(this.mpos, c, c.cd, sim.tick - c.born < 2, myth(d.id), this.got(this.mpos, c.id) ?? this.tracks.being(c, T)), px = this.snap(q.x * TS + 4), py = this.snap(q.y * TS + 7), big = mythScale(d.id) * (z < 0.9 ? 1.5 : 1);
+      const beat = this.calm ? 0 : d.fly ? (Math.floor(now / (d.rank > 3 ? 260 : 150) + c.id) & 1) : q.feet.on ? q.feet.leg - 1 : Math.floor(now / 900 + c.id) & 1, lift = d.fly ? (d.rank > 3 ? 9 : 5) + (this.calm ? 0 : Math.sin(now / 340 + c.id) * 1.6) : 0, spr = mythSprite(d.id, beat);
       items.push({ y: py + 0.5, f: () => {
         if (lift) { cx.fillStyle = 'rgba(20,14,34,.25)'; cx.beginPath(); cx.ellipse(px, py, spr.width * unit(spr) * big * 0.3, 2.2, 0, 0, 7); cx.fill(); }
-        if (c.sp === M.espectro) cx.globalAlpha = 0.78; this.sprite(spr, px + (q.atk > 0 ? Math.sin(q.atk / 0.26 * 3.14) * 5 * q.face : 0), py - lift, q.face, big, d.fly ? 0 : Math.abs(Math.sin(q.ph)) * q.go * 1.4, 1, q.hit > 0 && !this.calm, 0); cx.globalAlpha = 1;
+        if (c.sp === M.espectro) cx.globalAlpha = 0.78; this.sprite(spr, px + (q.atk > 0 ? Math.sin(q.atk / 0.26 * 3.14) * 5 * q.face : 0), py - lift, q.face, big, d.fly || this.calm ? 0 : pose(q.feet, q.x * TS, q.y * TS).air * 0.7, 1, q.hit > 0 && !this.calm, 0); cx.globalAlpha = 1;
         const top = py - lift - spr.height * unit(spr) * big - 3; if (c.hp < d.hp * 0.98 || d.rank >= 4) { const W = 8 + d.rank * 3; cx.fillStyle = '#2b1c2c'; cx.fillRect(px - W / 2 - 0.6, top - 0.6, W + 1.2, 2.6); cx.fillStyle = d.good ? '#7fe08a' : '#ff5a4a'; cx.fillRect(px - W / 2, top, W * Math.max(0, c.hp / d.hp), 1.4); }
         if (c.sp === M.hada && !this.calm) for (let n = 0; n < 3; n++) { const a = now / 500 + n * 2.1 + c.id; cx.fillStyle = n ? '#fff6b0' : '#bff4ff'; cx.fillRect(px + Math.cos(a) * 5, py - lift - 5 + Math.sin(a * 1.3) * 5, 0.9, 0.9); }
       } });
@@ -198,7 +207,7 @@ export class Renderer {
     this.starred.clear(); for (const f of st.favs) if (!f.end) this.starred.add(f.id);
     this.vis.length = 0; const crowd = st.people.length > 1500; if (this.heap.length !== w.w * w.h) this.heap = new Float64Array(w.w * w.h);
     for (const p of st.people) {
-      if (p.dead || !inV(p.x, p.y) || (!this.everyone && unseen(sim, p) && !this.starred.has(p.id) && !(this.selected?.kind === 'persona' && this.selected.id === p.id) && !manual(sim, p.id))) continue; const run = p.task?.k === 'huir' || p.task?.k === 'cazar', q = this.ease(this.pos, p, p.cd, sim.tick - p.born < 2, run ? 15 : 10.5, this.got(this.pos, p.id) ?? this.tracks.person(p, done, T)), px = this.snap(q.x * TS + 4), py = this.snap(q.y * TS + 7); if ((q.row === 1 || q.row === -1) && !q.go) q.face = q.row;
+      if (p.dead || !inV(p.x, p.y) || (!this.everyone && unseen(sim, p) && !this.starred.has(p.id) && !(this.selected?.kind === 'persona' && this.selected.id === p.id) && !manual(sim, p.id))) continue; const run = p.task?.k === 'huir' || p.task?.k === 'cazar', q = this.ease(this.pos, p, p.cd, sim.tick - p.born < 2, this.build(p, run), this.got(this.pos, p.id) ?? this.tracks.person(p, done, T)), px = this.snap(q.x * TS + 4), py = this.snap(q.y * TS + 7); if ((q.row === 1 || q.row === -1) && !q.go) q.face = q.row;
       const v = (q.view ??= { p, q, x: 0, y: 0 }); v.p = p; v.x = px; v.y = py; this.vis.push(v); if (near && p.task?.a === W.CHOP && p.task.ph === PH.WORK) this.chopped.add(p.y * w.w + p.x);
       // En una casilla llena, del quinto en adelante no se distingue a nadie: no se dibuja.
       if (crowd) { const at = p.y * w.w + p.x, n = Math.max(0, this.heap[at] - this.frame * 8); if (n >= (this.lite ? 2 : 4) && !p.army && !this.starred.has(p.id) && !(this.selected?.kind === 'persona' && this.selected.id === p.id)) continue; this.heap[at] = this.frame * 8 + Math.min(4, n + 1); }
@@ -223,14 +232,24 @@ export class Renderer {
   }
   /** Dónde se dibujó cada barco en este cuadro, para poder tocarlo. */
   private hulls: [number, number, number][] = [];
-  /** Estampa una figura con los pies en (x, y): `hop` la levanta dejando la sombra en el suelo, `sq` la aplasta o estira, `lean` la inclina. */
-  private sprite(s: HTMLCanvasElement, x: number, y: number, face: number, sc = 1, hop = 0, sq = 1, flash = false, lean = 0): void {
+  private ex = 0; private ey = 0;
+  /** Vuelve a las coordenadas del mundo. */
+  private home(): void { this.cx.setTransform(this.zs, 0, 0, this.zs, this.ex, this.ey); }
+  /** Estampa una figura con los pies en (x, y): `hop` la levanta dejando la sombra en el suelo, `sq` la aplasta o estira, `lean` la inclina. Con `legs` (filas de pierna) el pie apoyado se corre (fx, fy) y el cuerpo no: así queda clavado en el suelo. */
+  private sprite(s: HTMLCanvasElement, x: number, y: number, face: number, sc = 1, hop = 0, sq = 1, flash = false, lean = 0, legs = 0, fx = 0, fy = 0): void {
     const { cx } = this, u = unit(s) * sc, W = s.width * u * (2 - sq), H = s.height * u * sq;
+    if (legs) {
+      const n = W * 0.86, L = legs * u * sq, up = s.height - legs, img = stamp(s, face, flash ? 2 : 0), top = H - L; cx.drawImage(shadowSprite(), x - n / 2, y - 1, n, 1.8);
+      cx.transform(1, 0, fx / L, (L + fy) / L, x, y - L - hop); cx.drawImage(img, 0, up, s.width, legs, -W / 2, 0, W, L); this.home();
+      if (lean) { cx.transform(1, 0, -lean, 1, x, y - L - hop); cx.drawImage(img, 0, 0, s.width, up, -W / 2, -top, W, top); this.home(); } else cx.drawImage(img, 0, 0, s.width, up, x - W / 2, y - H - hop, W, top); return;
+    }
     if (!this.rich && flash) { cx.drawImage(stamp(s, face, 2), x - W / 2, y - H - hop, W, H); return; } if (!this.rich || this.cam.z < 1.5 || (!hop && !lean && !flash)) { cx.drawImage(stamp(s, face, 1), x - W / 2, y - H - hop, W, H + u); return; }
     const n = W * (0.86 - hop * 0.08); cx.drawImage(shadowSprite(), x - n / 2, y - 1, n, 1.8); const img = stamp(s, face, flash ? 2 : 0);
     if (!lean) { cx.drawImage(img, x - W / 2, y - H - hop, W, H); return; }
     cx.translate(x, y - hop); cx.rotate(lean); cx.drawImage(img, -W / 2, -H, W, H); cx.rotate(-lean); cx.translate(-x, hop - y);
   }
+  /** Cómo camina cada uno: el largo de la pierna sale del dibujo. */
+  private build(p: Person, run: boolean): Build { if (p.unit === 2 && p.army) return RIDE; const kid = small(p.sp, this.sim.age(p)), id = p.sp * 4 + (kid ? 2 : 0) + (run ? 1 : 0); let b = BUILDS.get(id); if (!b) { const s = this.figure(p, 1), o = feetOf(s), tall = s.height * unit(s); BUILDS.set(id, (b = { reach: Math.max(tall * 0.17, (o[1] - o[0]) * 0.7), tall, run })); } return b; }
   private figure(p: Person, f: number): HTMLCanvasElement { const { sim } = this, kid = small(p.sp, sim.age(p)); return personSprite(p.sp, p.job, p.sex, p.look ?? p.id >> 2, f, kid, kcol(sim.kingOf(p)?.color ?? 7), !kid && (!!p.army || p.task?.k === 'defender' || p.job === 'soldado'), kid || !p.armor ? 0 : p.suit, !!p.helm); }
   private person(p: Person, q: Pos, x: number, y: number, step: number): void {
     const { cx, sim, now } = this, col = kcol(sim.kingOf(p)?.color ?? 7), deep = isDeepWater(sim.w.biome[sim.idx(p.x, p.y)]), own = deep && crosses(p), sea = deep && !own, still = this.calm || !this.run;
@@ -238,14 +257,14 @@ export class Renderer {
       if (p.army) return; if (p.exp || p.party > 0) if (p.id !== this.leaderOf(p)) return; const l = sim.sailing.get(holder(p)) ?? [], n = Math.max(1, Math.min(5, l.length));
       for (let i = n - 1; i >= 0; i--) { const X = x - ((i + 1) >> 1) * 9 * q.face, Y = y + (i ? (i & 1 ? -6 : 6) : 0); if (l[i]) this.hulls.push([l[i].id, X, Y]); this.hullAt(l[i]?.kind ?? 'barca', col, X, Y, q.face, q.go, l[i]?.id ?? p.id, 0); } return;
     }
-    const kid = small(p.sp, sim.age(p)), fighting = !!p.army || p.task?.k === 'defender', run = p.task?.k === 'huir' || p.task?.k === 'cazar', sn = Math.sin(q.ph), up = Math.abs(sn) * q.go, hop = up * (run ? 2.6 : kid ? 2.2 : 1.7), f = q.go > 0.3 && up > 0.35 ? (sn > 0 ? 1 : 2) : 0;
-    const beat = (step + p.id) & 3, busy = !still && !q.go && p.task?.k === (p.task?.k === 'construir' ? 'construir' : 'trabajar') && p.task?.ph === PH.WORK; let sq = q.go ? 1 - 0.14 * q.go * (1 - up) + 0.05 * up : still ? 1 : busy ? (beat === 2 ? 0.9 : beat < 2 ? 1.05 : 1) : 1 + Math.sin(now / 380 + p.id) * 0.03; if (q.age < 0.6) sq *= spring(q.age);
+    const kid = small(p.sp, sim.age(p)), fighting = !!p.army || p.task?.k === 'defender', run = p.task?.k === 'huir' || p.task?.k === 'cazar', g = pose(q.feet, q.x * TS, q.y * TS), { f, foot: gait, dx: gx, dy: gy, down } = g, up = this.calm ? 0 : g.air, hop = up * (kid ? 1.1 : run ? FINE * 1.8 : FINE);
+    const beat = (step + p.id) & 3, busy = !still && !q.go && p.task?.k === (p.task?.k === 'construir' ? 'construir' : 'trabajar') && p.task?.ph === PH.WORK; let sq = q.go ? 1 : still ? 1 : busy ? (beat === 2 ? 0.9 : beat < 2 ? 1.05 : 1) : 1 + Math.sin(now / 380 + p.id) * 0.03; if (q.age < 0.6) sq *= spring(q.age);
     const foot = y, k = q.face, flash = q.hit > 0 && !this.calm, near = this.rich && this.cam.z > 1.9; if (q.atk > 0) x += Math.sin(q.atk / 0.26 * 3.14) * 3.2 * k; if (flash) x += Math.sin(q.hit * 60) * 0.9;
-    const s = q.fig && q.fk === sim.tick * 4 + f && this.frame < q.ft! ? q.fig : (q.fk = sim.tick * 4 + f, q.ft = this.frame + 20, q.fig = this.figure(p, f)), lean = !near || still ? 0 : q.atk > 0 ? 0.28 * k : q.go > 0.3 ? sn * 0.1 + (run ? 0.14 * k : 0) : busy && beat === 2 ? 0.1 * k : 0, h = s.height * unit(s) * sq - 1; let ride = 0;
+    const s = q.fig && q.fk === sim.tick * 4 + f && this.frame < q.ft! ? q.fig : (q.fk = sim.tick * 4 + f, q.ft = this.frame + 20, q.fig = this.figure(p, f)), lean = !near || still ? 0 : q.atk > 0 ? 0.28 * k : q.feet.on ? (run ? 0.17 * k : 0) : busy && beat === 2 ? 0.1 * k : 0, h = s.height * unit(s) * sq - 1; let ride = 0;
     if (own) { this.afloat(p, s, x, y, k); return; }
-    if (p.unit === 2 && p.army && SPECIES[p.sp].size < 1.3 && SPECIES[p.sp].key !== 'centauro') { this.sprite(animalSprite(4, f), x, y, k, 1, hop * 0.7, 1, flash, lean * 0.4); ride = 3.4 + hop * 0.7; cx.drawImage(stamp(s, k), x - s.width * unit(s) / 2, y - s.height * unit(s) - ride, s.width * unit(s), s.height * unit(s)); }
-    else this.sprite(s, x, y, k, 1, hop, sq, flash, lean); y -= ride || hop;
-    if (run && q.go && up < 0.4 && near) { cx.globalAlpha = 0.7; cx.drawImage(stamp(puff(1, '#e6d7b9')), x - 6 * k, foot - 2, 2.4, 2.4); cx.globalAlpha = 1; }
+    if (p.unit === 2 && p.army && SPECIES[p.sp].size < 1.3 && SPECIES[p.sp].key !== 'centauro') { this.sprite(animalSprite(4, f), x, y, k, 1, hop, 1, flash, 0, near && down && q.feet.on ? legsOf(animalSprite(4, f), 0.34) : 0, gx - gait * k * RIDE.reach * 0.7, gy); ride = 3.4 + hop; cx.drawImage(stamp(s, k), x - s.width * unit(s) / 2, y - s.height * unit(s) - ride, s.width * unit(s), s.height * unit(s)); }
+    else if (near && q.feet.on && q.atk <= 0) { const o = feetOf(s); this.sprite(s, x, y, k, 1, hop, sq, flash, lean, legsOf(s, 0.26), down ? gx - k * (gait > 0 ? o[1] : gait < 0 ? o[0] : (o[0] + o[1]) / 2) : 0, gy); } else this.sprite(s, x, y, k, 1, hop, sq, flash, lean); y -= ride || hop;
+    if (run && q.feet.on && down && near) { cx.globalAlpha = 0.7; cx.drawImage(stamp(puff(1, '#e6d7b9')), x - 6 * k, foot - 2, 2.4, 2.4); cx.globalAlpha = 1; }
     if ((fighting || p.job === 'soldado' || p.job === 'guardia' || p.arm === 11) && !kid) {
       const hit = q.atk > 0; drawArms(cx, p, x, y, k, hit ? 1 - Math.min(1, q.atk / 0.26) : 0, kcol(sim.kingOf(p)?.color ?? 0), Math.pow(SPECIES[p.sp].size, 0.8));
       if (hit && near && ARMS[p.arm].reach < 3) { cx.globalAlpha = Math.min(1, q.atk * 5); const cutf = cut('efecto_tajo', once('efecto_tajo', 1 - q.atk / 0.26)); cx.drawImage(stamp(cutf ?? slashSprite(), k), k > 0 ? x + 4 : x - 10, y - 8, 6, 7.4); cx.globalAlpha = 1; }
