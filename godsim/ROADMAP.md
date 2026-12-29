@@ -59,7 +59,7 @@ Pedido y propuesta en `docs/pedidos/simplificar.md`.
 
 - [x] 1. Medidas, capturas de antes, reparto propuesto y análisis de parecidos (`scripts/parecidas.ts`).
 - [x] 2. Barra y Mundo: de 220 a 95 px en Mundo a 1440×900 y nunca más de 121; a 1366×768, de 220 a 87 y nunca más de 110. Una sola fila, fondo al ancho del contenido, línea del poder elegido, «Más» por temas y Menú arriba. Flojo: a 1366 las pestañas cerradas muestran sólo el ícono; adornos, animales y criaturas malignas no entran en una pantalla y hay que desplazarlos; en celular, pasar de una pestaña a otra pide deslizar, y las fichas todavía cortan sus solapas (etapa 3).
-- [ ] 3. Ficha de persona.
+- [x] 3. Ficha de persona: de 14 solapas a 5, con secciones plegables, menú Intervenir y solapas siempre a la vista. A 1366×768 el encabezado ocupaba 98 % de la ventana y ahora 59. Flojo: Resumen y Persona siguen siendo largas y hay que desplazarse; en celular el encabezado todavía se lleva más de la mitad de la ficha; con Intervenir abierto las solapas quedan abajo.
 - [ ] 4. Mundo nuevo y razas destacadas en Vida.
 - [ ] 5. Ciudad, reino y Crónica.
 - [ ] 6. Diferencias visibles de las razas destacadas.

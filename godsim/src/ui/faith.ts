@@ -33,8 +33,8 @@ export function faithPanel(sim: Sim): string {
 }
 /** En la ficha de una persona. */
 export function aweRows(sim: Sim, p: Person): string {
-  const w = p.awe, g = sim.st.god.name; if (!w) return ''; const a = w.a ? actById(sim, w.a) : undefined, by = w.s === 2 ? 'se lo enseñó su credo' : w.s === 1 ? 'se lo contaron' : a ? `vio ${a.mine ? 'algo' : 'pasar algo'} en el año ${yearOf(a.t)}: ${a.name.toLowerCase()}` : 'por lo que vio hace mucho';
-  return sec(`Lo que siente por ${g}`, `${bar('Fe', w.f)}${bar('Amor', w.l)}${bar('Temor', w.m)}<dl>${row('De dónde le viene', esc(by))}</dl>${believes(p) ? '' : mute('Escuchó hablar, pero no termina de creer.')}`);
+  const w = p.awe; if (!w) return ''; const a = w.a ? actById(sim, w.a) : undefined, by = w.s === 2 ? 'se lo enseñó su credo' : w.s === 1 ? 'se lo contaron' : a ? `vio ${a.mine ? 'algo' : 'pasar algo'} en el año ${yearOf(a.t)}: ${a.name.toLowerCase()}` : 'por lo que vio hace mucho';
+  return `${bar('Fe', w.f)}${bar('Amor', w.l)}${bar('Temor', w.m)}<dl>${row('De dónde le viene', esc(by))}</dl>${believes(p) ? '' : mute('Escuchó hablar, pero no termina de creer.')}`;
 }
 const line = (m: Mood) => (m.n ? `${m.n} de ${m.all}, ${moodWord(m)}` : 'nadie cree en vos');
 export const kingRow = (sim: Sim, k: Kingdom): string => row('Fe en vos', line(kingdomMood(sim, k)));

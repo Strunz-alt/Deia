@@ -374,14 +374,14 @@ Regla: ninguna política toca un resultado. Toca una variable (tasa, capital, mo
 ## Interfaz
 
 - `ui/tema.css` se genera con `art/interfaz/gris_blanco.py` a partir de la hoja original.
-- `ui/ventanas.css` y `ui/barra.css`, que se cargan al final, sólo reparten el espacio (ventanas, ficha al pasar, buscador, leyenda, tamaños; la barra y el menú). Colores y marcos salen siempre de `tema.css`.
+- `ui/ventanas.css`, `ui/barra.css` y `ui/fichas.css`, que se cargan al final, sólo reparten el espacio (ventanas, ficha al pasar, buscador, leyenda, tamaños; la barra y el menú; las fichas con secciones). Colores y marcos salen siempre de `tema.css`.
 - `ui/catalog.ts` es la lista de categorías, subcategorías y herramientas esenciales. Una herramienta nueva se suma ahí; `tests/ui.test.ts` falla si falta o si está repetida. `ui/bar.ts` la dibuja. `FRONT` y `BEHIND` reparten las ventanas de Mundo: a la vista o en «Más»; una ventana nueva va en una de las dos.
 - **La barra** tiene tres estados: abierta (una fila de herramientas y, con más de tres subcategorías, una fila fina), achicada a la línea del poder que está en la mano, y plegada. `App.trayOn` decide cuál, a partir de `prefs.open`, el poder, si se pidió ver la bandeja (`wide`) y, en pantallas chicas, si hay una ficha abierta; `fitBar` lo aplica. `ui/reel.ts` mueve la fila con flechas y rueda, acorta las pestañas si no entran y devuelve el foco después de redibujar. Topes de alto: 130 px a 1440×900 y 1920×1080, 110 a 1366×768.
 - Las opciones de construir (`#opts`) y el menú del programa (`#sysmenu`: mundo nuevo, partidas, ajustes, ayuda) son ventanitas que se cierran con Escape o tocando afuera.
 - `ui/prefs.ts` guarda las preferencias de quien juega en el navegador (`godsim.interfaz`): modo, tamaño, demora de la ficha, favoritas, recientes, orden, teclas. Nunca entran en la partida.
 - **Ficha al pasar el cursor**: `ui/glance.ts` lee la simulación y devuelve datos (`Glance`), sin tocarla; `ui/hover.ts` decide cuándo aparece, cuándo se amplía y dónde. Hay un solo elemento, se rehace cuando cambia la entidad o cada tanto, y no se calcula nada de lo que no se mira.
 - **Antes de actuar**: `ui/aim.ts` anticipa destinos válidos, motivo por el que no se puede y a cuánta gente alcanza. Un poder de `RUINOUS` que alcanza a alguien pide confirmación.
-- **Ventanas**: `ui/window.ts`. Hay dos (`#side` y `#side2`): se mueven a izquierda, centro o derecha, se achican, y al fijar una lo siguiente se abre en la otra. Volver repone pestaña y altura. `App.w` es la ventana en uso.
+- **Ventanas**: `ui/window.ts`. Hay dos (`#side` y `#side2`): se mueven a izquierda, centro o derecha, se achican, y al fijar una lo siguiente se abre en la otra. Volver repone pestaña, secciones abiertas y altura. `App.w` es la ventana en uso.
 - `ui/find.ts` busca poderes, ventanas, capas, lugares y personas; `ui/compare.ts` ordena ciudades y reinos; `ui/settings.ts` es la pantalla de ajustes.
 - `ui/tools.ts` define cada herramienta. Las hay de pincel (`cast`), de señalar una o dos cosas (`steps` y `run`) y de agarrar y soltar (`grab`).
 - Las fichas se abren a un costado y los paneles grandes en el centro; se elige en Ajustes.
@@ -401,7 +401,15 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 
 ## Ficha de una persona y modos
 
-`ui/person.ts` arma catorce solapas que sólo leen el estado. `ui/edit.ts` y `sim/edit.ts` cubren los mismos campos en modo edición, con los límites y los motivos de rechazo del lado del motor (`speciesLock`, `orgLock`, `postLock`). La etiqueta junto a la fecha dice en qué modo se está: **Normal** (mirar), **Control** (jugar con alguien), **Edición** (cambiar valores a mano) o **Divino** (un poder en la mano). En pantallas táctiles, jugar muestra una cruceta para caminar.
+`ui/person.ts` arma cinco solapas (Resumen, Persona, Vínculos, Historia, Armas y bienes) con secciones plegables que sólo leen el estado. `PARTS` da las secciones de cada solapa y su orden, `TAB` lo que dice cada una; la que no tiene contenido no se dibuja. Cada dato vive en un solo lugar.
+
+- `ui/fold.ts` tiene lo que cualquier ficha con secciones necesita: `part` (sección), `more` (lo secundario, detrás de un renglón), `toPart` (enlace a otra sección) y `placeIn`.
+- `PLACES` dice dónde quedó cada una de las catorce solapas viejas. `App.toPart(id)` acepta una solapa vieja o una sección: abre la solapa, la despliega, baja hasta ella y le da el foco. Desde otra ventana se usa `data-go="persona:ID:seccion"`.
+- `Win.folds` recuerda qué abrió o cerró a mano quien juega, por clave de sección, y vale también para la próxima persona. `Step` lo guarda junto con solapa y altura, para que Volver reponga todo. En modo básico sólo viene desplegada la primera sección.
+- Mudar, Casar, Curar, Volver inmortal, Maldecir y lo que toca la memoria están en el menú Intervenir (`Win.inter`); Escape lo cierra.
+- `ui/fichas.css` reparte el espacio; las solapas quedan pegadas arriba al desplazarse.
+
+`ui/edit.ts` y `sim/edit.ts` cubren los mismos campos en modo edición, con los límites y los motivos de rechazo del lado del motor (`speciesLock`, `orgLock`, `postLock`). La etiqueta junto a la fecha dice en qué modo se está: **Normal** (mirar), **Control** (jugar con alguien), **Edición** (cambiar valores a mano) o **Divino** (un poder en la mano). En pantallas táctiles, jugar muestra una cruceta para caminar.
 
 ## Edición del jugador
 

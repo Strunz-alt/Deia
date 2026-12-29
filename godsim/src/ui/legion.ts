@@ -14,6 +14,7 @@ import { TECH_BY_ID } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import type { Army, Kingdom, Person, Unit } from '../sim/state';
 import { bar, esc, link, row, sec, tile, tiles } from './html';
+import { toPart } from './fold';
 import { ico } from './icons';
 import { hero, kingLink, settLink, who } from './inspector';
 
@@ -32,8 +33,8 @@ const grit = (l: Unit[], mor = true) => (mor ? bar('Moral', mean(l, (u) => u.mor
 
 /** Dotes de mando y carácter de alguien con tropa a cargo. */
 export function command(sim: Sim, p: Person): string {
-  if (p.dead || (p.job !== 'soldado' && !p.army && !sim.st.brass[p.id])) return ''; const T = talents(sim, p), t = temper(p), b = brass(sim, p.id), post = postOf(sim, p), sk = skillOf(sim, p), lead = post && post.unit.lead === p.id;
-  return `${sec('Servicio', `<dl>${post ? row('Puesto', `${cap(post.title)} de ${unitLink(post.unit)}`) : row('Puesto', 'sin unidad')}${b[0] ? row('Batallas al mando', `${b[0]}: ${b[1]} ganadas y ${b[2]} perdidas`) : ''}${b[3] ? row('Emboscadas sufridas', String(b[3])) : ''}</dl>`)}${lead || p.rank || b[0] ? sec('Dotes de mando', `${mute(`Como jefe de batalla es ${skillWord(sk)} (${n0(sk)}).`)}${TALENTS.map((n, i) => bar(n, T[i])).join('')}`) + sec('Carácter en el mando', `<dl>${TEMPERS.map((n, i) => row(n, n0(t[i]))).join('')}</dl>`) : ''}`;
+  if (p.dead || (p.job !== 'soldado' && !p.army && !sim.st.brass[p.id])) return ''; const T = talents(sim, p), b = brass(sim, p.id), post = postOf(sim, p), sk = skillOf(sim, p), lead = post && post.unit.lead === p.id;
+  return `${sec('Servicio', `<dl>${post ? row('Puesto', `${cap(post.title)} de ${unitLink(post.unit)}`) : row('Puesto', 'sin unidad')}${b[0] ? row('Batallas al mando', `${b[0]}: ${b[1]} ganadas y ${b[2]} perdidas`) : ''}${b[3] ? row('Emboscadas sufridas', String(b[3])) : ''}</dl>`)}${lead || p.rank || b[0] ? sec('Dotes de mando', `${mute(`Como jefe de batalla es ${skillWord(sk)} (${n0(sk)}).`)}${TALENTS.map((n, i) => bar(n, T[i])).join('')}${bar(TEMPERS[9], temper(p)[9])}<p class="mute">Cómo es al mandar sale de ${toPart('caracter', 'su carácter')}.</p>`) : ''}`;
 }
 
 /** Ficha de una hueste en campaña. */

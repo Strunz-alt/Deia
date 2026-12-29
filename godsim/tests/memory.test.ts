@@ -15,7 +15,7 @@ import { legalCase } from '../src/sim/cases';
 import { VERSION, type Sim } from '../src/sim/sim';
 import { P, S, type Person } from '../src/sim/state';
 import { inspect } from '../src/ui/inspector';
-import { mindTab } from '../src/ui/mind';
+import { memoryBox } from '../src/ui/mind';
 import { run, sound } from './helpers';
 
 const grown = (sim: Sim, s = sim.livingSetts()[0]) => { const k = sim.king(s.kingdom)!; return sim.mem(s.id).filter((p) => !p.dead && sim.adult(p) && !p.master && p.id !== k.ruler && !p.army); };
@@ -30,7 +30,7 @@ test('un asesinato presenciado se recuerda décadas después y llega a los nieto
   const w0 = m.w, e0 = m.e; for (let y = 0; y < 30; y++) { sim.st.tick += TPY; kid.pers[P.PIE] = 20; fadeYear(sim, kid); } const old = kid.mem.find((q) => q.k === 'sangre')!; expect(old.w).toBeLessThan(w0); expect(old.w).toBeGreaterThan(40); expect(Math.abs(old.e)).toBeLessThan(Math.abs(e0));
   // Los nietos nacen sin saber nada; se enteran si alguien se los cuenta, y a cada boca pesa menos.
   const mate = grown(sim).find((p) => p.sex !== kid.sex && p !== foe && p !== ma && p.sp === kid.sp)!, son = child(sim, mate, kid, 12); expect(son.mem).toEqual([]); expect(tell(sim, kid, son)).toBe(true); const h = son.mem[0]; expect(h).toMatchObject({ k: 'sangre', a: foe.id, b: pa.id, o: kid.id, g: 1 }); expect(h.w).toBeLessThan(old.w); expect(h.via).toContain('su padre'); expect(story(son)).toContain(name); expect(tell(sim, kid, son)).toBe(false);
-  h.w = 60; const last = child(sim, mate, son, 7); expect(tell(sim, son, last)).toBe(true); expect(last.mem[0].g).toBe(2); expect(last.mem[0].on).toBe(`${kid.name} ${kid.fam}`); expect(mindTab(sim, last)).toContain('y antes pasó por otra persona');
+  h.w = 60; const last = child(sim, mate, son, 7); expect(tell(sim, son, last)).toBe(true); expect(last.mem[0].g).toBe(2); expect(last.mem[0].on).toBe(`${kid.name} ${kid.fam}`); expect(memoryBox(sim, last)).toContain('y antes pasó por otra persona');
   // Aunque los registros olviden a los muertos, el nombre sigue en el relato.
   sim.graves.delete(pa.id); expect(story(last)).toContain(name);
 });
@@ -81,7 +81,7 @@ test('los desastres del cielo y las ayudas de quien juega también se recuerdan'
 });
 test('las órdenes sobre la memoria se validan y se ven en la ficha', () => {
   const sim = legalCase('aldea', 3); run(sim, 1); const { ma, pa, foe } = family(sim), go = (c: object) => { sim.send({ k: 'mente', id: pa.id, ...c } as never); sim.flush(); }; go({ op: 'recordar', v: 'agravio', n: foe.id }); expect(pa.mem[0]).toMatchObject({ k: 'agravio', a: foe.id }); expect(mindLock(sim, { k: 'mente', op: 'recordar', id: pa.id, v: 'sangre', n: foe.id })).not.toBe(''); expect(mindLock(sim, { k: 'mente', op: 'olvidar', id: pa.id, n: 9 })).not.toBe('');
-  go({ op: 'meta', v: 'venganza', n: foe.id }); expect(pa.goal).toMatchObject({ k: 'venganza', a: foe.id }); const html = inspect(sim, { kind: 'persona', id: pa.id } as never, 'resumen', undefined as never, 'memoria'); expect(html).toContain('Vengarse de'); expect(html).toContain('Fue víctima de un robo'); go({ op: 'perdonar', n: 0 }); expect(pa.goal).toBeNull(); expect(pa.mem[0].e).toBeGreaterThan(-25);
+  go({ op: 'meta', v: 'venganza', n: foe.id }); expect(pa.goal).toMatchObject({ k: 'venganza', a: foe.id }); const html = (['resumen', 'historia'] as const).map((t) => inspect(sim, { kind: 'persona', id: pa.id } as never, 'resumen', undefined as never, t)).join(''); expect(html).toContain('Vengarse de'); expect(html).toContain('Fue víctima de un robo'); go({ op: 'perdonar', n: 0 }); expect(pa.goal).toBeNull(); expect(pa.mem[0].e).toBeGreaterThan(-25);
   go({ op: 'meta', v: 'familia' }); expect(pa.goal!.k).toBe('familia'); go({ op: 'soltar' }); expect(pa.goal).toBeNull(); go({ op: 'contar', n: ma.id }); expect(ma.mem[0]).toMatchObject({ k: 'agravio', o: pa.id, g: 1 }); go({ op: 'olvidar', n: 0 }); expect(pa.mem).toHaveLength(0); expect(mindLock(sim, { k: 'mente', op: 'meta', id: pa.id, v: 'libertad' })).not.toBe('');
 });
 test('una vida entera de recuerdos se guarda igual, y las partidas viejas abren', () => {

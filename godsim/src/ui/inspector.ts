@@ -6,7 +6,7 @@ import { the } from '../siege/engines';
 import { machineSheet } from './siege';
 import { COSMO } from '../culture/cosmos';
 import { maxLife } from '../entities/body';
-import { personSheet, type PersonTab } from './person';
+import { personSheet, type PersonTab, type SheetView } from './person';
 import { houseLink, houseSheet } from './society';
 import { cultLink, cultureSheet } from './culture';
 import { GOALS, partyOf } from '../myth/parties';
@@ -106,8 +106,8 @@ export function partyCard(sim: Sim, a: Party | undefined): string {
 }
 /** Fichas de cosas que no están en un punto del mapa. */
 export type Sheet = { kind: 'reino' | 'religion' | 'cultura' | 'org' | 'unidad' | 'hueste' | 'hecho' | 'medio' | 'casa' | 'region'; id: number };
-export function inspect(sim: Sim, s: Pick | Sheet, tab: TownTab = 'resumen', law: LawUi = newLawUi(), ptab: PersonTab = 'identidad'): string {
-  if (s.kind === 'persona') { const p = sim.anyone(s.id); return p ? personSheet(sim, p, ptab) : '<p>La historia ya olvidó a esta persona.</p>'; }
+export function inspect(sim: Sim, s: Pick | Sheet, tab: TownTab = 'resumen', law: LawUi = newLawUi(), ptab: PersonTab = 'resumen', view: SheetView = {}): string {
+  if (s.kind === 'persona') { const p = sim.anyone(s.id); return p ? personSheet(sim, p, ptab, view) : '<p>La historia ya olvidó a esta persona.</p>'; }
   if (s.kind === 'asentamiento') return sim.setts.has(s.id) ? town(sim, s.id, tab, law.area) : '';
   if (s.kind === 'reino') { const k = sim.king(s.id); return k ? kingdom(sim, k, law) : ''; }
   if (s.kind === 'casa') return houseSheet(sim, s.id); if (s.kind === 'hecho') return eventSheet(sim, s.id); if (s.kind === 'medio') return mediumSheet(sim, s.id);
