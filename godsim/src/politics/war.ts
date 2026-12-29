@@ -1,3 +1,4 @@
+import { retake, serious } from './secession';
 import { berth, trackDay } from '../military/ranks';
 import { lore } from '../lore/learn';
 import { bereave, ordeal, remember } from '../mind/memory';
@@ -55,7 +56,7 @@ export function startWar(sim: Sim, a: Kingdom, d: Kingdom, key: string, own = ke
   const held = sim.st.off.includes('pactos'); if (a === d || a.dead || d.dead || sim.atWar(a.id, d.id) || (key !== 'divina' && sim.st.off.includes('guerras')) || (held && !own)) return null;
   meetKingdoms(sim, a, d);
   const n = sim.st.wars.filter((w) => (w.a[0] === a.id && w.d[0] === d.id) || (w.a[0] === d.id && w.d[0] === a.id)).length;
-  const base = key === 'independencia' ? `Guerra de Independencia de ${a.base}` : key === 'sucesion' ? `Guerra de Sucesión de ${d.base}` : key === 'religion' ? `Guerra Santa de ${a.base}` : key === 'venganza' ? `Guerra de los Agravios de ${a.base}` : key === 'recursos' ? `Guerra del Hambre de ${a.base}` : `Guerra de ${a.base} y ${d.base}`;
+  const kind = own || serious(sim, a, d) ? 'Guerra' : 'Contienda', base = key === 'independencia' ? `${kind} de Independencia de ${a.base}` : key === 'sucesion' ? `${kind} de Sucesión de ${d.base}` : key === 'religion' ? `${kind} Santa de ${a.base}` : key === 'venganza' ? `${kind} de los Agravios de ${a.base}` : key === 'recursos' ? `${kind} del Hambre de ${a.base}` : `${kind} de ${a.base} y ${d.base}`;
   const same = sim.st.wars.filter((w) => w.name.startsWith(base)).length;
   const w: War = { id: sim.id(), name: base + (same || n ? ` ${roman(Math.max(same, 0) + 1)}`.replace(/ I$/, '') : ''), a: [a.id], d: [d.id], start: sim.tick, end: 0, cause: CAUSE_TEXT[key](a.name, d.name), causeKey: key, score: 0, lossA: 0, lossD: 0, battles: [], result: '' };
   for (const [side, main, foe] of [[w.a, a, d], [w.d, d, a]] as [number[], Kingdom, Kingdom][]) for (const o of sim.livingKings()) {
@@ -437,7 +438,7 @@ function conquer(sim: Sim, a: Army, s: Settlement, gen: Person, w: War): void {
     s.dead = sim.tick; loot(sim, s, a); leaveRuin(sim, s); releaseLand(sim, s);
     sim.log('caida', `${win.name} arrasa ${s.name} hasta los cimientos. ${slain} muertos; los demás se dispersan.`, 5, { set: s.id, k: [win.id, old.id], who: [gen.id] });
   } else {
-    loot(sim, s, a); s.quota = {}; onConquest(sim, win, old, s, a, cruel); s.kingdom = win.id; s.conquered = sim.tick; s.loyalty = 45; tally(s); s.alarm = -999;
+    loot(sim, s, a); s.quota = {}; onConquest(sim, win, old, s, a, cruel); s.kingdom = win.id; s.conquered = sim.tick; s.loyalty = 45; tally(s); s.alarm = -999; retake(sim, s, win);
     for (let y = -s.radius; y <= s.radius; y++) for (let x = -s.radius; x <= s.radius; x++) { const xx = s.x + x, yy = s.y + y; if (xx >= 0 && yy >= 0 && xx < sim.w.w && yy < sim.w.h) sim.touch(sim.idx(xx, yy)); }
     sim.log('guerra', `${win.name} conquista ${s.name}, que era de ${old.name}. ${slain} muertos en el saqueo${fled ? ` y ${fled} refugiados` : ''}.`, 4, { set: s.id, k: [win.id, old.id], who: [gen.id] });
   }

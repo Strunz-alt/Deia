@@ -9,6 +9,7 @@ import { payrollOf } from '../law/taxes';
 import type { Riot } from '../law/types';
 import { remember } from '../mind/memory';
 import { move, swear } from '../military/corps';
+import { held } from './secession';
 import type { Sim } from '../sim/sim';
 import { P, R, type Building, type Kingdom, type Person, type Settlement } from '../sim/state';
 
@@ -25,20 +26,24 @@ export function extraGuard(sim: Sim, s: Settlement, k: Kingdom, adults: number):
   return Math.max(1, Math.round((adults * 0.05 * (s.unrest - UNEASY)) / 40));
 }
 /** Cuánta falta hace tropa de afuera, 0 a 1. */
-export const trouble = (sim: Sim, s: Settlement): number => (sim.st.off.includes(RULES) ? 0 : s.riot ? 0.5 + s.riot.heat / 200 : s.unrest > UNEASY ? (s.unrest - UNEASY) / 60 : 0);
+export const trouble = (sim: Sim, s: Settlement): number => (sim.st.off.includes(RULES) ? 0 : s.riot ? 0.5 + s.riot.heat / 200 : Math.max(s.unrest > UNEASY ? (s.unrest - UNEASY) / 60 : 0, s.quit && held(sim, s) ? 0.3 : 0));
 /** ¿Está en la ciudad, o todavía viene en camino? */
 export const inTown = (s: Settlement, p: Person): boolean => Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) <= s.radius + 6;
 export const armed = (p: Person): boolean => p.job === 'guardia' || p.job === 'soldado';
 const idleArms = (sim: Sim, s: Settlement): Person[] => sim.mem(s.id).filter((p) => !p.dead && armed(p) && !p.army && !p.exp && !p.party && !p.master && p.hp > 50 && p.jail <= sim.tick);
 
-/** Mensual: la ciudad propia más cercana que esté tranquila manda soldados a la que se levanta. Van a pie: pueden llegar tarde. */
+/** Mensual: las ciudades propias más cercanas que estén tranquilas mandan soldados a la que se levanta. Van a pie: pueden llegar tarde. */
 export function relief(sim: Sim, k: Kingdom, setts: Settlement[]): void {
   if (setts.length < 2) return;
   for (const s of setts) {
     const v = trouble(sim, s); if (v < 0.24) continue; const here = idleArms(sim, s), want = Math.max(3, Math.min(12, Math.round((s.riot ? s.riot.in.length * 0.5 : s.adults * 0.1 * v * 2)))); if (here.length >= want) continue;
-    let src: Settlement | undefined, best: Person[] = [], bd = 1e9;
-    for (const o of setts) { const d = Math.hypot(o.x - s.x, o.y - s.y); if (o === s || d >= bd || d > 90 || o.riot || o.unrest > UNEASY + 4 || sim.tick - o.alarm < 40) continue; const l = idleArms(sim, o).filter((p) => p.job === 'soldado' && !p.oath && p.rank < 3 && p.loyal > 35 && p.id !== k.ruler && p.id !== (sim.st.player?.id ?? -1)), n = Math.min(l.length, idleArms(sim, o).length - Math.max(1, Math.round(o.adults * 0.025)), want - here.length); if (n < 2) continue; src = o; bd = d; best = l.sort((a, b) => +!!a.spouse - +!!b.spouse || b.loyal - a.loyal || a.id - b.id).slice(0, n); }
-    if (!src) continue; for (const p of best) { swear(sim, p, 'plaza', s.id, src.id); move(p, s); } sim.log('guerra', `${k.name} manda ${best.length} soldados de ${src.name} a ${s.name}, ${s.riot ? 'donde la gente está en la calle' : 'donde crece el malestar'}. Van a pie.`, 2, { set: s.id, k: [k.id] });
+    // Se junta de a poco: primero la ciudad más cercana, y si no alcanza, las que siguen.
+    const go: [Settlement, Person[]][] = []; let n = 0;
+    for (const o of setts.filter((q) => q !== s && !q.riot && q.unrest <= UNEASY + 4 && sim.tick - q.alarm >= 40 && Math.hypot(q.x - s.x, q.y - s.y) <= 90).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y) || a.id - b.id)) {
+      if (n >= want - here.length || go.length > 3) break; const arms = idleArms(sim, o), l = arms.filter((p) => p.job === 'soldado' && !p.oath && p.rank < 3 && p.loyal > 35 && p.id !== k.ruler && p.id !== (sim.st.player?.id ?? -1)), m = Math.min(l.length, arms.length - Math.round(o.adults * 0.025), want - here.length - n); if (m < 1) continue;
+      go.push([o, l.sort((a, b) => +!!a.spouse - +!!b.spouse || b.loyal - a.loyal || a.id - b.id).slice(0, m)]); n += m;
+    }
+    if (n < 2) continue; for (const [o, l] of go) for (const p of l) { swear(sim, p, 'plaza', s.id, o.id); move(p, s); } const from = go.map(([o]) => o.name); sim.log('guerra', `${k.name} manda ${n} soldados de ${from.length > 1 ? `${from.slice(0, -1).join(', ')} y ${from.at(-1)}` : from[0]} a ${s.name}, ${s.riot ? 'donde la gente está en la calle' : s.quit && held(sim, s) ? 'para que no vuelva a alzarse' : 'donde crece el malestar'}. Van a pie.`, 2, { set: s.id, k: [k.id] });
   }
 }
 /** ¿Sobra comida para sostener gente destacada? */
@@ -78,4 +83,4 @@ export function scars(sim: Sim, s: Settlement, k: Kingdom, r: Riot, l: Person[],
 }
 
 /** Lo que una revuelta pasada le quita de ganas a la siguiente: la gente se acuerda de lo que costó. Se va en unos años. */
-export const weary = (sim: Sim, s: Settlement): number => Math.min(34, s.riots.reduce((a, r) => a + (r.win === undefined ? 8 : 15) * Math.exp(-(sim.tick - r.end) / (TPY * 9)), 0));
+export const weary = (sim: Sim, s: Settlement): number => Math.min(40, s.riots.reduce((a, r) => a + (r.win === undefined ? 9 : 20) * Math.exp(-(sim.tick - r.end) / (TPY * 9)), 0));

@@ -144,7 +144,10 @@ export interface DefState {
   /** Tributo extraordinario para la obra: hasta qué día, y lo juntado sin gastar. */ tax: number; fund: number; /** Trabajo y material que le quedaban el mes pasado a lo empezado. */ left: number; /** Último aviso de que la obra paró o siguió. */ said: number;
   /** Quien manda ordenó la obra; las ruinas se conservan; ya se sacan piedras; ya se contó que sólo quedan ruinas. */ order: boolean; keep: boolean; quarry: boolean; told: boolean;
 }
+/** Lo que una ciudad recuerda de su último intento de separarse (politics/secession.ts). `n`: cuántas veces contra el mismo reino; `end`: cuándo se cerró, 0 si sigue abierto; `calm`: hasta cuándo no vuelve a alzarse sin un motivo nuevo. */
+export interface Secession { t: number; n: number; foe: number; name: string; how: 'abierta' | 'reconocida' | 'autonomia' | 'represion' | 'negada'; end: number; calm: number }
 export interface Settlement {
+  quit: Secession | null;
   /** Enseñanza y saberes que se ejercen (lore/). */ edu: import('../lore/types').Edu;
   /** Cuentas económicas (econ/). */ eco: import('../econ/types').TownEcon;
   /** Vida marítima: barco en la grada, encargo de quien juega, último día de bloqueo, botados y perdidos. */ sea: { slip: ShipKind | ''; want: ShipKind | ''; block: number; built: number; lost: number };

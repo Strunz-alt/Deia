@@ -1,3 +1,4 @@
+import { mark } from '../politics/secession';
 import { TPY } from '../core/calendar';
 import { mkTask } from '../ai/people';
 import { dropAll } from '../economy/storage';
@@ -86,10 +87,10 @@ export function townLock(sim: Sim, op: TownDeed, s?: Settlement, r?: Kingdom): s
 export function townDeed(sim: Sim, op: TownDeed, si: number, ri = 0): void {
   const s = sim.sett(si), r = sim.king(ri); if (townLock(sim, op, s, r) || !s) return; const k = sim.king(s.kingdom)!;
   if (op === 'capital') { edit(sim, { k: 'editar', what: 'reino', id: k.id, f: 'capital', v: s.id }); return; }
-  if (op === 'revuelta') { rebel(sim, s, k); return; }
+  if (op === 'revuelta') { rebel(sim, s, k, undefined, true); return; }
   if (op === 'independencia') {
     const lead = sim.mem(s.id).filter((p) => !p.dead && sim.adult(p) && !p.army && !p.exp && !p.master && p.id !== k.ruler).sort((a, b) => charisma(b) - charisma(a) || a.id - b.id)[0]; if (!lead) return;
-    const n = createKingdom(sim, lead, s, s.pop < 40 ? 'tribu' : s.pop > 60 && hasTech(k, 'comercio') ? 'ciudad-estado' : 'monarquia', k); s.loyalty = 85; s.conquered = 0; relOf(k, n.id).truce = relOf(n, k.id).truce = sim.tick + TPY * 15; relOf(k, n.id).met = relOf(n, k.id).met = sim.tick; const e = sim.log('reino', `${s.name} se siente capaz de gobernarse y ${k.name} la deja ir en paz.`, 3, { k: [n.id, k.id], set: s.id }); fact(sim, k, 'gobierno', e.s); return;
+    const n = createKingdom(sim, lead, s, s.pop < 40 ? 'tribu' : s.pop > 60 && hasTech(k, 'comercio') ? 'ciudad-estado' : 'monarquia', k); s.loyalty = 85; s.conquered = 0; mark(sim, s, k, 'reconocida'); relOf(k, n.id).truce = relOf(n, k.id).truce = sim.tick + TPY * 15; relOf(k, n.id).met = relOf(n, k.id).met = sim.tick; const e = sim.log('reino', `${s.name} se siente capaz de gobernarse y ${k.name} la deja ir en paz.`, 3, { k: [n.id, k.id], set: s.id }); fact(sim, k, 'gobierno', e.s); return;
   }
   const ruler = sim.person(k.ruler), rest = sim.livingSetts(k.id).filter((q) => q !== s).sort((a, b) => b.pop - a.pop); if (!rest.length) { treaty(sim, 'unir', r!.id, k.id); return; }
   if (k.capital === s.id) { edit(sim, { k: 'editar', what: 'reino', id: k.id, f: 'capital', v: rest[0].id }); } if (ruler && ruler.set === s.id && !ruler.army) resettle(sim, ruler, sim.sett(k.capital)!);

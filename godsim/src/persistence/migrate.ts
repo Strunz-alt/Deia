@@ -196,5 +196,9 @@ export function migrate(st: State): State {
     // La versión 29 trae el registro de los más destacados. De los generales ya se sabía cuánto habían peleado; de abogados y legisladores se empieza a contar ahora.
     st.stars ??= blankStars(); for (const p of st.people) { const b = st.brass[p.id]; if (b?.[0] && p.rank === 4) st.stars.general[p.id] = { name: fullName(p), k: st.settlements.find((s) => s.id === p.set)?.kingdom ?? 0, n: b[0], w: b[1], last: '', t: st.tick, top: 0 }; } st.version = 29;
   }
+  if (st.version === 29) {
+    // La versión 30 hace que cada ciudad recuerde cómo terminó su última separación. De las que ya pasaron no quedó registro: se empieza a contar ahora.
+    for (const s of st.settlements) s.quit ??= null; st.version = 30;
+  }
   return st;
 }

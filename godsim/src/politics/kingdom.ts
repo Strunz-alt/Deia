@@ -1,3 +1,6 @@
+import { FIELD, answer, grievance, levy, mark, pact, recognise, scar, serious, tired } from './secession';
+import { host } from './diplomacy';
+import { ignite } from './revolt';
 import { squeeze } from '../law/reserves';
 import { discover, missing, recoverable, wisdomMonth } from '../lore/realm';
 import { blankWis } from '../lore/types';
@@ -264,22 +267,23 @@ export function settlementPolitics(sim: Sim, s: Settlement, m: Person[]): void {
   const dist = Math.hypot(cap.x - s.x, cap.y - s.y) / GOVS[k.gov].reach / (has(k, 'caminos_mil') ? 1.2 : 1) / (has(k, 'postas') ? 1.5 : 1), avg = m.reduce((a, p) => a + p.loyal, 0) / m.length;
   const each = has(k, 'ley_pueblos'), tolerant = each || has(k, 'tolerancia') || hasTech(k, 'filosofia');
   const recent = s.conquered ? Math.max(0, 20 - (sim.tick - s.conquered) / TPY * 0.7) : 0;
-  const goal = s.id === k.capital ? 90 : 58 + (k.legit - 50) * 0.55 + (avg - 50) * 0.6 - dist * 0.42 - s.hungry * 0.4 - (s.culture !== k.culture ? (each ? 2 : 12) : 0) - (s.religion !== k.religion && s.religion && !tolerant ? (has(k, 'cultos_prohib') ? 16 : 9) : 0) - (s.sp !== k.sp ? 9 : 0) - recent - k.legal.burden * 40 - k.legal.corr * 0.06 + provincialLoyalty(sim, k, s);
+  const goal = s.id === k.capital ? 90 : 58 + (k.legit - 50) * 0.55 + (avg - 50) * 0.6 - dist * 0.42 - s.hungry * 0.4 - (s.culture !== k.culture ? (each ? 2 : 12) : 0) - (s.religion !== k.religion && s.religion && !tolerant ? (has(k, 'cultos_prohib') ? 16 : 9) : 0) - (s.sp !== k.sp ? 9 : 0) - recent - k.legal.burden * 40 - k.legal.corr * 0.06 + provincialLoyalty(sim, k, s) + scar(sim, s);
   s.loyalty = clamp(s.loyalty + (goal - s.loyalty) * 0.05);
-  if (s.id === k.capital || s.loyalty > 22 || sim.st.off.includes('rebeliones') || s.pop < 20 || sim.tick - s.alarm < 60 || (s.conquered && sim.tick - s.conquered < TPY * 6) || !sim.rng.chance((0.015 + (22 - s.loyalty) / 400) * (has(k, 'prohib_secesion') ? 0.5 : 1))) return;
-  rebel(sim, s, k, m);
+  if (s.id === k.capital || s.loyalty > 22 || sim.st.off.includes('rebeliones') || s.riot || s.pop < 20 || sim.tick - s.alarm < 60 || (s.conquered && sim.tick - s.conquered < TPY * 6) || !sim.rng.chance((0.015 + (22 - s.loyalty) / 400) * (has(k, 'prohib_secesion') ? 0.5 : 1)) || tired(sim, s, k)) return;
+  // Con gente para una campaña se alza la ciudad entera; si no, sale a la calle y se juega ahí.
+  if (levy(sim, s) >= FIELD) { rebel(sim, s, k, m); return; } if (!ignite(sim, s, k, 'dominio', best(m.filter((p) => sim.adult(p) && !p.army && !p.exp && !p.master && p.hp > 40 && p.id !== k.ruler && p.id !== (sim.st.player?.id ?? -1)), charisma))) s.riot!.heat = Math.max(s.riot!.heat, 45);
 }
 
-export function rebel(sim: Sim, s: Settlement, k: Kingdom, m = sim.mem(s.id).filter((p) => !p.dead)): void {
-  const lead = best(m.filter((p) => sim.adult(p) && !p.army && !p.exp && p.id !== k.ruler), charisma); if (!lead) return;
-  const why = s.hungry > 25 ? 'el hambre' : s.conquered && sim.tick - s.conquered < TPY * 40 ? 'la dominación extranjera' : s.culture !== k.culture ? 'las diferencias entre sus pueblos' : s.religion !== k.religion ? 'la imposición religiosa' : k.legit < 35 ? `el desprestigio de ${sim.person(k.ruler)?.title ?? 'su gobierno'}` : 'la lejanía de la capital';
-  sim.log('rebelion', `${s.name} se alza contra ${k.name}. Pesan ${why}`.replace('Pesan', 'La causa:') + '.', 4, { set: s.id, k: [k.id], who: [lead.id] });
-  const nk = createKingdom(sim, lead, s, s.pop > 60 && hasTech(k, 'comercio') ? 'ciudad-estado' : SPECIES[s.sp] && s.pop < 40 ? 'tribu' : 'monarquia', k);
+/** Una ciudad se levanta contra su reino y la corona contesta. `divine`: lo dispuso quien juega, y entonces se va seguro. */
+export function rebel(sim: Sim, s: Settlement, k: Kingdom, m = sim.mem(s.id).filter((p) => !p.dead), divine = false): void {
+  const lead = best(m.filter((p) => sim.adult(p) && !p.dead && !p.army && !p.exp && p.id !== k.ruler), charisma); if (!lead) return;
+  const why = grievance(sim, s, k) || 'las ganas de gobernarse', reply = answer(sim, s, k);
+  sim.log('rebelion', `${s.name} se alza contra ${k.name}. La causa: ${why}.`, 4, { set: s.id, k: [k.id], who: [lead.id] }); if (reply === 'autonomia' && !divine) { pact(sim, s, k, lead); return; }
+  const nk = createKingdom(sim, lead, s, s.pop > 60 && hasTech(k, 'comercio') ? 'ciudad-estado' : SPECIES[s.sp] && s.pop < 40 ? 'tribu' : 'monarquia', k); mark(sim, s, k, 'abierta');
   s.loyalty = 75; s.conquered = 0; for (const p of m) if (!p.master && p.civ === 0) p.civ = 1; fact(sim, k, 'revuelta', `${s.name} se separa del reino. La causa: ${why}.`);
-  for (const o of sim.livingSetts(k.id)) if (o.id !== k.capital && o.loyalty < 34 && Math.hypot(o.x - s.x, o.y - s.y) < 34 && sim.rng.chance(0.6)) { o.kingdom = nk.id; o.loyalty = 65; o.conquered = 0; o.statute = null; o.status = 'propia'; o.city.held = 0; sim.log('rebelion', `${o.name} se suma a la rebelión de ${s.name}.`, 3, { set: o.id, k: [nk.id, k.id] }); }
-  k.legit = clamp(k.legit - 6);
-  const r = sim.person(k.ruler);
-  if (r && (has(k, 'prohib_secesion') || r.pers[P.AGR] + r.pers[P.AMB] > 78 || power(sim, k) > power(sim, nk) * 2.2)) startWar(sim, nk, k, 'independencia');
-  else { relOf(k, nk.id).truce = relOf(nk, k.id).truce = sim.tick + TPY * 15; relOf(k, nk.id).met = relOf(nk, k.id).met = sim.tick; sim.log('tratado', `${k.name} reconoce la independencia de ${nk.name}.`, 3, { k: [k.id, nk.id], set: s.id }); }
+  for (const o of sim.livingSetts(k.id)) if (o.id !== k.capital && o.loyalty < 34 && Math.hypot(o.x - s.x, o.y - s.y) < 34 && !(o.quit?.foe === k.id && sim.tick < o.quit.calm) && sim.rng.chance(0.6)) { o.kingdom = nk.id; o.loyalty = 65; o.conquered = 0; o.statute = null; o.status = 'propia'; o.city.held = 0; mark(sim, o, k, 'abierta'); sim.log('rebelion', `${o.name} se suma a la rebelión de ${s.name}.`, 3, { set: o.id, k: [nk.id, k.id] }); }
+  k.legit = clamp(k.legit - 6); if (reply === 'fuerza' && serious(sim, nk, k) && startWar(sim, nk, k, 'independencia')) return;
+  if (reply === 'fuerza') { for (const o of sim.livingSetts(nk.id)) if (o.quit) { o.quit.how = 'negada'; o.quit.end = sim.tick; } const a = relOf(k, nk.id), b = relOf(nk, k.id); a.met = b.met = sim.tick; a.op = Math.min(a.op, -30); a.grudge += 12; sim.log('tratado', `${k.name} no reconoce a ${nk.name}, pero tampoco manda tropa: ${sim.st.off.includes('pactos') || sim.st.off.includes('guerras') ? 'nadie declara la guerra' : host(sim, k) < FIELD ? 'no tiene con qué' : 'no vale una campaña'}.`, 3, { k: [k.id, nk.id], set: s.id }); return; }
+  recognise(sim, k, nk); sim.log('tratado', `${k.name} reconoce la independencia de ${nk.name}.`, 3, { k: [k.id, nk.id], set: s.id });
 }
 export { roman };

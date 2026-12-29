@@ -441,6 +441,16 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 - `culture/ornaments.ts` define los adornos urbanos: portal, monumento y detalle de cada cultura. Viven en `Settlement.deco` (casilla, cuál y desde cuándo), no son edificios, cuestan madera o piedra y suben un poco el ánimo. `ornamentMonth` los suma y los cuida; quedan aunque cambie la cultura. Su dibujo está en `render/art/ornaments.ts`; para agregar uno alcanza una entrada en `ORNAMENTS` y su trazo en `DRAW`.
 - `economy/heritage.ts` define los 28 edificios culturales y qué aporta cada uno; `culture/works.ts` aplica esos aportes. `planWorks` los propone sólo a los pueblos de esa cultura: el de todos los días con madurez 15 y la obra mayor con madurez 55. Su dibujo está en `render/art/relics.ts`.
 
+## Reservas, revueltas y secesiones
+
+Los tres sistemas se alimentan entre sí: sin reserva no hay guardia, sin guardia el poder cae solo, y una secesión mal cerrada vuelve.
+
+- **Reservas** (`law/reserves.ts`): la reserva es una sola cuenta, oro más grano, medida en meses de sueldos. `squeeze` dice cuánto aprieta el reino y de ahí sale qué se recorta (`trimmed`), en qué orden se paga (`LEAN_ORDER`) y qué obras se frenan. `brokeBy` da la causa de una quiebra. La interfaz usa `reserveOf`, que no toca la memoria de la simulación. `startRemit` lleva el oro de las provincias a la capital aunque no sobre grano.
+- **Orden** (`politics/order.ts`): guardias de más por el malestar (`extraGuard`), refuerzos a pie desde otra ciudad (`relief`, con el juramento `plaza` y `from` para volver), la pelea (`fight`) y lo que deja (`scars`). `guards` cuenta sólo a quien ya está en la ciudad. `weary` sube el malestar que hace falta para otra revuelta mientras dure el recuerdo.
+- **Secesión** (`politics/secession.ts`): `Settlement.quit` guarda contra quién se alzó la ciudad, cuántas veces y cómo terminó; vive en la ciudad, así que sobrevive al reino que fundó. `tired` dice por qué hoy no puede alzarse, `answer` elige la respuesta de la corona, y los finales son `recognise`, `pact` y `repress`. Con menos de `FIELD` personas en armas no hay alzamiento sino revuelta.
+- **Nombres**: `startWar` llama «Guerra» al conflicto en que los dos lados pueden juntar `FIELD` personas o que abrió quien juega; a los demás, «Contienda».
+- **Medir**: `npm run balance` corre tres semillas y escribe un informe. Los de cada etapa están en `docs/equilibrio/`.
+
 ## Decisiones
 
 | Decisión | Motivo |

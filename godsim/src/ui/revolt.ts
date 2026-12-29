@@ -3,6 +3,7 @@ import { fullName } from '../entities/life';
 import { LAW } from '../law/catalog';
 import { BREAK, CALMS, CAUSES, FOES, blame, guards, keeper, limit, phase, restraint, unrestParts, type Cause, type Foe } from '../politics/revolt';
 import { inTown, toll } from '../politics/order';
+import { quitText, tired } from '../politics/secession';
 import type { Sim } from '../sim/sim';
 import type { Settlement } from '../sim/state';
 import { bar, esc, row, sec } from './html';
@@ -27,6 +28,7 @@ export function revoltTab(sim: Sim, s: Settlement): string {
   return `${now}${sec('Malestar del pueblo', bar('Malestar', s.unrest, 100, s.unrest >= at) + (off ? mute('Las rebeliones están apagadas en las reglas del mundo.') : mute(s.unrest >= at ? 'Pasó el límite: puede estallar cualquier mes.' : `Desde ${at} puede estallar una revuelta.${at > BREAK + 1 ? ' El recuerdo de la anterior todavía frena a la gente.' : ''}`)) + (parts.length ? `<dl>${parts.map(([id, v]) => row(CAUSES[id].name, `+${Math.max(1, Math.round(v))}, y culpan a ${FOES[blame(sim, s, k, id).foe]}`)).join('')}${hold ? row(hold > 0 ? 'Lo contiene la lealtad' : 'Lo agrava la deslealtad', `${hold > 0 ? '−' : '+'}${Math.abs(hold)}`) : ''}</dl>${mute('El motivo principal pesa entero; el segundo, algo más de la mitad; el resto, menos.')}` : mute('La gente no tiene quejas serias.')))}
   ${r ? '' : sec('Encender una revuelta', `<p>Elegís el motivo y la gente busca a quien culpar.</p><div class="acts wrap">${(Object.keys(CAUSES) as Cause[]).map((id) => `<button data-act="riot" data-id="${id}">${CAUSES[id].name}</button>`).join('')}</div>`)}
   ${sec('Qué se pide y qué se odia', `<dl>${(parts.length ? parts.slice(0, 3).map(([id]) => id) : (['hambre'] as Cause[])).map((id) => row(CAUSES[id].name, `quieren ${CAUSES[id].ask.filter((l) => LAW[l]).slice(0, 3).map((l) => `«${esc(LAW[l].name)}»`).join(', ')}`)).join('')}</dl>`)}
+  ${s.quit ? sec('Lo que recuerda de su separación', `<p>${esc(quitText(sim, s))}</p>${s.quit.foe === s.kingdom && k.capital !== s.id && tired(sim, s, k) ? mute(`Hoy no se alzaría: ${esc(tired(sim, s, k))}.`) : ''}`) : ''}
   ${sec('Revueltas pasadas', s.riots.length ? `<ol class="bio">${[...s.riots].reverse().map((q) => `<li><time>${yearOf(q.t)}</time>${esc(CAUSES[q.cause as Cause]?.name ?? q.cause)}, contra ${FOES[q.foe as Foe]}. ${esc(q.res)}.${q.met ? ` Hubo ${toll(q.dead, q.hurt ?? 0)}.` : q.win ? ' Nadie la enfrentó.' : q.dead ? ` ${toll(q.dead, 0)}.` : ''}${q.left ? ` ${esc(q.left)}` : ''}</li>`).join('')}</ol>` : mute('Ninguna todavía.'))}`;
 }
 export const riotLine = (sim: Sim, s: Settlement): string => (s.riot ? `<p class="warn">${phase(s.riot)} en la ciudad, con ${esc(fullName(sim.person(s.riot.lead) ?? sim.person(s.riot.in[0])!))} al frente. <button data-act="tab" data-id="pueblo">Ver la revuelta</button></p>` : '');

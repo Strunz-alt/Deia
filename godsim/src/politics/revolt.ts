@@ -17,6 +17,7 @@ import { manual } from '../player/me';
 import type { Sim } from '../sim/sim';
 import { P, R, S, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { rebel } from './kingdom';
+import { ownRule, pact, repress, tired } from './secession';
 import { fight, inTown, scars, target, toll, weary, type Fight } from './order';
 
 /**
@@ -43,14 +44,14 @@ export const FOES: Record<Foe, string> = { corona: 'quien gobierna el reino', al
 export const phase = (r: Riot): string => (r.heat < 35 ? 'Protesta' : r.heat < 70 ? 'Motín' : 'Insurrección');
 export const BREAK = 44;
 /** Desde qué malestar puede estallar hoy: sube mientras dure el recuerdo de lo que costaron las anteriores. */
-export const limit = (sim: Sim, s: Settlement): number => Math.round(BREAK + weary(sim, s));
+export const limit = (sim: Sim, s: Settlement): number => Math.round(BREAK + weary(sim, s) + (s.quit?.how === 'represion' && s.quit.foe === s.kingdom && sim.tick < s.quit.calm ? 15 : 0));
 
 /** De dónde sale el malestar de una ciudad: cada motivo con su peso, de mayor a menor. */
 export function unrestParts(sim: Sim, s: Settlement, k: Kingdom): [Cause, number][] {
   const v = under(sim, s), lg = k.legal, on = (id: string) => (has(v, id) ? 1 : 0), fee = s.city.ord.find((o) => o.id === 'tasa_vecinal')?.p ?? 0, m = sim.person(s.mayor), other = s.culture !== k.culture, l: [Cause, number][] = [
     ['hambre', s.hungry * 1.2 + (s.stock[R.FOOD] < s.pop * 0.15 ? 12 : 0)], ['impuestos', Math.max(0, lg.burden - 0.08) * 110 + fee * 10 + on('leva_extra') * 9 + on('contrib_guerra') * 7],
     ['jornales', Math.max(0, s.work.anger - 45) * 0.95 + (s.work.owe > 0.35 ? 6 : 0)], ['abusos', lg.corr * 0.5 + Math.max(0, lg.impunity - 0.25) * 30 + Math.min(16, m?.loot ?? 0)], ['guerra', k.exhaustion * 0.42 + on('serv_militar') * (k.exhaustion > 20 ? 6 : 0)],
-    ['desigualdad', Math.max(0, lg.gini - 0.42) * 80 + on('privilegios') * 6 + on('estamental') * 5 + on('ciud_restr') * 5 + k.soc.heat * 0.35], ['dominio', (other ? 9 : 0) * (on('ley_pueblos') ? 0.3 : 1) + (s.conquered && sim.tick - s.conquered < TPY * 25 ? 20 * (1 - (sim.tick - s.conquered) / (TPY * 25)) : 0) + (s.id !== k.capital ? Math.max(0, 35 - s.loyalty) * 0.4 : 0)],
+    ['desigualdad', Math.max(0, lg.gini - 0.42) * 80 + on('privilegios') * 6 + on('estamental') * 5 + on('ciud_restr') * 5 + k.soc.heat * 0.35], ['dominio', (other ? 9 : 0) * (on('ley_pueblos') || ownRule(s, k) ? 0.3 : 1) + (s.conquered && sim.tick - s.conquered < TPY * 25 ? 20 * (1 - (sim.tick - s.conquered) / (TPY * 25)) : 0) + (s.id !== k.capital ? Math.max(0, 35 - s.loyalty) * 0.4 : 0)],
     ['credo', s.religion && s.religion !== k.religion ? 5 + on('cultos_prohib') * 20 + on('deberes_rel') * 8 + on('del_sacros') * 6 - on('tolerancia') * 5 : 0], ['mando', Math.max(0, 42 - k.legit) * 0.7], ['desamparo', (s.def.st === 'abandonada' || s.breached ? Math.max(0, s.def.fear - 40) * 0.65 : 0) + (s.def.tax > sim.tick ? 3 : 0)]];
   return l.filter((q) => q[1] > 0.5).sort((a, b) => b[1] - a[1]);
 }
@@ -151,7 +152,7 @@ export function choose(sim: Sim, s: Settlement, k: Kingdom, r: Riot, by: Person 
 // ------------------------------------------------------------------ mes a mes y desenlace
 export function revoltMonth(sim: Sim, s: Settlement, k: Kingdom): void {
   const { rng } = sim, off = sim.st.off.includes('rebeliones'); burden(sim, s, k); s.unrest = clamp(s.unrest + (unrestGoal(sim, s, k) - s.unrest) * 0.14); const r = s.riot;
-  if (!r) { const last = s.riots.at(-1); if (off || s.unrest < (s.riots.length ? limit(sim, s) : BREAK) || s.pop < 16 || (s.conquered && sim.tick - s.conquered < TPY) || (last && sim.tick - last.end < TPY * 3) || !rng.chance((s.unrest - limit(sim, s) + 4) * 0.006)) return; ignite(sim, s, k, unrestParts(sim, s, k)[0]?.[0] ?? 'mando'); return; }
+  if (!r) { const last = s.riots.at(-1); if (off || s.unrest < (s.riots.length || s.quit ? limit(sim, s) : BREAK) || s.pop < (s.riots.length ? 24 : 16) || (s.conquered && sim.tick - s.conquered < TPY) || (last && sim.tick - last.end < TPY * 3) || !rng.chance((s.unrest - limit(sim, s) + 4) * 0.006)) return; ignite(sim, s, k, unrestParts(sim, s, k)[0]?.[0] ?? 'mando'); return; }
   if (off) { settle(sim, s, k, 'Se disolvió'); return; }
   const l = crowd(sim, s, k, r.cause, { foe: r.foe, who: r.who }, r.heat), L = sim.person(r.lead); if (L && !L.dead && able(sim, L, k) && L.set === s.id) { if (!l.includes(L)) l.push(L); } else r.lead = l.length ? l.reduce((a, b) => (spark(b) > spark(a) ? b : a)).id : 0; r.in = l.map((p) => p.id);
   if (l.length < 3) { settle(sim, s, k, 'La gente volvió a su casa'); return; } const head = sim.person(r.lead);
@@ -173,7 +174,7 @@ export function storm(sim: Sim, s: Settlement, k: Kingdom): void {
   sim.watch?.({ city: s.name, rebels: l.length, guards: g.length, dead: f.dead, hurt: f.hurt, win: f.win });
   if (f.win && L) { const left = scars(sim, s, k, r, l, g, f, L, boss); triumph(sim, s, k, L, l.filter((p) => !p.dead), f); mark(sim, s, left); return; }
   const e = sim.log('rebelion', f.met ? `La gente de ${s.name} asalta el poder y ${f.met === 1 ? 'un defensor la rechaza' : `${f.met} defensores la rechazan`}: ${toll(r.dead, f.hurt)}.` : `La gente de ${s.name} llega hasta las puertas del poder, pero nadie la encabeza y se vuelve a su casa.`, f.met ? 4 : 3, { set: s.id, k: [k.id], who: L ? [L.id] : [], ...riotOf(sim, s) }); fact(sim, k, 'revuelta', e.s); note(sim, s, e.s); let m = 0; for (const p of [L, ...l]) if (p && !p.dead && m < 4 && (p === L || sim.rng.chance(0.12))) { openCase(sim, s, k, { crime: 'rebelion', author: p.id, suspect: p.id, ev: p === L ? 85 : 60, x: p.x, y: p.y, note: 'participó en una revuelta' }); m++; }
-  const left = scars(sim, s, k, r, l, g, f, L, boss); for (const p of l) if (!p.dead) p.happy = clamp(p.happy - 8); s.loyalty = clamp(s.loyalty - 6); k.legit = clamp(k.legit - 3); s.unrest = 32; close(sim, s, f.met ? 'La tropa la aplastó' : 'Se quedó sin nadie al frente', f); mark(sim, s, left);
+  const left = scars(sim, s, k, r, l, g, f, L, boss); for (const p of l) if (!p.dead) p.happy = clamp(p.happy - 8); s.loyalty = clamp(s.loyalty - 6); k.legit = clamp(k.legit - 3); s.unrest = 32; close(sim, s, f.met ? 'La tropa la aplastó' : 'Se quedó sin nadie al frente', f); mark(sim, s, left); if (r.cause === 'dominio' && s.id !== k.capital && f.met) repress(sim, s, k);
 }
 /** Deja escrito en la ciudad, y en su lista de revueltas, lo que costó. */
 function mark(sim: Sim, s: Settlement, left: string): void { const o = s.riots.at(-1); if (o) o.left = left; note(sim, s, left); }
@@ -186,7 +187,9 @@ export function triumph(sim: Sim, s: Settlement, k: Kingdom, L: Person, l: Perso
   L.fame += 20; sim.bio(L, `Llevó a la victoria una revuelta en ${s.name}.`); s.unrest = clamp(12 + (unrestParts(sim, s, k).find((q) => q[0] === c)?.[1] ?? 0) * 0.4, 12, 36); s.loyalty = 58; for (const p of l) { p.loyal = clamp(p.loyal + 18); p.happy = clamp(p.happy + 10); }
   if (r.foe === 'corona') {
     if (seat) { const ruler = sim.person(k.ruler), f = k.legal.fac.find((q) => q.k === factionOf(sim, k, L)) ?? k.legal.fac.find((q) => q.k === 'comunes')!, was = k.gov, old = ruler ? fullName(ruler) : 'el gobierno'; laws(sim, k, c, done); const fate = f ? topple(sim, k, ruler, L, f, blood) : ''; if (ruler) done.unshift(`${old} pierde el gobierno y ${fate}`); if (k.gov !== was) done.push('cambia el régimen'); tell(done.join('; ')); close(sim, s, `Ganó el pueblo: ${done.join('; ')}`, fg, L.id); return; }
-    if (c === 'dominio' || k.legit < 30) { tell(`${s.name} se separa de ${k.name}`); close(sim, s, 'Ganó el pueblo: la ciudad se separó del reino', fg, L.id); s.loyalty = 10; rebel(sim, s, k); return; }
+    if ((c === 'dominio' || k.legit < 30) && !tired(sim, s, k)) { tell(`${s.name} queda en manos de su gente y ya no obedece a ${k.name}`); close(sim, s, 'Ganó el pueblo: la ciudad dejó de obedecer al reino', fg, L.id); s.loyalty = 10; rebel(sim, s, k); return; }
+    // No está para fundar un reino: lo que gana es gobernarse, y con eso se cierra el reclamo.
+    if (c === 'dominio' && s.quit?.how !== 'autonomia') { done.push('la ciudad se queda en el reino con fuero propio'); laws(sim, k, c, done); tell(done.join('; ')); close(sim, s, `Ganó el pueblo: ${done.join('; ')}`, fg, L.id); pact(sim, s, k, L); return; }
     const m = sim.person(s.mayor); if (m && m !== L) punish(m); setOrdinance(sim, s, 'carta', { by: L.id, how: 'concejo' }); done.push('la ciudad impone una carta de derechos'); laws(sim, k, c, done);
   } else if (r.foe === 'nobleza') {
     const nobles = sim.mem(s.id).filter((p) => !p.dead && p.civ === 2 && p.id !== k.ruler).sort((a, b) => cash(b) + landOf(sim, b) * 12 - cash(a) - landOf(sim, a) * 12 || a.id - b.id).slice(0, 6), ids = new Set(nobles.map((p) => p.id)), land = s.parcels.filter((q) => ids.has(q.o)), to = l.filter((p) => !landOf(sim, p) && p.civ !== 2 && !p.master); let n = 0;

@@ -88,6 +88,6 @@ it('una partida anterior sube el puerto a lo que pide su flota, desguaza lo que 
   for (let i = 0; i < 4; i++) st.ships.push({ ...proto, id: 900000 + i, name: `Vieja ${i}` }); const men = st.people.filter((p) => p.set === a.id && !p.dead).slice(0, 5), army = { id: 900100, kingdom: ka.id, general: men[0].id, men: men.map((p) => p.id), target: b.id, from: a.id, state: 'marcha', since: st.tick, morale: 80, food: 50, log: [], units: [], mark: -1 } as unknown as Army;
   const sea = waters(sim).findIndex((v) => v > 0); st.armies.push(army); for (const p of men) { p.army = army.id; p.x = sea % sim.w.w; p.y = (sea / sim.w.w) | 0; } const used = st.ships.find((q) => q.id === 900000)!; used.use = army.id; used.out = true; used.x = men[0].x; used.y = men[0].y;
   for (const q of st.ships) { delete (q as Partial<typeof q>).trips; delete (q as Partial<typeof q>).idle; }
-  const now = restore(st), s = now.sett(a.id)!; expect(now.st.version).toBe(29); expect(portLevel(now, s)).toBe(3); expect(countOf(now, s, 'galera')).toBe(3); expect(now.st.ships.every((q) => q.trips === 0 && q.idle === 0)).toBe(true);
+  const now = restore(st), s = now.sett(a.id)!; expect(now.st.version).toBe(30); expect(portLevel(now, s)).toBe(3); expect(countOf(now, s, 'galera')).toBe(3); expect(now.st.ships.every((q) => q.trips === 0 && q.idle === 0)).toBe(true);
   for (const p of men) expect(isDeepWater(now.w.biome[now.idx(now.person(p.id)!.x, now.person(p.id)!.y)])).toBe(false); days(now, 20); expect(now.st.ships.some((q) => q.use === 900100 && !q.leg)).toBe(false);
 }, 60000);

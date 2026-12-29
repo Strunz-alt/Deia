@@ -1,3 +1,4 @@
+import { FIELD, settled } from './secession';
 import { seaReach } from '../sea/ships';
 import { TPY } from '../core/calendar';
 import type { Sim } from '../sim/sim';
@@ -19,6 +20,9 @@ export const power = (sim: Sim, k: Kingdom): number => {
   let n = 0; for (const s of sim.st.settlements) if (!s.dead && s.kingdom === k.id) n += s.adults * 0.5 + s.stock[7] * 0.8 + s.walls / 60;
   return n * (1 + (hasTech(k, 'metalurgia') ? 0.2 : 0) + (hasTech(k, 'acero') ? 0.35 : 0) + (hasTech(k, 'estrategia') ? 0.15 : 0) + (hasTech(k, 'equitacion') ? 0.1 : 0));
 };
+
+/** Gente que un reino puede poner en campaña: sus soldados y uno de cada cinco adultos. */
+export const host = (sim: Sim, k: Kingdom): number => { let n = 0; for (const s of sim.livingSetts(k.id)) { n += s.adults * 0.2; for (const p of sim.mem(s.id)) if (p.job === 'soldado' && !p.dead) n++; } return n; };
 
 /** Distancia entre los asentamientos más próximos de dos reinos. */
 export function frontier(sim: Sim, a: number, b: number): number {
@@ -57,7 +61,7 @@ export function diplomacyYear(sim: Sim, k: Kingdom): void {
     const pacifist = sim.religion(k.religion)?.virtue === 'paz' ? 0.35 : sim.religion(k.religion)?.virtue === 'guerra' ? 1.5 : 1;
     const warlike = sim.culture(k.culture)?.values.some((v) => v === 'belicosa' || v === 'guerrera') ? 1.35 : 1;
     const urge = (-r.op - 10) / 100 * (0.4 + ruler.pers[P.AGR] / 100) * Math.min(2, mine / Math.max(1, theirs)) * pacifist * warlike * (k.legit < 25 ? 0.6 : 1);
-    if (mine > theirs * 0.7 && rng.chance(urge * 0.9)) {
+    if (mine > theirs * 0.7 && rng.chance(urge * 0.9) && host(sim, k) >= FIELD) { // Sin gente para una campaña, la enemistad no pasa de palabras.
       let key: keyof typeof f = 'territorio'; for (const q of Object.keys(f) as (keyof typeof f)[]) if (f[q] < f[key]) key = q;
       startWar(sim, k, o, key); return;
     }
@@ -85,7 +89,7 @@ export function makePeace(sim: Sim, w: War): void {
     const ka = sim.king(a)!, kd = sim.king(d)!, ra = relOf(ka, d), rd = relOf(kd, a); ra.war = rd.war = 0; ra.truce = rd.truce = sim.tick + TPY * 14;
     ra.grudge += (10 + (win === D ? 14 : 0)) * (has(kd, 'prisioneros') ? 0.5 : 1); rd.grudge += (10 + (win === A ? 14 : 0)) * (has(ka, 'prisioneros') ? 0.5 : 1); ra.trade = rd.trade = ra.ally = rd.ally = false;
   }
-  const years = Math.max(1, Math.round((w.end - w.start) / TPY)), dur = `${years} ${years === 1 ? 'año' : 'años'}`;
+  settled(sim, w); const years = Math.max(1, Math.round((w.end - w.start) / TPY)), dur = `${years} ${years === 1 ? 'año' : 'años'}`;
   if (lose.dead || win.dead) w.result = `${lose.dead ? lose.name : win.name} deja de existir.`;
   else if (margin >= 45 && power(sim, win) > power(sim, lose) * 1.4 && !lose.overlord && win.overlord !== lose.id && !win.overlord) { lose.overlord = win.id; w.result = `${lose.name} jura vasallaje a ${win.name}.`; }
   else if (margin >= 18) { lose.tributeTo = win.id; lose.tributeUntil = sim.tick + TPY * 10; w.result = `${lose.name} pagará tributo a ${win.name} durante diez años.`; win.legit = Math.min(100, win.legit + 8); lose.legit = Math.max(0, lose.legit - 10); }

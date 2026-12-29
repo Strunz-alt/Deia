@@ -257,7 +257,6 @@ Cada etapa se cierra con pruebas propias, guardado compatible y su informe antes
 - La falta de agua es la crisis más frecuente en pueblos nuevos lejos de un río; se resuelve al construir pozos.
 - Algunas semillas terminan dominadas por una sola especie (en la semilla `beta` los humanos y los elfos se extinguen antes del año 220).
 - Los grandes carnívoros y los uros suelen extinguirse en dos siglos.
-- Un mismo pueblo puede rebelarse muchas veces: aparecen guerras de independencia numeradas hasta X.
 - Los reinos avanzados cubren de campos y murallas casi toda su tierra.
 
 ## Técnica
