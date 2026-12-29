@@ -1,3 +1,4 @@
+import { squeeze } from '../law/reserves';
 import { discover, missing, recoverable, wisdomMonth } from '../lore/realm';
 import { blankWis } from '../lore/types';
 import { PEOPLE } from '../culture/peoples';
@@ -166,7 +167,7 @@ export function kingdomMonth(sim: Sim, k: Kingdom): void {
   // La vida jurídica del mes: instituciones, cuentas, proyectos, votos y conjuras (src/law).
   const c = legalMonth(sim, k); if (k.dead) return; ruler = sim.person(k.ruler);
   if (k.tributeTo && sim.tick > k.tributeUntil) k.tributeTo = 0;
-  if (k.treasury > 25 && k.legit < 55 && cap && !atWarAny(sim, k.id)) { k.treasury -= 12; cap.stock[R.GOLD] += 12; k.legit = clamp(k.legit + 5); } // Obras y repartos: el oro queda en la capital.
+  if (k.treasury > 25 && k.legit < 55 && cap && !atWarAny(sim, k.id) && !squeeze(sim, k)) { k.treasury -= 12; cap.stock[R.GOLD] += 12; k.legit = clamp(k.legit + 5); } // Obras y repartos: el oro queda en la capital.
   // Auxilio: el tesoro da oro al más hambriento para que las caravanas de grano vayan hacia allá (trade.ts).
   const needy = setts.find((s) => s.hungry > 30); if (needy && k.treasury > 10) { k.treasury -= 3; needy.stock[R.GOLD] += 3; }
 

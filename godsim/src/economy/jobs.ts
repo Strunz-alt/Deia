@@ -210,7 +210,7 @@ export function startWork(sim: Sim, p: Person, s: Settlement): void {
 /** Tomar una causa: el juez va a la sala y le dedica los días que pide el procedimiento. */
 function hearing(sim: Sim, p: Person, s: Settlement): boolean { const k = sim.king(s.kingdom)!, c = toTry(sim, p, s, k); if (!c) return false; const [x, y] = courtroom(sim, s, k); if (!at(sim, p, sim.idx(x, y), W.JUDGE, trialDays(sim, s, k), c.id)) return false; c.judge = p.id; return true; }
 /** Ronda del recaudador: caravana a la capital o visita a quienes deben. */
-function levyRound(sim: Sim, p: Person, s: Settlement): boolean { const k = sim.king(s.kingdom)!; if (p.job === 'funcionario' && startRemit(sim, p, s, k)) return true; const q = toCollect(sim, s, p); return !!q && at(sim, p, sim.idx(q.x, q.y), W.TAX, 4); }
+function levyRound(sim: Sim, p: Person, s: Settlement): boolean { const k = sim.king(s.kingdom)!; if ((p.job === 'funcionario' || (p.job === 'gobernante' && p.id !== k.ruler)) && startRemit(sim, p, s, k)) return true; const q = toCollect(sim, s, p); return !!q && at(sim, p, sim.idx(q.x, q.y), W.TAX, 4); }
 /** Prestación personal: obras del pueblo o caminos. */
 function service(sim: Sim, p: Person, s: Settlement): boolean { if (sim.rng.chance(0.5) && startBuild(sim, p, s)) { p.corvee = Math.max(0, p.corvee - 6); return true; } return roadWork(sim, p, s); }
 /** Tramo por reparar: camino gastado o senda muy transitada. */

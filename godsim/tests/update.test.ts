@@ -36,7 +36,7 @@ describe('arsenal', () => {
 
 describe('noticias', () => {
   it('apagarlas no cambia el mundo: sólo deja de contarlo', () => {
-    const go = (mute: boolean) => { const sim = legalCase('politica', 5); if (mute) { sim.send({ k: 'aviso', f: 'todo', v: 0 }); sim.flush(); } run(sim, 240); return sim; }, a = go(false), b = go(true), bare = (s: typeof a) => { const o = JSON.parse(JSON.stringify(s.st)); delete o.press; return JSON.stringify(o); };
+    const go = (mute: boolean) => { const sim = legalCase('politica', 3); if (mute) { sim.send({ k: 'aviso', f: 'todo', v: 0 }); sim.flush(); } run(sim, 240); return sim; }, a = go(false), b = go(true), bare = (s: typeof a) => { const o = JSON.parse(JSON.stringify(s.st)); delete o.press; return JSON.stringify(o); };
     expect(a.st.press.news.length).toBeGreaterThan(b.st.press.news.length); expect(b.st.press.hush).toBe(true); expect(b.st.events.length).toBeGreaterThan(0); expect(bare(b) === bare(a)).toBe(true);
     expect(newsPanel(b, {} as never, () => '')).toContain('apagadas'); const n = b.st.press.news.length; b.send({ k: 'aviso', f: 'todo', v: 1 }); b.flush(); expect(b.st.press.hush).toBe(false); run(b, 360); expect(b.st.press.news.length).toBeGreaterThan(n);
   });

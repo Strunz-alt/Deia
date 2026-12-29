@@ -14,7 +14,9 @@ import { deliberate, pathOf } from './institutions';
 import { allowed, amend, codeOf, enact, fact, has, repeal, suspend } from './legal';
 import { COSMO } from '../culture/cosmos';
 import { customPull, knowsLaw } from '../culture/culture';
-import { PERSONAL } from './taxes';
+import { PERSONAL, hasTaxes } from './taxes';
+import { chestOf } from '../military/chest';
+import { lavish } from './reserves';
 import { score } from '../society/renown';
 import type { Bill, BillOp, FactionKind } from './types';
 
@@ -73,6 +75,8 @@ export function agenda(sim: Sim, k: Kingdom, c: Ctx): void {
   const fresh = (id: string, years = 8) => { const t = recent.get(id); return t !== undefined && sim.tick - t < TPY * years; }; let best: { law: string; op: BillOp; p?: number; ex?: FactionKind[]; s: number } | null = null; const add = (law: string, op: BillOp, s: number, p?: number, ex?: FactionKind[]) => { s += rng.next() * 5; if (s > (best?.s ?? (op === 'sancion' ? bar : 17))) best = { law, op, s, p, ex }; };
   // Con sueldos impagos nadie baja ni deroga un impuesto que rinde.
   const broke = lg.last.unpaid + lg.fy.unpaid > (Object.values(lg.last.spent).reduce((a, b) => a + b, 0) + 1) * 0.35;
+  // Con menos de seis meses guardados se piensa en cobrar más, no menos. Quien gobierna para lucirse no mira las cuentas.
+  const short = hasTaxes(k) ? Math.max(0, 1 - chestOf(sim, k).cover / 6) * (lavish(ruler) ? 0.35 : 1) * (c.hungry > 15 ? 0 : 1) : 0;
   const income = Math.max(1, Object.values(lg.last.paid).reduce((a, b) => a + b, 0));
   for (const d of CATALOG) {
     const cur = lg.laws.find((l) => l.id === d.id), good = d.need(c), pol = politics(k, d.id), idea = leaning(k, d.id) * 1.6 + customPull(sim, k, d.id) + thoughtPull(k, d.id, codeBranch(d.id)); if (seatOf(k, d.branch) === 'ciudad' && local(d.id)) continue; // Esa rama la dictan las ciudades.
@@ -86,7 +90,7 @@ export function agenda(sim: Sim, k: Kingdom, c: Ctx): void {
     if (sim.tick - cur.t < TPY * 3) continue;
     if (d.branch === 'tributaria' && d.p && d.like && sim.tick - (recent.get(d.id) ?? -9999) > TPY * 1.5) {
       const [, , lo, hi, step] = d.p, more = Math.max(step, cur.p * 0.25), up = Math.min(hi, cur.p + more), down = Math.max(lo, cur.p - more), w = weightOf(cur.p, d.id), snap = (v: number) => Math.round(v / step) * step;
-      if (d.id !== 'serv_militar' && !d.id.startsWith('corvea') && !['trab_comun', 'mant_caminos'].includes(d.id)) { if (snap(up) > cur.p + 1e-6) add(d.id, 'reforma', c.deficit * 48 + (c.amb - 55) * 0.2 - c.reserve * 14 - c.hungry * 0.8 - w * 9 - lg.burden * 60 + (pol < 0 ? pol * 0.3 : 0), snap(up)); if (snap(down) < cur.p - 1e-6 && (!broke || c.hungry > 15)) add(d.id, 'reforma', c.reserve * 13 + c.hungry * 0.5 + (55 - c.stab) * 0.35 - c.deficit * 30 + lg.burden * 50 + w * 3 - (pol > 0 ? pol : -pol * 0.3) * 0.3, snap(down)); }
+      if (d.id !== 'serv_militar' && !d.id.startsWith('corvea') && !['trab_comun', 'mant_caminos'].includes(d.id)) { if (snap(up) > cur.p + 1e-6) add(d.id, 'reforma', short * 20 + c.deficit * 48 + (c.amb - 55) * 0.2 - c.reserve * 14 - c.hungry * 0.8 - w * 9 - lg.burden * 60 + (pol < 0 ? pol * 0.3 : 0), snap(up)); if (snap(down) < cur.p - 1e-6 && (!broke || c.hungry > 15)) add(d.id, 'reforma', -short * 26 + c.reserve * 13 + c.hungry * 0.5 + (55 - c.stab) * 0.35 - c.deficit * 30 + lg.burden * 50 + w * 3 - (pol > 0 ? pol : -pol * 0.3) * 0.3, snap(down)); }
     }
     // A un bando pesado y enojado se lo calma eximiéndolo; cuando ya no hace falta, la excepción se termina.
     let eased = false;
@@ -96,7 +100,7 @@ export function agenda(sim: Sim, k: Kingdom, c: Ctx): void {
     }
     if ((d.id === 't_cosechas' || d.id === 't_capita' || d.id === 't_hogar') && c.hungry > 18) add(d.id, 'suspension', c.hungry * 0.9 + (ruler.pers[3] - 50) * 0.3);
     // Nadie sensato deroga el impuesto que paga los sueldos, ni antes de probar con una excepción.
-    if (!eased && !fresh(d.id, 5) && !(broke && d.branch === 'tributaria' && d.p && (lg.last.paid[d.id] ?? 0) > income * 0.1)) add(d.id, 'derogacion', -good * 0.9 - idea - pol * ear - (codeOf(k, d.branch)?.arts.includes(d.id) ? codeOf(k, d.branch)!.coh * 0.12 : 0) + over * d.cost * 22 - 6 - ((lg.last.paid[d.id] ?? 0) / income) * 55 * Math.max(0.6, 1 - c.reserve * 0.2));
+    if (!eased && !fresh(d.id, 5) && !(broke && d.branch === 'tributaria' && d.p && (lg.last.paid[d.id] ?? 0) > income * 0.1)) add(d.id, 'derogacion', (d.branch === 'tributaria' && d.p ? -short * 26 : 0) - good * 0.9 - idea - pol * ear - (codeOf(k, d.branch)?.arts.includes(d.id) ? codeOf(k, d.branch)!.coh * 0.12 : 0) + over * d.cost * 22 - 6 - ((lg.last.paid[d.id] ?? 0) / income) * 55 * Math.max(0.6, 1 - c.reserve * 0.2));
   }
   if (!best) return; const b = best as { law: string; op: BillOp; p?: number; ex?: FactionKind[]; s: number }, d = LAW[b.law], sign = b.op === 'derogacion' || b.op === 'suspension' || (b.op === 'reforma' && b.p! < (lg.laws.find((l) => l.id === b.law)?.p ?? 0)) ? -1 : 1;
   let fac: FactionKind = 'gobernantes', fs = d.need(c) * sign * 0.02 + 0.12; for (const f of lg.fac) { const v = (d.like[f.k] ?? 0) * sign * f.infl; if (f.leader && f.k !== 'esclavos' && v > fs) { fs = v; fac = f.k; } }

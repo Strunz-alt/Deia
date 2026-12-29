@@ -1,3 +1,4 @@
+import { reserveOf } from '../law/reserves';
 import { GOVS } from '../politics/kingdom';
 import type { Sim } from '../sim/sim';
 import { R, type Kingdom, type Settlement } from '../sim/state';
@@ -34,7 +35,7 @@ export const REALM_COLS: Col<Kingdom>[] = [
   { id: 'y', name: 'Producto', tip: 'Producto del último año por habitante', val: (_, k) => (k.eco.y > 0 && k.pop ? k.eco.y / k.pop : null), show: n2 },
   { id: 'grow', name: 'Crecimiento', tip: 'Cambio del producto por habitante en un año', val: (_, k) => (k.eco.hist.length > 4 ? k.eco.grow : null), show: (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))} %`, bad: (v) => v < -0.02 },
   { id: 'un', name: 'Desocupación', tip: 'Adultos sin trabajo', val: (_, k) => (k.eco.y > 0 ? k.eco.un : null), show: pct, bad: (v) => v > 0.18 },
-  { id: 'gold', name: 'Tesoro', tip: 'Oro del Estado', val: (_, k) => k.treasury, bad: (v) => v < 0 },
+  { id: 'gold', name: 'Reservas', tip: 'Oro y grano del Estado, contados en grano', val: (sim, k) => reserveOf(sim, k).all, bad: (v) => v < 1 },
   { id: 'debt', name: 'Deuda', tip: 'Capital que falta devolver', val: (_, k) => k.eco.bonds.reduce((n, b) => n + b.sum, 0) },
   { id: 'stab', name: 'Estabilidad', tip: 'De 0 a 100', val: (_, k) => k.legal.stab, bad: (v) => v < 35 },
   { id: 'legit', name: 'Legitimidad', tip: 'De 0 a 100', val: (_, k) => k.legit, bad: (v) => v < 35 },

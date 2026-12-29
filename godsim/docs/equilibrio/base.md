@@ -42,7 +42,7 @@
 
 **Reservas.** El promedio engaña: los reinos grandes juntan meses de sueldos y los chicos no juntan nada (menos de 60 habitantes, años 30 a 60: 0,1 meses). Son tres cortes distintos.
 
-1. El oro que cobra una provincia no viaja a la capital. La remesa sale sólo si a esa ciudad le sobra grano, y el oro va de acompañante. Se vio un imperio con 220 de oro en cuatro ciudades y 3 en el tesoro, que dejaba sueldos sin pagar.
+1. El oro que cobra una provincia no viaja a la capital. La remesa sale sólo si a esa ciudad le sobra grano, y el oro va de acompañante. Se vio un imperio con más de 220 de oro repartido en cinco ciudades y 3 en el tesoro, que dejaba sueldos sin pagar.
 2. En un pueblo chico la corte se lleva más de la mitad del gasto y cobra primero. La guardia cobra con lo que queda.
 3. El impuesto a las cosechas se vota a la baja (de 8 % a 2 %) aunque no haya con qué pagar el mes siguiente, y el aporte de los pueblos en paz no cuenta los sueldos civiles.
 
@@ -50,4 +50,4 @@ La pérdida del granero (1,6 % por mes) y la evasión (8 % de lo exigido) pesan 
 
 **Revueltas sin costo.** Se confirma: en 45 de 88 asaltos no había nadie que defendiera. La causa está en la escala: un pueblo de 40 tiene uno o dos guardias, y uno de cada tres sueldos no se paga, así que además son desleales y no salen.
 
-**Guerras de independencia.** Se confirma el círculo de la reconquista: 57 de 111 revueltas son por dominación extranjera y 44 terminan en secesión. Falta un dato: 74 de 133 guerras terminan sin caídos porque en 53 no llega a pelearse ninguna batalla. Pasa con todas las causas y no sólo con la independencia: en las religiosas, 22 de 40.
+**Guerras de independencia.** Se confirma el círculo de la reconquista: 57 de 111 revueltas son por dominación extranjera y 44 terminan en secesión. Falta un dato: 74 de 133 guerras terminan sin caídos porque en 55 no llega a pelearse ninguna batalla. Pasa con todas las causas y no sólo con la independencia: en las religiosas, 22 de 40.

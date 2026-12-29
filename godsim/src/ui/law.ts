@@ -1,3 +1,4 @@
+import { SQUEEZE, lasting, reserveOf, tighten } from '../law/reserves';
 import { budget, sheet } from './econ';
 import { HIST_PANES, thoughtTab, type HistPane } from './legalhist';
 import { advisers } from './guilds';
@@ -11,10 +12,10 @@ import { TPY, yearOf } from '../core/calendar';
 import { CATALOG, BRANCHES, FACTION_NAMES, INST_NAMES, LAW, type LawDef } from '../law/catalog';
 import { CRIMES, typified } from '../law/crime';
 import { CELLS, courtStats, inmates } from '../law/justice';
-import { GOLD, active, fits, civName, enforcement, shown } from '../law/legal';
+import { active, fits, civName, enforcement, shown } from '../law/legal';
 import { housesOf, landOf, regimeOf } from '../law/property';
 import { OPS, politics } from '../law/reform';
-import { PERSONAL, payrollOf, total, treasuryOf, worth } from '../law/taxes';
+import { PERSONAL, payrollOf, total, treasuryOf } from '../law/taxes';
 import { ruleOf } from '../law/constitution';
 import type { Branch, Case, FactionKind, LawRec } from '../law/types';
 import { GOVS } from '../politics/kingdom';
@@ -120,14 +121,14 @@ function justice(sim: Sim, k: Kingdom, ui: LawUi): string {
 }
 
 // ---------------------------------------------------------------- tributos
-const PAID: Record<string, string> = { atrasos: 'Deudas atrasadas', multa: 'Multas', tributo: 'Tributo de vasallos', confiscacion: 'Confiscaciones', donativo: 'Donativo de los pueblos para la guerra', sosten: 'Sostén de la guarnición' };
+const PAID: Record<string, string> = { atrasos: 'Deudas atrasadas', multa: 'Multas', tributo: 'Tributo de vasallos', confiscacion: 'Confiscaciones', donativo: 'Donativo de los pueblos para la guerra', sosten: 'Sostén de la guarnición y el gobierno' };
 const taxName = (id: string) => LAW[id]?.name ?? PAID[id] ?? id[0].toUpperCase() + id.slice(1);
 function taxes(sim: Sim, k: Kingdom): string {
-  const lg = k.legal, y = lg.fy, z = lg.last, t = treasuryOf(sim, k), setts = sim.livingSetts(k.id), people = setts.flatMap((s) => sim.mem(s.id).filter((p) => !p.dead)), owing = people.filter((p) => p.due > 0.5).sort((a, b) => b.due - a.due), pay = setts.reduce((a, s) => a + payrollOf(sim, s), 0) * 12, goods = RES.map((_, r) => setts.reduce((a, s) => a + s.fisc[r], 0)), stock = goods.reduce((a, n, r) => a + (r === R.GOLD ? 0 : worth(setts[0], r, n)), 0) + (goods[R.GOLD] + k.treasury) * GOLD;
+  const lg = k.legal, y = lg.fy, z = lg.last, t = treasuryOf(sim, k), rs = reserveOf(sim, k), setts = sim.livingSetts(k.id), people = setts.flatMap((s) => sim.mem(s.id).filter((p) => !p.dead)), owing = people.filter((p) => p.due > 0.5).sort((a, b) => b.due - a.due), pay = setts.reduce((a, s) => a + payrollOf(sim, s), 0) * 12, goods = RES.map((_, r) => setts.reduce((a, s) => a + s.fisc[r], 0));
   const both = (a: Record<string, number>, b: Record<string, number>, name: (id: string) => string) => [...new Set([...Object.keys(a), ...Object.keys(b)])].sort((p, q) => (b[q] ?? 0) + (a[q] ?? 0) - (b[p] ?? 0) - (a[p] ?? 0)).map((id) => [esc(name(id)), num(a[id] ?? 0), num(b[id] ?? 0)]);
   const on = active(k).filter((l) => LAW[l.id].branch === 'tributaria' && LAW[l.id].p), adults = people.filter((p) => sim.adult(p) && !p.master).length;
   return `${mute('Las cuentas están en medidas de grano. Una de oro vale veinte.')}
-  ${sec('Situación', bar('Presión fiscal', lg.burden * 100, 100, lg.burden > 0.35) + bar('Evasión', lg.evasion * 100, 100, lg.evasion > 0.3) + bar('Corrupción', lg.corr, 100, lg.corr > 25) + `<dl>${row('Tesoro', `${num(t.grain)} de grano y ${num(t.gold)} de oro`)}${t.tithe > 0.5 ? row('Diezmo', `${num(t.tithe)} de grano en los templos`) : ''}${row('Sueldos', `${num(pay)} al año`)}${row('Alcanza para', pay > 1 ? (stock / pay > 3 ? 'más de tres años' : `${Math.round((stock / pay) * 12)} meses de sueldos`) : 'no hay sueldos que pagar')}${row('Contribuyentes', num(adults))}</dl>`)}
+  ${sec('Situación', bar('Presión fiscal', lg.burden * 100, 100, lg.burden > 0.35) + bar('Evasión', lg.evasion * 100, 100, lg.evasion > 0.3) + bar('Corrupción', lg.corr, 100, lg.corr > 25) + `<dl>${row('Reservas', `${num(rs.all)} en total: ${num(t.gold)} de oro y ${num(t.grain)} de grano`)}${t.tithe > 0.5 ? row('Diezmo', `${num(t.tithe)} de grano en los templos`) : ''}${row('Sueldos', `${num(pay)} al año`)}${row('Alcanza para', lasting(rs))}${rs.months >= 0 ? row('Gasto', SQUEEZE[tighten(rs.months, sim.person(k.ruler))]) : ''}${row('Contribuyentes', num(adults))}</dl>`)}
   ${budget(sim, k)}
   ${sec('Impuestos y prestaciones', on.map((l) => `<div class="kv"><dt>${shown(LAW[l.id], l.p)}</dt><dd>${esc(LAW[l.id].name)}${l.ex.length ? `, salvo ${names(l.ex)}` : ''}</dd></div>`).join('') || mute('No rige ningún impuesto.'))}
   ${sec('Recaudación', table(['', 'Este año', 'El pasado'], [...both(y.paid, z.paid, taxName), ['Total', num(total(y.paid)), num(total(z.paid))], ['Exigido', num(y.due), num(z.due)], ['Evadido', num(y.evaded), num(z.evaded)], ['Robado', num(y.stolen), num(z.stolen)]]))}

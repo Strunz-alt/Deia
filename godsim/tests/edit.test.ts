@@ -43,7 +43,7 @@ test('una ciudad conquistada queda intervenida', () => {
 });
 
 test('una persona se edita dentro de sus límites', () => {
-  const sim = legalCase('aldea'); for (let i = 0; i < TPY * 3; i++) sim.step(); const p = sim.st.people.find((q) => sim.adult(q) && q.children.length && !q.army && !q.office && sim.sett(q.set)?.mayor !== q.id && sim.kingOf(q)?.ruler !== q.id)!, go = doer(sim), e = (f: string, v: number | string, i?: number | string) => go({ k: 'editar', what: 'persona', id: p.id, f, i, v });
+  const sim = legalCase('aldea'); for (let i = 0; i < TPY * 3; i++) sim.step(); /* un padre: a una madre se la puede llevar un parto en los sesenta días que siguen */ const p = sim.st.people.find((q) => sim.adult(q) && q.sex === 1 && q.children.length && !q.army && !q.office && sim.sett(q.set)?.mayor !== q.id && sim.kingOf(q)?.ruler !== q.id)!, go = doer(sim), e = (f: string, v: number | string, i?: number | string) => go({ k: 'editar', what: 'persona', id: p.id, f, i, v });
   e('skills', 88, S.LEAD); expect(p.skills[S.LEAD]).toBe(88); e('skills', 900, S.LEAD); expect(p.skills[S.LEAD]).toBe(100); e('pers', 12, 0); expect(p.pers[0]).toBe(12); e('skills', 5, 99); expect(p.skills.length).toBeLessThan(20); e('skills', NaN, S.LEAD); expect(p.skills[S.LEAD]).toBe(100);
   e('trait', 1, 'bendito'); e('trait', 1, 'maldito'); expect(p.traits).toContain('maldito'); expect(p.traits).not.toContain('bendito'); e('trait', 1, 'inventado'); expect(p.traits).not.toContain('inventado');
   e('name', '  <b>Ana</b> '); expect(p.name).toBe('bAna/b'); e('gold', -5); expect(p.gold).toBe(0); e('gold', 70); expect(p.gold).toBe(70);

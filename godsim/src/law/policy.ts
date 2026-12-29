@@ -1,3 +1,4 @@
+import { squeeze } from './reserves';
 import type { Sim } from '../sim/sim';
 import { P, R, type Kingdom, type Person, type Settlement } from '../sim/state';
 import { leakage } from '../econ/capacity';
@@ -27,7 +28,7 @@ function hire(sim: Sim, s: Settlement, k: Kingdom, adults: Person[], cap: number
 /** Lo que la política hace mes a mes en un pueblo, con recursos que ya existen. */
 export function policyMonth(sim: Sim, s: Settlement, k: Kingdom, adults: Person[]): void {
   const poor = () => adults.filter((p) => !p.master && !p.exp && !p.army && p.grain < 1.2), F = R.FOOD, spare = () => Math.max(0, s.fisc[F] - s.pop * 0.05);
-  if (has(k, 'ec_obras') && spare() > 1) { hire(sim, s, k, adults, 2 + Math.floor(s.pop / 25), spare()); }
+  if (has(k, 'ec_obras') && spare() > 1 && !squeeze(sim, k)) { hire(sim, s, k, adults, 2 + Math.floor(s.pop / 25), spare()); }
   // Anticíclica: gasta cuando sobra gente y guarda cuando no. Lo que gasta es lo que guardó o lo que le prestaron.
   if (has(k, 'ec_ciclica') && slack(k) && spare() > 1) hire(sim, s, k, adults, 3 + Math.floor(s.pop / 14), spare() * 0.6);
   if (has(k, 'ec_agro')) { const n = publicInvest(sim, s, k, 'kf', spare() * 0.08); if (n > 0) spend(k, 'fomento agrario', n); }

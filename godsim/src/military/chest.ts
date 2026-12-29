@@ -38,12 +38,12 @@ export function disburse(sim: Sim, k: Kingdom, men: Person[], each: number, what
   for (const p of men) { p.gold += gold / men.length; p.grain += grain / men.length; p.inc += each * GOLD; } k.legal.fy.spent[what] = (k.legal.fy.spent[what] ?? 0) + n * GOLD; return true;
 }
 
-export interface Chest { alert: 0 | 1 | 2; up: Upkeep; /** Lo que querría tener guardado y lo que tiene, en grano. */ goal: number; have: number; months: number }
+export interface Chest { alert: 0 | 1 | 2; up: Upkeep; /** Lo que querría tener guardado y lo que tiene, en grano. */ goal: number; have: number; months: number; /** Sueldos de todo el Estado por mes, y cuántos meses cubre todo lo guardado. */ pay: number; cover: number; /** Lo que falta juntar, contando tres meses de sueldos civiles. */ gap: number }
 const memo = new WeakMap<Kingdom, { t: number; c: Chest }>();
 /** Cuentas del arca. En guerra quiere más de un año de gastos y con qué contratar; en paz le alcanza con pocos meses, salvo que haya fondo militar o peligro. */
 export function chestOf(sim: Sim, k: Kingdom, fresh = false): Chest {
-  const m = memo.get(k); if (!fresh && m && m.t === sim.tick) return m.c; const up = upkeep(sim, k), a = alert(sim, k); let have = k.treasury * GOLD, civil = 0; for (const s of sim.livingSetts(k.id)) { have += s.fisc[R.FOOD] + s.fisc[R.GOLD] * GOLD; if (hasTaxes(under(sim, s))) civil += payrollOf(sim, s); } civil = Math.max(0, civil - up.wages);
-  have = Math.max(0, have - civil * 2); const goal = up.total * (a === 2 ? 14 : a ? 12 : has(k, 'f_militar') ? 9 : 4) + (a === 2 ? Math.min(400, k.pop * 0.6) : 0), c = { alert: a, up, goal, have, months: up.total > 0.05 ? have / up.total : 0 }; memo.set(k, { t: sim.tick, c }); return c;
+  const m = memo.get(k); if (!fresh && m && m.t === sim.tick) return m.c; const up = upkeep(sim, k), a = alert(sim, k); let have = k.treasury * GOLD, civil = 0; for (const s of sim.livingSetts(k.id)) { have += s.fisc[R.FOOD] + s.fisc[R.GOLD] * GOLD; if (hasTaxes(under(sim, s))) civil += payrollOf(sim, s); } civil = Math.max(0, civil - up.wages); const pay = civil + up.wages + up.guard, cover = pay > 0.05 ? have / pay : 99, all = have;
+  have = Math.max(0, have - civil * 2); const goal = up.total * (a === 2 ? 14 : a ? 12 : has(k, 'f_militar') ? 9 : 4) + (a === 2 ? Math.min(400, k.pop * 0.6) : 0), c = { alert: a, up, goal, have, months: up.total > 0.05 ? have / up.total : 0, pay, cover, gap: goal + civil * 3 - all }; memo.set(k, { t: sim.tick, c }); return c;
 }
 
 export type Aid = 'contribucion' | 'donativo' | 'fondo' | 'comun';
@@ -51,7 +51,7 @@ export const AID: Record<Aid, { key: string; name: string; desc: string }> = {
   contribucion: { key: 'contrib_guerra', name: 'Contribución de guerra', desc: 'La ley obliga: cada pueblo entrega parte del grano que le sobra. Cuesta lealtad, y menos si el enemigo está en casa.' },
   donativo: { key: 'donativo', name: 'Donativo de los pueblos', desc: 'Sin ley que obligue, cada pueblo da según su lealtad.' },
   fondo: { key: 'f_militar', name: 'Fondo militar', desc: 'La ley aparta grano todos los años, también en paz, hasta juntar nueve meses de gastos.' },
-  comun: { key: 'sosten', name: 'Sostén de la guarnición', desc: 'En paz y sin ley que lo ordene, los pueblos con el granero lleno mantienen a su tropa y a su guardia: hasta cuatro meses de sueldos.' },
+  comun: { key: 'sosten', name: 'Sostén de la guarnición y el gobierno', desc: 'En paz y sin ley que lo ordene, los pueblos con el granero lleno mantienen a su tropa y a su guardia hasta juntar cuatro meses de sueldos, y tres para el resto del gobierno.' },
 };
 /** Por qué vía junta hoy. */
 export const aidOf = (sim: Sim, k: Kingdom): Aid => { const a = chestOf(sim, k).alert; return a === 2 && has(k, 'contrib_guerra') ? 'contribucion' : a === 2 ? 'donativo' : has(k, 'f_militar') ? 'fondo' : a ? 'donativo' : 'comun'; };
@@ -59,7 +59,7 @@ export const aidOf = (sim: Sim, k: Kingdom): Aid => { const a = chestOf(sim, k).
 export const surplus = (s: Settlement, a: 0 | 1 | 2): number => Math.max(0, s.stock[R.FOOD] - s.pop * Math.max(0.05, s.mouths) * FOOD_PER_HEAD * (a === 2 ? 0.7 : 1.2));
 /** Lo que un pueblo entregaría este mes. */
 export function share(sim: Sim, s: Settlement, k: Kingdom): number {
-  const how = aidOf(sim, k), c = chestOf(sim, k), gap = c.goal - c.have; if (gap <= 0 || s.hungry > 8 || s.riot) return 0; const home = sim.tick - s.alarm < TPY / 2, will = Math.max(0, (s.loyalty - 25) / 75);
+  const how = aidOf(sim, k), c = chestOf(sim, k), gap = c.gap; if (gap <= 0 || s.hungry > 8 || s.riot) return 0; const home = sim.tick - s.alarm < TPY / 2, will = Math.max(0, (s.loyalty - 25) / 75);
   const rate = how === 'contribucion' ? 0.05 : how === 'fondo' ? 0.015 * (c.alert ? 1.4 : 1) : 0.035 * will * (home ? 1.8 : 1) * (0.5 + k.legit / 100); return Math.min(surplus(s, c.alert) * rate * Math.min(1, 0.4 + shareOf(k)), gap * 0.5, s.pop * 0.15);
 }
 /** Lo que los pueblos dieron para la tropa es de la tropa: mientras haya aportes, cobra antes que la corte. */
