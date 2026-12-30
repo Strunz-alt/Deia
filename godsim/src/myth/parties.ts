@@ -22,7 +22,7 @@ import { manual } from '../player/me';
 import { hoard } from '../entities/items';
 import { contract } from '../orgs/contracts';
 import { lairTarget, mishap, reckon, scoutOut, seek, storm, win } from '../orgs/guilds';
-import { chances, gate, visit } from '../regions/life';
+import { chances, gate, lure, visit } from '../regions/life';
 import type { Org } from '../sim/state';
 
 const far = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -56,7 +56,7 @@ function quest(sim: Sim, a: Party, men: Person[]): boolean {
     const odds = (power * 26) / (d.hp * (0.6 + d.rank * 0.35)), v = odds < 0.75 - Math.min(0.3, a.fame / 120) ? 0 : (d.rank + (k && has(k, 'recompensas') ? 1.5 : 0) + c.kills * 0.2) / (1 + D / 22) * rng.float(0.7, 1.3); if (v > best) { best = v; go = ['cazar', c.id, c.x, c.y]; } }
   for (const p of sim.st.people) if (p.party < 0 && !p.dead) { const D = far(p.x, p.y, s.x, s.y), v = D > 60 || reg[sim.idx(p.x, p.y)] !== here ? 0 : (3.4 / (1 + D / 22)) * rng.float(0.7, 1.3); if (v > best) { best = v; go = ['brujo', p.id, p.x, p.y]; } }
   for (const q of sim.st.ruins) { const D = far(q.x, q.y, s.x, s.y); if (q.dug || D > 70 || near(sim, q.x, q.y, 4) || reg[sim.idx(q.x, q.y)] !== here) continue; const v = ((1.2 + lead.pers[P.CUR] / 70) / (1 + D / 28)) * rng.float(0.7, 1.3); if (v > best) { best = v; go = ['ruina', q.set, q.x, q.y]; } }
-  for (const g of sim.st.regions) { if (!g.known.includes(s.kingdom) || g.state === 'perdida') continue; const D = far(g.x, g.y, s.x, s.y), o = D > 75 ? 0 : chances(sim, men, g); if (o < 0.36 - lead.pers[P.COU] / 700) continue; const i = gate(sim, g, sim.idx(s.x, s.y)), v = i < 0 ? 0 : ((o * 2.4 + lead.pers[P.CUR] / 90) / (1 + D / 28)) * rng.float(0.7, 1.3); if (v > best) { best = v; go = ['region', g.id, i % sim.w.w, (i / sim.w.w) | 0]; } }
+  for (const g of sim.st.regions) { if (!g.known.includes(s.kingdom) || g.state === 'perdida') continue; const D = far(g.x, g.y, s.x, s.y), w = lure(sim, g, a), o = D > 75 || !w ? 0 : chances(sim, men, g); if (o < 0.36 - lead.pers[P.COU] / 700) continue; const i = gate(sim, g, sim.idx(s.x, s.y)), v = i < 0 ? 0 : ((o * 2.4 + lead.pers[P.CUR] / 90) / (1 + D / 28)) * w * rng.float(0.7, 1.3); if (v > best) { best = v; go = ['region', g.id, i % sim.w.w, (i / sim.w.w) | 0]; } }
   if (!go || s.stock[R.FOOD] < men.length * 6) return false; setOut(sim, a, men, go); return true;
 }
 /** La partida carga víveres, se arma y sale hacia su aventura. */

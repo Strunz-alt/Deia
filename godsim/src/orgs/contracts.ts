@@ -67,7 +67,7 @@ export function contractsMonth(sim: Sim): void {
     }
     const mage = st.people.find((p) => p.party < 0 && !p.dead && close(p.x, p.y, 50)); if (mage) { const pay = cost(9); if (pay > 2 && post(sim, s, { kind: 'brujo', aim: mage.id, x: mage.x, y: mage.y, why: 'Levanta a los muertos.' }, pay, 4)) continue; }
     // Un gobernante o un sabio que oyó hablar de un lugar único paga por una muestra.
-    const wonder = st.regions.find((g) => g.known.includes(s.kingdom) && g.stock >= 1 && g.state !== 'perdida' && g.kind !== 'abismo' && cheb(g.x, g.y, s.x, s.y) < 75); if (wonder && rng.chance(0.18)) { const i = gate(sim, wonder, sim.idx(s.x, s.y)), d = perilOf(sim, wonder, s.kingdom), pay = cost(4 + d * 1.6); if (i >= 0 && pay > 2 && post(sim, s, { kind: 'region', aim: wonder.id, x: i % sim.w.w, y: (i / sim.w.w) | 0, why: `Se paga bien ${RDEF[wonder.kind].res.n.toLowerCase()}.` }, pay, d)) continue; }
+    const wonder = st.regions.find((g) => g.known.includes(s.kingdom) && g.stock >= 1 && (g.dry ?? 0) <= sim.tick && g.state !== 'perdida' && g.kind !== 'abismo' && cheb(g.x, g.y, s.x, s.y) < 75); if (wonder && rng.chance(0.18)) { const i = gate(sim, wonder, sim.idx(s.x, s.y)), d = perilOf(sim, wonder, s.kingdom), pay = cost(4 + d * 1.6); if (i >= 0 && pay > 2 && post(sim, s, { kind: 'region', aim: wonder.id, x: i % sim.w.w, y: (i / sim.w.w) | 0, why: `Se paga bien ${RDEF[wonder.kind].res.n.toLowerCase()}.` }, pay, d)) continue; }
     const ruin = st.ruins.find((r) => !r.dug && close(r.x, r.y, 55)); if (ruin && rich && rng.chance(0.4)) post(sim, s, { kind: 'ruina', aim: ruin.set, x: ruin.x, y: ruin.y, why: 'Quiere saber qué quedó ahí.' }, Math.min(6, rich.gold * 0.35), 2, rich, fullName(rich));
   }
 }

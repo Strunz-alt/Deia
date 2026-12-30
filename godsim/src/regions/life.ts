@@ -122,14 +122,24 @@ export function chances(sim: Sim, men: Person[], g: Region, prep = 0): number {
   const n = Math.max(1, men.length), k = sim.kingOf(men[0])?.id ?? 0, T = tempNow(sim, sim.idx(g.x, g.y)), wit = Math.max(...men.map((p) => (sk(p, 'exploracion') + sk(p, 'supervivencia') + p.skills[S.LORE]) / 3)), arm = men.reduce((a, p) => a + p.skills[S.COMBAT] + p.weapon * 12 + (p.magic ? p.gift * 0.5 : 0), 0) / n;
   return Math.max(0.06, Math.min(0.92, 0.42 + wit / 160 + arm / 330 + Math.min(6, n) * 0.025 + prep * 0.5 - perilOf(sim, g, k) * 0.055 - (T > 36 || T < -8 ? 0.1 : 0)));
 }
+/** Volver sin nada no es noticia: el primero se anota como hecho menor y los que siguen, durante cinco años, se suman a esa línea. */
+function idle(sim: Sim, g: Region, who: string, set: number, lead: Person): void {
+  note(sim, g, `${who} se vuelven con las manos vacías.`); const q = g.idle, e = q && sim.tick - q.t < TPY * 5 ? sim.st.events.findLast((v) => v.id === q.ev) : undefined;
+  if (q && e) { q.n++; e.s = `${q.n} partidas vuelven de ${g.name} con las manos vacías.`; if (!e.who.includes(lead.id) && e.who.length < 6) e.who.push(lead.id); return; }
+  g.idle = { ev: sim.log('criatura', `${who} se vuelven de ${g.name} con las manos vacías.`, 1, { x: g.x, y: g.y, set, who: [lead.id] }).id, t: sim.tick, n: 1 };
+}
+/** Cuánto le interesa a una partida volver a una región: nada si se sabe agotada o si fue hace poco, y cada vez menos con cada viaje. */
+export function lure(sim: Sim, g: Region, a: Party): number { if ((g.dry ?? 0) > sim.tick) return 0; const b = a.been?.[g.id]; return !b ? 1 : sim.tick - b[0] < TPY * 6 ? 0 : 1 / (1 + b[1] * 1.5); }
 /** Llega una partida. Puede volver con algo único, con las manos vacías o no volver. */
 export function visit(sim: Sim, a: Party, men: Person[], lead: Person): void {
-  const g = sim.st.regions.find((q) => q.id === a.aim), { rng } = sim; if (!g) { home(sim, a); return; } const d = RDEF[g.kind], s = sim.sett(a.from), k = sim.kingOf(lead), c = lordOf(sim, g), kk = contract(sim, a.job), odds = chances(sim, men, g, a.plan?.prep ?? 0), roll = rng.next(), band = low(a.name); g.visits++; discover(sim, g, k, `${a.name} dan`, s?.id); if (c && k) c.saga!.ties[k.id] ??= { v: 0, deal: '', since: 0 };
+  const g = sim.st.regions.find((q) => q.id === a.aim), { rng } = sim; if (!g) { home(sim, a); return; } const d = RDEF[g.kind], s = sim.sett(a.from), k = sim.kingOf(lead), c = lordOf(sim, g), kk = contract(sim, a.job), odds = chances(sim, men, g, a.plan?.prep ?? 0), roll = rng.next(), band = low(a.name), first = !g.visits; g.visits++; (a.been ??= {})[g.id] = [sim.tick, (a.been[g.id]?.[1] ?? 0) + 1]; discover(sim, g, k, `${a.name} dan`, s?.id); if (c && k) c.saga!.ties[k.id] ??= { v: 0, deal: '', since: 0 };
   if (roll < odds) {
     const got = g.stock >= 1; if (got) { g.stock--; g.taken++; const it = make(sim, d.res, `De ${g.name}`, 0.8 + odds); it.hist.push(`Traída por ${band}`); (a.stash ??= []).push(it); if (k) { g.harm[k.id] = (g.harm[k.id] ?? 0) + 2; } } if (kk?.kind === 'region' && kk.aim === g.id) win(sim, a, kk);
     const n = (d.id === 'espejismos' ? 34 : 12) + lead.skills[S.LORE] * 0.15; if (k) { k.know += n; k.knowTotal += n; } if (c && k && lead.pers[P.AGR] < 60) tie(c, k.id).v += 7 * MOODS[c.saga!.mood].deal; a.fame += d.danger; for (const p of men) { p.fame += d.danger * 0.8; sim.bio(p, `Volvió de ${g.name}.`); }
-    news(sim, g, `${a.name} entran en ${g.name} y salen con ${got ? low(d.res.n) : 'mapas y relatos, pero nada que vender'}.`, 3, { set: s?.id, who: [lead.id], k: k ? [k.id] : [] });
-  } else if (roll < odds + 0.32) { mishap(sim, a, men, lead); a.food *= 0.6; for (const p of men) if (rng.chance(0.4)) hurt(sim, p, 8 + rng.int(14), `los peligros de ${g.name}`); news(sim, g, `${a.name} se vuelven de ${g.name} con las manos vacías.`, 2, { set: s?.id, who: [lead.id] }); }
+    // Es noticia ser los primeros, o traer lo que nadie veía desde hacía una generación. Lo demás queda como hecho corriente.
+    const rare = got && (!g.found || sim.tick - g.found > TPY * 20); if (got) g.found = sim.tick; if (g.stock < 1) g.dry = Math.max(g.dry ?? 0, sim.tick + TPY * 8);
+    if (got || first) news(sim, g, `${a.name} entran en ${g.name} y salen con ${got ? low(d.res.n) : 'mapas y relatos, pero nada que vender'}.`, first || rare ? 3 : 2, { set: s?.id, who: [lead.id], k: k ? [k.id] : [] }); else idle(sim, g, a.name, s?.id ?? 0, lead);
+  } else if (roll < odds + 0.32) { mishap(sim, a, men, lead); a.food *= 0.6; for (const p of men) if (rng.chance(0.4)) hurt(sim, p, 8 + rng.int(14), `los peligros de ${g.name}`); if (first) news(sim, g, `${a.name} pisan ${g.name} por primera vez y se vuelven con las manos vacías.`, 3, { set: s?.id, who: [lead.id] }); else idle(sim, g, a.name, s?.id ?? 0, lead); }
   else {
     const hard = perilOf(sim, g, k?.id ?? 0); let dead = 0; for (const p of men) if (rng.chance(0.65)) { injure(sim, p, 20 + hard * 3, d.id === 'volcan' || d.id === 'dragon' ? 'quemadura' : 'golpe', `la expedición a ${g.name}`); hurt(sim, p, (20 + hard * 7) * rng.float(0.4, 1.2), `la expedición a ${g.name}`); if (p.dead) dead++; } g.dead += dead;
     if (c && rng.chance(0.4)) { c.saga!.awake = true; if (k) g.harm[k.id] = (g.harm[k.id] ?? 0) + 10; mark(sim, c, `${a.name} la molestan.`.replace('la', MYTHS[c.sp].fem ? 'la' : 'lo')); } news(sim, g, `${g.name} castiga a ${band}: ${dead ? `${dead === men.length ? 'no vuelve nadie' : `quedan allá ${dead} de ${men.length}`}` : 'escapan heridos'}.`, dead ? 3 : 2, { set: s?.id, who: [lead.id] });

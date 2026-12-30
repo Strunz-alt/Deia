@@ -4,12 +4,12 @@ import { formParty, members, setOut } from '../src/myth/parties';
 import { M, MYTHS } from '../src/myth/bestiary';
 import { fromText, toText } from '../src/persistence/serialize';
 import { RDEF, REGIONS } from '../src/regions/data';
-import { chances, discover, lordOf, nature, perilOf, regionAt, regionsMonth, spares, tie, visit } from '../src/regions/life';
+import { chances, discover, lordOf, lure, nature, perilOf, regionAt, regionsMonth, spares, tie, visit } from '../src/regions/life';
 import { regionLock } from '../src/regions/place';
 import { legalCase } from '../src/sim/cases';
 import { runCommand } from '../src/sim/commands';
 import type { Sim } from '../src/sim/sim';
-import { P, R, S } from '../src/sim/state';
+import { P, R, S, type Party } from '../src/sim/state';
 import { B, BIOMES } from '../src/world/biomes';
 import { post } from '../src/orgs/contracts';
 import { make, run, settle } from './helpers';
@@ -51,6 +51,13 @@ describe('regiones únicas y criaturas legendarias', () => {
   });
   it('las expediciones dependen de quién va, no siempre traen algo y quedan en la crónica', () => {
     let win = 0, empty = 0, hurtN = 0; for (let q = 0; q < 24; q++) { const sim = legalCase('aldea', 7 + q), s = sim.livingSetts()[0]; let at = [0, 0]; for (let y = 0; y < sim.w.h && !at[0]; y++) for (let x = 0; x < sim.w.w && !at[0]; x++) if (!regionLock(sim, 'espejismos', x, y)) at = [x, y]; runCommand(sim, { k: 'region', kind: 'espejismos', x: at[0], y: at[1] }); const g = sim.st.regions[0]; g.stock = 2; for (const p of sim.mem(s.id).slice(0, 30)) { p.pers[P.COU] = 95; p.pers[P.CUR] = 90; } const a = formParty(sim, s); if (!a) continue; const men = members(sim, a), low = chances(sim, men, g); for (const p of men) { p.skills[S.LORE] = 90; p.skills[S.COMBAT] = 80; } expect(chances(sim, men, g)).toBeGreaterThan(low); if (q % 2) for (const p of men) { p.skills[S.LORE] = p.skills[S.COMBAT] = 5; } setOut(sim, a, men, ['region', g.id, g.x, g.y]); visit(sim, a, men, sim.person(a.leader)!); expect(g.visits).toBe(1); if (g.taken) { win++; expect(a.stash!.some((i) => i.from.includes(g.name))).toBe(true); } else empty++; if (men.some((p) => p.dead || p.hp < 60)) hurtN++; expect(sim.st.events.some((e) => e.s.includes(g.name) && e.s.includes(a.name.replace('Los ', '')))).toBe(true); } expect(win).toBeGreaterThan(3); expect(empty).toBeGreaterThan(1); expect(hurtN).toBeGreaterThan(0);
+  });
+  it('volver sin nada no llena la crónica, y lo agotado deja de atraer', () => {
+    const sim = legalCase('aldea', 7), s = sim.livingSetts()[0]; let at = [0, 0]; for (let y = 0; y < sim.w.h && !at[0]; y++) for (let x = 0; x < sim.w.w && !at[0]; x++) if (!regionLock(sim, 'espejismos', x, y)) at = [x, y]; runCommand(sim, { k: 'region', kind: 'espejismos', x: at[0], y: at[1] }); const g = sim.st.regions[0]; g.stock = 0;
+    const men = sim.mem(s.id).filter((p) => sim.adult(p)).slice(0, 5); const a: Party = { id: sim.id(), name: 'Los Faroles', leader: men[0].id, men: men.map((p) => p.id), from: s.id, goal: 'region', aim: g.id, x: g.x, y: g.y, since: 0, food: 9, gold: 0, fame: 0, slain: 0, dug: 0 }; expect(lure(sim, g, a)).toBe(1);
+    const from = sim.st.events.length; for (let i = 0; i < 30; i++) { for (const p of men) { p.hp = 100; p.skills[S.COMBAT] = 95; p.skills[S.LORE] = 95; } a.aim = g.id; a.plan = { food: 9, prep: 1, risk: 0, potions: 0 }; visit(sim, a, men.filter((p) => !p.dead), men[0]); }
+    const l = sim.st.events.slice(from).filter((e) => /mapas y relatos|manos vacías/.test(e.s)); expect(l.filter((e) => e.imp >= 3).length).toBeLessThanOrEqual(1); expect(l.length).toBeLessThanOrEqual(2); expect(g.idle!.n).toBeGreaterThan(10); expect(l.some((e) => /^\d+ partidas vuelven/.test(e.s))).toBe(true);
+    expect(lure(sim, g, a)).toBe(0); sim.st.tick += TPY * 9; expect(lure(sim, g, a)).toBeLessThan(0.1); expect(lure(sim, g, { ...a, been: undefined })).toBe(1);
   });
   it('un pueblo puede encargar una expedición con su propio oro', () => {
     const { sim, g } = wild('titanes'), s = sim.livingSetts()[0]; s.fisc[R.GOLD] = 20; const k = post(sim, s, { kind: 'region', aim: g.id, x: g.x, y: g.y, why: 'x' }, 8, 7); expect(k).toBeTruthy(); expect(s.fisc[R.GOLD]).toBe(12);
