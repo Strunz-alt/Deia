@@ -23,7 +23,8 @@ import type { BillOp, Branch, FactionKind, Seat } from '../law/types';
 import { Renderer, type Pick } from '../render/renderer';
 import { TS } from '../render/terrain';
 import * as store from '../persistence/storage';
-import { helpHtml, newWorldHtml, raceCount, randomGod, randomSeed, readNewWorld, savesHtml, type NewWorld } from './dialogs';
+import { helpHtml, savesHtml } from './dialogs';
+import { newTab, newWorldHtml, racePack, raceSync, randomGod, randomSeed, readNewWorld, type NewWorld, type Pack } from './newworld';
 import { $, esc } from './html';
 import { Input } from './input';
 import { inspect } from './inspector';
@@ -96,7 +97,7 @@ export class App {
     this.buildChrome(); this.bind();
     let sim: Sim | null = null; try { if ((await store.list()).some((m) => m.id === AUTO)) sim = await store.load(AUTO); } catch { this.canSave = await store.list().then(() => true, () => false); }
     if (sim) { this.use(sim); this.setPaused(true); this.recap(soFar(sim)); }
-    else { this.use(genesis({ name: 'Mundo de prueba', seed: Math.floor(Math.random() * 2 ** 32), w: 128, h: 96, shape: 'continentes', land: 0.45, warmth: 0, popCap: 1200 }, []), true); this.openDialog(newWorldHtml(false)); raceCount(); }
+    else { this.use(genesis({ name: 'Mundo de prueba', seed: Math.floor(Math.random() * 2 ** 32), w: 128, h: 96, shape: 'continentes', land: 0.45, warmth: 0, popCap: 1200 }, []), true); this.openDialog(newWorldHtml(false)); raceSync(); }
     this.last = performance.now(); requestAnimationFrame(this.frame);
   }
 
@@ -371,12 +372,12 @@ this.group = 'mundo'; this.apply();
     const twice = (k: string, f: () => Promise<unknown>) => { if (this.armed !== k) { this.armed = k; this.openDialog(savesHtml(this.slots, k)); return; } this.armed = ''; void f().then(() => this.openSaves(), () => this.toast('No se pudo completar.')); };
     switch (a) {
       case 'pause': this.setPaused(!this.paused); break;
-      case 'new': this.openDialog(newWorldHtml(true)); raceCount(); break;
+      case 'new': this.openDialog(newWorldHtml(true)); raceSync(); break;
       case 'saves': this.armed = ''; void this.openSaves(); break;
       case 'config': this.waiting = this.refused = ''; this.openDialog(configHtml(sim, this.r)); break;
       case 'help': this.openDialog(helpHtml()); break;
       case 'close': this.closeDialog(); break;
-      case 'races': { const l = [...document.querySelectorAll<HTMLInputElement>('#dlg [name=sp]')], n = new Set([...l].sort(() => Math.random() - 0.5).slice(0, 8)); for (const q of l) q.checked = id === 'todas' || (id === 'azar' && n.has(q)); raceCount(); break; }
+      case 'races': racePack(id as Pack); break; case 'newtab': newTab(id); break;
       case 'regod': $<HTMLInputElement>('#dlg [name=god]').value = randomGod(); break;
       case 'reseed': $<HTMLInputElement>('#dlg [name=seed]').value = randomSeed(); break;
       case 'close-side': this.show(null); break; case 'pin': { const w = this.w; w.pin = !w.pin; if (w.pin) this.other.pin = false; this.docks(); if (w.pin) this.toast('Ventana fijada: lo próximo que abras va a otra.'); break; }
@@ -572,7 +573,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
     addEventListener('keyup', (e) => { if (e.key === 'Shift') this.hov.shift = false; });
     document.addEventListener('click', (e) => {
       const el = e.target as HTMLElement, b = el.closest<HTMLElement>('button'); if (!el.closest('#slotmenu')) $('#slotmenu').hidden = true; if (!$('#sysmenu').hidden && !el.closest('#sys') && (b || !el.closest('#sysmenu'))) this.system(false); if (OPEN.opts && el.isConnected && !el.closest('#bar')) { OPEN.opts = false; this.fitBar(); } if (b?.dataset.roll) { roll(b); return; } if (!el.closest('#find, [data-act=find]') || b?.dataset.found || b?.dataset.tool) this.finder(false); if (!b || this.dragged) return; const d = b.dataset, w = this.wins.find((q) => q.el.contains(b)); if (w) this.w = w; else if (!d.go && !d.act) this.free();
-      if (d.found && d.go) { this.find1(d.go); return; } if (d.findcat !== undefined) { this.cat = this.cat === d.findcat ? '' : d.findcat; this.drawFind(); return; } if (d.slot) { this.slotAct(d.slot, d.in ?? ''); return; } if (d.sub) { const [c, s] = d.sub.split(':'); OPEN.sub[c] = s; OPEN.all = false; this.drawBar(); return; }
+      if (d.fam) { const r = $('#tray .reel'), e = r.querySelector<HTMLElement>(`[data-set=${d.fam}]`); if (e) r.scrollBy({ left: e.getBoundingClientRect().left / prefs.scale - r.getBoundingClientRect().left / prefs.scale }); return; } if (d.found && d.go) { this.find1(d.go); return; } if (d.findcat !== undefined) { this.cat = this.cat === d.findcat ? '' : d.findcat; this.drawFind(); return; } if (d.slot) { this.slotAct(d.slot, d.in ?? ''); return; } if (d.sub) { const [c, s] = d.sub.split(':'); OPEN.sub[c] = s; OPEN.all = false; this.drawBar(); return; }
       if (d.pref) { setPref(prefs, d.pref, defaults()); keep(); this.apply(); this.redoConfig(); return; } if (d.bind) { this.waiting = d.bind; this.refused = ''; this.redoConfig(); return; }
       if (d.build) { const [k, v] = d.build.split(':'); if (k === 'done') BUILD.done = v === '1'; else BUILD.lvl = +v; this.drawBar(); return; }
       if (d.play) { if (d.play.startsWith('tomar')) this.setPaused(false); this.play.click(d.play); } else if (d.go) { if (d.spot) this.find1(d.go); else this.go(d.go); } else if (d.ev) { this.openEvent(+d.ev); b.closest('.note')?.remove(); } else if (d.see) { const v = this.sim.st.events.find((q) => q.id === +d.see!); if (v && v.x >= 0) { this.reveal(v.x, v.y); this.mark(v); this.toast(v.s); } }
@@ -604,8 +605,8 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
     $('#size').addEventListener('input', (e) => this.setRadius(+(e.target as HTMLInputElement).value));
     const jump = (e: PointerEvent) => { if (!e.buttons) return; const q = mini.getBoundingClientRect(); this.follow = 0; this.r.cam.centerTile(((e.clientX - q.left) / q.width) * this.sim.w.w, ((e.clientY - q.top) / q.height) * this.sim.w.h); }; mini.addEventListener('pointerdown', jump); mini.addEventListener('pointermove', jump);
     const dlg = $<HTMLDialogElement>('#dlg'); dlg.addEventListener('cancel', (e) => { if (this.preview) e.preventDefault(); else if (this.play.id && !this.play.me) this.play.leave(); });
-    dlg.addEventListener('submit', (e) => { e.preventDefault(); void this.create(readNewWorld(e.target as HTMLFormElement)); });
-    dlg.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.type === 'range') $('output', t.parentElement!).textContent = t.value + t.dataset.unit; else if (t.name === 'sp') raceCount(); });
+    dlg.addEventListener('submit', (e) => { e.preventDefault(); void this.create(readNewWorld(new FormData(e.target as HTMLFormElement))); });
+    dlg.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.type === 'range') $('output', t.parentElement!).textContent = t.value + t.dataset.unit; if (t.name === 'sp' || t.dataset.twin || t.name === 'civs') raceSync(t); });
     $('#file').addEventListener('change', (e) => { const t = e.target as HTMLInputElement, f = t.files?.[0]; t.value = ''; if (f) void this.open(() => store.importFile(f)); });
     new ResizeObserver(() => this.r?.resize()).observe(map);
     document.addEventListener('visibilitychange', () => { if (document.hidden) void this.autosave(); else this.last = performance.now(); this.away(); });

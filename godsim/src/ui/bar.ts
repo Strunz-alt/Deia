@@ -44,8 +44,8 @@ export function trayHtml(id: string): string {
   const c = catById(id); if (!c) return ''; const s = subOf(c), all = OPEN.all, tools = toolsOf(s, prefs, all).filter((t) => s.id !== 'adornos' || !BUILD.arq || t.id === 'o-quitar' || ORN[t.id.slice(2)]?.cult === BUILD.arq), wins = s.panels ?? [];
   // Con tres subcategorías o menos entra todo en una línea; con más, van en una fila fina arriba.
   const subs = c.subs.length < 2 ? '' : `<div class="pick subs" role="group" aria-label="${esc(c.name)}">${c.subs.map((q) => `<button data-sub="${c.id}:${q.id}" aria-pressed="${q === s}">${esc(q.name)}</button>`).join('')}</div>`;
-  const links = tools.length && wins.length ? `<span class="wins">Ver ${wins.map((p) => `<button class="lk" data-panel="${p}">${esc(PANELS.find((q) => q[0] === p)![1])}</button>`).join('')}</span>` : '', tail = (s.works ? optsButton() : '') + links;
-  const body = reel(set(tools.map(toolSlot), '', s.id) + (prefs.mode === 'basico' ? more(all ? s.tools.length : hiddenIn(s)) : '') + (tools.length ? '' : set(wins.map(panelSlot))));
+  const links = tools.length && wins.length ? `<span class="wins">Ver ${wins.map((p) => `<button class="lk" data-panel="${p}">${esc(PANELS.find((q) => q[0] === p)![1])}</button>`).join('')}</span>` : '', fams = s.sets ? `<span class="wins fams">Ir a ${s.sets.map((q) => `<button class="lk" data-fam="${q.id}">${esc(q.name)}</button>`).join('')}</span>` : '', tail = (s.works ? optsButton() : '') + links + fams;
+  const body = reel((s.sets ? s.sets.map((q) => set(toolsOf(q, prefs, true).map(toolSlot), q.name, q.id)).join('') : set(tools.map(toolSlot), '', s.id)) + (prefs.mode === 'basico' ? more(all ? s.tools.length : hiddenIn(s)) : '') + (tools.length ? '' : set(wins.map(panelSlot))));
   return c.subs.length > 3 ? `<div class="thin">${subs}${tail}</div>${row(body)}` : row(subs + body + tail);
 }
 /** Qué subcategoría manda en las opciones de construir: la del poder que está en la mano o la que se ve. */

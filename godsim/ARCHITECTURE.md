@@ -105,6 +105,7 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - **Trabajo**: `workMonth` mueve `Settlement.work`, `Person.tire` y `Person.tab`. `toil` entra en `pace`, `work.spend` en las metas de ropa, pan y herramientas, `work.raise` en los salarios y `onStrike` frena los oficios.
 - El jugador usa las órdenes `ley` (como proyecto o por imposición), `regimen`, `competencia`, `codigo`, `principio` y `costumbre`.
 - `sim/cases.ts` arma las diez situaciones que usan las pruebas y el diálogo de Mundo nuevo.
+- `entities/featured.ts` dice qué diez razas se muestran primero, con su rasgo y su frase. Es un dato de presentación: ninguna regla lo mira, y no cambia los números de `SPECIES`. Para cambiar una destacada se toca sólo esa lista.
 
 ### Historia del pensamiento jurídico (`src/juris/`)
 
@@ -374,8 +375,9 @@ Regla: ninguna política toca un resultado. Toca una variable (tasa, capital, mo
 ## Interfaz
 
 - `ui/tema.css` se genera con `art/interfaz/gris_blanco.py` a partir de la hoja original.
-- `ui/ventanas.css`, `ui/barra.css` y `ui/fichas.css`, que se cargan al final, sólo reparten el espacio (ventanas, ficha al pasar, buscador, leyenda, tamaños; la barra y el menú; las fichas con secciones). Colores y marcos salen siempre de `tema.css`.
-- `ui/catalog.ts` es la lista de categorías, subcategorías y herramientas esenciales. Una herramienta nueva se suma ahí; `tests/ui.test.ts` falla si falta o si está repetida. `ui/bar.ts` la dibuja. `FRONT` y `BEHIND` reparten las ventanas de Mundo: a la vista o en «Más»; una ventana nueva va en una de las dos.
+- `ui/ventanas.css`, `ui/barra.css`, `ui/fichas.css` y `ui/mundonuevo.css`, que se cargan al final, sólo reparten el espacio (ventanas, ficha al pasar, buscador, leyenda, tamaños; la barra y el menú; las fichas con secciones; Mundo nuevo y las familias de razas).
+- `ui/newworld.ts` es la ventana de Mundo nuevo: Crear, Avanzado y Escenarios son tres paneles del mismo formulario, así que lo elegido en uno sigue al pasar a otro. La casilla `sp` de cada raza está una sola vez; en Avanzado las destacadas son un espejo (`data-twin`) de su tarjeta, y `raceSync` los iguala. No hay permiso aparte: una raza prendida puede salir. `packed` resuelve los botones de grupo y `forecastText` dice qué va a pasar. Colores y marcos salen siempre de `tema.css`.
+- `ui/catalog.ts` es la lista de categorías, subcategorías y herramientas esenciales. Una herramienta nueva se suma ahí; `tests/ui.test.ts` falla si falta o si está repetida. `ui/bar.ts` la dibuja. Una subcategoría puede mostrarse en grupos con nombre (`sets`), que pueden repetir algo de otra: así «Todas las razas» lista las 45 por familia aunque las diez destacadas vivan en la suya. `FRONT` y `BEHIND` reparten las ventanas de Mundo: a la vista o en «Más»; una ventana nueva va en una de las dos.
 - **La barra** tiene tres estados: abierta (una fila de herramientas y, con más de tres subcategorías, una fila fina), achicada a la línea del poder que está en la mano, y plegada. `App.trayOn` decide cuál, a partir de `prefs.open`, el poder, si se pidió ver la bandeja (`wide`) y, en pantallas chicas, si hay una ficha abierta; `fitBar` lo aplica. `ui/reel.ts` mueve la fila con flechas y rueda, acorta las pestañas si no entran y devuelve el foco después de redibujar. Topes de alto: 130 px a 1440×900 y 1920×1080, 110 a 1366×768.
 - Las opciones de construir (`#opts`) y el menú del programa (`#sysmenu`: mundo nuevo, partidas, ajustes, ayuda) son ventanitas que se cierran con Escape o tocando afuera.
 - `ui/prefs.ts` guarda las preferencias de quien juega en el navegador (`godsim.interfaz`): modo, tamaño, demora de la ficha, favoritas, recientes, orden, teclas. Nunca entran en la partida.

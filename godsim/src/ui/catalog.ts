@@ -1,3 +1,4 @@
+import { FEATURED_SP, isFeatured } from '../entities/featured';
 import { SPECIES, type Clan } from '../entities/races';
 import { BUILD_CATS, GROUPS, toolById, type Tool } from './tools';
 import type { PanelId } from './panels';
@@ -7,17 +8,17 @@ import { FAV, ordered, prefs, type Mode, type Prefs } from './prefs';
  * Cómo se reparten las herramientas en la barra. Son sólo datos: para sumar una categoría o mudar un poder se toca esta lista.
  * Cada herramienta vive en un solo lugar; `tests/ui.test.ts` exige que no falte ninguna.
  */
-export interface Sub { id: string; name: string; tools: string[]; /** Muestra cómo y con qué estilo se construye. */ works?: boolean; /** Ventanas que ayudan a esta tarea. */ panels?: PanelId[] }
+export interface Sub { id: string; name: string; tools: string[]; /** Se muestra en grupos con nombre, que pueden repetir algo de otra subcategoría. El orden propio se guarda por grupo. */ sets?: Omit<Sub, 'sets'>[]; /** Muestra cómo y con qué estilo se construye. */ works?: boolean; /** Ventanas que ayudan a esta tarea. */ panels?: PanelId[] }
 export interface Category { id: string; name: string; icon: string; desc: string; subs: Sub[] }
 
 const from = (g: string, i: number) => GROUPS.find((q) => q.id === g)!.sets[i].map((t) => t.id), built = (cat: string) => from('construir', 1 + BUILD_CATS.findIndex(([c]) => c === cat));
-const CLAN_TAB: Record<Clan, string> = { clasica: 'Pueblos clásicos', monstruosa: 'Monstruosos', sobrenatural: 'Sobrenaturales', animal: 'Animales con habla', acuatica: 'Acuáticos' };
+const CLAN_TAB: Record<Clan, string> = { clasica: 'Clásicas', monstruosa: 'Monstruosas', sobrenatural: 'Sobrenaturales', animal: 'Animales con habla', acuatica: 'Acuáticas' };
 export const CATEGORIES: Category[] = [
   { id: 'creacion', name: 'Creación', icon: 'terreno', desc: 'Terreno, vegetación, agua, montañas y todo lo que se construye.', subs: [
     { id: 'relieve', name: 'Relieve', tools: ['subir', 'bajar', 'bosque', 'talar', 'fertil', 'r-campo', 'r-camino'] }, { id: 'suelos', name: 'Suelos y agua', tools: from('terreno', 1) }, { id: 'vetas', name: 'Yacimientos', tools: from('terreno', 2) }, { id: 'regiones', name: 'Regiones únicas', tools: from('regiones', 0), panels: ['criaturas'] },
     ...BUILD_CATS.filter(([c]) => c !== 'defensa').map(([c, n]): Sub => ({ id: c, name: c === 'culturas' ? 'De cada cultura' : n, tools: built(c), works: true })), { id: 'obras', name: 'Obras', tools: ['r-terminar', 'r-subir', 'r-arreglar', 'r-estilo'], works: true }] },
   { id: 'vida', name: 'Vida', icon: 'vida', desc: 'Pueblos, animales y lo que les pasa a sus cuerpos.', subs: [
-    ...(Object.keys(CLAN_TAB) as Clan[]).map((c) => ({ id: c, name: CLAN_TAB[c], tools: SPECIES.flatMap((d, i) => (d.clan === c ? ['s' + i] : [])) })), { id: 'animales', name: 'Animales', tools: from('vida', 1), panels: ['datos'] }, { id: 'cuerpos', name: 'Salud y edad', tools: ['curacion', 'cordura', 'g-joven', 'g-viejo', 'c-hijos', 'copiar', 'resurreccion'] }] },
+    { id: 'destacadas', name: 'Destacadas', tools: FEATURED_SP.map((i) => 's' + i) }, { id: 'razas', name: 'Todas las razas', tools: SPECIES.flatMap((_, i) => (isFeatured(i) ? [] : ['s' + i])), sets: (Object.keys(CLAN_TAB) as Clan[]).map((c) => ({ id: c, name: CLAN_TAB[c], tools: SPECIES.flatMap((d, i) => (d.clan === c ? ['s' + i] : [])) })) }, { id: 'animales', name: 'Animales', tools: from('vida', 1), panels: ['datos'] }, { id: 'cuerpos', name: 'Salud y edad', tools: ['curacion', 'cordura', 'g-joven', 'g-viejo', 'c-hijos', 'copiar', 'resurreccion'] }] },
   { id: 'civilizaciones', name: 'Civilizaciones', icon: 'ciudades', desc: 'Ciudades, reinos, culturas y personajes.', subs: [
     { id: 'ciudades', name: 'Ciudades', tools: ['l-colonia', 'l-ampliar', 'l-nadie', 'transmitir', 'v-capital', 'v-ceder', 'v-independencia'], panels: ['ciudades', 'culturas'] }, { id: 'reinos', name: 'Reinos', tools: ['bandera', 't-unir', 't-vasallo', 't-liberar', 'motin', 'v-revuelta'], panels: ['reinos'] },
     { id: 'personas', name: 'Personas', tools: ['jugar', 'mano', 'iman', 'mudar', 'coronar', 'casar', 'predicar'], panels: ['personas', 'casas', 'credos'] }] },
@@ -48,7 +49,7 @@ const ADMIN = ['administracion', 'civilizaciones', 'militar', 'creacion', 'vida'
 export const categories = (mode: Mode = prefs.mode): Category[] => (mode === 'admin' ? ADMIN.map((id) => catById(id)!) : CATEGORIES);
 export const handy = (p: Prefs = prefs): { fav: Tool[]; recent: Tool[] } => { const f = (l: string[]) => l.map(toolById).filter((t): t is Tool => !!t); return { fav: f(p.fav), recent: f(p.recent.filter((q) => !p.fav.includes(q))) }; };
 /** Ids del grupo que se está ordenando. */
-export const idsOf = (group: string): string[] => (group === FAV ? prefs.fav : CATEGORIES.flatMap((c) => c.subs).find((s) => s.id === group)?.tools ?? []);
+export const idsOf = (group: string): string[] => (group === FAV ? prefs.fav : CATEGORIES.flatMap((c) => c.subs.flatMap((s) => [s, ...(s.sets ?? [])])).find((s) => s.id === group)?.tools ?? []);
 
 /** Las ventanas de Mundo: las de todos los días a la vista y el resto detrás de «Más», por tema. Cada una está una sola vez. */
 export const FRONT: PanelId[] = ['cronica', 'favoritos', 'historias', 'reinos', 'ciudades', 'personas', 'guerras'];

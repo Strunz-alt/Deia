@@ -17,13 +17,13 @@ import { milLock } from '../politics/command';
 import type { Layer } from '../render/overlay';
 import { GROUND } from '../render/palette';
 import type { Pick } from '../render/renderer';
-import { animalSprite, buildingSprite, personSprite } from '../render/sprites';
+import { animalSprite, buildingSprite } from '../render/sprites';
 import type { Command } from '../sim/commands';
 import { postLock } from '../sim/edit';
 import type { Sim } from '../sim/sim';
 import { B, BIOMES } from '../world/biomes';
 import { ORE } from '../world/world';
-import { iconUrl } from './icons';
+import { iconUrl, raceLook } from './icons';
 import { COSMO } from '../culture/cosmos';
 import { colonyLock, raiseLock, townFor, type Folk, type Rework } from '../divine/works';
 import { BUILDINGS } from '../economy/buildings';
@@ -93,7 +93,7 @@ export const GROUPS: ToolGroup[] = [
     SHORT.map(biome),
     [ore(ORE.STONE, 'piedra', 'Piedra'), ore(ORE.IRON, 'hierro', 'Hierro'), ore(ORE.COAL, 'carbon', 'Carbón'), ore(ORE.GOLD, 'oro_m', 'Oro'), ore(ORE.COPPER, 'cobre', 'Cobre'), ore(ORE.TIN, 'estano', 'Estaño'), ore(ORE.CLAY, 'arcilla', 'Arcilla')]] },
   { id: 'vida', name: 'Vida', sets: [
-    SPECIES.map((d, sp): Tool => ({ id: 's' + sp, name: d.plural, desc: `${d.desc} ${raceText(sp)}`, radius: 0, drag: false, color: '#ffe26b', icon: () => personSprite(sp, 'agricultor', 0, 3, 0, false, ['#3b6fd8', '#17a398', '#ee7b30', '#d8433b'][sp & 3], false).toDataURL(), cast: (s, x, y) => (BIOMES[s.w.biome[s.idx(x, y)]].cost >= 99 ? 'Necesitan tierra firme.' : { k: 'gente', x, y, sp, n: 14 }) })),
+    SPECIES.map((d, sp): Tool => ({ id: 's' + sp, name: d.plural, desc: `${d.desc} ${raceText(sp)}`, radius: 0, drag: false, color: '#ffe26b', icon: () => raceLook(sp).toDataURL(), cast: (s, x, y) => (BIOMES[s.w.biome[s.idx(x, y)]].cost >= 99 ? 'Necesitan tierra firme.' : { k: 'gente', x, y, sp, n: 14 }) })),
     ANIMALS.map((d, sp): Tool => ({ id: 'a' + sp, name: d.plural, desc: `Suelta una manada. Viven en ${d.biomes.map((b) => BIOMES[b].name.toLowerCase()).join(', ')}.`, radius: 2, drag: false, color: '#ffe26b', icon: () => animalSprite(sp, 0).toDataURL(), cast: (s, x, y) => (!roams(sp, s.w.biome[s.idx(x, y)]) ? (marine(sp) ? 'Viven en el mar.' : 'Necesitan tierra firme.') : { k: 'animal', x, y, sp, n: d.herd }) }))] },
   { id: 'mitos', name: 'Mitos', sets: [
     myths(false), myths(true),

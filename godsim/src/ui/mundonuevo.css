@@ -1,0 +1,19 @@
+/* ---- Mundo nuevo y familias de razas en la barra. Sólo reparto: marcos y colores son los de tema.css ---- */
+dialog:has(#new-form){width:min(880px,var(--vw) - 20px);padding-top:0}
+#new-form>header{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0 6px;background:#fafeff}
+#new-form h2{flex:1;margin:0;padding:0;background:none;text-align:left;font-size:28px}#new-form .go{font-size:19px;min-height:46px;padding-inline:26px!important}
+.ptabs.three{flex:1 0 100%;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0}.ptabs.three button{justify-content:center;min-height:36px}
+#new-form [data-pane]{margin-top:8px}#new-form [data-pane]>*+*{margin-top:12px}#new-form [hidden]{display:none}
+#new-form .acts{margin:0 0 8px}
+.rcards{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.rcard{position:relative;cursor:pointer}.rcard input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.rcard span{display:grid;justify-items:center;align-content:start;gap:2px;height:100%;box-sizing:border-box;padding:7px 6px 8px;text-align:center;border:6px solid transparent;border-image:var(--p-boton) 3 fill/6px;image-rendering:pixelated;opacity:.55}
+.rcard .face{width:auto;max-width:100%;height:50px;image-rendering:pixelated;filter:grayscale(1)}.rcard b{font:700 17px/1.1 var(--head)}.rcard em{font-style:normal;font-size:14px;line-height:1.15}.rcard small{font-size:13px;line-height:1.2}
+.rcard input:checked+span{opacity:1;box-shadow:inset 0 0 0 2px var(--go)}.rcard input:checked+span .face{filter:none}.rcard input:checked+span em{font-weight:700}
+.rcard span::after{content:'';position:absolute;right:9px;top:8px;width:16px;height:16px;line-height:16px;font-size:15px;box-shadow:inset 0 0 0 2px #818386}.rcard input:checked+span::after{content:'✓';background:var(--go);color:var(--go-ink);box-shadow:none}
+.rcard input:focus-visible+span{outline:2px solid var(--go);outline-offset:2px}
+.scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;margin-bottom:6px}.scenes button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;white-space:normal;padding:5px 8px!important}
+/* familias en la bandeja: en pantalla ancha se nombran arriba, en la fila fina; en celular, sobre cada grupo */
+@media (min-width:981px){#bar .fams~*{margin:0}#tray:has(.fams) .set.named{padding-top:0}#tray:has(.fams) .set.named h4{display:none}#tray:has(.fams) .set+.set{border-left:2px solid #c1c4c8;padding-left:10px}}
+@media (max-width:980px){.fams{display:none}#new-form h2{font-size:22px}#new-form>header{gap:6px}#new-form .go{padding-inline:12px!important;font-size:17px;min-height:44px}#new-form button,#new-form summary,#new-form input:not([type=checkbox],[type=radio],[type=range]),#new-form select{min-height:40px}#new-form input[type=range]{min-height:32px}.ptabs.three{margin:0;overflow:visible}
+.rcards{grid-template-columns:1fr 1fr}.race label,.races .line,#new-form .line{min-height:40px}#new-form .seg{flex-wrap:wrap}#new-form .seg span{min-height:40px;box-sizing:border-box}}
