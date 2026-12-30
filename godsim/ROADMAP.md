@@ -305,6 +305,14 @@ Cada etapa se cierra con pruebas propias, guardado compatible y su informe antes
 
 - [x] Reservas del Estado, revueltas con costo y secesiones que se cierran (medición en `docs/equilibrio/`).
 
+## Etapa de corrección
+
+Pedido en `docs/pedidos/correccion.md`.
+
+- [x] **A. Errores comprobados**: juego que se congelaba, guardado único, expediciones que llenaban la crónica, referencias a muertos, herramientas mudas y textos sin concordancia.
+- [ ] **B. Desequilibrios**: guerras, reino único, envejecimiento, peso de la partida y velocidad.
+- [ ] **C. Revisión por áreas** (`docs/auditoria.md`) y `npm run auditoria`.
+
 ## Equilibrio por ajustar
 
 - Las guerras de independencia son raras: la corona suele pactar o castigar antes. Alguna ciudad todavía gana 3 alzamientos en 50 años.

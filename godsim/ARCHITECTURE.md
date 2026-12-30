@@ -508,6 +508,14 @@ Los tres sistemas se alimentan entre sí: sin reserva no hay guardia, sin guardi
 - **Rivales** (`politics/diplomacy.ts`): `wary` dice si un reino tiene un vecino hostil que le conviene vigilar; entonces guarda más soldados en paz. `contested` (`politics/kingdom.ts`) es la legitimidad debajo de la cual una sucesión termina en guerra; sube con la cantidad de ciudades.
 - **Medir**: `npm run balance` corre tres semillas y escribe un informe. Los de cada etapa están en `docs/equilibrio/`.
 
+## Que nada falle en silencio
+
+- **Pantalla** (`ui/crash.ts`): el cuadro siguiente se pide antes que nada. Simulación, dibujo y tareas corren por separado: si una falla, las demás siguen. El primer error muestra un cartel con «Exportar la partida» y «Guardar el detalle»; tres en diez segundos pausan el juego. Después de un error de simulación no se guarda solo.
+- **Guardado** (`persistence/copies.ts`): cada mundo tiene su propio guardado automático, con tres copias separadas por cinco minutos o más y un tope de 240 MB. Al faltar lugar salen primero las copias viejas de otros mundos, nunca la última de ninguno. Si una copia no abre se ofrece la anterior, y volver a una vieja abre una rama aparte.
+- **Referencias** (`sim/refs.ts`): `sweep` conoce todo lugar que guarda el id de una persona viva y lo deja libre el día en que alguien muere. Un campo nuevo que guarde personas se agrega ahí. Lo que es memoria (biografías, parentescos, crónica, causas cerradas) sí puede nombrar muertos.
+- **Herramientas** (`divine/locks.ts`): cada poder y herramienta dice por qué no haría nada en ese lugar antes de gastarse. `tests/silencio.test.ts` prueba todas en todos los biomas.
+- **Textos** (`history/prose.ts`): `the`, `agree`, `count` y `polish` resuelven artículo, género, número y enlaces (e, u, del, al). Toda crónica pasa por `prose` y toda ficha por `polish`. `tests/lint.ts` busca defectos.
+
 ## Decisiones
 
 | Decisión | Motivo |
