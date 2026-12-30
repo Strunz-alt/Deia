@@ -86,7 +86,7 @@ export function armsCommand(sim: Sim, c: ArmsCommand): void {
     }
     case 'nombre': { const s = v.trim().slice(0, 40); if (u && !u.dead && s && s !== u.name) { note(sim, u, `Antes se llamaba ${u.name}.`); u.name = s; } break; }
     case 'clase': { const o = u && sim.king(u.kingdom); if (u && o && u.role !== v && !roleLock(sim, u, v)) startShift(sim, o, u, v, 'así lo ordena el gobierno'); break; }
-    case 'mision': if (a && a.state !== 'golpe' && a.state !== 'retirada' && v in GOALS && v !== 'socorro' && a.goal !== v) { a.aid = undefined; setGoal(sim, a, v as Goal, `${GOALS[v as Goal][0].toLowerCase()}, por orden del gobierno`); } break;
+    case 'mision': if (a && a.state !== 'golpe' && a.state !== 'retirada' && v in GOALS && v !== 'socorro' && a.goal !== v) { delete a.aid; setGoal(sim, a, v as Goal, `${GOALS[v as Goal][0].toLowerCase()}, por orden del gobierno`); } break;
     case 'plan': if (a?.bat && v in PLANS) forcePlan(sim, a, v as Plan); break;
     case 'formar': if (u && u.army && !u.dead) { u.formFix = c.n !== undefined && FORMS[c.n] && !formLock(sim, u, c.n) ? c.n : -1; if (u.formFix >= 0) u.form = u.formFix; } break;
     case 'partir': if (a) split(sim, a); break;

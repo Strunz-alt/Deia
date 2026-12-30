@@ -76,7 +76,7 @@ export function reckon(sim: Sim, a: Party, men: Person[], s: Settlement): void {
     if (i.slot === 'poción') { give(sim, men.find((p) => !p.items?.some((q) => q.slot === 'poción')) ?? men[0], i, 'Le tocó a'); continue; }
     const got = sell(sim, s.id, i, own); if (got) { if (o) { o.gold += got * cut; o.inc += got * cut; } men.forEach((p, n) => (p.gold += got * (1 - cut) * part[n])); } else if (o && !o.dead) o.items.push(i); else give(sim, men[0], i, 'Se lo quedó');
   }
-  a.stash = []; a.job = 0; a.plan = undefined; a.dmg = {}; if (pot > 8) sim.log('criatura', `${a.name} vuelven a ${s.name} con ${Math.round(pot)} de oro${paid ? ' y el encargo cumplido' : ''}.`, 1, { set: s.id, who: [a.leader] });
+  a.stash = []; a.job = 0; delete a.plan; a.dmg = {}; if (pot > 8) sim.log('criatura', `${a.name} vuelven a ${s.name} con ${Math.round(pot)} de oro${paid ? ' y el encargo cumplido' : ''}.`, 1, { set: s.id, who: [a.leader] });
 }
 /** El grupo entró a la guarida y ya no queda quien la defienda. */
 export function storm(sim: Sim, a: Party, lairId: number): void {

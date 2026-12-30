@@ -225,7 +225,7 @@ export function updateArmies(sim: Sim): void {
       for (const q of st.settlements) { const d = Math.max(Math.abs(gen.x - q.x), Math.abs(gen.y - q.y)); if (!q.dead && sim.atWar(q.kingdom, a.kingdom) && (q.walls > 0 ? gap(sim, q, gen) <= 2 : d <= 3)) { a.target = q.id; a.state = 'asedio'; a.since = sim.tick; say(sim, `${q.walls > 0 ? 'Empieza el sitio de' : 'Tus tropas entran en'} ${q.name}. Quedate cerca hasta que caiga.`); break; } }
     } else if (a.state === 'marcha' && a.post) {
       if (a.aid && aidStep(sim, a, gen) === 'vuelve') { retreat(sim, a, ''); continue; }
-      if (sim.tick - a.since > TPY * 2) { a.post = undefined; retreat(sim, a, ''); }
+      if (sim.tick - a.since > TPY * 2) { delete a.post; retreat(sim, a, ''); }
     } else if (a.state === 'marcha') {
       if (!t || !sim.atWar(t.kingdom, a.kingdom)) { const w = war; const n = w && pickTarget(sim, k, gen.x, gen.y, w.a.includes(k.id) ? w.d : w.a); if (n) { a.target = n.id; gen.path = null; } else retreat(sim, a, ''); continue; }
       const d = Math.max(Math.abs(gen.x - t.x), Math.abs(gen.y - t.y));
@@ -255,7 +255,7 @@ export const armyRank = (n: number): string => (n >= 150 ? 'Ejército' : n >= 60
 export function orderArmy(sim: Sim, a: Army, op: 'retirar' | 'objetivo', set = 0): void {
   if (a.state === 'golpe') return; // Ya no obedece.
   if (op === 'retirar') { if (a.state !== 'retirada') retreat(sim, a, ''); return; }
-  const t = sim.sett(set); if (!t || !sim.atWar(t.kingdom, a.kingdom)) return; a.target = t.id; a.post = undefined; a.state = 'marcha'; a.since = sim.tick; const g = sim.person(a.general); if (g) g.path = null;
+  const t = sim.sett(set); if (!t || !sim.atWar(t.kingdom, a.kingdom)) return; a.target = t.id; delete a.post; a.state = 'marcha'; a.since = sim.tick; const g = sim.person(a.general); if (g) g.path = null;
 }
 /** Convoyes: cada mes, la base manda víveres a pie a las huestes que se quedan cortas. */
 function supply(sim: Sim): void {
@@ -278,7 +278,7 @@ function plunder(sim: Sim, a: Army, gen: Person, own: Settlement, men: Person[])
 
 /** Media vuelta. Devuelve false si no se van: con la ciudad abierta y nadie que la cierre, el miedo se pasa y vuelven sobre ella. */
 export function retreat(sim: Sim, a: Army, why: string): boolean {
-  if (why && !led(sim, a) && open(sim, a)) { a.state = 'asedio'; a.since = sim.tick; a.goal = 'asalto'; a.post = undefined; a.bat = null; a.orderly = false; a.morale = Math.max(a.morale, 38); for (const u of sim.st.units) if (u.army === a.id) { u.cmd = u.next = null; u.mor = Math.max(u.mor, 40); } for (const id of a.men) { const p = sim.person(id); if (p) p.path = null; } tell(sim, a, `Iban a irse, pero ya nadie les cierra el paso en ${sim.sett(a.target)!.name}: vuelven sobre la ciudad.`); return false; }
+  if (why && !led(sim, a) && open(sim, a)) { a.state = 'asedio'; a.since = sim.tick; a.goal = 'asalto'; delete a.post; a.bat = null; a.orderly = false; a.morale = Math.max(a.morale, 38); for (const u of sim.st.units) if (u.army === a.id) { u.cmd = u.next = null; u.mor = Math.max(u.mor, 40); } for (const id of a.men) { const p = sim.person(id); if (p) p.path = null; } tell(sim, a, `Iban a irse, pero ya nadie les cierra el paso en ${sim.sett(a.target)!.name}: vuelven sobre la ciudad.`); return false; }
   const boss = sim.person(a.general), aim = why && a.state !== 'retirada' ? sim.sett(a.target) : undefined, held = aim && boss && sim.atWar(aim.kingdom, a.kingdom) && (aim.walls > 0 ? gap(sim, aim, boss) <= 5 : Math.max(Math.abs(boss.x - aim.x), Math.abs(boss.y - aim.y)) <= 10) ? aim : undefined; if (held && (held.walls > 0 || guards(sim, held, 12).length > 2)) { const k = sim.king(a.kingdom)!, d = sim.king(held.kingdom); sim.log('batalla', `${held.name} resiste: ${sealed(sim, held) ? 'la muralla le cierra el paso' : held.walls > 0 ? 'los defensores le cierran el paso en la brecha' : 'la línea de defensa le cierra el paso'} a la hueste de ${k.name}, que no logra entrar y se retira. Vuelven ${a.men.length} de ${a.size0}.`, 3, { k: [k.id, ...(d ? [d.id] : [])], set: held.id, who: [a.general] }); }
   else if (why) { const k = sim.king(a.kingdom)!, t = sim.setts.get(a.target); sim.log('batalla', `La hueste de ${k.name} ${why} ${t ? `de los campos de ${t.name}` : ''}: vuelven ${a.men.length} de ${a.size0}.`.replace('  ', ' '), 2, { k: [k.id], set: t?.id, who: [a.general] }); }
   if (why && !a.orderly) abandon(sim, a); a.state = 'retirada'; a.since = sim.tick; a.bat = null; const g = sim.person(a.general); if (g) g.path = null; for (const id of a.men) { const p = sim.person(id); if (p) p.path = null; }

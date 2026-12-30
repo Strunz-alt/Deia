@@ -42,7 +42,7 @@ export function strategy(sim: Sim, k: Kingdom, w: War, target: Settlement, gen: 
   ]; const lean = k.mil.bent; for (const q of l) { if (q[1] > -1) q[1] += (k.mil.war ? WAYS[k.mil.war.way].goals[q[0]] ?? 0 : 0) + sim.rng.bell() * 0.12 + (lean === 'ataque' && (q[0] === 'asalto' || q[0] === 'campal') ? 0.12 : lean === 'defensa' && q[0] !== 'asalto' ? 0.1 : 0); } l.sort((a, b) => b[1] - a[1]); return { goal: l[0][0], why: l[0][2] };
 }
 /** Cambia el objetivo en marcha: quien juega o quien manda. */
-export function setGoal(sim: Sim, a: Army, goal: Goal, why: string): void { a.goal = goal; a.why = why; if (goal !== 'campal' && goal !== 'corte' && !a.aid) a.post = undefined; const g = sim.person(a.general); if (g) g.path = null; tell(sim, a, `Nuevo objetivo: ${why}.`); }
+export function setGoal(sim: Sim, a: Army, goal: Goal, why: string): void { a.goal = goal; a.why = why; if (goal !== 'campal' && goal !== 'corte' && !a.aid) delete a.post; const g = sim.person(a.general); if (g) g.path = null; tell(sim, a, `Nuevo objetivo: ${why}.`); }
 
 /** Lo que se carga antes de salir: flechas y vendas. */
 export function kit(a: Army, base: Settlement, men: Person[]): void { const bows = men.filter(ranged).length, wood = take(base, R.WOOD, Math.min(base.stock[R.WOOD] * 0.3, bows * 0.5)); a.ammo = Math.round(bows * 6 + wood * 22); a.med = Math.round(4 + take(base, R.CLOTH, Math.min(base.stock[R.CLOTH] * 0.3, men.length * 0.08)) * 6); }
