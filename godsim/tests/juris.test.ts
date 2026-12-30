@@ -16,7 +16,8 @@ import type { Command } from '../src/sim/commands';
 import type { Sim } from '../src/sim/sim';
 import { R, type Government, type Kingdom } from '../src/sim/state';
 import { cityTab } from '../src/ui/city';
-import { kingdomTab, newLawUi } from '../src/ui/law';
+import { newLawUi } from '../src/ui/law';
+import { kingdom, placeKing } from '../src/ui/kingdom';
 import { labourBox } from '../src/ui/juris';
 import { run } from './helpers';
 
@@ -94,7 +95,7 @@ test('las políticas económicas mueven los números que muestran', () => {
 
 test('todo se guarda, se carga igual y se dibuja sin datos rotos', () => {
   const a = legalCase('republica', 3), k = big(a); go(a, { k: 'regimen', r: k.id, gov: 'democracia' }); go(a, { k: 'competencia', r: k.id, b: 'penal', seat: 'ciudad' }); impose(a, k, 'ec_obras'); run(a, 90); const b = fromText(toText(a)); run(a, 60); run(b, 60); expect(toText(b)).toBe(toText(a));
-  for (const tab of ['doctrina', 'codigos', 'economia'] as const) { const h = kingdomTab(a, big(a), { ...newLawUi(), tab }); expect(h).not.toMatch(/undefined|NaN|\[object/); expect(h.length).toBeGreaterThan(400); } for (const s of a.livingSetts()) expect(cityTab(a, s)).not.toMatch(/undefined|NaN|\[object/);
+  for (const tab of ['doctrina', 'codigos', 'economia'] as const) { const h = ((q) => kingdom(a, big(a), { ...newLawUi(), tab: q[0], part: (q[1] as 'doctrina') }))(placeKing(tab)); expect(h).not.toMatch(/undefined|NaN|\[object/); expect(h.length).toBeGreaterThan(400); } for (const s of a.livingSetts()) expect(Object.values(cityTab(a, s)!).join('')).not.toMatch(/undefined|NaN|\[object/);
 }, 60000);
 
 test('el taller al límite estalla en huelga y la liga legisla ciudad por ciudad', () => {

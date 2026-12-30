@@ -9,7 +9,8 @@ import { fromText, toText } from '../src/persistence/serialize';
 import { legalCase } from '../src/sim/cases';
 import type { Sim } from '../src/sim/sim';
 import { R } from '../src/sim/state';
-import { kingdomTab, newLawUi } from '../src/ui/law';
+import { LAW_PARTS, newLawUi } from '../src/ui/law';
+import { KTABS, kingdom } from '../src/ui/kingdom';
 import { run } from './helpers';
 
 const big = (s: Sim) => s.livingKings().sort((a, b) => b.pop - a.pop)[0];
@@ -48,7 +49,7 @@ test('todo el orden jurídico se guarda, se carga y sigue igual', () => {
 
 test('cada pestaña del reino se dibuja sin datos rotos', () => {
   const sim = legalCase('judicial'); run(sim, TPY); const k = big(sim), ui = newLawUi();
-  for (const tab of ['gobierno', 'leyes', 'codigos', 'doctrina', 'economia', 'justicia', 'tributos', 'historia'] as const) for (const list of ['vigentes', 'propuestas', 'derogadas', 'posibles'] as const) for (const cases of ['abiertos', 'condenas', 'impunes', 'civiles'] as const) { const h = kingdomTab(sim, k, { ...ui, tab, list, cases }); expect(h.length).toBeGreaterThan(100); expect(h).not.toMatch(/undefined|NaN|\[object/); }
+  for (const [tab, part] of [...KTABS.map(([q]) => [q, 'normas'] as const), ...LAW_PARTS.map(([q]) => ['leyes', q] as const)]) for (const list of ['vigentes', 'propuestas', 'derogadas', 'posibles'] as const) for (const cases of ['abiertos', 'condenas', 'impunes', 'civiles'] as const) { const h = kingdom(sim, k, { ...ui, tab, part, list, cases }); expect(h.length).toBeGreaterThan(100); expect(h).not.toMatch(/undefined|NaN|\[object/); }
   expect(sim.livingSetts().every((s) => s.fisc[R.FOOD] >= 0)).toBe(true);
 });
 

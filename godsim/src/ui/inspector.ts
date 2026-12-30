@@ -1,5 +1,4 @@
-import { creedRows, kingRow } from './faith';
-import { reserveOf } from '../law/reserves';
+import { creedRows } from './faith';
 import { ornamentAt } from '../culture/ornaments';
 import { ornamentSprite } from '../render/art/ornaments';
 import { the } from '../siege/engines';
@@ -7,8 +6,8 @@ import { machineSheet } from './siege';
 import { COSMO } from '../culture/cosmos';
 import { maxLife } from '../entities/body';
 import { personSheet, type PersonTab, type SheetView } from './person';
-import { houseLink, houseSheet } from './society';
-import { cultLink, cultureSheet } from './culture';
+import { houseSheet } from './society';
+import { cultureSheet } from './culture';
 import { GOALS, partyOf } from '../myth/parties';
 import { MYTHS } from '../myth/bestiary';
 import { crewText } from './port';
@@ -22,16 +21,13 @@ import { TPY, yearOf } from '../core/calendar';
 import { BUILDINGS, HOUSE_CAP, buildingName, maxHp, supplied, working } from '../economy/buildings';
 import { PH, WORK_NAMES } from '../economy/jobs';
 import { stateOf } from '../economy/status';
-import { armies } from './army';
 import { shipSheet } from './port';
 import { hostSheet, unitSheet } from './legion';
 import { eventSheet, mediumSheet } from './news';
 import { town, type TownTab } from './town';
 import { fullName } from '../entities/life';
 import { survey, web } from '../world/survey';
-import { ANIMALS, SPECIES } from '../entities/species';
-import { GOVS } from '../politics/kingdom';
-import { TECH_BY_ID } from '../politics/tech';
+import { ANIMALS } from '../entities/species';
 import { TABOOS, VIRTUES } from '../politics/beliefs';
 import { UNITS } from '../politics/war';
 import { MONTH_NAMES } from '../core/calendar';
@@ -46,10 +42,10 @@ import { PER_BERRY, PER_WOOD, bushCap, fishCap } from '../world/deposits';
 import { ORE, ORE_NAMES, habitability } from '../world/world';
 import { roomOf } from '../economy/storage';
 import { droughtAt, tempNow } from '../world/environment';
-import { kingTabs, kingdomTab, newLawUi, type LawUi } from './law';
-import { treatyLock, type Treaty } from '../divine/realm';
-import { beast, buildingPic, crest, ico } from './icons';
-import { bar, esc, lineChart, link, row, sec, sw, tile, tiles } from './html';
+import { newLawUi, type LawUi } from './law';
+import { kingdom } from './kingdom';
+import { beast, buildingPic, ico } from './icons';
+import { bar, esc, link, row, sec, sw } from './html';
 
 /** Encabezado de una ficha: figura, nombre y lo esencial. */
 export const hero = (img: string, small: string, name: string, text: string) => `<header class="hero">${img ? `<div class="frame">${img}</div>` : ''}<div><small>${small}</small><h2>${name}</h2><p>${text}</p></div></header>`;
@@ -65,23 +61,6 @@ export function doing(sim: Sim, p: Person): string {
   const pt = partyOf(sim, p); if (pt && pt.goal !== 'descanso') return GOALS[pt.goal]; if (p.party < 0) return 'se esconde en tierras salvajes';
   if (!p.task) return 'decide qué hacer'; if (p.task.k !== 'trabajar') return p.task.k === 'construir' && p.task.ph !== PH.GO ? 'lleva materiales a una obra' : TASKS[p.task.k];
   const { ph, a } = p.task; return ph === PH.HAUL ? 'acarrea lo obtenido' : ph === PH.UNLOAD ? 'descarga en el depósito' : ph === PH.PICK ? 'recoge lo que obtuvo' : ph === PH.FETCH ? 'busca insumos' : ph === PH.GO ? `va camino a su tarea (${WORK_NAMES[a]})` : WORK_NAMES[a];
-}
-
-export function kingdom(sim: Sim, k: Kingdom, ui: LawUi): string {
-  const setts = sim.livingSetts(k.id).sort((a, b) => b.pop - a.pop), rels = Object.entries(k.rel).map(([id, r]) => ({ o: sim.king(+id), r })).filter((q) => q.o && !q.o.dead && q.r.met), wars = sim.st.wars.filter((w) => w.a.includes(k.id) || w.d.includes(k.id)).reverse();
-  const heir = sim.person(k.ruler)?.children.map((c) => sim.person(c)).filter((p): p is Person => !!p).sort((a, b) => a.born - b.born)[0], dyn = k.gov === 'monarquia' || k.gov === 'imperio' || k.gov === 'tribu';
-  const r0 = sim.person(k.ruler), head = hero(crest(k, 'xl'), `${GOVS[k.gov].label}, desde el año ${yearOf(k.founded)}`, esc(k.name), k.dead ? `Desapareció en el año ${yearOf(k.dead)}. Llegó a tener ${k.peak} habitantes.` : r0 ? `${esc(r0.title || 'Gobierna')}: ${who(sim, r0.id)}` : 'Nadie lo gobierna.') + (k.dead ? '' : tiles(tile('poblacion', 'Habitantes', k.pop), tile('ciudades', setts.length === 1 ? 'Ciudad' : 'Ciudades', setts.length), tile('general', 'Soldados', setts.reduce((a, s) => a + sim.mem(s.id).filter((p) => !p.dead && p.job === 'soldado').length, 0)), ((q) => tile('oro', 'Reservas en grano', Math.round(q.all), q.months >= 0 && q.months < 2))(reserveOf(sim, k)), tile('tecnica', 'Saberes', Object.keys(k.techs).length), tile('reinos', 'Legitimidad', Math.round(k.legit), k.legit < 35)));
-  const own = k.dead ? '' : `<div class="acts"><button data-act="flag">Cambiar bandera y color</button><button data-act="nw" data-id="book:r:${k.id}">Libros de su historia</button></div>`; if (!k.dead && ui.tab !== 'resumen') return head + own + kingTabs(ui) + kingdomTab(sim, k, ui);
-  return `${head}${own}${k.dead ? '' : kingTabs(ui)}
-  <dl>${k.dead ? '' : row('Gobierna', who(sim, k.ruler, 'nadie'))}${k.dead || !dyn ? '' : row('Sucesión', heir ? who(sim, heir.id) : 'sin hijos vivos: decidirán los hermanos o los jefes')}${dyn ? row('Casa reinante', k.house ? houseLink(sim, k.house) : esc(k.dynasty)) : ''}${row('Capital', settLink(sim, k.capital))}${row('Cultura', cultLink(sim, k.culture))}${row('Culto oficial', relg(sim, k.religion))}${k.dead ? '' : kingRow(sim, k)}${row('Especie', SPECIES[k.sp].plural)}${row('En armas', String(k.army))}${k.overlord ? row('Vasallo de', kingLink(sim.king(k.overlord))) : ''}${k.tributeTo ? row('Tributa a', kingLink(sim.king(k.tributeTo))) : ''}</dl>
-  ${k.dead ? '' : sec('Estado', bar('Legitimidad', k.legit, 100, k.legit < 35) + bar('Hartazgo bélico', Math.min(100, k.exhaustion), 100, k.exhaustion > 50))}
-  ${sec('Población', lineChart(k.stats.map((s) => [s[0], s[1]]), 'Población'))}
-  ${sec('Asentamientos', setts.map((s) => `<div class="kv"><dt>${settLink(sim, s.id)}</dt><dd>${s.pop} hab. · lealtad ${Math.round(s.loyalty)}</dd></div>`).join(''))}
-  ${k.dead ? '' : sec('Relaciones', rels.map(({ o, r }) => { const war = sim.atWar(k.id, o!.id), acts = ([[war ? 'paz' : 'guerra', war ? 'Paz' : 'Guerra'], [r.ally ? 'romper' : 'alianza', r.ally ? 'Romper' : 'Aliar'], [o!.overlord === k.id ? 'liberar' : 'vasallo', o!.overlord === k.id ? 'Liberar' : 'Vasallo'], ['comercio', 'Comercio'], ['amistad', 'Acercar'], ['rencor', 'Enemistar']] as [Treaty, string][]).map(([op, t]) => (op === 'liberar' ? [op, t, o!.id, 0] : [op, t, k.id, o!.id]) as [Treaty, string, number, number]).filter(([op, , a, b]) => !treatyLock(sim, op, sim.king(a), sim.king(b))); return `<div class="rel"><div>${crest(o!, 'sm')}${link('reino', o!.id, o!.name)}<small>${war ? '<b class="warn">en guerra</b>' : k.overlord === o!.id ? 'es su señor' : o!.overlord === k.id ? 'es su vasallo' : r.ally ? 'alianza' : r.trade ? 'pacto comercial' : r.op < -25 ? 'hostilidad' : 'trato distante'}</small></div><i class="opinion" title="Opinión: ${Math.round(r.op)}"><b style="${r.op < 0 ? `right:50%;width:${-r.op / 2}%;background:var(--bad)` : `left:50%;width:${r.op / 2}%`}"></b></i><div class="icons">${acts.map(([op, t, a, b]) => `<button data-act="pact" data-id="${op}" data-a="${a}" data-b="${b}" >${ico(op)}${t}</button>`).join('')}</div></div>`; }).join('') || '<p class="mute">Todavía no conoce a otros reinos.</p>')}
-  ${k.dead ? '' : armies(sim, k)}
-  ${sec('Guerras', wars.slice(0, 12).map((w) => `<div class="kv"><dt>${yearOf(w.start)}–${w.end ? yearOf(w.end) : 'hoy'}</dt><dd>${esc(w.name)}. ${esc(w.result || `Causa: ${w.cause}.`)} ${w.lossA + w.lossD} ${w.lossA + w.lossD === 1 ? 'caído' : 'caídos'}.</dd></div>`).join(''))}
-  ${sec('Saberes', `<p class="tags">${Object.keys(k.techs).map((t) => `<b title="${esc(TECH_BY_ID[t]?.effect)}">${esc(TECH_BY_ID[t]?.name)}</b>`).join('')}</p>`)}
-  ${sec('Quienes gobernaron', `<ol class="bio">${[...k.rulers].reverse().map((r) => `<li><time>${yearOf(r.from)}</time>${who(sim, r.id)}${r.to ? ` hasta ${yearOf(r.to)}` : ''}</li>`).join('')}</ol>`)}`;
 }
 
 export function religion(sim: Sim, id: number): string {
@@ -108,8 +87,8 @@ export function partyCard(sim: Sim, a: Party | undefined): string {
 export type Sheet = { kind: 'reino' | 'religion' | 'cultura' | 'org' | 'unidad' | 'hueste' | 'hecho' | 'medio' | 'casa' | 'region'; id: number };
 export function inspect(sim: Sim, s: Pick | Sheet, tab: TownTab = 'resumen', law: LawUi = newLawUi(), ptab: PersonTab = 'resumen', view: SheetView = {}): string {
   if (s.kind === 'persona') { const p = sim.anyone(s.id); return p ? personSheet(sim, p, ptab, view) : '<p>La historia ya olvidó a esta persona.</p>'; }
-  if (s.kind === 'asentamiento') return sim.setts.has(s.id) ? town(sim, s.id, tab, law.area) : '';
-  if (s.kind === 'reino') { const k = sim.king(s.id); return k ? kingdom(sim, k, law) : ''; }
+  if (s.kind === 'asentamiento') return sim.setts.has(s.id) ? town(sim, s.id, tab, law.area, view.brief) : '';
+  if (s.kind === 'reino') { const k = sim.king(s.id); return k ? kingdom(sim, k, law, view.brief) : ''; }
   if (s.kind === 'casa') return houseSheet(sim, s.id); if (s.kind === 'hecho') return eventSheet(sim, s.id); if (s.kind === 'medio') return mediumSheet(sim, s.id);
   if (s.kind === 'religion') return religion(sim, s.id); if (s.kind === 'cultura') return cultureSheet(sim, s.id);
   if (s.kind === 'unidad') return unitSheet(sim, s.id); if (s.kind === 'hueste') return hostSheet(sim, s.id); if (s.kind === 'maquina') return machineSheet(sim, s.id); if (s.kind === 'barco') return shipSheet(sim, s.id);

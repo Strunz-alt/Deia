@@ -411,6 +411,16 @@ El personaje vive en `State.player` (`Avatar`): a quién se controla, rumbo, des
 - Mudar, Casar, Curar, Volver inmortal, Maldecir y lo que toca la memoria están en el menú Intervenir (`Win.inter`); Escape lo cierra.
 - `ui/fichas.css` reparte el espacio; las solapas quedan pegadas arriba al desplazarse.
 
+## Fichas de ciudad y de reino, y Crónica
+
+Usan las mismas piezas que la ficha de una persona: `tabHead` (solapas), `sheetBody` (secciones) y `placeIn`, en `ui/fold.ts`.
+
+- `ui/town.ts`: cinco solapas. `TPARTS` da sus secciones y `TPLACES` adónde fue cada una de las once viejas.
+- `ui/kingdom.ts`: seis solapas (`KPARTS`, `KPLACES`, catorce viejas). En Leyes no hay secciones plegables: `LawUi.part` elige una de cuatro partes, y `Step` la guarda para Volver.
+- `ui/news.ts`: cinco solapas (`NPARTS`, `NPLACES`, nueve viejas). `openNews` entiende los nombres viejos; los rumores son un filtro de Noticias (`NewsUi.list`), y `heard` los filtra por el texto publicado cuando quien mira no conoce la verdad.
+- Quienes escriben el contenido (`cityTab`, `cityArmy`, `revoltTab`, `societyTab`, `economyTab`, `chain`, `budget`, `government`, `justice`, `taxes`) devuelven un registro con un texto por sección; las fichas sólo lo ubican. `bare` saca el título interno cuando ya lo lleva la sección.
+- `App.toPart` y `data-go="reino:ID:seccion"` (o `asentamiento`, o `persona`) abren solapa y sección. Los nombres de sección no se repiten entre fichas, porque `Win.folds` es uno solo: lo controla `tests/fichas.test.ts`, que también revisa que no falte nada de las solapas viejas y que mirar no cambie el mundo.
+
 `ui/edit.ts` y `sim/edit.ts` cubren los mismos campos en modo edición, con los límites y los motivos de rechazo del lado del motor (`speciesLock`, `orgLock`, `postLock`). La etiqueta junto a la fecha dice en qué modo se está: **Normal** (mirar), **Control** (jugar con alguien), **Edición** (cambiar valores a mano) o **Divino** (un poder en la mano). En pantallas táctiles, jugar muestra una cruceta para caminar.
 
 ## Edición del jugador

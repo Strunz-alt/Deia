@@ -19,7 +19,7 @@ test('cada reino y cada ciudad tienen sus dos libros, ciertos y al día', () => 
   for (const f of [...f0, ...figures(sim, c, all)]) { expect(f.life.join(' ')).not.toMatch(/undefined|NaN|null/); expect(f.life.length).toBeGreaterThan(1); }
   // Un hecho nuevo aparece sin tocar nada.
   const e = sim.log('fundacion', 'Un hecho de prueba.', 5, { k: [k.id], set: s.id }); expect(deeds(sim, b, all)[0].events.some((q) => q.id === e.id)).toBe(true); expect(deeds(sim, c, all)[0].events.some((q) => q.id === e.id)).toBe(true);
-  const u = newNewsUi(); u.tab = 'libro'; for (const shelf of ['mundo', `r:${k.id}`, `s:${s.id}`, 's:99999']) for (const book of ['hechos', 'gente'] as const) { u.shelf = shelf; u.book = book; const h = newsControls(sim, u) + newsPanel(sim, u, () => 'siglos'); expect(h).not.toMatch(/undefined|NaN/); }
+  const u = newNewsUi(); u.tab = 'libros'; for (const shelf of ['mundo', `r:${k.id}`, `s:${s.id}`, 's:99999']) for (const book of ['hechos', 'gente', 'nombrados'] as const) { u.shelf = shelf; u.book = book; const h = newsControls(sim, u) + newsPanel(sim, u, () => 'siglos'); expect(h).not.toMatch(/undefined|NaN/); }
 }, 60000);
 
 test('color y bandera de un reino se cambian, se validan y se guardan', () => {

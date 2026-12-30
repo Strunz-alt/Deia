@@ -23,8 +23,8 @@ test('la vista de instituciones muestra cada cuerpo con sede e integrantes', () 
 
 test('la vista de ejército sigue la cadena de mando de la plaza', () => {
   const sim = legalCase('militar'); run(sim, 30);
-  for (const s of sim.livingSetts()) { const k = sim.king(s.kingdom)!, html = cityArmy(sim, s), l = garrison(sim, k, s); expect(html).not.toMatch(/undefined|NaN/); for (const p of l) if (p.rank) expect(html).toContain(`data-go="persona:${p.id}"`); }
-  const s = capital(sim); expect(garrison(sim, sim.king(s.kingdom)!, s).some((p) => p.rank)).toBe(true); expect(cityArmy(sim, s)).toContain('Cadena de mando');
+  for (const s of sim.livingSetts()) { const k = sim.king(s.kingdom)!, html = Object.values(cityArmy(sim, s)!).join(''), l = garrison(sim, k, s); expect(html).not.toMatch(/undefined|NaN/); for (const p of l) if (p.rank) expect(html).toContain(`data-go="persona:${p.id}"`); }
+  const s = capital(sim); expect(garrison(sim, sim.king(s.kingdom)!, s).some((p) => p.rank)).toBe(true); expect(Object.values(cityArmy(sim, s)!).join('')).toContain('Cadena de mando');
 });
 
 test('las sedes nuevas cambian lo que la ciudad puede hacer', () => {

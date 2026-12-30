@@ -14,7 +14,8 @@ import { legalCase } from '../src/sim/cases';
 import type { Sim } from '../src/sim/sim';
 import { JOBS, P, R, S, type Kingdom, type Person } from '../src/sim/state';
 import { cultureSheet, culturesPanel } from '../src/ui/culture';
-import { newLawUi, kingdomTab } from '../src/ui/law';
+import { newLawUi } from '../src/ui/law';
+import { kingdom } from '../src/ui/kingdom';
 import { run } from './helpers';
 
 const rome = (sim: Sim, cos: string): Kingdom => sim.livingKings().find((k) => sim.culture(k.culture)?.cosmos === cos)!;
@@ -77,6 +78,6 @@ test('se edita, se guarda igual, una partida vieja recibe culturas y las fichas 
   const a = legalCase('antiguo', 9), id = a.livingKings()[0].culture; a.send({ k: 'editar', what: 'cultura', id, f: 'cosmos', v: 'mexica' }); a.send({ k: 'editar', what: 'cultura', id, f: 'ripe', v: 60 }); a.send({ k: 'editar', what: 'cultura', id, f: 'cosmos', v: 'nada' }); a.flush(); expect(a.culture(id)!.cosmos).toBe('mexica'); expect(a.culture(id)!.ripe).toBe(60);
   run(a, 60); const b = fromText(toText(a)); run(a, 90); run(b, 90); expect(toText(b)).toBe(toText(a));
   for (const c of a.st.cultures) expect(cultureSheet(a, c.id)).not.toMatch(/undefined|NaN|\[object/); const h = culturesPanel(a); expect(h).not.toMatch(/undefined|NaN/); for (const c of COSMOS) expect(h).toContain(COSMO[c.id].name);
-  expect(kingdomTab(a, a.livingKings()[0], { ...newLawUi(), tab: 'leyes', list: 'catalogo' as never })).not.toMatch(/undefined|NaN/);
+  expect(kingdom(a, a.livingKings()[0], { ...newLawUi(), tab: 'leyes', list: 'catalogo' as never })).not.toMatch(/undefined|NaN/);
   const o = JSON.parse(toText(a)); const st = o.st ?? o; st.version = 9; for (const c of st.cultures) { delete c.cosmos; delete c.ripe; } o.version = 9; const old = fromText(JSON.stringify(o)); for (const c of old.st.cultures) { expect(COSMO[c.cosmos]).toBeTruthy(); expect(c.ripe).toBeGreaterThanOrEqual(0); }
 }, 60000);

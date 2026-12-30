@@ -63,7 +63,7 @@ test('el fomento cuesta grano del fisco y materiales del depósito, y sin ellos 
 test('las cuentas cierran, se explican y sobreviven a guardar y cargar', () => {
   const sim = legalCase('tributaria', 7), k = big(sim); run(sim, TPY * 2); const s = sim.sett(k.capital)!, e = s.eco; expect(e.y).toBeCloseTo(e.sec.reduce((a, b) => a + b, 0), 3); const now = snapshot(sim, k); for (const v of Object.values(now)) expect(Number.isFinite(v)).toBe(true); expect(now.pc).toBeGreaterThan(1);
   for (const a of accounts(k, past(k, 4)!, now)) expect(a.causes.reduce((x, c) => x + c.add, 0)).toBeCloseTo(Math.log(a.to / a.from) * 100, 3);
-  const html = realmEconomy(sim, k) + budget(sim, k) + townEconomy(sim, s) + reading(sim, k).join(' '); expect(html).not.toMatch(/NaN|undefined|Infinity/); expect(html).toContain('Por qué cambió');
+  const html = realmEconomy(sim, k) + Object.values(budget(sim, k)).join('') + townEconomy(sim, s) + reading(sim, k).join(' '); expect(html).not.toMatch(/NaN|undefined|Infinity/); expect(html).toContain('Por qué cambió');
   const b = fromText(toText(sim)); run(sim, 60); run(b, 60); expect(JSON.stringify(b.st.kingdoms.map((q) => q.eco))).toBe(JSON.stringify(sim.st.kingdoms.map((q) => q.eco))); expect(JSON.stringify(b.st.settlements.map((q) => q.eco))).toBe(JSON.stringify(sim.st.settlements.map((q) => q.eco)));
 }, 60000);
 test('una partida de la versión 21 recibe su economía', () => {

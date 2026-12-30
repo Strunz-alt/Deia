@@ -24,7 +24,7 @@ import { kinBox } from './society';
 import { feeling, goalBox, implantBox, lastBig, memoryBox } from './mind';
 import { told } from '../mind/memory';
 import { cityPosts } from '../law/city';
-import { more, part, placeIn, toPart, type Part, type Places } from './fold';
+import { more, type Part, placeIn, type Places, sheetBody, tabHead, toPart } from './fold';
 import { scholarBox } from './legalhist';
 import { careerBox, itemsBox } from './guilds';
 import { armsRows, estate, legalStatus } from './law';
@@ -67,17 +67,15 @@ const height = (sim: Sim, p: Person): number => { const d = tall(p), grown = Mat
 const weight = (sim: Sim, p: Person): number => { const h = height(sim, p) / 100, bmi = ([22, 20, 29, 27][p.sp] ?? heft(p.sp)) + (attrBase(p, AT.FUE) - 50) * 0.08 - Math.max(0, p.hunger - 60) * 0.06; return Math.round(bmi * h * h); };
 const build = (p: Person): string => { const f = attrBase(p, AT.FUE), c = attrBase(p, AT.CON); return f > 66 && c > 60 ? 'maciza' : f > 60 ? 'musculosa' : c < 36 ? 'menuda' : attrBase(p, AT.DES) > 62 ? 'fibrosa' : 'mediana'; };
 
-function tabHead(tab: PersonTab): string { return `<nav class="ptabs five" aria-label="Ficha">${PTABS.map(([id, n, i]) => `<button data-act="ptab" data-id="${id}" aria-pressed="${id === tab}">${ico(i)}<span>${n}</span></button>`).join('')}</nav>`; }
 /** Lo que se le puede hacer: poderes sobre su cuerpo y su casa, y lo que se le puede meter en la cabeza. */
 function interveneHtml(sim: Sim, p: Person): string {
   const mind = implantBox(sim, p); return `<div class="inter"><div class="acts"><button data-act="arm" data-id="mudar" data-n="${p.id}">${ico('mudar')}Mudar</button><button data-act="arm" data-id="casar" data-n="${p.id}">${ico('casar')}Casar</button><button data-act="heal">${ico('curacion')}Curar</button><button data-act="immortal">${ico('inmortalidad')}Volver inmortal</button><button data-act="curse">${ico('maldicion')}Maldecir</button></div>${mind ? `<h4>Su memoria y sus metas</h4><div class="minds">${mind}</div>` : ''}</div>`;
 }
 export function personSheet(sim: Sim, p: Person, tab: PersonTab, view: SheetView = {}): string {
-  const age = Math.floor(sim.age(p)), nick = nickOf(p), playing = sim.st.player?.id === p.id && !sim.st.player.auto, first = PARTS[tab][0];
-  const l = TAB[tab](sim, p).filter((q) => q.body).map((q, i) => part({ ...q, open: view.brief ? q.id === first || i === 0 : q.open }));
+  const age = Math.floor(sim.age(p)), nick = nickOf(p), playing = sim.st.player?.id === p.id && !sim.st.player.auto;
   return `${hero(portrait(sim, p, 'face xl'), `${p.title ? esc(p.title) + ', ' : ''}${esc(SPECIES[p.sp].name)}, ${g(p, 'varón', 'mujer')}`, esc(fullName(p)) + (nick ? `, <i>${esc(nick)}</i>` : ''), p.dead ? `Murió en el año ${yearOf(p.dead)}, a los ${age} años: ${esc(p.cause)}.` : `${age} años. ${out(sim, p) ? 'Está sin sentido.' : `Ahora ${esc(doing(sim, p))}.`}`)}
   ${p.dead ? `<div class="acts"><button data-act="revive">${ico('resurreccion')}Resucitar</button></div>` : `<div class="acts top">${playing ? '' : `<button class="go" data-play="tomar:${p.id}">${ico('jugar')}Jugar</button>`}<button data-act="follow">${ico('seguir')}Seguir</button><button data-act="inter" aria-expanded="${!!view.menu}">${ico('bendicion')}Intervenir</button></div>${view.menu ? interveneHtml(sim, p) : ''}${bar('Salud', (p.hp / maxLife(p)) * 100, 100, p.hp < maxLife(p) * 0.4)}`}
-  ${tabHead(tab)}<div class="psheet cols">${l.join('') || mute('Todavía no hay nada para contar.')}</div>`;
+  ${tabHead(PTABS, tab, 'Secciones de la persona')}${sheetBody(TAB[tab](sim, p), PARTS[tab][0], view.brief)}`;
 }
 
 // ------------------------------------------------------------------ lo que dice cada sección

@@ -19,7 +19,7 @@ import type { Command } from '../src/sim/commands';
 import { legalCase } from '../src/sim/cases';
 import { VERSION, type Sim } from '../src/sim/sim';
 import { S, type HistEvent, type Kingdom, type Medium, type Person, type Settlement } from '../src/sim/state';
-import { eventSheet, mediumSheet, newNewsUi, newsControls, newsPanel, type NewsTab } from '../src/ui/news';
+import { eventSheet, mediumSheet, newNewsUi, newsControls, newsPanel, openNews } from '../src/ui/news';
 import { run, sound } from './helpers';
 
 const base = legalCase('republica', 3); run(base, 40); const saved = toText(base);
@@ -50,7 +50,7 @@ test('3 y 4: una batalla se cuenta como crónica militar y su peso depende de la
   const small = num(1, 3), big = num(10, Math.ceil(o.pop * 0.2)); expect(levelOf(small)).toBe(2); expect(levelOf(big)).toBe(4); const start = causesOf(sim, big)[0]; expect(start.s).toContain(w.name);
   const m = paper(sim, 'cronista', s, k, { cred: 95, lean: 0 }), r = tell(sim, m, big)!; expect(r.n.sty).toBe('cronica_guerra'); expect(all(r.s)).toContain('10'); expect(truthOf(r.n, big, m)).toBe('');
   const p = paper(sim, 'parte', s, k, { lean: 85 }), q = tell(sim, p, big)!; expect(q.n.f).toBeLessThan(1); expect(all(q.s)).toMatch(/5 bajas/); expect(truthOf(q.n, big, p)).toContain('fueron 10'); makePeace(sim, w); const peace = last(sim, (v) => v.type === 'tratado'); expect(peace.th).toBe(`g${w.id}`); expect(chain(sim, peace)[0]).toBe(start);
-  const saga = sagas(sim).find((v) => v.th === `g${w.id}`)!; expect(saga.title).toContain(w.name); expect(saga.events.map((v) => v.t)).toEqual([...saga.events.map((v) => v.t)].sort((a, b) => a - b)); expect(newsPanel(sim, { ...newNewsUi(), tab: 'cronicas' }, () => '')).toContain('saga');
+  const saga = sagas(sim).find((v) => v.th === `g${w.id}`)!; expect(saga.title).toContain(w.name); expect(saga.events.map((v) => v.t)).toEqual([...saga.events.map((v) => v.t)].sort((a, b) => a - b)); expect(newsPanel(sim, { ...newNewsUi(), tab: 'historia' }, () => '')).toContain('saga');
 });
 
 test('6: una crisis encadena varias noticias que nacen unas de otras', () => {
@@ -61,7 +61,8 @@ test('6: una crisis encadena varias noticias que nacen unas de otras', () => {
 test('7: un crimen sin resolver da rumores contradictorios y la verdad sale con la condena', () => {
   const { sim, k, s, free } = open(), [a, v, foe] = free; relOf(k, 1); foe.rel.unshift({ id: v.id, v: -60 } as never); const e = sim.log('asesinato', `${fullName(a)} asesina a ${fullName(v)} en ${s.name}.`, 3, { who: [a.id, v.id], set: s.id, k: [k.id], hid: true, th: `a${v.id}` }); const got = new Set<string>(), marks = new Set<boolean>();
   for (let i = 0; i < 14; i++) { const m = { ...paper(sim, 'pregon', s, k, { cred: 50 }) }; m.id = 90000 + i; sim.st.press.media.push(m); for (let j = 0; j < 12; j++) { const r = tell(sim, m, e, 20 + j * 7); if (r) { got.add(r.n.ver!.s); marks.add(r.n.ver!.ok); expect(r.s.tag).toBe('Rumor'); expect(all(r.s)).not.toContain('asesina a'); break; } } }
-  expect(got.size).toBeGreaterThan(1); expect(marks.size).toBe(2); sim.st.press.eye = k.id; const u = { ...newNewsUi(), tab: 'rumores' as NewsTab }; expect(newsPanel(sim, u, () => '')).not.toContain('Lo que sólo vos sabés'); expect(eventSheet(sim, e.id)).toContain('nadie lo probó'); expect(eventSheet(sim, e.id)).not.toContain(e.s); expect(search(sim, anyQuery())).not.toContain(e);
+  expect(got.size).toBeGreaterThan(1); expect(marks.size).toBe(2); sim.st.press.eye = k.id; const u = newNewsUi(); openNews(u, 'rumores'); expect(newsPanel(sim, u, () => '')).not.toContain('Lo que sólo vos sabés'); expect(eventSheet(sim, e.id)).toContain('nadie lo probó'); const cards = () => newsPanel(sim, u, () => '').split('class="news rum"').slice(1); expect(cards().length).toBeGreaterThan(2);
+  for (const p of [a, v]) { u.q.who = p.id; for (const c of cards()) expect(c).toContain(fullName(p)); } u.q.who = 0; u.q.text = 'nadie dice esto'; expect(newsPanel(sim, u, () => '')).toContain('Ningún rumor coincide'); u.q.text = ''; expect(eventSheet(sim, e.id)).not.toContain(e.s); expect(search(sim, anyQuery())).not.toContain(e);
   sim.st.press.eye = 0; expect(newsPanel(sim, u, () => '')).toContain('Lo que sólo vos sabés'); reveal(sim, e.id); sim.st.press.eye = k.id; expect(search(sim, anyQuery())).toContain(e);
 });
 
@@ -91,7 +92,7 @@ test('11: los avisos, la lectura y las guardadas se configuran con órdenes', ()
 
 test('12: miles de hechos no traban ni la crónica ni la búsqueda, y lo guardado no se poda', () => {
   const { sim, k, s } = open(); const fav = sim.log('economia', 'Una obra menor que alguien guardó.', 1, { set: s.id, k: [k.id] }); fav.fav = 1; for (let i = 0; i < 12000; i++) sim.log(i % 3 ? 'economia' : 'ley', `Hecho número ${i} en ${s.name}.`, 1 + (i % 4), { set: s.id, k: [k.id] });
-  const t = performance.now(); for (const tab of ['portada', 'noticias', 'cronicas', 'linea', 'rumores', 'personajes', 'medios', 'avisos'] as NewsTab[]) expect(newsPanel(sim, { ...newNewsUi(), tab }, () => '').length).toBeGreaterThan(50); expect(search(sim, { ...anyQuery(), text: 'número 777 en' })).toHaveLength(1); newsControls(sim, { ...newNewsUi(), tab: 'noticias', more: true }); expect(performance.now() - t).toBeLessThan(2500);
+  const t = performance.now(); for (const tab of ['portada', 'noticias', 'cronicas', 'linea', 'rumores', 'personajes', 'medios', 'avisos']) expect(newsPanel(sim, ((u) => { openNews(u, tab); return u; })(newNewsUi()), () => '').length).toBeGreaterThan(50); expect(search(sim, { ...anyQuery(), text: 'número 777 en' })).toHaveLength(1); newsControls(sim, { ...newNewsUi(), tab: 'noticias', more: true }); expect(performance.now() - t).toBeLessThan(2500);
   run(sim, TPY); expect(sim.st.events.length).toBeLessThan(9800); expect(sim.st.events).toContain(fav); const ids = new Set(sim.st.events.map((e) => e.id)); expect(sim.st.press.news.every((n) => ids.has(n.ev))).toBe(true); expect(digest(sim, 0).n).toBe(sim.st.events.length);
 });
 

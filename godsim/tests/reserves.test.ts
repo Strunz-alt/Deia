@@ -7,7 +7,7 @@ import { chestOf } from '../src/military/chest';
 import { legalCase } from '../src/sim/cases';
 import type { Sim } from '../src/sim/sim';
 import { P, R, type Kingdom, type Person, type Settlement } from '../src/sim/state';
-import { kingdom } from '../src/ui/inspector';
+import { kingdom } from '../src/ui/kingdom';
 import { newLawUi } from '../src/ui/law';
 
 const world = (seed = 3, id = 'antiguo'): { sim: Sim; k: Kingdom; cap: Settlement } => {

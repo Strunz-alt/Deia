@@ -32,7 +32,7 @@ test('una ordenanza que choca con una ley superior cae y queda registrada', () =
 });
 
 test('cada motivo enciende una revuelta con gente real, y no se enciende dos veces', () => {
-  for (const c of Object.keys(CAUSES) as Cause[]) { const { sim, k, cap } = world('republica', 3); for (const p of sim.mem(cap.id)) { p.loyal = 15; if (c === 'credo' && p.id % 2) p.religion = 9999; } const e = ignite(sim, cap, k, c); expect(e, c).toBe(''); const r = cap.riot!; expect(r.in).toContain(r.lead); for (const id of r.in) expect(sim.person(id)?.set).toBe(cap.id); expect(ignite(sim, cap, k, c)).not.toBe(''); expect(revoltTab(sim, cap)).not.toMatch(/undefined|NaN/); }
+  for (const c of Object.keys(CAUSES) as Cause[]) { const { sim, k, cap } = world('republica', 3); for (const p of sim.mem(cap.id)) { p.loyal = 15; if (c === 'credo' && p.id % 2) p.religion = 9999; } const e = ignite(sim, cap, k, c); expect(e, c).toBe(''); const r = cap.riot!; expect(r.in).toContain(r.lead); for (const id of r.in) expect(sim.person(id)?.set).toBe(cap.id); expect(ignite(sim, cap, k, c)).not.toBe(''); expect(Object.values(revoltTab(sim, cap)!).join('')).not.toMatch(/undefined|NaN/); }
 }, 60000);
 
 test('ceder, repartir grano y cargar contra la gente cambian el ardor y el mundo', () => {
@@ -54,5 +54,5 @@ test('con las rebeliones apagadas no estalla nada, y la partida guardada conserv
 }, 30000);
 
 test('el organigrama y la jerarquía se leen en todos los casos', () => {
-  for (const id of ['republica', 'imperio', 'militar', 'liga', 'antiguo']) { const { sim } = world(id, 15); for (const k of sim.livingKings()) { for (const a of ['todo', ...AREAS.map((q) => q[0])] as const) { const h = realmChart(sim, k, a); expect(h).not.toMatch(/undefined|NaN|\[object/); expect(h).toContain('class="org"'); } if (k.ruler) expect(realmChart(sim, k, 'guerra')).toContain(`persona:${k.ruler}`); expect(realmRanks(sim, k)).not.toMatch(/undefined|NaN|\[object/); } for (const s of sim.livingSetts()) { expect(cityRanks(sim, s)).not.toMatch(/undefined|NaN|\[object/); expect(revoltTab(sim, s)).not.toMatch(/undefined|NaN|\[object/); } }
+  for (const id of ['republica', 'imperio', 'militar', 'liga', 'antiguo']) { const { sim } = world(id, 15); for (const k of sim.livingKings()) { for (const a of ['todo', ...AREAS.map((q) => q[0])] as const) { const h = realmChart(sim, k, a); expect(h).not.toMatch(/undefined|NaN|\[object/); expect(h).toContain('class="org"'); } if (k.ruler) expect(realmChart(sim, k, 'guerra')).toContain(`persona:${k.ruler}`); expect(realmRanks(sim, k)).not.toMatch(/undefined|NaN|\[object/); } for (const s of sim.livingSetts()) { expect(cityRanks(sim, s)).not.toMatch(/undefined|NaN|\[object/); expect(Object.values(revoltTab(sim, s)!).join('')).not.toMatch(/undefined|NaN|\[object/); } }
 }, 60000);

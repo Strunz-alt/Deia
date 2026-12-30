@@ -8,7 +8,8 @@ import { fullName } from '../entities/life';
 import { CATS, catOf, levelOf, secret } from '../news/events';
 import { eyeOf, knows } from '../news/index';
 import { headline } from '../news/story';
-import type { NewsTab } from './news';
+import { openNews } from './news';
+import { placeKing, type KingTab } from './kingdom';
 import type { HistEvent } from '../sim/state';
 import { yearOf } from '../core/calendar';
 import { place, type PersonTab } from './person';
@@ -16,7 +17,7 @@ import { keyOf } from './fold';
 import { SEASONS, dateText, seasonOf } from '../core/calendar';
 import { genesis } from '../sim/genesis';
 import type { Sim } from '../sim/sim';
-import { newLawUi } from './law';
+import { newLawUi, type LawPart } from './law';
 import { LAYERS, legend, type Layer } from '../render/overlay';
 import { legalCase } from '../sim/cases';
 import type { BillOp, Branch, FactionKind, Seat } from '../law/types';
@@ -29,7 +30,7 @@ import { $, esc } from './html';
 import { Input } from './input';
 import { inspect } from './inspector';
 import type { Sheet } from './inspector';
-import type { TownTab } from './town';
+import { placeTown, type TownTab } from './town';
 import { editView, editable } from './edit';
 import type { MilOp } from '../politics/command';
 import type { EditTarget, Post } from '../sim/edit';
@@ -67,12 +68,12 @@ const SPEEDS = [0.5, 1, 2, 5, 10, 30];
 const BUDGET = 22;
 const AUTOSAVE_MS = 30_000, REFRESH_MS = 600, AUTO = 'auto';
 
-/** Secciones que se ven en modo básico. */
-const ESSENTIAL = new Set(['resumen', 'gente', 'gobierno', 'ejercito', 'economia', 'leyes', 'historia', 'persona', 'vinculos', 'bienes']);
 /** Une simulación, dibujo e interfaz. Es el único lugar que conoce a los tres. */
 /** Título de la ventana según lo que muestra. */
 const KIND: Record<string, [string, string]> = { persona: ['persona', 'Persona'], asentamiento: ['ciudades', 'Ciudad'], reino: ['reinos', 'Reino'], religion: ['credos', 'Credo'], cultura: ['cultura', 'Cultura'], org: ['aventura', 'Organización'], casa: ['familia', 'Casa'], unidad: ['guerras', 'Unidad'], hecho: ['cronica', 'Crónica'], medio: ['cronica', 'Medio'], hueste: ['guerras', 'Hueste'], guarida: ['criatura', 'Guarida'], region: ['mundo', 'Región única'], animal: ['animal', 'Animal'], criatura: ['criaturas', 'Criatura'], edificio: ['casa', 'Edificio'], barco: ['pez', 'Barco'], maquina: ['construir', 'Máquina de guerra'], tile: ['terreno', 'Terreno'] };
 
+/** Fichas con solapas y secciones plegables. */
+const sheeted = (kind: string): boolean => kind === 'persona' || kind === 'asentamiento' || kind === 'reino';
 const hostAt = (sim: Sim, id: number) => sim.person(sim.st.armies.find((a) => a.id === id)?.general ?? 0);
 const unitAt = (sim: Sim, id: number) => { const u = sim.units.get(id), a = u && hostAt(sim, u.army); return a ?? (u ? sim.setts.get(u.set) : undefined); };
 
@@ -273,13 +274,13 @@ this.group = 'mundo'; this.apply();
   private target(): { what: EditTarget; id: number } | null { const t = this.view && 'target' in this.view ? this.view.target : null, what = t && editable(this.sim, t); return t && what ? { what, id: t.id } : null; }
   /** Las fichas usan dos columnas; lo que se lee de corrido va en una sola. */
   private layout(on: boolean): string {
-    const v = this.view!; if ('panel' in v) return v.panel === 'datos' || v.panel === 'tecnica' || v.panel === 'credos' || v.panel === 'culturas' ? 'cols' : v.panel === 'cronica' ? (this.ps.news.tab === 'libro' ? 'read' : 'press') : ''; const k = v.target.kind;
-    if (on) return 'cols'; if (k === 'persona') return 'plain-sheet'; if (k === 'cultura') return 'cols'; if (k === 'reino') return this.law.tab === 'resumen' || this.law.tab === 'gobierno' || this.law.tab === 'tributos' ? 'cols' : 'read'; if (k === 'asentamiento') return this.tab === 'trabajo' || this.tab === 'instituciones' || this.tab === 'jerarquia' || this.tab === 'ejercito' ? 'read' : 'cols'; return 'read';
+    const v = this.view!; if ('panel' in v) return v.panel === 'datos' || v.panel === 'tecnica' || v.panel === 'credos' || v.panel === 'culturas' ? 'cols' : v.panel === 'cronica' ? (this.ps.news.tab === 'libros' ? 'read plain-sheet' : 'press plain-sheet') : ''; const k = v.target.kind;
+    if (on) return 'cols'; if (sheeted(k)) return 'plain-sheet'; if (k === 'cultura') return 'cols'; return 'read';
   }
   private drawBody(force: boolean): void {
     if (!this.view || this.w.min) return; const b = this.w.body, ed = this.target(), on = this.editing && !!ed, eb = this.w.part('edit'); eb.hidden = !ed; eb.setAttribute('aria-pressed', String(on)); if (!force && (this.holding || (b.contains(document.activeElement) && !!document.activeElement?.matches('select, input:not([type=range])')) || !!getSelection()?.toString() || b.querySelector('figure:hover'))) return;
     const h = 'panel' in this.view ? panel(this.sim, this.view.panel, this.ps) : on ? editView(this.sim, ed.what, ed.id) : inspect(this.sim, this.view.target, this.tab, this.law, this.ptab, { menu: this.w.inter, brief: prefs.mode === 'basico' }); if (h === this.html) return; this.html = h; this.stars();
-    const top = b.scrollTop, f = document.activeElement, all = 'button, input, select', i = f && b.contains(f) ? [...b.querySelectorAll<HTMLElement>(all)].indexOf(f as HTMLElement) : -1; b.innerHTML = `<div class="${this.layout(on)}">${h}</div>`; this.trim(b); for (const d of b.querySelectorAll<HTMLDetailsElement>('details[data-key]')) d.open = this.w.folds.get(d.dataset.key!) ?? d.open; b.scrollTop = top; const pt = b.querySelector<HTMLElement>('.ptabs'), pq = pt?.querySelector<HTMLElement>('[aria-pressed=true]'); if (pt && pq) pt.scrollLeft = pq.offsetLeft - pt.offsetLeft - 60; if (i >= 0) b.querySelectorAll<HTMLElement>(all)[i]?.focus({ preventScroll: true });
+    const top = b.scrollTop, f = document.activeElement, all = 'button, input, select', i = f && b.contains(f) ? [...b.querySelectorAll<HTMLElement>(all)].indexOf(f as HTMLElement) : -1; b.innerHTML = `<div class="${this.layout(on)}">${h}</div>`; for (const d of b.querySelectorAll<HTMLDetailsElement>('details[data-key]')) d.open = this.w.folds.get(d.dataset.key!) ?? d.open; b.scrollTop = top; const pt = b.querySelector<HTMLElement>('.ptabs'), pq = pt?.querySelector<HTMLElement>('[aria-pressed=true]'); if (pt && pq) pt.scrollLeft = pq.offsetLeft - pt.offsetLeft - 60; if (i >= 0) b.querySelectorAll<HTMLElement>(all)[i]?.focus({ preventScroll: true });
   }
   /** La estrella de la ficha que está a la vista. */
   private stars(): void { const w = this.w, t = this.view && 'target' in this.view ? this.view.target : null, e = w.part('controls'); if (!t || !canFav(t.kind)) return; const h = favButton(this.sim, t.kind, t.id); if (e.innerHTML !== h) e.innerHTML = h; }
@@ -289,11 +290,6 @@ this.group = 'mundo'; this.apply();
   /** Avisa cuando un favorito muere o cae. */
   private gone = new Set<string>();
   private farewells(): void { for (const f of this.sim.st.favs) if (f.end && !this.gone.has(f.k + f.id)) { this.gone.add(f.k + f.id); this.toast(`★ ${farewell(f)}`); } }
-  /** En modo básico quedan a la vista las secciones esenciales; el resto, detrás de un botón. */
-  private trim(b: HTMLElement): void {
-    if (prefs.mode !== 'basico' || this.w.all) return; const l = [...b.querySelectorAll<HTMLElement>('.sub.six > button, .ptabs > button')].filter((q) => !ESSENTIAL.has(q.dataset.id!.replace('tab:', '')) && q.getAttribute('aria-pressed') !== 'true'); if (l.length < 2) return;
-    const m = document.createElement('button'); m.dataset.act = 'tabs'; m.textContent = `${l.length} secciones más`; l[0].parentElement!.append(m); for (const q of l) q.hidden = true;
-  }
   private refresh(force: boolean): void {
     const { sim } = this, st = sim.st; $('#wname').textContent = st.name; $('#date').textContent = dateText(sim.tick); $('#season').textContent = `. ${SEASONS[seasonOf(sim.tick)]}`;
     const wars = st.wars.filter((w) => !w.end).length; const cn = ([['Habitantes', 'poblacion', st.people.length, 'personas'], ['Ciudades', 'ciudades', sim.livingSetts().length, 'ciudades'], ['Reinos', 'reinos', sim.livingKings().length, 'reinos'], ['Guerras', 'guerras', wars, 'guerras'], ['Animales', 'animal', st.animals.length, 'datos']] as [string, string, number, PanelId][]).map(([k, i, v, p]) => `<button class="lk" title="${k}" data-panel="${p}">${ico(i)}<dt>${k}</dt><dd>${v}</dd></button>`).join(''); if (cn !== this.cn) $('#counts').innerHTML = this.cn = cn;
@@ -321,15 +317,15 @@ this.group = 'mundo'; this.apply();
   private press(v: string): void {
     const [a, x, y] = v.split(':'), u = this.ps.news; const redo = () => { this.unfocus(); this.drawControls(); this.drawBody(true); };
     switch (a) {
-      case 'open': this.missed = 0; $('#feed .rest')?.remove(); this.free(); this.stack = []; this.view = null; u.tab = 'portada'; this.show({ panel: 'cronica' }); break; case 'tab': u.tab = x as NewsTab; u.limit = 40; redo(); this.w.body.scrollTop = 0; break; case 'more': u.more = !u.more; redo(); break; case 'limit': u.limit += 60; this.drawBody(true); break; case 'span': u.span = +x as 12; this.drawBody(true); break;
-      case 'vol': u.book = x as 'hechos'; redo(); break; case 'book': u.shelf = y ? `${x}:${y}` : 'mundo'; u.tab = 'libro'; if (this.view && 'panel' in this.view && this.view.panel === 'cronica') redo(); else this.show({ panel: 'cronica' }); this.w.body.scrollTop = 0; break;
+      case 'open': this.missed = 0; $('#feed .rest')?.remove(); this.free(); this.stack = []; this.view = null; u.tab = 'portada'; this.show({ panel: 'cronica' }); break; case 'tab': { const at = openNews(u, x); u.limit = 40; redo(); this.steady(`tab:${u.tab}`); if (at) this.w.body.querySelector(`[data-part="${at}"]`)?.scrollIntoView({ block: 'start' }); break; } case 'list': u.list = u.list === 'rumores' ? 'hechos' : 'rumores'; u.limit = 40; redo(); break; case 'hist': u.hist = x as 'linea'; u.limit = 40; redo(); break; case 'more': u.more = !u.more; redo(); break; case 'limit': u.limit += 60; this.drawBody(true); break; case 'span': u.span = +x as 12; this.drawBody(true); break;
+      case 'vol': u.book = x as 'hechos'; redo(); break; case 'book': u.shelf = y ? `${x}:${y}` : 'mundo'; u.tab = 'libros'; if (this.view && 'panel' in this.view && this.view.panel === 'cronica') redo(); else this.show({ panel: 'cronica' }); this.w.body.scrollTop = 0; break;
       case 'fav': if (x) { this.quiet({ k: 'prensa', op: 'guardar', id: +x }); this.drawBody(true); } else { u.q.fav = !u.q.fav; redo(); } break; case 'seen': this.quiet({ k: 'prensa', op: 'visto', id: 0 }); this.missed = 0; this.drawBody(true); break; case 'eye': this.quiet({ k: 'prensa', op: 'ojos', id: +x }); this.drawBody(true); break;
       case 'note': this.quiet(x === 'off' ? { k: 'aviso', f: 'off', v: y } : { k: 'aviso', f: x as 'min', v: +y }); if (x === 'todo') this.drawControls(); this.drawBody(true); this.redoConfig(); break; case 'gag': this.order({ k: 'prensa', op: 'callar', id: +x }); this.html = ''; this.drawBody(true); break;
       case 'tales': this.ps.tales.tab = x === 'fe' ? 'fe' : 'historias'; this.recap(null); if (this.view && 'panel' in this.view && this.view.panel === 'historias') redo(); else this.show({ panel: 'historias' }); break;
       case 'recap': this.recap(null); if (x) { this.ps.tales.tab = 'historias'; this.show({ panel: 'historias' }); const c = this.w.body.querySelector<HTMLElement>(`[data-key="tale-${x}"], #tale-${x}`); if (c instanceof HTMLDetailsElement) c.open = true; c?.scrollIntoView({ block: 'start' }); } break;
       case 'tale': { const T = this.sim.st.tales, n = T.n; this.quiet({ k: 'relato', op: x as 'fijar', id: +y }); if (x === 'otra') this.toast(T.n > n ? `Nueva historia: ${T.open.at(-1)!.title}.` : 'Ahora no hay otra historia que valga la pena.'); this.drawBody(true); break; }
       case 'at': { const [ax, ay] = x.split(','); this.reveal(+ax, +ay); break; }
-      case 'laws': this.law.tab = 'leyes'; this.go(`reino:${x}`); break; case 'gov': this.law.tab = 'gobierno'; this.go(`reino:${x}`); break; case 'court': this.law.tab = 'justicia'; this.go(`reino:${x}`); break; case 'eco': this.tab = 'economia'; this.go(`asentamiento:${x}`); break;
+      case 'laws': this.go(`reino:${x}:normas`); break; case 'gov': this.go(`reino:${x}:regimen`); break; case 'court': this.go(`reino:${x}:juicios`); break; case 'eco': this.go(`asentamiento:${x}:reservas`); break;
     }
   }
   private toastT = 0;
@@ -353,7 +349,7 @@ this.group = 'mundo'; this.apply();
 
   // ---------------------------------------------------------------- acciones
   private go(v: string): void {
-    const [kind, n, at] = v.split(':'), id = +n, { sim } = this; this.show({ target: { kind, id } as Target }); if (at && kind === 'persona') this.toPart(at);
+    const [kind, n, at] = v.split(':'), id = +n, { sim } = this; this.show({ target: { kind, id } as Target }); if (at && sheeted(kind)) this.toPart(at);
     const s = kind === 'persona' ? sim.person(id) : kind === 'asentamiento' ? sim.setts.get(id) : kind === 'reino' ? sim.setts.get(sim.king(id)?.capital ?? 0) : kind === 'guarida' ? sim.st.lairs.find((l) => l.id === id) : kind === 'region' ? sim.st.regions.find((g) => g.id === id) : kind === 'criatura' ? sim.st.creatures.find((c) => c.id === id) : kind === 'maquina' ? sim.st.machines.find((m) => m.id === id) : kind === 'barco' ? sim.st.ships.find((q) => q.id === id) : kind === 'hueste' ? hostAt(sim, id) : kind === 'unidad' ? unitAt(sim, id) : kind === 'tile' ? { x: id % sim.w.w, y: (id / sim.w.w) | 0 } : undefined; if (s && prefs.travel) this.reveal(s.x, s.y); 
   }
   /** Lleva el mapa hasta un lugar y lo deja en el medio de lo que se ve, sin cerrar lo que se estaba leyendo. */
@@ -363,8 +359,13 @@ this.group = 'mundo'; this.apply();
 
   /** Va a una sección de la ficha: abre su solapa, la despliega y baja hasta ella. Entiende también los nombres de las solapas viejas. */
   private toPart(id: string): void {
-    const w = this.w, [tab, at] = place(id); this.unfocus(); w.ptab = tab; if (at) w.folds.set(keyOf(at), true); this.html = ''; this.drawBody(true); const e = at ? w.body.querySelector<HTMLElement>(`[data-part="${at}"]`) : null; if (!e) { w.body.scrollTop = 0; return; } e.scrollIntoView({ block: 'start' }); e.querySelector('summary')?.focus({ preventScroll: true });
+    const w = this.w, k = w.target?.kind ?? '', [tab, at] = k === 'asentamiento' ? placeTown(id) : k === 'reino' ? placeKing(id) : place(id); this.unfocus(); this.editing = false; this.pickTab(k, tab); if (k === 'reino' && tab === 'leyes' && at) w.law.part = at as LawPart; if (at) w.folds.set(keyOf(at), true); this.html = ''; this.drawBody(true); const e = at ? w.body.querySelector<HTMLElement>(`[data-part="${at}"]`) : null; if (!e) { w.body.scrollTop = 0; return; } e.scrollIntoView({ block: 'start' }); e.querySelector('summary')?.focus({ preventScroll: true });
   }
+
+  /** Pone la solapa de la ficha que se está viendo. */
+  private pickTab(kind: string, tab: string): void { if (kind === 'asentamiento') this.tab = tab as TownTab; else if (kind === 'reino') this.law.tab = tab as KingTab; else this.ptab = tab as PersonTab; }
+  /** Al cambiar de solapa el foco queda en su botón y, si las solapas estaban pegadas arriba, se empieza a leer desde el principio de la sección. */
+  private steady(id: string): void { const b = this.w.body; b.querySelector<HTMLElement>(`.ptabs [data-id="${id}"]`)?.focus({ preventScroll: true }); const t = b.querySelector<HTMLElement>('.ptabs'), q = t?.nextElementSibling; if (t && q && q.getBoundingClientRect().top < t.getBoundingClientRect().bottom) q.scrollIntoView({ block: 'start' }); }
 
   private act(b: HTMLElement): void {
     const a = b.dataset.act!, id = b.dataset.id ?? '', { sim } = this, t = this.view && 'target' in this.view ? this.view.target : null, p = t?.kind === 'persona' ? sim.anyone(t.id) : undefined;
@@ -381,7 +382,7 @@ this.group = 'mundo'; this.apply();
       case 'regod': $<HTMLInputElement>('#dlg [name=god]').value = randomGod(); break;
       case 'reseed': $<HTMLInputElement>('#dlg [name=seed]').value = randomSeed(); break;
       case 'close-side': this.show(null); break; case 'pin': { const w = this.w; w.pin = !w.pin; if (w.pin) this.other.pin = false; this.docks(); if (w.pin) this.toast('Ventana fijada: lo próximo que abras va a otra.'); break; }
-      case 'fold-win': this.w.min = !this.w.min; this.docks(); this.html = ''; this.drawBody(true); break; case 'tabs': this.w.all = true; this.html = ''; this.drawBody(true); break;
+      case 'fold-win': this.w.min = !this.w.min; this.docks(); this.html = ''; this.drawBody(true); break;
       case 'cmp': setCompare(this.ps.cmp, id); this.drawControls(); this.html = ''; this.drawBody(true); break;
       case 'yes': this.answer(true); break; case 'no': this.answer(false); break; case 'never': prefs.ask = false; keep(); this.answer(true); this.toast('Listo. Se vuelve a encender en Ajustes.'); break;
       case 'star': if (this.tool) this.fav(this.tool.id); break; case 'find': this.finder(); break; case 'fold': this.toggleTray(); break; case 'tray': this.toggleTray(true); break; case 'sys': this.system(); break; case 'opts': OPEN.opts = !OPEN.opts; this.fitBar(); break; case 'world': prefs.world = !prefs.world; keep(); this.drawBar(); break; case 'all': OPEN.all = !OPEN.all; this.drawBar(); break; case 'hush': b.closest('.note')?.remove(); break; case 'nolayer': this.setLayer('ninguna'); break;
@@ -396,13 +397,12 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       case 'nw': this.press(id); break;
       case 'fav-it': this.favIt(id); break; case 'fav-spot': { const [k, n] = id.split(':'), f = favOf(sim, k, +n); if (f) { if (this.covers(this.w)) this.show(null); this.r.cam.tz = Math.max(this.r.cam.tz, 3); this.r.cam.centerTile(f.x, f.y, this.r.cam.tz); if (k === 'persona' && !f.end) this.follow = f.id; } break; }
       case 'era': this.order({ k: 'era', v: +id }); this.drawBody(true); break; case 'norm': sim.send({ k: 'norma', id, on: b.dataset.n === '1' }); sim.flush(); this.drawBody(true); this.redoConfig(); break;
-      case 'tab': this.unfocus(); this.editing = false; this.tab = id as TownTab; this.drawBody(true); this.w.body.scrollTop = 0; break;
-      case 'lui': { const [key, v] = id.split(':'); Object.assign(this.law, { [key]: v }); this.drawBody(true); if (key === 'tab') this.w.body.scrollTop = 0; break; }
-      case 'ptab': { this.unfocus(); this.ptab = id as PersonTab; this.drawBody(true); this.w.body.querySelector<HTMLElement>(`.ptabs [data-id=${id}]`)?.focus({ preventScroll: true }); const q = this.w.body.querySelector<HTMLElement>('.psheet'); if (q && q.getBoundingClientRect().top < this.w.body.getBoundingClientRect().top) q.scrollIntoView({ block: 'start' }); break; }
+      case 'tab': case 'ptab': this.unfocus(); this.pickTab(t?.kind ?? '', id); this.drawBody(true); this.steady(id); break;
+      case 'lui': { const [key, v] = id.split(':'); Object.assign(this.law, { [key]: v }); this.drawBody(true); break; }
       case 'part': this.w.push(); this.w.part('back').hidden = false; this.toPart(id); break; case 'inter': this.w.inter = !this.w.inter; this.drawBody(true); break; case 'track': { this.follow = +b.dataset.n!; if (this.covers(this.w)) this.show(null); const c = this.r.cam; c.tz = Math.max(c.tz, 2.6); break; }
       case 'flag': this.editing = true; this.drawBody(true); this.w.body.querySelector('.flagtop')?.scrollIntoView({ block: 'start' }); break;
       case 'edit': this.editing = !this.editing; this.drawBody(true); this.w.body.scrollTop = 0; break;
-      case 'to-laws': this.unfocus(); this.editing = false; this.law.tab = 'leyes'; this.law.mode = 'imponer'; this.drawBody(true); this.w.body.scrollTop = 0; break;
+      case 'to-laws': this.unfocus(); this.editing = false; this.law.tab = 'leyes'; this.law.part = 'normas'; this.law.mode = 'imponer'; this.drawBody(true); this.w.body.scrollTop = 0; break;
       case 'ed': this.edit(id, b.dataset.i, +b.dataset.n!); break;
       case 'post': case 'unpost': this.post(id as Post, +b.dataset.at!, +b.dataset.n!, a === 'post'); break;
       case 'ord': if (t?.kind === 'asentamiento') { sim.send({ k: 'ordenanza', s: t.id, id, on: b.dataset.n === '1', p: b.dataset.p === undefined ? undefined : +b.dataset.p }); sim.flush(); this.drawBody(true); } break;
@@ -592,7 +592,7 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       /* Lo que se abre o se cierra a mano queda así aunque la ficha se vuelva a escribir. */ side.addEventListener('click', (e) => { const d = (e.target as HTMLElement).closest('summary')?.parentElement as HTMLDetailsElement | null; if (d?.dataset.key && !(e.target as HTMLElement).closest('summary button')) w.folds.set(d.dataset.key, !d.open); });
       side.addEventListener('submit', (e) => { e.preventDefault(); this.w = w; const q = $<HTMLInputElement>('#god-name', w.body); q.blur(); this.quiet({ k: 'dios', v: q.value }); this.toast(`Te conocen como ${this.sim.st.god.name}.`); this.html = ''; this.drawBody(true); });
       side.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.type === 'range') { const o = t.parentElement?.querySelector('output'); if (o) o.textContent = t.value; } });
-      side.addEventListener('change', (e) => { this.w = w; const t = e.target as HTMLInputElement, d = t.dataset; if (t.type === 'select-one') t.blur(); if (d.press) { this.quiet({ k: 'prensa', op: 'ojos', id: +t.value }); this.drawBody(true); } else if (d.mente) { const [op, v] = d.mente.split(':'), id = +d.id!; if (t.value) this.mind(op === 'meta' ? { k: 'mente', op, id, v: t.value } : op === 'venganza' ? { k: 'mente', op: 'meta', id, v: op, n: +t.value } : { k: 'mente', op: op as MindOp, id, n: +t.value, ...(v ? { v } : {}) }); } else if (d.casa) { if (t.value) this.lineage({ k: 'casa', op: d.casa as HouseOp, id: +d.id!, ...(d.casa === 'nombre' ? { v: t.value } : { n: +t.value }) }); } else if (d.tropa) this.troops({ k: 'tropa', op: d.tropa as ArmsOp, id: +d.id!, ...(d.by === 'n' ? { n: +t.value } : { v: t.value }) }); else if (d.post && t.value) this.post(d.post as Post, +d.at!, +t.value, true); else if (d.ed && t.type === 'color') this.edit(d.ed, d.i, t.value); else if (d.ed && (t.type === 'text' || t.type === 'select-one' || t.value !== '')) this.edit(d.ed, d.i, t.type === 'text' || t.type === 'select-one' ? t.value : +t.value); });
+      side.addEventListener('change', (e) => { this.w = w; const t = e.target as HTMLInputElement, d = t.dataset; if (t.type === 'select-one') t.blur(); if (d.lui) { Object.assign(this.law, { [d.lui]: t.value }); this.drawBody(true); this.w.body.querySelector<HTMLElement>(`[data-lui=${d.lui}]`)?.focus({ preventScroll: true }); return; } if (d.press) { this.quiet({ k: 'prensa', op: 'ojos', id: +t.value }); this.drawBody(true); } else if (d.mente) { const [op, v] = d.mente.split(':'), id = +d.id!; if (t.value) this.mind(op === 'meta' ? { k: 'mente', op, id, v: t.value } : op === 'venganza' ? { k: 'mente', op: 'meta', id, v: op, n: +t.value } : { k: 'mente', op: op as MindOp, id, n: +t.value, ...(v ? { v } : {}) }); } else if (d.casa) { if (t.value) this.lineage({ k: 'casa', op: d.casa as HouseOp, id: +d.id!, ...(d.casa === 'nombre' ? { v: t.value } : { n: +t.value }) }); } else if (d.tropa) this.troops({ k: 'tropa', op: d.tropa as ArmsOp, id: +d.id!, ...(d.by === 'n' ? { n: +t.value } : { v: t.value }) }); else if (d.post && t.value) this.post(d.post as Post, +d.at!, +t.value, true); else if (d.ed && t.type === 'color') this.edit(d.ed, d.i, t.value); else if (d.ed && (t.type === 'text' || t.type === 'select-one' || t.value !== '')) this.edit(d.ed, d.i, t.type === 'text' || t.type === 'select-one' ? t.value : +t.value); });
     }
     for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { this.holding = false; }, 0));
     const pad = $('#pad'), steer = (e: PointerEvent) => { const r = pad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; this.pad = Math.hypot(x, y) < 0.12 ? [0, 0] : [Math.abs(x) > 0.16 ? Math.sign(x) : 0, Math.abs(y) > 0.16 ? Math.sign(y) : 0]; }, halt = () => { this.pad = [0, 0]; };

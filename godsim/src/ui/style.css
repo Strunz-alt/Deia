@@ -149,7 +149,6 @@ dd .sw, small .sw { margin-left: 3px; }
 .rung { display: flex; margin: 14px 0 6px; padding-top: 6px; border-top: 2px solid var(--bg3); font: 700 15px/1.2 var(--head); color: var(--dim); } .rung span { margin-left: auto; font-variant-numeric: tabular-nums; } .rung:first-child { margin-top: 0; }
 .card.post .who2 { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; } .card.post .who2 p { margin: 0; line-height: 1.25; } .card.post .who2 small { display: block; } .card.post { padding: 10px 12px; border: 0; } .card.post > .bar { grid-template-columns: 104px 1fr 34px; margin: 0 0 6px; } .card.post > div.acts { margin: 8px 0 0; }
 .sub.eight { display: grid; grid-template-columns: repeat(4, 1fr); } @media (max-width: 460px) { .sub.eight { grid-template-columns: repeat(2, 1fr); } }
-.press .sub.eight { grid-template-columns: repeat(9, 1fr); } @media (max-width: 900px) { .press .sub.eight { grid-template-columns: repeat(3, 1fr); } }
 .card.post > .bar > :first-child { margin-left: 0; padding-left: 0; }
 /* Jugar con una persona */
 .playing #groups, .playing #tray { display: none !important; }

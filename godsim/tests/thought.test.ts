@@ -21,7 +21,8 @@ import { legalCase } from '../src/sim/cases';
 import { VERSION, type Sim } from '../src/sim/sim';
 import { S, type Kingdom, type Person, type Settlement } from '../src/sim/state';
 import { orgSheet } from '../src/ui/guilds';
-import { kingdomTab, newLawUi } from '../src/ui/law';
+import { newLawUi } from '../src/ui/law';
+import { kingdom } from '../src/ui/kingdom';
 import { HIST_PANES, scholarBox } from '../src/ui/legalhist';
 import { make, run, settle, sound } from './helpers';
 
@@ -107,7 +108,7 @@ test('guardar y seguir da lo mismo que seguir, y una partida de la versión 15 e
 }, 60000);
 
 test('la historia jurídica se lee entera y sus botones mandan órdenes que valen', () => {
-  const sim = legalCase('liga', 5); run(sim, TPY * 8); const k = big(sim), ui = { ...newLawUi(), tab: 'pensamiento' as const }; for (const [jh] of HIST_PANES) { const h = kingdomTab(sim, k, { ...ui, jh }); expect(h).not.toMatch(/undefined|NaN|\[object/); expect(h.length).toBeGreaterThan(300); }
+  const sim = legalCase('liga', 5); run(sim, TPY * 8); const k = big(sim), ui = { ...newLawUi(), tab: 'leyes' as const, part: 'pensamiento' as const }; for (const [jh] of HIST_PANES) { const h = kingdom(sim, k, { ...ui, jh }); expect(h).not.toMatch(/undefined|NaN|\[object/); expect(h.length).toBeGreaterThan(300); }
   for (const o of sim.st.orgs.filter((q) => q.kind === 'derecho')) expect(orgSheet(sim, o.id)).not.toMatch(/undefined|NaN/); for (const p of sim.st.people) if (p.jur) expect(scholarBox(sim, p)).not.toMatch(/undefined|NaN/);
   sim.send({ k: 'concepto', r: k.id, id: 'guerra_justa', v: 60 }); sim.flush(); expect(knows(k, 'guerra_justa')).toBeCloseTo(0.6); sim.send({ k: 'concepto', r: k.id, id: 'guerra_justa', v: 0 }); sim.flush(); expect(knows(k, 'guerra_justa')).toBe(0); expect(k.legal.mind.gone).toContain('guerra_justa');
   const s = cap(sim, k), w = publish(sim, k, s, undefined, 'tratado', 'Prueba', ['contrato']); sim.send({ k: 'obra', id: w.id, op: 'perder', s: 0 }); sim.flush(); expect(w.lost).toBeGreaterThan(0); sim.send({ k: 'obra', id: w.id, op: 'hallar', s: s.id }); sim.flush(); expect(w.at).toEqual([s.id]); expect(Object.keys(FORUM_INFO).length).toBe(6);
