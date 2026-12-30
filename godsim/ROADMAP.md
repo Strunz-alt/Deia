@@ -65,6 +65,22 @@ Pedido y propuesta en `docs/pedidos/simplificar.md`.
 - [ ] 6. Diferencias visibles de las razas destacadas.
 - [ ] 7. Ventana Culturas.
 
+## Más soldados por ciudad
+
+Pedido en `docs/pedidos/soldados.md`, medidas en `docs/equilibrio/tropa.md`.
+
+- [x] Las seis etapas: campo que rinde más, cupo por ciudad, reservistas, guardia propia, expansión y fichas. De 2,6 a 6 soldados por ciudad, con más comida guardada y menos muertes por hambre. Flojo: hay muchas menos guerras (de 19 a 6 por mundo), la gente movilizable pasa de lo buscado (44 % contra 25 a 35), el arranque es más lento hasta el año 100 y casi la mitad del tiempo de quien cultiva se va en caminar.
+
+## Ejércitos variados
+
+Pedido en `docs/pedidos/ejercitos.md`, medidas en `docs/equilibrio/ejercitos.md` y dibujos que faltan en `docs/sprites/TROPAS.md`.
+
+- [x] 1. Que aparezca lo que ya existe: compañías mixtas, clases según la tierra y la cultura, versiones tempranas, reconversión con costo.
+- [x] 2. Que cada una importe: choque entre clases, armadura por clase, matriz a igual gasto. Flojo: lanceros con caballería ligera pierden contra lanceros solos; la honda le gana al arco; los carros no sufren el paso angosto.
+- [x] 3. Que se reconozcan en el mapa: silueta, arma y postura por clase, signos junto al estandarte, orden de marcha. Flojo: el jinete sigue siendo un infante sobre un caballo y el arquero no mueve el brazo al tirar.
+- [ ] 4. Paladines, círculo de magos y alquimistas de guerra.
+- [ ] 5. Composición en las fichas, prioridad del rey, crear tropa a mano y la situación «Dos ejércitos».
+
 ## Animaciones
 
 El pedido completo está en `docs/pedidos/animaciones.md`.

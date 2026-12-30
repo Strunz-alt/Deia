@@ -1,3 +1,4 @@
+import { ROLE, baseRole } from './tables';
 import type { Sim } from '../sim/sim';
 import type { Army, Person } from '../sim/state';
 import { walkable } from '../world/biomes';
@@ -36,7 +37,12 @@ function lay(sim: Sim, a: Army): Map<number, Spot> {
       for (let j = 0; j < row; j++) { const s = (j - (row - 1) / 2) * ROW, x = c.x - fy * s, y = c.y + fx * s; out.set(l[i + j], ok(x, y) ? { x, y } : c); }
       d += ROW; }
     d += 0.7; };
-  for (const u of sim.st.units) if (u.army === a.id && !u.kind) block(u.men); block(a.men); return out;
+  // Quien explora va suelto y adelantado; después quien hostiga, la línea, los tiradores y al final obras y máquinas. Los jinetes cierran los costados.
+  const mine = sim.st.units.filter((u) => u.army === a.id && !u.kind), h = line.length > 1 ? line[Math.min(3, line.length - 1)] : line[0], q = Math.hypot(line[0].x - h.x, line[0].y - h.y), fx = q ? (line[0].x - h.x) / q : 1, fy = q ? (line[0].y - h.y) / q : 0;
+  for (const u of mine) if (baseRole(u.role) === 'exploradores') u.men.filter((id) => id !== a.general && sim.person(id)?.army === a.id).forEach((id, i, l) => { const s = (i - (l.length - 1) / 2) * 2.4, f = 4 + (i & 1) * 1.6, x = line[0].x + fx * f - fy * s, y = line[0].y + fy * f + fx * s; if (ok(x, y)) { seen.add(id); out.set(id, { x, y }); } });
+  const side: number[] = []; for (const u of mine) if (ROLE[u.role]?.post === 'ala') side.push(...u.men.filter((id) => !seen.has(id) && sim.person(id)?.army === a.id && !sim.crews.has(id)));
+  if (side.length < a.men.length * 0.6) side.forEach((id, i) => { const s = (i & 1 ? -1 : 1) * (files * ROW * 0.5 + 2 + ((i >> 1) % 2) * 1.3), c = along(line, 1.5 + (i >> 2) * 1.5), n = along(line, Math.max(0, (i >> 2) * 1.5)), l = Math.hypot(n.x - c.x, n.y - c.y) || 1, x = c.x - ((n.y - c.y) / l) * s, y = c.y + ((n.x - c.x) / l) * s; if (ok(x, y)) { seen.add(id); out.set(id, { x, y }); } });
+  for (const post of ['van', 'ala', 'linea', 'atras']) for (const u of mine) if ((ROLE[u.role]?.post ?? 'linea') === post) block(u.men); block(a.men); return out;
 }
 /** Lugar de alguien en la columna, si va en una. Se reparte con la primera consulta de cada día. */
 export function berth(sim: Sim, a: Army, id: number): Spot | undefined { let c = SPOTS.get(a); if (!c || c.t !== sim.tick) SPOTS.set(a, (c = { t: sim.tick, m: lay(sim, a) })); return c.m.get(id); }

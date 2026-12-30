@@ -24,6 +24,8 @@ import { M, MYTHS } from '../myth/bestiary';
 import { mythScale, mythSprite } from './art/myths';
 import { ARMS } from '../entities/gear';
 import { drawArms } from './art/arms';
+import { bake, layer, BADGE, badge, badgeOf, guise, picked, troopBack, troopFront, troopMount, type Badge, type Kit } from './art/troops';
+import { classIn } from '../military/classes';
 import { at, cut, once, ready, realm } from './art/atlas';
 import { peaks } from './art/houses';
 import { hash2 } from '../core/rng';
@@ -49,7 +51,7 @@ const favStar = (): HTMLCanvasElement => memo('favorito', () => { const [c, x] =
 export interface Pick { kind: 'persona' | 'animal' | 'criatura' | 'guarida' | 'edificio' | 'maquina' | 'barco' | 'asentamiento' | 'tile'; id: number }
 export interface Brush { x: number; y: number; r: number; color: string; /** Lo que se va a colocar, a media tinta. */ ghost?: HTMLCanvasElement; /** Acá no se puede usar. */ no?: boolean; /** Color de lo que va a quedar pintado. */ tint?: string }
 /** Movimiento (motion.ts), pisadas (steps.ts) y gestos: `go` 0-1 cuánto camina, `ph` pasos dados (media vuelta cada uno), `age` desde que se lo ve, `hit` y `atk` golpes recién recibidos y dados (s). */
-interface Pos extends Track { go: number; ph: number; feet: Feet; seen: number; age: number; hp: number; cd: number; hit: number; atk: number; /** Figura ya elegida, para no buscarla en cada cuadro. */ fig?: HTMLCanvasElement; fk?: number; ft?: number; /** Lo que se dibuja, para no crear un objeto por cuadro. */ view?: Seen }
+interface Pos extends Track { go: number; ph: number; feet: Feet; seen: number; age: number; hp: number; cd: number; hit: number; atk: number; /** Figura ya elegida, para no buscarla en cada cuadro. */ fig?: HTMLCanvasElement; fk?: number; ft?: number; kit?: Kit; /** Lo que se dibuja, para no crear un objeto por cuadro. */ view?: Seen }
 /** Alguien que acaba de morir: cae, queda un momento y se desvanece. */
 interface Body { s: HTMLCanvasElement; x: number; y: number; face: number; t: number; sc: number }
 interface Built { key: number; hp: number; t: number; hit: number; seen: number }
@@ -250,6 +252,13 @@ export class Renderer {
   }
   /** Cómo camina cada uno: el largo de la pierna sale del dibujo. */
   private build(p: Person, run: boolean): Build { if (p.unit === 2 && p.army) return RIDE; const kid = small(p.sp, this.sim.age(p)), id = p.sp * 4 + (kid ? 2 : 0) + (run ? 1 : 0); let b = BUILDS.get(id); if (!b) { const s = this.figure(p, 1), o = feetOf(s), tall = s.height * unit(s); BUILDS.set(id, (b = { reach: Math.max(tall * 0.17, (o[1] - o[0]) * 0.7), tall, run })); } return b; }
+  /** De qué se compone cada hueste, de lo que más tiene a lo que menos. Se vuelve a contar una vez por segundo. */
+  private mixOf(a: Sim['st']['armies'][number]): Badge[] {
+    let m = this.mixes.get(a.id); if (!m || this.frame - m.at > 60) { const n = new Map<Badge, number>(); for (const id of a.men) { const p = this.sim.person(id); if (!p) continue; const b = BADGE[this.kit(p).g]; n.set(b, (n.get(b) ?? 0) + 1); } if (this.mixes.size > 200) this.mixes.clear(); this.mixes.set(a.id, (m = { at: this.frame, l: [...n].filter((e) => e[1] >= Math.max(2, a.men.length * 0.05)).sort((x, y) => y[1] - x[1]).slice(0, 4).map((e) => e[0]) })); } return m.l;
+  }
+  private mixes = new Map<number, { at: number; l: Badge[] }>();
+  /** Qué aspecto de tropa le toca: sale de su clase y de lo que tiene en la mano. */
+  private kit(p: Person): Kit { const u = this.sim.squad.get(p.id), role = u && classIn(u, p.id); const g = guise(role, p), elite = picked(role); return { g, elite, busy: false, helm: !!p.helm, id: `${g}|${elite}|${!!p.helm}|${this.sim.kingOf(p)?.color ?? 7}|${p.arm}|${p.weapon}|${p.shield ? 1 : 0}|${p.sp}` }; }
   private figure(p: Person, f: number): HTMLCanvasElement { const { sim } = this, kid = small(p.sp, sim.age(p)); return personSprite(p.sp, p.job, p.sex, p.look ?? p.id >> 2, f, kid, kcol(sim.kingOf(p)?.color ?? 7), !kid && (!!p.army || p.task?.k === 'defender' || p.job === 'soldado'), kid || !p.armor ? 0 : p.suit, !!p.helm); }
   private person(p: Person, q: Pos, x: number, y: number, step: number): void {
     const { cx, sim, now } = this, col = kcol(sim.kingOf(p)?.color ?? 7), deep = isDeepWater(sim.w.biome[sim.idx(p.x, p.y)]), own = deep && crosses(p), sea = deep && !own, still = this.calm || !this.run;
@@ -260,13 +269,15 @@ export class Renderer {
     const kid = small(p.sp, sim.age(p)), fighting = !!p.army || p.task?.k === 'defender', run = p.task?.k === 'huir' || p.task?.k === 'cazar', g = pose(q.feet, q.x * TS, q.y * TS), { f, foot: gait, dx: gx, dy: gy, down } = g, up = this.calm ? 0 : g.air, hop = up * (kid ? 1.1 : run ? FINE * 1.8 : FINE);
     const beat = (step + p.id) & 3, busy = !still && !q.go && p.task?.k === (p.task?.k === 'construir' ? 'construir' : 'trabajar') && p.task?.ph === PH.WORK; let sq = q.go ? 1 : still ? 1 : busy ? (beat === 2 ? 0.9 : beat < 2 ? 1.05 : 1) : 1 + Math.sin(now / 380 + p.id) * 0.03; if (q.age < 0.6) sq *= spring(q.age);
     const foot = y, k = q.face, flash = q.hit > 0 && !this.calm, near = this.rich && this.cam.z > 1.9; if (q.atk > 0) x += Math.sin(q.atk / 0.26 * 3.14) * 3.2 * k; if (flash) x += Math.sin(q.hit * 60) * 0.9;
-    const s = q.fig && q.fk === sim.tick * 4 + f && this.frame < q.ft! ? q.fig : (q.fk = sim.tick * 4 + f, q.ft = this.frame + 20, q.fig = this.figure(p, f)), lean = !near || still ? 0 : q.atk > 0 ? 0.28 * k : q.feet.on ? (run ? 0.17 * k : 0) : busy && beat === 2 ? 0.1 * k : 0, h = s.height * unit(s) * sq - 1; let ride = 0;
-    if (own) { this.afloat(p, s, x, y, k); return; }
-    if (p.unit === 2 && p.army && SPECIES[p.sp].size < 1.3 && SPECIES[p.sp].key !== 'centauro') { this.sprite(animalSprite(4, f), x, y, k, 1, hop, 1, flash, 0, near && down && q.feet.on ? legsOf(animalSprite(4, f), 0.34) : 0, gx - gait * k * RIDE.reach * 0.7, gy); ride = 3.4 + hop; cx.drawImage(stamp(s, k), x - s.width * unit(s) / 2, y - s.height * unit(s) - ride, s.width * unit(s), s.height * unit(s)); }
+    const s = q.fig && q.fk === sim.tick * 4 + f && this.frame < q.ft! ? q.fig : (q.fk = sim.tick * 4 + f, q.ft = this.frame + 20, q.kit = p.army && !kid ? this.kit(p) : undefined, q.fig = this.figure(p, f)), lean = !near || still ? 0 : q.atk > 0 ? 0.28 * k : q.feet.on ? (run ? 0.17 * k : 0) : busy && beat === 2 ? 0.1 * k : 0, h = s.height * unit(s) * sq - 1; let ride = 0;
+    if (own) { this.afloat(p, s, x, y, k); return; } const t = q.kit, big = t ? Math.pow(SPECIES[p.sp].size, 0.8) : 1, mounted = p.unit === 2 && !!p.army && SPECIES[p.sp].size < 1.3 && SPECIES[p.sp].key !== 'centauro'; if (t && this.cam.z > 0.8) { t.busy = p.cd > 0 || q.atk > 0; t.back ??= bake(`${t.id}|${ready()}|a`, (c) => troopBack(c, t, 0, 0, 1, col, big)); layer(cx, t.back, x, t.g !== 'carro' && mounted ? y - 3.4 - hop : y, k); }
+    if (mounted) { this.sprite(animalSprite(4, f), x, y, k, 1, hop, 1, flash, 0, near && down && q.feet.on ? legsOf(animalSprite(4, f), 0.34) : 0, gx - gait * k * RIDE.reach * 0.7, gy); ride = 3.4 + hop; if (t && this.cam.z > 0.8) troopMount(cx, t, x, y - hop, k, col); cx.drawImage(stamp(s, k), x - s.width * unit(s) / 2, y - s.height * unit(s) - ride, s.width * unit(s), s.height * unit(s)); }
     else if (near && q.feet.on && q.atk <= 0) { const o = feetOf(s); this.sprite(s, x, y, k, 1, hop, sq, flash, lean, legsOf(s, 0.26), down ? gx - k * (gait > 0 ? o[1] : gait < 0 ? o[0] : (o[0] + o[1]) / 2) : 0, gy); } else this.sprite(s, x, y, k, 1, hop, sq, flash, lean); y -= ride || hop;
     if (run && q.feet.on && down && near) { cx.globalAlpha = 0.7; cx.drawImage(stamp(puff(1, '#e6d7b9')), x - 6 * k, foot - 2, 2.4, 2.4); cx.globalAlpha = 1; }
     if ((fighting || p.job === 'soldado' || p.job === 'guardia' || p.arm === 11) && !kid) {
-      const hit = q.atk > 0; drawArms(cx, p, x, y, k, hit ? 1 - Math.min(1, q.atk / 0.26) : 0, kcol(sim.kingOf(p)?.color ?? 0), Math.pow(SPECIES[p.sp].size, 0.8));
+      const hit = q.atk > 0, sw = hit ? 1 - Math.min(1, q.atk / 0.26) : 0; const all = !!t && this.cam.z > 0.8, hands = (c: CanvasRenderingContext2D, X: number, Y: number, K: number, H: number, S: number, spin: number): void => { if (!all || !troopFront(c, t!, X, Y, K, Y - H, S, col, big, spin)) drawArms(c, p, X, Y, K, S, col, t ? big : Math.pow(SPECIES[p.sp].size, 0.8), all && t!.g !== 'lanza'); };
+      // Quieto o plantado en pelea se estampa la capa ya armada; sólo el instante del golpe se dibuja pieza por pieza.
+      if (!all || hit || (t!.g === 'honda' && t!.busy)) hands(cx, x, y, k, h, sw, still ? 0.6 : now / 110 + p.id); else { const H = Math.round(s.height * unit(s) - 1), make = () => bake(`${t!.id}|${ready()}|${H}|${t!.busy}`, (c) => hands(c, 0, 0, 1, H, 0, 0)); layer(cx, t!.busy ? (t!.fight ??= make()) : (t!.rest ??= make()), x, y, k); }
       if (hit && near && ARMS[p.arm].reach < 3) { cx.globalAlpha = Math.min(1, q.atk * 5); const cutf = cut('efecto_tajo', once('efecto_tajo', 1 - q.atk / 0.26)); cx.drawImage(stamp(cutf ?? slashSprite(), k), k > 0 ? x + 4 : x - 10, y - 8, 6, 7.4); cx.globalAlpha = 1; }
     }
     if (this.cam.z < 1 || (this.lite && this.cam.z < 2 && !p.army)) { if (p.carry >= 0) carried(cx, p, x, y, k); return; } // De lejos sólo se distingue la carga.
@@ -474,6 +485,8 @@ private bank(X: number, Y: number, stakes: boolean, f: number): void {
       }
       const w = 13 * z, h = 9 * z, top = y - 20 * z; cx.fillStyle = '#1c1030'; cx.fillRect(x - 0.9 * z, top - z, 1.8 * z, 20 * z); cx.beginPath(); cx.moveTo(x, top - z); cx.lineTo(x + w + z, top - z + f * z); cx.lineTo(x + w - 2 * z, top + h / 2 + f * z); cx.lineTo(x + w + z, top + h + z + f * z); cx.lineTo(x, top + h + z); cx.fill(); cx.fillStyle = col; cx.beginPath(); cx.moveTo(x + z * 0.6, top); cx.lineTo(x + w - z * 0.6, top + f * z); cx.lineTo(x + w - 3 * z, top + h / 2 + f * z); cx.lineTo(x + w - z * 0.6, top + h + f * z); cx.lineTo(x + z * 0.6, top + h); cx.fill();
       cx.font = `800 ${7 * z}px "Alegreya Sans", sans-serif`; cx.lineWidth = 1.8 * z; cx.strokeStyle = 'rgba(28,16,48,.9)'; cx.strokeText(String(a.men.length), x + w * 0.42, top + h / 2 + 0.4 * z); cx.fillStyle = '#fff'; cx.fillText(String(a.men.length), x + w * 0.42, top + h / 2 + 0.4 * z);
+      // Al lado del estandarte, qué clase de tropa lleva.
+      const mix = this.mixOf(a), c = 6.4 * z, X = x + w + 2.4 * z, Y = top + h / 2 - c / 2; if (mix.length) { const W = mix.length * (c + 1.4 * z) + 1.4 * z; cx.fillStyle = '#1b1d22'; cx.fillRect(X - 0.7 * z, Y - 2 * z, W + 1.4 * z, c + 4 * z); cx.fillStyle = '#eef0f3'; cx.fillRect(X, Y - 1.3 * z, W, c + 2.6 * z); mix.forEach((b, i) => cx.drawImage(badge(b), X + 1.4 * z + i * (c + 1.4 * z), Y, c, c)); }
     }
   }
   /** Guerras, alianzas y vasallajes, de capital a capital. */
@@ -515,11 +528,13 @@ private bank(X: number, Y: number, stakes: boolean, f: number): void {
     for (let k = 0; k < sim.st.fires.length && k < 70; k++) { const i = sim.st.fires[k]; glow((i % sim.w.w) * TS + 4, ((i / sim.w.w) | 0) * TS + 4, 26, 0.35); } cx.globalCompositeOperation = 'source-over';
   }
   private signposts(now: number): void {
-    const { cx, cam, sim } = this, used: [number, number, number][] = []; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    const { cx, cam, sim } = this, used: [number, number, number][] = [], far = cam.z < 1.7; /* De lejos el nombre de la formación tapa la batalla: queda sólo el signo de la tropa. */ cx.textAlign = 'center'; cx.textBaseline = 'middle';
     for (const s of this.signs.list(sim, now, (p) => this.got(this.pos, p.id) ?? p)) {
-      let [x, y] = cam.toScreen(s.x * TS + 4, s.y * TS); if (x < -80 || y < 40 || x > cam.vw + 80 || y > cam.vh) continue; const size = 13 + (this.calm ? 0 : s.fresh * 3); cx.font = `800 ${size}px "Alegreya Sans", sans-serif`; const w = Math.round(cx.measureText(s.text).width) + 18, h = 20 + Math.round(s.fresh * 3); x = Math.round(x); y = Math.round(y);
+      let [x, y] = cam.toScreen(s.x * TS + 4, s.y * TS); if (x < -80 || y < 40 || x > cam.vw + 80 || y > cam.vh) continue; const size = 12 + (this.calm ? 0 : s.fresh * 2); cx.font = `800 ${size}px "Alegreya Sans", sans-serif`; const tag = s.roles ? [...new Set(s.roles.map(badgeOf))].slice(0, 3) : [], ico = tag.length * 15; if (far && !tag.length) continue; const w = far ? ico + 10 : Math.round(cx.measureText(s.text).width) + 14 + ico, h = 17 + Math.round(s.fresh * 2); x = Math.round(x); y = Math.round(y);
       for (let n = 0; n < 6 && used.some((u) => Math.abs(u[0] - x) < (u[2] + w) / 2 && Math.abs(u[1] - y) < h + 2); n++) y -= h + 3; used.push([x, y, w]);
-      cx.globalAlpha = 0.78 + 0.22 * s.fresh; cx.fillStyle = '#1b1d22'; cx.fillRect(x - w / 2 - 2, y - h / 2 - 2, w + 4, h + 4); cx.fillStyle = '#eef0f3'; cx.fillRect(x - w / 2, y - h / 2, w, h); cx.fillStyle = kcol(s.col); cx.fillRect(x - w / 2, y - h / 2, 5, h); cx.fillStyle = '#1b1d22'; cx.fillText(s.text, x + 2, y + 1); cx.globalAlpha = 1;
+      // Apenas un velo: el cartel nombra la formación sin tapar a la tropa. Recién adoptada se ve un poco más y después se apaga.
+      cx.globalAlpha = 0.16 + 0.3 * s.fresh; cx.fillStyle = '#eef0f3'; cx.fillRect(x - w / 2, y - h / 2, w, h); cx.globalAlpha = 0.6 + 0.25 * s.fresh; cx.fillStyle = kcol(s.col); cx.fillRect(x - w / 2, y - h / 2, 3, h);
+      if (!far) { cx.lineJoin = 'round'; cx.lineWidth = 2.5; cx.strokeStyle = 'rgba(238,240,243,.75)'; cx.strokeText(s.text, x + 2 + ico / 2, y + 1); cx.fillStyle = '#1b1d22'; cx.fillText(s.text, x + 2 + ico / 2, y + 1); } tag.forEach((b, i) => cx.drawImage(badge(b), x - w / 2 + 8 + i * 15, y - 6, 12, 12)); cx.globalAlpha = 1;
     }
   }
   private names(): void {

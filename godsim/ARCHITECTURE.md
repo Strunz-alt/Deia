@@ -160,6 +160,9 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 | `captives.ts` | prisioneros (`Person.pow`) y sus salidas |
 | `policy.ts` | estrategia de la guerra (`k.mil.war`), tierra arrasada, parlamento |
 | `forms.ts`, `kinroles.ts` | formaciones y tropa de cada raza, como datos. La posición en `FORMS` se guarda en las partidas: lo nuevo va al final |
+| `classes.ts` | qué clase de tropa forma cada pueblo (`wants`): doctrina, cultura, tierra, caballos, hierro y saber; versiones tempranas (`EARLY`), compañías mixtas (`blend`, `classIn`) y lo que cuesta cada clase (`cost`) |
+| `clash.ts` | qué pasa cuando una clase pega a otra. Se calcula por golpe, sólo entre los dos: nada compara a todos con todos. El suelo, el orden, el cansancio y el costado se suman en `edgeOf` |
+| `muster.ts`, `reserve.ts`, `watch.ts` | cuánta gente sostiene en armas un pueblo, reservistas y guardia de cada ciudad. Lo que rinde el campo está en `economy/yield.ts` y de dónde salen los caballos, en `economy/horses.ts` |
 | `sky.ts`, `ground.ts` | clima y suelo sobre la vista, las flechas, el paso y el orden |
 
 - **Tres escalas**: `strategy` elige el objetivo; `battleDay` corre una vez por día y por hueste y decide por unidad; `soldierStep` mueve a cada soldado hasta su lugar (`place`) y lo deja pelear hasta donde permite la orden (`leash`). El golpe sigue siendo `strike`: no hay otro combate.
@@ -167,6 +170,8 @@ Regla: **una ley sólo existe si otro sistema la consulta.** Los demás pregunta
 - **Unidades**: `st.units` guarda el árbol (`up`), la historia y las tradiciones. `sim.units` y `sim.squad` son índices que se rehacen, no se guardan.
 - **Interfaz**: `ui/legion.ts` dibuja panel y fichas. Las fichas son las `Sheet` `unidad` y `hueste`.
 - **Memoria militar**: `k.mil.book` cuenta qué plan y qué estrategia (`w:`) dieron resultado; `k.mil.arts` guarda lo copiado de otros (`f` formación, `r:` tropa, `p:` maniobra).
+- **Clase, arma y dibujo**: la clase de alguien sale siempre de `classIn(unidad, persona)`. De ella dependen el arma, la montura, la armadura (`Role.mail`), el lugar en la formación y en la columna (`ranks.ts`: exploradores adelante, jinetes a los costados, tiradores atrás) y la silueta (`render/art/troops.ts`, `guise`). El dibujo mira además lo que hay en la mano, así que no puede mostrar un arco que no está.
+- **Medir la tropa**: `scripts/armas.ts` cuenta clases en cuatro mundos y dice qué frena a cada una; `scripts/duelos.ts` enfrenta clase contra clase a igual gasto en llano, monte y paso, y con `--mezclas`, huestes combinadas. Resultados en `docs/equilibrio/ejercitos.md`.
 - **Pruebas**: `tests/arena.ts` enfrenta dos huestes elegidas en un mapa sin sorpresas; `legion`, `military`, `maneuver` y `seawar` cubren organización, gente y dinero, equilibrio y mar.
 
 ### Defensa de una plaza (`politics/line.ts`)

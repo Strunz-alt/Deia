@@ -61,9 +61,9 @@ export const commonSuit = (i: number): HTMLCanvasElement => { const k = 'c' + i,
 /** Cuánto baja el arma respecto del puño, en píxeles de mundo: el arco se toma del medio y las astas, a un tercio. */
 const GRIP: Record<string, number> = { arco: 4, arco_recurvo: 4, ballesta: 3, lanza: 4, lanza_cab: 4, pica: 5, alabarda: 4, ge: 4, baston: 3.5, dori: 4 };
 /** Dibuja lo que alguien lleva en las manos. `sw` va de 0 (quieto) a 1 (en mitad del golpe). `k` es hacia dónde mira. */
-export function drawArms(cx: CanvasRenderingContext2D, p: Person, x: number, y: number, k: number, sw: number, col: string, big = 1): void {
+export function drawArms(cx: CanvasRenderingContext2D, p: Person, x: number, y: number, k: number, sw: number, col: string, big = 1, bare = false): void {
   const a = ARMS[p.arm], q: Q = (X, Y, w, h, c) => { cx.fillStyle = c; cx.fillRect(X, Y, w, h); };
-  const own = cut('arma_' + a.id); if (p.shield) { const e = cut('escudo', 0, realm(col)); if (e) cx.drawImage(e, x - 2.6 * k - e.width * FINE / 2, y - 5.4, e.width * FINE, e.height * FINE); else { const s = x - 2.4 * k; q(s - 1.4, y - 4.4, 2.8, 3.5, INK); q(s - 1.05, y - 4.05, 2.1, 2.4, col); q(s - 0.7, y - 1.65, 1.4, 0.5, col); q(s - 0.4, y - 3.4, 0.8, 1, GOLD); } }
+  const own = cut('arma_' + a.id); if (p.shield && !bare) { const e = cut('escudo', 0, realm(col)); if (e) cx.drawImage(e, x - 2.6 * k - e.width * FINE / 2, y - 5.4, e.width * FINE, e.height * FINE); else { const s = x - 2.4 * k; q(s - 1.4, y - 4.4, 2.8, 3.5, INK); q(s - 1.05, y - 4.05, 2.1, 2.4, col); q(s - 0.7, y - 1.65, 1.4, 0.5, col); q(s - 0.4, y - 3.4, 0.8, 1, GOLD); } }
   if (own) { const w = own.width * FINE * big, h = own.height * FINE * big; lay(cx, own, x + 2.7 * k * big, y - 2.4 * big, k, sw > 0 && a.reach < 4 ? (a.kind === 'punta' ? 1.35 : -0.5 + sw * 2) : 0, -w / 2, -h + (GRIP[a.id] ?? 1) * big, w, h); return; }
   cx.save(); cx.translate(x + 2.7 * k * big, y - 2.4 * big); cx.scale(k * 0.74 * big, 0.74 * big); if (sw > 0 && a.reach < 4) cx.rotate(a.kind === 'punta' ? 1.35 : -0.5 + sw * 2); drawOf(a.id)(q, METAL[p.weapon]); cx.restore();
 }

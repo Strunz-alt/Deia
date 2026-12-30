@@ -257,3 +257,12 @@ Sumar monturas no alcanzaba: con las reglas de arriba, sólo 12 % de los reinos 
 - La honda le gana al arco en casi todos los cruces, y la infantería ligera y los hacheros dominan el monte.
 - Los carros valen lo mismo en el paso angosto que en el llano, cuando ahí deberían estorbarse.
 - Son seis encuentros por par: una diferencia de quince puntos puede ser azar.
+
+## Etapa 3: reconocerse en el mapa
+
+- La silueta sale de la clase y de lo que cada quien tiene en la mano: escudo alto, rodela y jabalinas, pica, hacha al hombro, arco en alto, ballesta apuntada, honda girando, lanza con gallardete, caballo cubierto, carro, mazo y tablón, bastón. Las tropas escogidas llevan capa y penacho dorado. El color del reino no cambió.
+- Junto al estandarte van los signos de lo que más lleva la hueste, de más a menos. De lejos, cada unidad muestra su signo en vez del nombre de la formación, y esos nombres ahora son un velo transparente para no tapar a la tropa.
+- En marcha, los exploradores van adelante, los jinetes a los costados y los tiradores atrás.
+- Lo que falta dibujar está en `docs/sprites/TROPAS.md`.
+
+Costo, con una batalla de 201 personas y la misma partida guardada: el cuadro pasó de 4,03 a 3,99 ms de cerca y de 8,08 a 7,88 de lejos; el día de simulación, de 5,83 a 6,01 ms (3 % más).
