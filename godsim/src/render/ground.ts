@@ -6,6 +6,7 @@ import { STUMP, bushCap } from '../world/deposits';
 import { ORE } from '../world/world';
 import { canvas } from './art/base';
 import { cut, frames } from './art/atlas';
+import { LOOK, blocks, lane, plough } from './blocks';
 import { T, paint, shadow, soaked, till, track, type Land } from './soil';
 
 /**
@@ -45,11 +46,12 @@ export class Ground {
   private build(ch: Chunk, tx0: number, ty0: number, far = false): void {
     const { sim: { w }, out, sim } = this, W = w.w, mt = MONTH_TEMP[monthOf(sim.tick)] + sim.st.climate; out.fill(0);
     const land: Land = { w: W, h: w.h, biome: w.biome, cold: (i) => { const b = w.biome[i], t = w.temp[i] + mt; return t < -2 && !isWater(b) && b !== B.LAVA && b !== B.VOLCANO && b !== B.SNOW && b !== B.PEAK ? (-2 - t) / 9 : 0; }, ash: (i) => (w.fire[i] ? 0.8 : 0), rad: (i) => (w.rad[i] > 12 ? w.rad[i] / 260 + 0.12 : 0), cor: (i) => (w.corr[i] > 8 ? w.corr[i] / 170 + 0.12 : 0), bare: (i) => w.grass[i] < 40, road: (i) => !!w.road[i], crop: (i) => !!w.crop[i], free: (i) => !w.bld[i] && !w.road[i] && !w.crop[i] && !w.oreN[i] && w.ore[i] !== ORE.PIT && !this.wood.kind[i] };
-    paint(land, tx0, ty0, N, out);
+    if (LOOK) blocks(land, tx0, ty0, N, out, LOOK); else paint(land, tx0, ty0, N, out);
     // Campos y caminos, unidos con los de al lado.
     for (let ty = ty0; ty < Math.min(w.h, ty0 + N); ty++) for (let tx = tx0; tx < Math.min(W, tx0 + N); tx++) {
       const i = ty * W + tx, bits = (f: (j: number) => boolean) => (ty > 0 && f(i - W) ? 1 : 0) | (tx < W - 1 && f(i + 1) ? 2 : 0) | (ty < w.h - 1 && f(i + W) ? 4 : 0) | (tx > 0 && f(i - 1) ? 8 : 0), X = (tx - tx0) * T, Y = (ty - ty0) * T;
-      if (w.crop[i]) till(out, SIDE, X, Y, tx * T, ty * T, bits((j) => !!w.crop[j]), w.moist[i] > 120, (x, y) => soaked(w.biome, SIDE, x, y)); else if (w.road[i] && w.biome[i] !== B.RIVER) track(out, SIDE, X, Y, tx * T, ty * T, bits((j) => !!w.road[j]));
+      if (LOOK) { if (w.crop[i]) plough(out, SIDE, X, Y, bits((j) => !!w.crop[j]), w.moist[i] > 120); else if (w.road[i] && w.biome[i] !== B.RIVER) lane(out, SIDE, X, Y, bits((j) => !!w.road[j])); }
+      else if (w.crop[i]) till(out, SIDE, X, Y, tx * T, ty * T, bits((j) => !!w.crop[j]), w.moist[i] > 120, (x, y) => soaked(w.biome, SIDE, x, y)); else if (w.road[i] && w.biome[i] !== B.RIVER) track(out, SIDE, X, Y, tx * T, ty * T, bits((j) => !!w.road[j]));
     }
     for (let ty = ty0; ty < Math.min(w.h, ty0 + N + 1); ty++) for (let tx = Math.max(0, tx0 - 1); tx < Math.min(W, tx0 + N + 1); tx++) { const i = ty * W + tx; if (this.wood.kind[i]) shadow(out, SIDE, this.wood.x(i) - tx0 * T, this.wood.y(i) - ty0 * T - 1); }
     this.base[1].putImageData(this.im, 0, 0); const x = ch.x; x.imageSmoothingEnabled = false; x.clearRect(0, 0, BIG, BIG); if (!far) x.drawImage(this.base[0], 0, 0, BIG, BIG);
@@ -67,9 +69,9 @@ export class Ground {
     if (ore || w.ore[i] === ORE.PIT) { // La piedra se achica a medida que se la pica.
       const id = ore || ORE.PIT, c = cut('yacimiento_' + VEIN[id], v < 0.5 ? 0 : 1); if (c) { const s = id === ORE.PIT ? 1 : [0.55, 0.75, 0.9, 1][Math.min(3, w.oreN[i] >> 6)], q = Math.round(Q * s); x.drawImage(c, X + ((Q - q) >> 1), Y + Q - q, q, q); } return;
     }
-    if (wood.kind[i] || wet) return; const u = 7 + Math.floor(hash2(i, 54) * 10), d = 12 + Math.floor(hash2(i, 55) * 11), warm = w.temp[i] + mt > 0;
+    if (wood.kind[i] || wet) return; const u = LOOK ? 12 : 7 + Math.floor(hash2(i, 54) * 10), d = LOOK ? 21 : 12 + Math.floor(hash2(i, 55) * 11), warm = w.temp[i] + mt > 0;
     if (w.trees[i] > 0 && w.trees[i] < 66 && (b === B.FOREST || b === B.TAIGA || b === B.JUNGLE || w.trees[i] <= STUMP)) { foot('planta_tocon', 0, u, d); if (w.trees[i] > 28) foot('planta_brote', 0, u + 5, d + 1); }
-    else if (w.berry[i] > 0 || bushCap(w, i)) foot('planta_arbusto', w.berry[i] > 30 ? 1 : 0, 9 + (u & 7), 15 + (d & 7));
+    else if (w.berry[i] > 0 || bushCap(w, i)) foot('planta_arbusto', w.berry[i] > 30 ? 1 : 0, LOOK ? 12 : 9 + (u & 7), LOOK ? 21 : 15 + (d & 7));
     else if (b === B.SWAMP && v < 0.3) foot('planta_junco', i & 1, u, d); else if (b === B.DESERT && v < 0.05) foot('planta_cactus', i & 1, u, Math.max(20, d));
     else if (warm && GRASSY.has(b) && w.grass[i] > 60 && v < 0.06) { if (v < 0.06 && b !== B.SWAMP) foot('planta_flores', Math.floor(v * 999) & 3, u + 3, d - 1); }
   }

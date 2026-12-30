@@ -8,6 +8,7 @@ import { GROUND, abgr, mix } from './palette';
 import { ready } from './art/atlas';
 import { Ground } from './ground';
 import { Slabs } from './slabs';
+import { LOOK } from './blocks';
 import { where } from './soil';
 import { TREE, unit, treeSprite } from './sprites';
 
@@ -27,7 +28,7 @@ const ROCK = abgr('#a9a5b5'), ROCK2 = abgr('#6d687a'), PITC = abgr('#7a6358'), P
 const TIER = (b: number) => (isWater(b) || b === B.LAVA ? 0 : b === B.HILLS || b === B.CLIFF ? 2 : b === B.MOUNTAIN || b === B.VOLCANO ? 3 : b === B.PEAK ? 4 : 1);
 const GRASSY = new Set<number>([B.PLAINS, B.FOREST, B.SAVANNA, B.JUNGLE, B.TAIGA, B.SWAMP, B.HILLS, B.STEPPE, B.MAGIC, B.OASIS]);
 /** Pie de cada árbol, corrido del centro del tile para que el bosque no parezca una cuadrícula. */
-export const treeX = (i: number, w: number) => (i % w) * TS + 4 + Math.round((hash2(i, 14) - 0.5) * 5), treeY = (i: number, w: number) => ((i / w) | 0) * TS + 7 + Math.round((hash2(i, 15) - 0.6) * 4), treeV = (i: number) => Math.floor(hash2(i, 16) * 3);
+export const treeX = (i: number, w: number) => (i % w) * TS + 4 + (LOOK ? 0 : Math.round((hash2(i, 14) - 0.5) * 5)), treeY = (i: number, w: number) => ((i / w) | 0) * TS + 7 + (LOOK ? 0 : Math.round((hash2(i, 15) - 0.6) * 4)), treeV = (i: number) => Math.floor(hash2(i, 16) * 3);
 
 /**
  * Terreno pintado por software en un lienzo de 8 px por tile. Sólo se repintan los tiles que

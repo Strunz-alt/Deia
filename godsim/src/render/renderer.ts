@@ -45,6 +45,7 @@ import { cloth, standard } from './art/flag';
 import { span } from '../politics/ring';
 import { FINE, FLAG, FLAG_OWN, SMOKE, unit, animalSprite, bannerSprite, boatSprite, galleySprite, skiffSprite, buildingSprite, cloudSprite, flameSprite, personSprite, small, puff, shadowSprite, slashSprite, treeSprite, wallSprite } from './sprites';
 import { glint } from './ground';
+import { FLAT, LOOK, swell } from './blocks';
 import { TS, Terrain, treeV, treeX, treeY } from './terrain';
 
 const favStar = (): HTMLCanvasElement => memo('favorito', () => { const [c, x] = canvas(7, 7); const row = ['...#...', '..#o#..', '###o###', '#ooooo#', '.#ooo#.', '#oo#oo#', '##...##']; row.forEach((r, j) => [...r].forEach((k, i) => { if (k !== '.') { x.fillStyle = k === '#' ? '#4a2f08' : '#ffd23f'; x.fillRect(i, j, 1, 1); } })); return c; });
@@ -89,7 +90,7 @@ export class Renderer {
   private rich = true;
   /** Figuras ya dibujadas en cada casilla en este cuadro (cuadro × 8 + cuántas). */
   private heap = new Float64Array(0);
-  /** Color de lo que queda fuera del mapa. */ private abyss = GROUND[0][0];
+  /** Color de lo que queda fuera del mapa. */ private abyss = (LOOK ? FLAT : GROUND)[0][0];
   private row(y: number) { const i = Math.max(0, Math.round(y)); return (this.rows[i] ??= []); }
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -368,7 +369,8 @@ private bank(X: number, Y: number, stakes: boolean, f: number): void {
   /** La vegetación va tapando lo que nadie cuida. */
   private weeds(i: number, X: number, Y: number, f: number): void { const { cx } = this, n = Math.round(f * 5); for (let q = 0; q < n; q++) { cx.fillStyle = q % 2 ? '#4f8a3a' : '#6aa84c'; const a = hash2(i, q, 5) * 6.6, b = hash2(i, q, 9) * 6; cx.fillRect(X + a, Y + 6.8 - b, 1.5, 1.1 + hash2(i, q, 2)); } }
   private water(x0: number, y0: number, x1: number, y1: number, now: number): void {
-    if (this.calm) return; const { cx, sim } = this, w = sim.w, t = Math.floor(now / 420), g = this.cam.z * this.dpr >= 1.7 ? this.terrain.ground : null; if (g) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * w.w + x; if (w.biome[i] <= 3 && hash2(x, y, 77) < 0.3) glint(cx, x * TS, y * TS, now, i); } } else this.terrain.surf(cx, x0, y0, x1, y1, now);
+    if (this.calm) return; if (LOOK) { const w = this.sim.w, f = Math.floor(now / 480) & 3; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (isWater(w.biome[y * w.w + x])) swell(this.cx, w, x, y, f); return; }
+    const { cx, sim } = this, w = sim.w, t = Math.floor(now / 420), g = this.cam.z * this.dpr >= 1.7 ? this.terrain.ground : null; if (g) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * w.w + x; if (w.biome[i] <= 3 && hash2(x, y, 77) < 0.3) glint(cx, x * TS, y * TS, now, i); } } else this.terrain.surf(cx, x0, y0, x1, y1, now);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const b = w.biome[y * w.w + x]; if (b === B.LAVA) { cx.fillStyle = hash2(x, y, t) > 0.5 ? 'rgba(255,200,70,.4)' : 'rgba(255,90,30,.25)'; cx.fillRect(x * TS, y * TS, TS, TS); continue; } if (!isWater(b) || hash2(x, y, t >> 1) < 0.95) continue; if (g && hash2(x, y, t + 5) >= 0.1) continue; if (b < B.LAKE + 2 && hash2(x, y, t + 5) < 0.1 && w.fish[y * w.w + x] > fishCap(b) * 0.55) { cx.fillStyle = '#d7dee6'; cx.fillRect(x * TS + 3, y * TS + 2, 2.4, 1); cx.fillRect(x * TS + 2.2, y * TS + 1.4, 0.8, 2); } cx.fillStyle = 'rgba(225,245,255,.5)'; const a = x * TS + Math.floor(hash2(x, y, (t >> 1) + 1) * 4), e = y * TS + 2 + Math.floor(hash2(x, y, (t >> 1) + 2) * 4); if (t & 1) { cx.fillRect(a, e, 2, 1); cx.fillRect(a + 2, e - 1, 2, 1); cx.fillRect(a + 4, e, 2, 1); } else cx.fillRect(a + 1, e, 4, 1); }
   }
   private smoke(x: number, y: number, now: number): void { const { cx } = this; const n = this.rich ? 4 : 2; if (ready()) { for (let k = 0; k < (n >> 1); k++) { const f = (now / 2600 + (k * 2) / n) % 1, s = 5 + f * 4; cx.globalAlpha = 0.8 * (1 - f * 0.8); cx.drawImage(cut('efecto_humo', once('efecto_humo', f))!, x + f * 3 - s / 2, y - f * 10 - s + 1, s, s); } cx.globalAlpha = 1; return; } for (let k = 0; k < n; k++) { const f = (now / 2600 + k / n) % 1, r = 1.4 + f * 3.4; cx.globalAlpha = 0.75 * (1 - f); cx.drawImage(stamp(puff(f < 0.5 ? 2 : 3, '#d9d6dc')), x + Math.sin(f * 4 + k) * 1.2 + f * 3 - r / 2, y - f * 12 - r / 2, r, r); } cx.globalAlpha = 1; }
