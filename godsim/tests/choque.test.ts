@@ -45,3 +45,17 @@ test('una batalla guardada a la mitad sigue igual al abrirla', () => {
   const { sim } = arena(305, host('cab_pesada'), host('arqueros')); for (let i = 0; i < 9; i++) sim.step(); const two = fromText(toText(sim));
   for (let i = 0; i < 25; i++) { sim.step(); two.step(); } expect(toText(two)).toBe(toText(sim));
 }, 60000);
+
+/** Una hueste combinada: el mismo gasto repartido en partes iguales. */
+const mix = (...r: string[]): Host => ({ ...host(r[0]), roles: r, n: Math.max(4, Math.round(24 / r.reduce((v, q) => v + cost(ROLE[q]), 0))) });
+const mixWins = (x: Host, y: Host, n: number): number => { let v = 0; for (let i = 0; i < n; i++) { const sw = i % 2 === 1; if (fight(arena(300 + i, sw ? y : x, sw ? x : y)) * (sw ? -1 : 1) > 0) v++; } return v / n; };
+
+test('en el llano, sumar arcos o jinetes a la infantería pesada le sirve', () => {
+  expect(mixWins(mix('pesada', 'arqueros'), host('pesada'), 6)).toBeGreaterThanOrEqual(0.5); expect(mixWins(mix('pesada', 'cab_pesada'), host('pesada'), 6)).toBeGreaterThanOrEqual(0.5);
+}, 120000);
+
+test('el puesto de una compañía a caballo va con su gente: no se queda clavado mientras los demás pelean', () => {
+  const { sim, a } = arena(300, mix('pesada', 'cab_pesada'), host('pesada')); let far = 0;
+  for (let i = 0; i < 60 && a.state !== 'retirada'; i++) { sim.step(); for (const u of sim.st.units) { if (u.army !== a.id || u.role !== 'cab_pesada' || u.cmd?.k !== 'cargar') continue; const l = u.men.map((id) => sim.person(id)).filter((p): p is Person => !!p && !p.dead); if (l.length) far = Math.max(far, Math.hypot(l.reduce((v, p) => v + p.x, 0) / l.length - u.x, l.reduce((v, p) => v + p.y, 0) / l.length - u.y)); } }
+  expect(far).toBeLessThan(9);
+}, 60000);
