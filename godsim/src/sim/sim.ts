@@ -1,3 +1,4 @@
+import { sweep } from './refs';
 import { aweYear, blankGod } from '../faith/awe';
 import { blankTales, talesMonth } from '../tales/index';
 import { godMonth } from '../faith/read';
@@ -279,11 +280,12 @@ export class Sim {
 
   /** Pasa los muertos del día al cementerio (archivo consultable). */
   private bury(): void {
-    const st = this.st;
-    if (st.people.some((p) => p.dead)) {
+    const st = this.st, died = st.people.some((p) => p.dead), fell = st.settlements.some((s) => s.dead === st.tick);
+    if (died) {
       for (const p of st.people) if (p.dead) { this.people.delete(p.id); this.graves.set(p.id, p); st.graves.push(p); }
       st.people = st.people.filter((p) => !p.dead);
     }
+    if (died || fell) sweep(this, true); // Nadie queda nombrado en un puesto después de muerto.
     if (st.animals.some((a) => a.hp <= 0)) {
       for (const a of st.animals) if (a.hp <= 0) this.animals.delete(a.id);
       st.animals = st.animals.filter((a) => a.hp > 0);

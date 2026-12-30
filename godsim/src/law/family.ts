@@ -5,6 +5,7 @@ import { openCase } from './crime';
 import { fullName, relate } from '../entities/life';
 import type { Sim } from '../sim/sim';
 import { R, type Kingdom, type Person, type Settlement } from '../sim/state';
+import { orphan } from '../sim/refs';
 import { cash, has, hasIn, isSlave, transfer } from './legal';
 import { levy, transferToState } from './property';
 
@@ -27,8 +28,9 @@ export function settleEstate(sim: Sim, p: Person): Person[] {
   if (s) {
     if (sim.landed.get(p.id)) { let n = 0; for (const q of s.parcels) if (q.o === p.id) { const h = pick(n++); q.o = h ? h.id : hasIn(sim, s, 'confisc_estatal') ? -1 : 0; q.by = h ? `herencia de ${fullName(p)}` : 'sin heredero'; q.t = sim.tick; } }
     for (const b of sim.ofType(s, 'casa')) if (b.own === p.id) b.own = pick(0)?.id ?? 0;
-    let n = 0; for (const q of sim.mem(s.id)) { if (q.master === p.id) { const h = pick(n++); q.master = h ? h.id : -1; } if (q.tutor === p.id) q.tutor = 0; }
   }
+  // Lo que tenía puede estar en otra ciudad: se busca en todas. Cada persona esclava sigue la ley de donde vive; una deuda no se hereda con el cuerpo.
+  { let n = 0; for (const q of sim.st.people) { if (q.dead) continue; if (q.master === p.id) { const at = sim.sett(q.set), h = !at || hasIn(sim, at, 'esclav_hered') ? pick(n++) : undefined; if (h && h !== q) q.master = h.id; else orphan(sim, q); } if (q.tutor === p.id) q.tutor = 0; } for (const o of sim.st.settlements) if (!o.dead && o !== s) for (const q of o.parcels) if (q.o === p.id) { const h = pick(n++); q.o = h ? h.id : 0; q.by = h ? `herencia de ${fullName(p)}` : 'sin heredero'; q.t = sim.tick; } }
   for (const d of sim.st.debts) { if (d.from === p.id) { const h = pick(0); if (h) d.from = h.id; else d.sum = 0; } if (d.to === p.id) { const h = pick(0); if (h && cash(h) + 1 > d.sum * 0.3) d.to = h.id; else d.sum = 0; } }
   // Huérfanos menores: con tutela conservan lo suyo; sin ella, lo absorbe la familia o el pueblo.
   if (s) for (const [q] of heirs) if (!sim.adult(q) && !alive(sim, [q.mother, q.father]).some((a) => a !== p)) guard(sim, s, q);
