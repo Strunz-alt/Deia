@@ -24,6 +24,7 @@ import type { BillOp, Branch, FactionKind, Seat } from '../law/types';
 import { Renderer, type Pick } from '../render/renderer';
 import { TS } from '../render/terrain';
 import * as store from '../persistence/storage';
+import { Guard, beat, crashHtml, report, type Where } from './crash';
 import { helpHtml, savesHtml } from './dialogs';
 import { newTab, newWorldHtml, racePack, raceSync, randomGod, randomSeed, readNewWorld, type NewWorld, type Pack } from './newworld';
 import { $, esc } from './html';
@@ -66,7 +67,7 @@ const RATE = 6;
 const SPEEDS = [0.5, 1, 2, 5, 10, 30];
 /** Milisegundos por cuadro que la simulación puede ocupar antes de ceder al dibujo. */
 const BUDGET = 22;
-const AUTOSAVE_MS = 30_000, REFRESH_MS = 600, AUTO = 'auto';
+const AUTOSAVE_MS = 30_000, REFRESH_MS = 600, AUTO = 'auto', FAULTS = 'godsim-fallas', CRASH_VERSION = '0.2.0';
 
 /** Une simulación, dibujo e interfaz. Es el único lugar que conoce a los tres. */
 /** Título de la ventana según lo que muestra. */
@@ -93,6 +94,7 @@ export class App {
     follow: (id) => { if (this.tool) this.drop(); this.shut(); if (this.follow !== id) { this.follow = id; const c = this.r.cam; c.tz = Math.max(c.tz, 3.2); } }, changed: () => this.marks() });
   /** Cuánto corre el centro del mapa visible lo que tapan las barras, en píxeles. */ private shade = 0;
   private savedAt = 0; private saving = false; private canSave = true; private armed = ''; private slots: store.SaveMeta[] | null = null;
+  private guard = new Guard();
 
   async start(): Promise<void> {
     this.buildChrome(); this.bind();
@@ -105,6 +107,7 @@ export class App {
   /** Cambia de mundo. `preview`: es sólo el fondo del diálogo inicial y no debe guardarse. */
   private preview = false; private cn = '';
   private use(sim: Sim, preview = false): void {
+    this.guard.reset(); this.showCrash();
     const old = this.r as Renderer | undefined; this.preview = preview; this.sim = sim; this.r = new Renderer($<HTMLCanvasElement>('#map'), sim);
     if (old) { this.r.layer = old.layer; this.r.night = old.night; this.r.labels = old.labels; this.r.weather = old.weather; this.r.bonds = old.bonds; this.r.everyone = old.everyone; this.r.forms = old.forms; }
     this.mini.reset(); this.acc = 0; this.follow = 0; this.asking = null; this.hov.clear(); for (const w of [this.wins[1], this.wins[0]]) { this.w = w; this.show(null); } this.seen = sim.st.events.length; this.seenNews = sim.st.press.news.length; this.pending = []; this.missed = 0; $('#feed').textContent = ''; this.savedAt = performance.now();
@@ -115,16 +118,34 @@ export class App {
   // ------------------------------------------------------------------ bucle
   // Con un diálogo abierto el tiempo se detiene.
   private frame = (now: number): void => {
-    const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; const { sim, r } = this, rate = this.paused ? 0 : this.play.tense ? Math.min(RATE * this.speed, 2.5) : RATE * this.speed; let live = false;
+    requestAnimationFrame(this.frame); // Se pide primero: falle lo que falle, el cuadro siguiente llega.
+    const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; let days = 0, live = false;
+    beat([['simulación', () => { [days, live] = this.live(dt); }], ['pantalla', () => this.scene(dt, now, days, live)], ['pantalla', () => this.chores(now)]], this.fail);
+  };
+  /** La parte del mundo: días pendientes y órdenes. Devuelve los días por segundo y si el tiempo corre. */
+  private live(dt: number): [number, boolean] {
+    const { sim } = this, rate = this.paused ? 0 : this.play.tense ? Math.min(RATE * this.speed, 2.5) : RATE * this.speed; let live = false;
     if (rate && !this.preview && !$<HTMLDialogElement>('#dlg').open) { this.acc = Math.min(this.acc + dt * rate, 12); this.simulate(dt * rate); live = true; }
-    sim.flush(); r.time(dt, live ? dt * rate : 0, this.acc); this.input.update(dt); this.pace();
+    sim.flush(); return [rate, live];
+  }
+  private scene(dt: number, now: number, rate: number, live: boolean): void {
+    const { sim, r } = this; r.time(dt, live ? dt * rate : 0, this.acc); this.input.update(dt); this.pace();
     if (this.follow) { const p = sim.person(this.follow); if (!p) { if (this.follow !== this.play.id) this.toast('Murió la persona que seguías.'); this.follow = 0; } else this.chase(r, p, dt); } else this.lead = null;
     this.play.frame(); this.aimTick(now); this.hov.tick(now); r.draw(dt, now, live ? rate : 0); if (prefs.mini) this.mini.draw(r, now);
+  }
+  private chores(now: number): void {
     if (now > this.nextUi) { this.nextUi = now + REFRESH_MS; this.refresh(false); this.play.tick(); }
     this.pumpFeed(now);
     if (now - this.savedAt > AUTOSAVE_MS) void this.autosave();
-    requestAnimationFrame(this.frame);
+  }
+  /** Algo falló: se anota, se avisa una vez y, si se repite, se pausa. */
+  private fail = (where: Where, e: unknown): void => {
+    console.error(e); const g = this.guard, v = g.report(where, e, dateText(this.sim.st.tick), Date.now()); if (v === 'callar') return;
+    try { localStorage.setItem(FAULTS, report(g.faults, this.about())); } catch { /* sin lugar: queda en memoria y se puede bajar */ }
+    if (v === 'pausar') this.setPaused(true); this.showCrash();
   };
+  private about(): string { const s = this.sim.st; return `GODSIM ${CRASH_VERSION}, formato ${s.version}. Mundo «${s.name}», día ${s.tick}, ${s.people.length} habitantes. ${navigator.userAgent}`; }
+  private showCrash(): void { const b = $('#crash'), h = crashHtml(this.guard, this.paused, this.canSave); b.innerHTML = h; b.hidden = !h; }
 
   /** Dónde estaba quien se sigue en el cuadro anterior. */ private lead: { id: number; x: number; y: number } | null = null;
   /** La cámara va clavada a quien sigue; lo que le falte para centrarlo se achica de a poco. */
@@ -149,7 +170,7 @@ export class App {
   }
 
   private async autosave(): Promise<void> {
-    if (this.preview || this.saving || !this.canSave) return; this.saving = true; this.savedAt = performance.now();
+    if (this.preview || this.saving || !this.canSave || this.guard.tainted) return; try { this.sim.finish(); } catch (e) { this.fail('simulación', e); return; } this.saving = true; this.savedAt = performance.now();
     try { await store.save(this.sim, AUTO, true); } catch { this.canSave = false; this.toast('No se pudo guardar automáticamente. Exportá la partida desde Partidas.'); }
     this.saving = false; this.savedAt = performance.now();
   }
@@ -201,7 +222,7 @@ this.group = 'mundo'; this.apply();
   /** Bandeja: cuántas novedades hay sin leer. */
   private pend(): void { const n = this.preview || this.play.on || (innerWidth <= 980 && this.wins.some((w) => w.view)) ? 0 : news(this.sim), b = $('#pend'); b.hidden = !n; if (!n) return; const t = `Historias: ${n} ${n === 1 ? 'novedad' : 'novedades'}`; if (b.textContent !== t) b.textContent = t; const m = $('#mini').getBoundingClientRect(), top = `${Math.round(m.height ? m.bottom + 8 : $('#top').getBoundingClientRect().bottom + 12)}px`; if (b.style.top !== top) b.style.top = top; }
   private readTales(): void { const T = this.sim.st.tales; this.ps.tales.fresh = Object.fromEntries([...T.open, ...T.done].map((t) => [t.id, t.read])); this.quiet({ k: 'relato', op: 'leer', id: 0 }); }
-  private setPaused(p: boolean): void { this.paused = p; this.marks(); }
+  private setPaused(p: boolean): void { this.paused = p; if (!p) this.guard.resume(); this.marks(); }
 
   /** Abre una pestaña de la barra; tocar la que está abierta la pliega. No suelta lo que haya en la mano. */
   private setGroup(id: string, toggle = true): void {
@@ -443,6 +464,8 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       case 'valley': void this.busy(() => valley(+id, { seed: Math.floor(Math.random() * 1e6) })).then((v) => { if (!v) return; this.use(v); this.closeDialog(); this.setPaused(false); const c = v.livingSetts()[0]; if (c) this.show({ target: { kind: 'asentamiento', id: c.id } }); void this.autosave(); }); break;
       case 'save-new': void this.busy(() => store.save(sim, 'm' + Date.now())).then(() => this.openSaves()); break;
       case 'over': twice('o' + id, () => store.save(sim, id)); break;
+      case 'fault-save': void this.busy(() => store.exportText(`godsim-falla-${sim.st.tick}.txt`, report(this.guard.faults, this.about()))); break;
+      case 'fault-ok': this.guard.faults = []; this.guard.resume(); this.showCrash(); break;
       case 'del': twice('d' + id, () => store.remove(id)); break;
       case 'load': void this.open(() => store.load(id)); break;
       case 'export': void this.busy(() => store.exportFile(sim)); break;
@@ -609,6 +632,8 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
     dlg.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.type === 'range') $('output', t.parentElement!).textContent = t.value + t.dataset.unit; if (t.name === 'sp' || t.dataset.twin || t.name === 'civs') raceSync(t); });
     $('#file').addEventListener('change', (e) => { const t = e.target as HTMLInputElement, f = t.files?.[0]; t.value = ''; if (f) void this.open(() => store.importFile(f)); });
     new ResizeObserver(() => this.r?.resize()).observe(map);
+    // Lo que falla en un botón o en una espera tampoco se pierde en silencio.
+    addEventListener('error', (e) => { if (e.error) this.fail('pantalla', e.error); }); addEventListener('unhandledrejection', (e) => this.fail('pantalla', e.reason));
     document.addEventListener('visibilitychange', () => { if (document.hidden) void this.autosave(); else this.last = performance.now(); this.away(); });
   }
 }

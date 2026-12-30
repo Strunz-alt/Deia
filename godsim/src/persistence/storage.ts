@@ -36,3 +36,7 @@ export async function exportFile(sim: Sim): Promise<void> {
   const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 export async function importFile(f: File): Promise<Sim> { let b: Blob = f; const h = new Uint8Array(await f.slice(0, 2).arrayBuffer()); if (h[0] === 0x1f && h[1] === 0x8b) b = await squeeze(f, new DecompressionStream('gzip')); return fromText(await b.text()); }
+export async function exportText(name: string, text: string): Promise<void> {
+  const host = (window as unknown as Host).claude, data = new Blob([text], { type: 'text/plain' }); if (host?.use) { const d = await host.use('downloads'); if (!d) throw new Error('Esta vista no permite descargar archivos.'); try { await d.save({ filename: name, data }); } catch (e) { if ((e as { code?: string }).code !== 'declined') throw new Error('No se pudo descargar el detalle en esta vista.'); } return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}

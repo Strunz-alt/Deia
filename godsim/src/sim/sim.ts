@@ -222,8 +222,9 @@ export class Sim {
     this.finish(); // Las órdenes entran entre un día y otro, nunca a mitad de uno.
     this.rng.s = this.st.rng; this.reindex();
     const q = this.queue; this.queue = [];
-    for (const c of q) { this.journal.push({ t: this.st.tick, c }); runCommand(this, c); }
-    this.bury(); this.reindex(); this.st.rng = this.rng.s;
+    // Si una orden falla, las que venían detrás no se pierden y el estado queda ordenado igual.
+    try { while (q.length) { const c = q.shift()!; this.journal.push({ t: this.st.tick, c }); runCommand(this, c); } }
+    finally { this.queue = [...q, ...this.queue]; this.bury(); this.reindex(); this.st.rng = this.rng.s; }
   }
 
   // ---- Un día puede repartirse en varias tandas: el orden, el azar y el resultado son los mismos.
