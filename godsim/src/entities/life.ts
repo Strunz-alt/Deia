@@ -77,7 +77,7 @@ export function kill(sim: Sim, p: Person, cause: string, by = 0): void {
   sim.bio(p, killer ? `Murió a los ${age} años a manos de ${fullName(killer)} (${cause}).` : `Murió a los ${age} años. Causa: ${cause}.`);
   if (killer) { killer.kills++; killer.fame += p.fame > 30 ? 12 : 1; if (p.fame > 20 || killer.kills === 1 || killer.kills % 5 === 0) sim.bio(killer, `Dio muerte a ${fullName(p)}${killer.kills > 1 ? ` (${killer.kills}.ª víctima)` : ''}.`); }
   const sp = p.spouse ? sim.person(p.spouse) : undefined;
-  if (sp) { if (sp.spouse === p.id) sp.spouse = sp.wives.shift() ?? 0; sp.happy = clamp(sp.happy - 25); sim.bio(sp, `${g(sp, 'Enviudó', 'Enviudó')} de ${fullName(p)}.`); }
+  if (sp) { sp.wives = sp.wives.filter((w) => w !== p.id && !!sim.person(w)); /* Quien murió no hereda el lugar de la esposa principal. */ if (sp.spouse === p.id) sp.spouse = sp.wives.shift() ?? 0; sp.happy = clamp(sp.happy - 25); sim.bio(sp, `${g(sp, 'Enviudó', 'Enviudó')} de ${fullName(p)}.`); }
   // La herencia pasa al cónyuge o a los hijos; la familia recuerda a los asesinos.
   for (const id of p.wives) { const q = sim.person(id); if (q) { q.spouse = 0; q.happy = clamp(q.happy - 20); } }
   const kids = p.children.map((c) => sim.person(c)).filter((q): q is Person => !!q), heirs = [...new Set([...(sp ? [sp] : []), ...kids, ...settleEstate(sim, p)])];

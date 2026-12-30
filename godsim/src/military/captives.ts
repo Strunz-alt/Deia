@@ -1,3 +1,4 @@
+import { bereft } from '../law/family';
 import { TPY } from '../core/calendar';
 import { foodYears } from '../economy/labor';
 import { houseOf } from '../society/houses';
@@ -29,7 +30,7 @@ export function captivesMonth(sim: Sim): void {
     if (days > 20 && h && h.gold >= price && rng.chance(0.35)) { h.gold -= price; by.treasury += price; release(sim, p); sim.bio(p, `Su casa pagó ${String(price).replace('.', ',')} de oro por su libertad.`); continue; }
     if (days > 20 && own.treasury >= price * 2 && rng.chance(0.2)) { own.treasury -= price; by.treasury += price; own.legit = Math.min(100, own.legit + 0.2); release(sim, p); sim.bio(p, `${own.name} pagó ${String(price).replace('.', ',')} de oro de rescate y lo devolvieron.`.replace('lo devolvieron', p.sex ? 'lo devolvieron' : 'la devolvieron')); continue; }
     if (days > 15 && rng.chance(0.2)) { const q = all.find((o) => o.pow === own.id && sim.kingOf(o) === by && Math.abs(o.rank - p.rank) < 2); if (q) { release(sim, p); release(sim, q); sim.bio(p, `Lo canjearon por ${fullName(q)}.`.replace(/^Lo/, p.sex ? 'Lo' : 'La')); sim.bio(q, `Lo canjearon por ${fullName(p)}.`.replace(/^Lo/, q.sex ? 'Lo' : 'La')); continue; } }
-    if (days > 60 && has(by, 'esclav_hered') && !has(by, 'prisioneros') && rng.chance(0.18)) { p.pow = undefined; p.held = 0; p.master = -1; p.civ = 0; p.office = ''; p.job = 'ninguno'; p.set = cap.id; p.home = 0; p.task = null; p.path = null; const w = p.spouse ? sim.person(p.spouse) : undefined; if (w) w.spouse = 0; p.spouse = 0; sim.bio(p, `Nadie pagó por su libertad: quedó en cautiverio en ${cap.name}.`); own.rel[by.id] && (own.rel[by.id].grudge += 1); chain.set(by, (chain.get(by) ?? 0) + 1); continue; }
+    if (days > 60 && has(by, 'esclav_hered') && !has(by, 'prisioneros') && rng.chance(0.18)) { p.pow = undefined; p.held = 0; p.master = -1; p.civ = 0; p.office = ''; p.job = 'ninguno'; p.set = cap.id; p.home = 0; p.task = null; p.path = null; bereft(sim, p); sim.bio(p, `Nadie pagó por su libertad: quedó en cautiverio en ${cap.name}.`); own.rel[by.id] && (own.rel[by.id].grudge += 1); chain.set(by, (chain.get(by) ?? 0) + 1); continue; }
     if (days > 40 && p.loyal < 30 && p.pers[P.LOY] < 55 && !p.spouse && rng.chance(0.08)) { p.pow = undefined; p.held = 0; p.set = cap.id; p.home = 0; p.task = null; p.path = null; p.job = 'ninguno'; p.loyal = 45; sim.bio(p, `Prisionero en ${cap.name}, terminó quedándose.`.replace('Prisionero', p.sex ? 'Prisionero' : 'Prisionera')); continue; }
     if (foodYears(cap) < 0.12) { tally(by, own); release(sim, p); }
   }

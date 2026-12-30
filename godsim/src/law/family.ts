@@ -60,9 +60,14 @@ export function dowry(sim: Sim, s: Settlement, p: Person, q: Person): void {
 }
 export const mayTakeWife = (sim: Sim, s: Settlement, p: Person): boolean => p.sex === 1 && !!p.spouse && p.wives.length < 2 && !isSlave(p) && cash(p) > 14 * (p.wives.length + 1) && hasIn(sim, s, 'mat_poli') && sim.person(p.spouse)?.sex === 0;
 
+/** Deshace un matrimonio de los dos lados. En una casa con varias esposas, las demás siguen casadas. */
+export function unwed(p: Person, q: Person): void { for (const [x, y] of [[p, q], [q, p]]) if (x.wives.includes(y.id)) x.wives = x.wives.filter((w) => w !== y.id); else if (x.spouse === y.id) x.spouse = x.wives.shift() ?? 0; }
+/** Quien cae en cautiverio pierde a su familia entera. */
+export function bereft(sim: Sim, p: Person): void { for (const id of [p.spouse, ...p.wives]) { const q = id ? sim.person(id) : undefined; if (q) unwed(p, q); } p.spouse = 0; p.wives = []; }
+
 export function divorce(sim: Sim, p: Person, q: Person): void {
   const half = (cash(p) - cash(q)) / 2; if (half > 0) transfer(p, q, half); else transfer(q, p, -half);
-  p.spouse = 0; q.spouse = 0; q.home = 0; p.wives = p.wives.filter((w) => w !== q.id); if (p.wives.length) p.spouse = p.wives.shift()!;
+  unwed(p, q); q.home = 0;
   sim.bio(p, `Se separó de ${fullName(q)}.`); sim.bio(q, `Se separó de ${fullName(p)}.`);
 }
 /** Revisión mensual de la vida familiar que depende de la ley. */
