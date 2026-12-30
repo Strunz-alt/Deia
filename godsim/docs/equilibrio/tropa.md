@@ -41,3 +41,36 @@ Lo que muestra:
 - Quien cultiva pasa 22 % del tiempo trabajando y 46 % caminando.
 - El cupo de paz es de 3,5 a 9 % y no sube aunque haya desocupados; con pocos adultos, redondear para abajo deja a la aldea en cero.
 - La mitad de los pueblos tiene 24 adultos o menos.
+
+## Etapa 2: cupo y alistamiento de desocupados
+
+| | base | etapa 2 |
+|---|---|---|
+| Soldados por ciudad | 2,6 | 3,0 |
+| Soldados, de los adultos | 9,5 % | 12,5 % |
+| En paz | 8,3 % | 11,9 % |
+| En guerra | 11,9 % | 13,6 % |
+| Guardias | 3,8 % | 4,7 % |
+| Ciudad de 40 a 60 adultos: soldados en paz | 4,1 | 4,5 |
+| Movilizables, de los aptos (al final) | 36,6 % | 40,8 % |
+| Sin oficio, contando ancianos | 10,0 % | 8,1 % |
+| Desocupados sanos | 8,1 % | 7,1 % |
+| Ancianos | 3,7 % | 1,8 % |
+| Agricultores | 16,6 % | 18,0 % |
+| Toda la comida | 28,6 % | 30,2 % |
+| Leña y minería | 17,2 % | 16,5 % |
+| Talleres y obra | 10,2 % | 10,0 % |
+| Saber, culto, comercio y gobierno | 14,0 % | 12,6 % |
+| Aventureros | 6,7 % | 5,4 % |
+| Tiempo de quien cultiva: labor, viaje, otra cosa, nada | 22 / 46 / 22 / 10 | 22 / 46 / 22 / 10 |
+| Años de comida guardada | 2,3 | 1,6 |
+| Adultos en la ciudad mediana | 23,7 | 21,6 |
+| Adultos en la mayor de cada reino | 31,0 | 38,9 |
+| Ciudades al final | 31,5 | 31,5 |
+| Población final | 1704 | 1532 |
+| Muertes por hambre, de todas | 17,2 % | 13,7 % |
+| Guerras y años que duran | 19,0 y 3,1 | 14,3 y 3,2 |
+| Milisegundos por año | 1241 | 1239 |
+
+
+El cupo sale ahora de `src/military/muster.ts`. En paz se pasa de 8,3 a 11,9 % de los adultos y en guerra de 11,9 a 13,6. Los soldados por ciudad suben poco (2,6 a 3,0) porque las ciudades siguen siendo chicas. El primer intento no movió nada: el recorte por plata se activaba con menos de cinco meses de reserva, y casi ningún reino tiene tanto. Ahora recorta con menos de dos, o si la tropa lleva meses sin cobrar.

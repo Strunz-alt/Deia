@@ -1,6 +1,6 @@
 /**
  * Mide cuánta tropa sostiene cada ciudad y con qué: oficios, desocupados, comida, viajes y milisegundos. No cambia la simulación: sólo la mira.
- * Uso: npm run tropa -- semilla salida.json [años 120]   |   npm run tropa -- --tabla título=archivo.json,otro.json título=…
+ * Uso: npm run tropa -- semilla salida.json [años 120]   (con GUARDA=archivo deja la partida de veinte años antes del final; con SIGUE=archivo arranca de ahí)   |   npm run tropa -- --tabla título=archivo.json,otro.json título=…
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { TPY } from '../src/core/calendar';
@@ -8,21 +8,24 @@ import { hashSeed } from '../src/core/rng';
 import { scout } from '../src/economy/expansion';
 import { elder } from '../src/economy/jobs';
 import { foodYears } from '../src/economy/labor';
+import { musterOf } from '../src/military/muster';
 import { ban, fit } from '../src/military/service';
+import { fromText, toText } from '../src/persistence/serialize';
 import { atWarAny } from '../src/politics/kingdom';
 import { Sim } from '../src/sim/sim';
 import { R } from '../src/sim/state';
 
 const FOOD = ['agricultor', 'pescador', 'pastor', 'cazador'], RAW = ['leñador', 'minero'];
 /** Una ciudad en el último mes, para el detalle. */
-interface City { name: string; realm: string; adults: number; soldiers: number; guards: number; idle: number; food: number; years: number; call: number; war: boolean; cap: boolean }
+interface City { name: string; realm: string; adults: number; soldiers: number; guards: number; idle: number; food: number; years: number; call: number; war: boolean; cap: boolean; want: number; fed: number; pay: number; n: number }
 interface Out { seed: string; years: number; ms: number; pop: number[]; births: number; causes: Record<string, number>; wars: number; warYears: number; open: number; hash: number; cities: City[]; share: Record<string, number>; sum: Record<string, number> }
 
 function measure(seed: string, years: number): Out {
-  const sim = Sim.create({ seed: hashSeed(seed), w: 192, h: 144, shape: 'continentes', land: 0.45, warmth: 0 });
-  for (const sp of [0, 1, 2, 3]) { const t = scout(sim, sp, sim.w.w >> 1, sim.w.h >> 1, 0, sim.w.w >> 1, 500); if (t) { sim.send({ k: 'gente', x: t.x, y: t.y, sp, n: 16 }); sim.flush(); for (let i = 0; i < 40; i++) sim.step(); } }
+  const old = process.env.SIGUE; const sim = old ? fromText(readFileSync(old, 'utf8')) : Sim.create({ seed: hashSeed(seed), w: 192, h: 144, shape: 'continentes', land: 0.45, warmth: 0 });
+  if (!old) for (const sp of [0, 1, 2, 3]) { const t = scout(sim, sp, sim.w.w >> 1, sim.w.h >> 1, 0, sim.w.w >> 1, 500); if (t) { sim.send({ k: 'gente', x: t.x, y: t.y, sp, n: 16 }); sim.flush(); for (let i = 0; i < 40; i++) sim.step(); } }
   const o: Out = { seed, years, ms: 0, pop: [], births: 0, causes: {}, wars: 0, warYears: 0, open: 0, hash: 0, cities: [], share: {}, sum: {} }, add = (k: string, n = 1) => { o.sum[k] = (o.sum[k] ?? 0) + n; }, from = Math.max(0, years - 20), med: number[] = []; let ms = 0;
   for (let y = 0; y < years; y++) {
+    if (y === from && process.env.GUARDA) writeFileSync(process.env.GUARDA, toText(sim));
     for (let d = 0; d < TPY; d++) {
       const t0 = performance.now(); sim.step(); ms += performance.now() - t0; if (y < from || d % 30 !== 29) continue;
       // Promedio de los últimos veinte años: un solo día engaña, porque una guerra o una cosecha lo cambian todo.
@@ -42,7 +45,7 @@ function measure(seed: string, years: number): Out {
     if (y % 20 === 19) o.pop.push(sim.st.people.length);
   }
   o.ms = ms / years; o.births = sim.st.counters.births; o.causes = { ...sim.st.counters.byCause }; o.wars = sim.st.wars.length; o.open = sim.st.wars.filter((w) => !w.end).length; for (const w of sim.st.wars) o.warYears += ((w.end || sim.tick) - w.start) / TPY; o.sum.mediana = med.reduce((a, b) => a + b, 0) / Math.max(1, med.length); o.sum.pan = 0;
-  for (const s of sim.livingSetts()) { const k = sim.king(s.kingdom)!, m = sim.mem(s.id).filter((p) => !p.dead && sim.adult(p)), n = (j: string[]) => m.filter((p) => j.includes(p.job)).length; o.sum.pan += s.stock[R.FOOD]; o.cities.push({ name: s.name, realm: k.base, adults: m.length, soldiers: n(['soldado']), guards: n(['guardia']), idle: m.filter((p) => p.job === 'ninguno' && !elder(sim, p) && !p.army).length, food: n(FOOD), years: foodYears(s), call: ban(sim, k, s).n, war: atWarAny(sim, k.id), cap: k.capital === s.id }); }
+  for (const s of sim.livingSetts()) { const k = sim.king(s.kingdom)!, m = sim.mem(s.id).filter((p) => !p.dead && sim.adult(p)), n = (j: string[]) => m.filter((p) => j.includes(p.job)).length; o.sum.pan += s.stock[R.FOOD]; o.cities.push({ name: s.name, realm: k.base, adults: m.length, soldiers: n(['soldado']), guards: n(['guardia']), idle: m.filter((p) => p.job === 'ninguno' && !elder(sim, p) && !p.army).length, food: n(FOOD), years: foodYears(s), call: ban(sim, k, s).n, war: atWarAny(sim, k.id), cap: k.capital === s.id, ...(({ want, food, pay, n }) => ({ want, fed: food, pay, n }))(musterOf(sim, s, k, m.length, m.length)) }); }
   let h = 0; for (const p of sim.st.people) h = (Math.imul(h, 31) + p.id * 7 + p.x + p.y * 193) | 0; o.hash = h; return o;
 }
 

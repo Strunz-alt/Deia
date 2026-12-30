@@ -34,6 +34,7 @@ describe('jugar con un personaje', () => {
   });
   it.each(ASSIGNABLE.filter((j) => j !== 'aventurero' && j !== 'comerciante'))('el oficio de %s tiene acciones propias que funcionan', (job) => {
     if (job === 'agricultor') sim.livingSetts()[0].fields.forEach((i) => { sim.w.crop[i] = 220; });
+    if (job === 'cocinero') { const s = sim.livingSetts()[0]; for (const [r, n] of [[R.FOOD, 900], [R.WOOD, 60]]) s.stock[r] = Math.max(s.stock[r], n); s.stock[R.BREAD] = Math.min(s.stock[R.BREAD], 1); } // Las pruebas anteriores corren meses y el pueblo come.
     if (job === 'artesano') { const s = sim.livingSetts()[0]; for (const r of [R.WOOL, R.LEATHER]) s.stock[r] = Math.max(s.stock[r], 8); } // Los insumos dependen del rebaño que haya tocado.
     const p = as(sim, job); expect(sim.st.player!.id).toBe(p.id); const list = actionsFor(sim, p).filter((a) => shelf(a) === 'oficio' && !a.aim); expect(list.length).toBeGreaterThan(0);
     let ok = 0; const why: string[] = []; for (const a of list) {

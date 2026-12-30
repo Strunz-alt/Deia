@@ -3,7 +3,6 @@ import { buildingsOf } from '../economy/buildings';
 import { BARE, BITE, ENGINES, HAND, crowd } from '../siege/engines';
 import { batter, batteries, holdDay } from '../siege/machines';
 import { fullHp, gateHp, hpAt, partHp } from '../siege/walls';
-import { cultFort } from '../siege/fortify';
 import { fullName, hurt } from '../entities/life';
 import type { Sim } from '../sim/sim';
 import { armed, hale } from '../myth/mob';
@@ -29,8 +28,6 @@ export function threat(sim: Sim, s: Settlement, k: Kingdom): number {
   }
   if (sim.tick - s.alarm < TPY * 3) t = Math.max(t, 0.55); return Math.min(1, t);
 }
-/** Parte de los adultos que la ciudad quiere en armas en tiempo de paz. */
-export const standing = (sim: Sim, s: Settlement, k: Kingdom): number => (0.035 + threat(sim, s, k) * 0.055) * (s.def.st === 'abandonada' && s.def.fear < 30 ? 0.8 : 1) + (s.fort ? 0.06 : 0) + (cultFort(sim, s).way === 'abierta' ? 0.03 : 0);
 /** Parte de los soldados que se queda aunque el reino salga a la guerra. */
 export const reserve = (s: Settlement): number => (s.fort ? 0.6 : 0.35);
 /** Días que hay que ocupar la plaza, ya sin defensores, para quedarse con ella: una ciudad grande y leal no se entrega en dos semanas. */

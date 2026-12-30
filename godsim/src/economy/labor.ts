@@ -4,10 +4,8 @@ import { desk } from '../lore/tomes';
 import { hired, wallTasks } from '../siege/fortify';
 import { patrols } from '../siege/shelter';
 import { calling } from '../mind/goals';
-import { means } from '../military/chest';
-import { standingFor } from '../military/service';
-import { standing } from '../politics/defense';
-import { wary } from '../politics/diplomacy';
+import { lure, musterOf } from '../military/muster';
+import { fit } from '../military/service';
 import { cradle } from '../culture/ancient';
 import { magicOn } from '../magic/spells';
 import { onLand } from '../ai/animals';
@@ -21,7 +19,7 @@ import { buildingsOf, hasBuilding, working } from './buildings';
 import { JOB_SKILL, RECIPES, canMake, elder, herdCap, mineable, mountCap, shortage } from './jobs';
 import { campLoad, findOre } from './sources';
 import { full } from './storage';
-import { GOLD, has, hasIn, rate, under } from '../law/legal';
+import { GOLD, has, hasIn, under } from '../law/legal';
 import { living, wageBounds } from '../law/labour';
 import { holds } from '../law/principles';
 import { onBorder } from '../law/empire';
@@ -52,7 +50,7 @@ export const foodYears = (s: Settlement) => (s.stock[R.FOOD] + s.stock[R.BREAD] 
  * abiertas, talleres con insumos, enfermos, amenazas), no de una tabla fija por tamaño.
  */
 export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, number>> {
-  const k = sim.king(s.kingdom)!, fy = foodYears(s), val = sim.culture(s.culture)?.values ?? [], war = atWarAny(sim, s.kingdom), ruler = sim.person(k.ruler), j: Partial<Record<Job, number>> = {};
+  const k = sim.king(s.kingdom)!, fy = foodYears(s), val = sim.culture(s.culture)?.values ?? [], war = atWarAny(sim, s.kingdom), j: Partial<Record<Job, number>> = {};
   const alarm = sim.tick - s.alarm < 240, w = sim.w;
   // Sustento: la parte del trabajo que se lleva la comida depende de la reserva.
   const share = full(s, R.FOOD) ? 0.2 : fy < 0.2 ? 0.76 : fy < 0.45 ? 0.6 : fy < 0.8 ? 0.47 : 0.34, food = Math.max(1, Math.round(A * share));
@@ -87,14 +85,13 @@ export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, 
   j.jurista = calm && hasBuilding(sim, s, 'esc_derecho') ? Math.min(10, 2 + Math.floor(A / 70)) : 0; j['filósofo'] = calm && hasBuilding(sim, s, 'academia') ? Math.min(8, 1 + Math.floor(A / 90)) : 0;
   j.investigador = calm ? Math.max(1, Math.round(A * (hasBuilding(sim, s, 'biblioteca') ? 0.07 : 0.035) * (val.includes('erudita') ? 1.4 : 1))) : 0;
   j.maestro = calm ? (hasBuilding(sim, s, 'escuela') ? Math.min(5, 1 + Math.floor(A / 110)) : 0) + (hasBuilding(sim, s, 'universidad') ? Math.min(3, 1 + Math.floor(A / 160)) : 0) : 0; j.escriba = calm && hasTech(k, 'escritura') && A > 20 && desk(sim, s) ? Math.min(4, 1 + Math.floor(A / 150)) : 0;
-  // Armas: la guardia cuida el pueblo; el ejército profesional sólo crece si se lo puede alimentar.
-  const aggr = ruler ? ruler.pers[P.AGR] : 50, fed = Math.max(0.25, Math.min(1, fy / 0.5));
-  const edge = has(k, 'fronteras') && onBorder(sim, s), draft = rate(k, 'serv_militar'), cap = s.id === k.capital;
+  // La guardia cuida el pueblo.
+  const edge = has(k, 'fronteras') && onBorder(sim, s), cap = s.id === k.capital;
   j.guardia = A > 14 ? Math.max(1, Math.round(A * (0.035 + (alarm ? 0.035 : 0) + (war ? 0.01 : 0) + (edge ? 0.012 : 0) + Math.min(0.015, k.legal.crime * 0.001)))) + patrols(s) : 0; if (A > 5) j.guardia += extraGuard(sim, s, k, A);
-  { const extra = (aggr - 50) / 1500 + (val.includes('guerrera') ? 0.03 : 0) + (!war && wary(sim, k) ? 0.04 : 0); j.soldado = A > 5 ? Math.max(0, standingFor(sim, k, s, A, means(sim, k) * Math.max(0, (war ? 0.14 : standing(sim, s, k)) + extra + (s.escort ? 0.02 : 0) + (edge ? 0.015 : 0)) * fed, means(sim, k) * Math.max(0, (war ? 0.1 : 0.045) + extra))) : 0; }
-  if (draft && A > 8) j.soldado = Math.max(j.soldado, Math.round(A * draft * Math.max(0.5, fed)));
   // Recaudar, registrar y transportar necesita gente dedicada a eso.
   j.funcionario = A > 18 && hasTaxes(under(sim, s)) ? Math.max(1, Math.round(A * (0.008 + (cap ? 0.004 : 0) + (has(k, 'auditoria') ? 0.004 : 0) + (k.legal.load > k.legal.cap ? 0.004 : 0)))) : 0;
+  // La tropa va al final: depende de cuántas manos dejan libres los demás oficios (military/muster.ts).
+  let busy = 0; for (const q in j) busy += Math.min(j[q as Job]!, s.quota[q as Job] ?? A); j.soldado = musterOf(sim, s, k, A, busy).n;
   return j;
 }
 
@@ -123,12 +120,16 @@ export function assignJobs(sim: Sim, s: Settlement, adults: Person[]): void {
     // Un excedente chico se tolera: evita que la gente cambie de oficio todos los meses.
     if (extra > 0 && (goal === 0 || s.quota[job] !== undefined || extra > goal * 0.2)) { have.sort((a, b) => sk(a, job) + calling(a, job) - sk(b, job) - calling(b, job) || a.id - b.id); idle.push(...have.splice(0, extra)); }
   }
-  const auto: Job[] = fy < 0.2 ? ['agricultor', 'pescador', 'pastor', 'cazador', 'albañil', 'leñador', 'médico', 'funcionario', 'guardia', 'soldado', 'minero', 'herrero', 'cocinero', 'carpintero', 'artesano', 'investigador', 'maestro', 'escriba', 'comerciante', 'sacerdote', 'jurista', 'filósofo', 'hechicero', 'aventurero'] : ['albañil', 'leñador', 'agricultor', 'médico', 'funcionario', 'herrero', 'pastor', 'pescador', 'guardia', 'minero', 'carpintero', 'cocinero', 'artesano', 'investigador', 'maestro', 'escriba', 'soldado', 'cazador', 'comerciante', 'sacerdote', 'jurista', 'filósofo', 'hechicero', 'aventurero'];
+  const auto: Job[] = fy < 0.2 ? ['agricultor', 'pescador', 'pastor', 'cazador', 'albañil', 'leñador', 'médico', 'funcionario', 'guardia', 'soldado', 'minero', 'herrero', 'cocinero', 'carpintero', 'artesano', 'investigador', 'maestro', 'escriba', 'comerciante', 'sacerdote', 'jurista', 'filósofo', 'hechicero', 'aventurero'] : ['albañil', 'leñador', 'agricultor', 'médico', 'funcionario', 'herrero', 'pastor', 'pescador', 'guardia', 'soldado', 'minero', 'carpintero', 'cocinero', 'artesano', 'investigador', 'maestro', 'escriba', 'soldado', 'cazador', 'comerciante', 'sacerdote', 'jurista', 'filósofo', 'hechicero', 'aventurero'];
+  // La tropa aparece dos veces en la lista: medio cupo se cubre con lo esencial y el resto después de los talleres.
+  const seen = new Set<Job>(), got = new Map<Job, number>();
   for (const job of [...auto.filter((q) => s.quota[q] !== undefined), ...auto.filter((q) => s.quota[q] === undefined)]) {
-    const lack = (j[job] ?? 0) - (now.get(job)?.length ?? 0); if (lack <= 0 || !idle.length) continue;
+    const first = job === 'soldado' && !seen.has(job) && s.quota.soldado === undefined && fy >= 0.2; seen.add(job);
+    const lack = Math.ceil((j[job] ?? 0) * (first ? 0.5 : 1)) - (now.get(job)?.length ?? 0) - (got.get(job) ?? 0); if (lack <= 0 || !idle.length) continue;
     const pe = JOB_PERS[job], war = job === 'soldado' || job === 'guardia', sc = new Map<number, number>();
-    for (const p of idle) sc.set(p.id, sk(p, job) + (pe !== undefined ? p.pers[pe] * 0.6 : 0) + (p.job === job ? 25 : 0) + (p.goal ? calling(p, job) : 0) - (war ? (p.sex ? 0 : 14) + (sim.age(p) / SPECIES[p.sp].life) * 60 + (p.hp < 60 ? 60 : 0) : 0) + (mayHold(k, p, job) ? 0 : -1e6) + (job === 'funcionario' ? p.pers[P.LOY] * 0.3 + (exam ? p.skills[S.LORE] * 1.5 : 0) : 0) + (born && cradle(sim, p) === job ? 45 : 0));
-    idle.sort((a, b) => sc.get(b.id)! - sc.get(a.id)! || a.id - b.id); for (const p of idle.splice(0, Math.min(lack, idle.reduce((n, q) => n + (mayHold(k, q, job) ? 1 : 0), 0)))) setJob(sim, p, job);
+    for (const p of idle) sc.set(p.id, sk(p, job) + (pe !== undefined ? p.pers[pe] * 0.6 : 0) + (p.job === job ? 25 : 0) + (p.goal ? calling(p, job) : 0) - (war ? (p.sex ? 0 : 14) + (sim.age(p) / SPECIES[p.sp].life) * 60 + (p.hp < 60 ? 60 : 0) : 0) + (mayHold(k, p, job) ? 0 : -1e6) + (job === 'funcionario' ? p.pers[P.LOY] * 0.3 + (exam ? p.skills[S.LORE] * 1.5 : 0) : 0) + (born && cradle(sim, p) === job ? 45 : 0) + (job === 'soldado' ? (p.job === 'ninguno' && lure(p) ? 14 : 0) - (fit(sim, p) ? 0 : 200) : 0));
+    idle.sort((a, b) => sc.get(b.id)! - sc.get(a.id)! || a.id - b.id); const take = idle.splice(0, Math.min(lack, idle.reduce((n, q) => n + (mayHold(k, q, job) && (job !== 'soldado' || s.quota.soldado !== undefined || fit(sim, q)) ? 1 : 0), 0))); got.set(job, (got.get(job) ?? 0) + take.length);
+    for (const p of take) { const why = job === 'soldado' && p.job === 'ninguno' ? lure(p) : ''; if (why && p.bio.length < 40 && !p.bio.some((b) => b.s.startsWith('Se alistó'))) sim.bio(p, `Se alistó en la guarnición de ${s.name} ${why}.`); setJob(sim, p, job); }
   }
   // Sin necesidad real no se inventan puestos: quedan disponibles y hacen tareas sueltas.
   for (const p of idle) setJob(sim, p, 'ninguno');
