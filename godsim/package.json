@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "sim": "vite-node scripts/headless.ts",
     "valle": "vite-node scripts/valley.ts",
-    "balance": "vite-node scripts/balance.ts --"
+    "balance": "vite-node scripts/balance.ts --",
+    "tropa": "vite-node scripts/tropa.ts --"
   },
   "devDependencies": {
     "@fontsource/alegreya": "^5.3.1",
