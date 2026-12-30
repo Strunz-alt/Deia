@@ -5,7 +5,8 @@ import { habitats } from './habitats';
 import { enrich } from './deposits';
 import { ORE, classify, emptyWorld, settleTile, type WorldData } from './world';
 
-export type Shape = 'continentes' | 'pangea' | 'archipielago';
+export const SHAPES = { continentes: 'Continentes', pangea: 'Pangea', archipielago: 'Archipiélago' };
+export type Shape = keyof typeof SHAPES;
 export interface GenOptions { seed: number; w: number; h: number; shape: Shape; land: number; warmth: number }
 
 /** Montículo binario mínimo de enteros con prioridad. */

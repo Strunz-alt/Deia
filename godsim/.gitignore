@@ -2,3 +2,4 @@ node_modules/
 dist/
 *.log
 docs/equilibrio/*.json
+docs/mapas/lamina.html
