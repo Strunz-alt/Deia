@@ -162,7 +162,7 @@ export interface Settlement {
   /** Tradición: lo que el pueblo entero vivió o alguien dejó escrito, y se sigue contando. */ /** Máquinas de sitio listas en los talleres, por clase (siege/engines.ts). */ yard: number[]; lore: Memory[];
   capProg: number; capBy: number; lastExp: number; origin: number; prod: number[]; cons: number[]; plague: number; left: number; /** Hasta dónde llega el territorio si se amplió a mano más allá de su radio. */ reach?: number;
   /** Alcalde, etapa de desarrollo y cupos de oficio fijados por el jugador. */
-  mayor: number; stage: number; quota: Partial<Record<Job, number>>;
+  mayor: number; stage: number; /** Cuánta tropa se quiere: -1 poca, 0 normal, 1 mucha. */ troop: number; quota: Partial<Record<Job, number>>;
   /** Reserva deseada y capacidad por recurso; edificios que almacenan. Se recalculan cada mes. */
   goal: number[]; cap: number[]; stores: number[];
   /** Conocimiento geográfico: yacimientos descubiertos y fuentes cercanas relevadas. */

@@ -17,10 +17,11 @@ import { BENTS, DOC, GOALS, ORDERS, PLANS, ROLE, SIZE, WAYS, type Bent, type Goa
 import { strength, trainOf } from '../siege/engines';
 import { fieldBuild } from '../siege/machines';
 import { turret } from '../siege/walls';
+import { LEVEL } from './muster';
 import { clamp, docOf, headName, note, present, soldiersOf } from './units';
 
 /** Órdenes de quien juega sobre el ejército. `id` es un reino, una unidad, una hueste o, para montar una balista, una ciudad. */
-export type ArmsOp = 'reformar' | 'imponer' | 'postura' | 'mandar' | 'nombre' | 'clase' | 'mision' | 'plan' | 'formar' | 'partir' | 'unir' | 'maquina' | 'blanco' | 'balista' | 'estrategia' | 'general' | 'puesto' | 'movilizar' | 'contratar' | 'despedir' | 'guarnicion' | 'soltar';
+export type ArmsOp = 'reformar' | 'imponer' | 'postura' | 'mandar' | 'nombre' | 'clase' | 'mision' | 'plan' | 'formar' | 'partir' | 'unir' | 'maquina' | 'blanco' | 'balista' | 'estrategia' | 'general' | 'puesto' | 'movilizar' | 'contratar' | 'despedir' | 'guarnicion' | 'soltar' | 'cuanta';
 export type ArmsCommand = { k: 'tropa'; op: ArmsOp; id: number; /** Persona, formación o la otra hueste. */ n?: number; v?: string };
 
 const hostOf = (sim: Sim, id: number): Army | undefined => sim.st.armies.find((a) => a.id === id);
@@ -101,6 +102,7 @@ export function armsCommand(sim: Sim, c: ArmsCommand): void {
     case 'contratar': { const b = bandOf(sim, c.n); if (k && !k.dead && b && !refuse(sim, b, k)) sign(sim, b, k); break; }
     case 'despedir': { const b = bandOf(sim, c.n); if (k && b && b.boss === k.id && !crew(sim, b).some((p) => p.army)) leave(sim, b, k, b.owed > 0); break; }
     case 'guarnicion': { const s = sim.sett(c.n ?? 0); if (!u || !s || postLock(sim, u, s.id)) break; for (const p of soldiersOf(sim, u)) { p.set = s.id; p.home = 0; p.path = null; p.task = { k: 'migrar', x: s.x, y: s.y, ph: 0, t: 0, id: s.id, a: 0, b: 0 }; } u.set = s.id; note(sim, u, `Pasa de guarnición a ${s.name}.`); break; }
+    case 'cuanta': { const s = sim.sett(c.id); if (s && !s.dead && c.n !== undefined && c.n in LEVEL && s.troop !== c.n) { s.troop = c.n; delete s.quota.soldado; } break; }
     case 'soltar': if (k) { const l = captivesOf(sim, k); for (const p of l) release(sim, p); if (l.length) { for (const id of new Set(l.map((p) => sim.kingOf(p)?.id ?? 0))) { const r = k.rel[id]; if (r) r.op = Math.min(100, r.op + 6); } sim.log('tratado', `${k.name} suelta a ${l.length} ${l.length === 1 ? 'prisionero' : 'prisioneros'} sin pedir nada.`, 2, { k: [k.id] }); } } break;
     case 'unir': { const b = hostOf(sim, c.n ?? 0); if (a && b && joinable(sim, a).includes(b)) merge(sim, a, b); break; }
   }

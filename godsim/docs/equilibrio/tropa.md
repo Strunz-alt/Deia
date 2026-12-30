@@ -197,3 +197,7 @@ Queda flojo: los movilizables son el 42,5 % de los aptos, por encima del 25 a 35
 Fundar pide 105 habitantes (75 con la ley de colonización) y un motivo medido: no entran más, sobran brazos, no queda tierra, hay pelea con el gobierno, un mineral que el reino no tiene o una frontera que cuidar. El motivo queda en la crónica. Una aldea de menos de 24 personas que en catorce años no creció, sin fuerte ni mineral, se junta con una vecina que tenga comida y trabajo, con sus víveres y con lo que recordaba.
 
 Queda flojo: las guerras bajan de 24 a 6 por mundo, por debajo de las 19 del comienzo. Hay menos pueblos y por eso menos fronteras que se tocan. El comienzo también es más lento: hacia el año 80 hay menos gente que antes, y recién se iguala cerca del 120.
+
+## Etapa 6: que se vea
+
+La tropa tiene turnos de doce días (`src/military/watch.ts`): puerta o salida del camino, ronda del muro, patrulla de caminos y práctica en el patio. En la ficha de la ciudad, en Defensa, se ve cuántos soldados y reservistas hay, cuántos puede sostener, qué la limita y una tabla con lo que comen y cobran al pedir poca, normal o mucha tropa. No se midió otra vez el mundo entero después de esta etapa: los turnos cambian dónde está cada soldado, y el cupo normal es el mismo salvo en las plazas reforzadas, que ahora pasan el tope común.

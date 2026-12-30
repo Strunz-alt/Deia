@@ -33,6 +33,7 @@ import { blockaded, freeShips, pier, waters } from '../sea/ships';
 import { PER_BERRY, PER_FISH, PER_WOOD } from '../world/deposits';
 import { ORE, inMap } from '../world/world';
 import { droughtAt } from '../world/environment';
+import { postFor, turnOf, yardSpot } from '../military/watch';
 import { SKILLED, draught, gearing, haulCap, soil } from './yield';
 import { buildingsOf, finishBuilding, hasBuilding, maxHp, nearestBuilding, supplied, working } from './buildings';
 import { ORE_RES, bankOf, campFor, campToEmpty, cheb, discover, findBush, findOre, findShoal, findTree, knows } from './sources';
@@ -203,7 +204,7 @@ export function startWork(sim: Sim, p: Person, s: Settlement): void {
     case 'soldado': {
       const c = s.escort ? sim.buildings.get(s.escort) : undefined; if (c && rng.chance(0.6) && at(sim, p, sim.idx(c.x, c.y), W.GUARD, 25)) return;
       if (rng.chance(0.3) && has(sim.king(s.kingdom), 'caminos_mil') && !sim.st.wars.some((q) => !q.end && (q.a.includes(s.kingdom) || q.d.includes(s.kingdom))) && roadWork(sim, p, s)) return;
-      if (rng.chance(0.35)) { const i = guardPost(sim, s); if (i >= 0 && at(sim, p, i, W.GUARD, 4)) return; } return drill(sim, p, s);
+      const turn = turnOf(sim, p), i = turn === 'patio' ? -1 : postFor(sim, s, p, turn); if (i >= 0 && at(sim, p, i, W.GUARD, turn === 'camino' ? 2 : 7)) return; return drill(sim, p, s);
     }
     default: return gather(sim, p, s);
   }
@@ -218,7 +219,7 @@ function service(sim: Sim, p: Person, s: Settlement): boolean { if (sim.rng.chan
 export function roadWork(sim: Sim, p: Person, s: Settlement): boolean { const w = sim.w; let b = -1, bs = 8; for (let n = 0; n < 24; n++) { const x = s.x + sim.rng.range(-s.radius, s.radius), y = s.y + sim.rng.range(-s.radius, s.radius); if (!inMap(w, x, y)) continue; const i = sim.idx(x, y); if (w.crop[i] || w.bld[i] || !walkable(w.biome[i]) || w.traffic[i] < 8 || sim.claimed(i)) continue; const v = w.road[i] ? 30 - w.traffic[i] / 4 : w.traffic[i]; if (v > bs) { bs = v; b = i; } } return b >= 0 && at(sim, p, b, W.ROAD, 5); }
 /** Turnos de guardia: dos de cada tres quincenas. */
 export const onDuty = (sim: Sim, p: Person) => (Math.floor(sim.tick / 15) + p.id) % 3 !== 0;
-export function drill(sim: Sim, p: Person, s: Settlement): void { const b = nearestBuilding(sim, s, 'cuartel', p.x, p.y); at(sim, p, b ? sim.idx(b.x, b.y) : sim.idx(s.x, s.y), W.DRILL, 10); }
+export function drill(sim: Sim, p: Person, s: Settlement): void { const b = nearestBuilding(sim, s, 'cuartel', p.x, p.y); at(sim, p, yardSpot(sim, p, b ? b.x : s.x, b ? b.y : s.y), W.DRILL, 8); }
 export function guardPost(sim: Sim, s: Settlement): number {
   const { rng, w } = sim, list = s.stores.length && rng.chance(0.5) ? s.stores : s.bld; if (list.length && rng.chance(0.6)) { const b = sim.buildings.get(rng.pick(list)); if (b && Math.max(Math.abs(b.x - s.x), Math.abs(b.y - s.y)) <= s.radius) return sim.idx(b.x, b.y); }
   const x = s.x + rng.range(-s.radius, s.radius), y = s.y + rng.range(-s.radius, s.radius); return inMap(w, x, y) && walkable(w.biome[sim.idx(x, y)]) ? sim.idx(x, y) : -1;

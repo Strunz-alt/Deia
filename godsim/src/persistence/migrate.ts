@@ -82,7 +82,7 @@ export function migrate(st: State): State {
   if (st.version === 7) { st.player ??= null; st.version = 8; }
   if (st.version === 8) {
     // La versión 9 trae corrientes jurídicas, códigos, principios, costumbres, competencias y condiciones de trabajo.
-    for (const p of [...st.people, ...st.graves]) { p.tire ??= 20; p.tab ??= 0; p.res ??= 0; }
+    for (const p of [...st.people, ...st.graves]) { p.tire ??= 20; p.tab ??= 0; }
     for (const s of st.settlements) { s.juris ??= ''; s.work ??= blankWork(); s.usage ??= []; s.city.rooted ??= []; }
     for (const k of st.kingdoms) { const o = blankLegal() as unknown as Record<string, unknown>, l = k.legal as unknown as Record<string, unknown>; for (const f of ['codes', 'prin', 'jur', 'prec', 'comp', 'compFix', 'compT', 'plan', 'infl']) l[f] ??= o[f]; }
     st.version = 9;
@@ -209,6 +209,10 @@ export function migrate(st: State): State {
   if (st.version === 31) {
     // La versión 32 suma al narrador. Lee desde hoy: no inventa capítulos de lo que nadie siguió.
     st.tales ??= { ...blankTales(), at: st.tick, act: Math.max(0, ...st.god.acts.map((a) => a.id)) }; st.version = 32;
+  }
+  if (st.version === 32) {
+    // La versión 33 anota reservistas y cuánta tropa quiere cada ciudad.
+    for (const p of [...st.people, ...st.graves]) p.res ??= 0; for (const s of st.settlements) s.troop ??= 0; st.version = 33;
   }
   return st;
 }

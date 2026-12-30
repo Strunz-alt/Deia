@@ -1,5 +1,6 @@
 import { townRow } from './faith';
 import { townLore } from './lore';
+import { upkeepBox } from './troops';
 import { levy } from './forces';
 import { raceBox } from './race';
 import { townEconomy } from './econ';
@@ -175,7 +176,7 @@ function rule(sim: Sim, s: Settlement, area: OrgArea): Part[] {
 function guard(sim: Sim, s: Settlement): Part[] {
   const a = cityArmy(sim, s), men = alive(sim, s, 'soldado'), d = s.def; if (!a) return [];
   return [
-    { id: 'guarnicion', title: 'Guarnición', icon: 'general', open: true, body: a.guarnicion + levy(sim, s) }, { id: 'campana', title: 'En campaña', icon: 'guerras', open: true, body: bare(a.campana) },
+    { id: 'guarnicion', title: 'Guarnición', icon: 'general', open: true, body: a.guarnicion + upkeepBox(sim, s) + levy(sim, s) }, { id: 'campana', title: 'En campaña', icon: 'guerras', open: true, body: bare(a.campana) },
     { id: 'murallas', title: 'Murallas y defensa de la plaza', icon: 'escudo', open: true, note: d.st === 'ninguna' ? 'sin murallas' : '', body: bare(a.murallas) },
     { id: 'mandos', title: 'Cadena de mando', icon: 'reinos', wide: true, note: many(men, 'soldado', 'soldados'), body: bare(a.mandos) },
     { id: 'hazanas', title: 'Hechos de armas', icon: 'cronica', body: bare(a.hazanas) }, { id: 'gremio', title: 'Gremio de aventureros', icon: 'aventura', body: bare(townGuild(sim, s)) },

@@ -58,8 +58,9 @@ export function hire(sim: Sim, k: Kingdom, base: Settlement, want: number): Pers
 }
 /** Mensual: en guerra y con menos soldados que el enemigo, un reino con el arca llena sale a contratar. No firma si no puede pagar medio año. */
 export function seek(sim: Sim, k: Kingdom): void {
-  const w = sim.st.wars.find((q) => !q.end && (q.a.includes(k.id) || q.d.includes(k.id))), cap = sim.sett(k.capital); if (!w || !cap || sim.tick - cap.alarm < 20 || !sim.rng.chance(0.25)) return;
-  const count = (ids: number[]) => ids.reduce((n, id) => n + sim.livingSetts(id).reduce((m, s) => m + sim.mem(s.id).filter((p) => !p.dead && p.job === 'soldado').length, 0) + alive(sim).filter((b) => b.boss === id).reduce((m, b) => m + b.men.length, 0), 0), ours = w.a.includes(k.id), gap = count(ours ? w.d : w.a) - count(ours ? w.a : w.d), can = Math.floor(purse(sim, k) / (SIGN + 0.04 * 6)); if (gap > 0 && can >= 5) hire(sim, k, cap, Math.min(16, can, Math.max(5, gap)));
+  const w = sim.st.wars.find((q) => !q.end && (q.a.includes(k.id) || q.d.includes(k.id))), cap = sim.sett(k.capital), trade = !!cap && !!sim.culture(cap.culture)?.values.includes('mercantil'); if (!w || !cap || sim.tick - cap.alarm < 20 || !sim.rng.chance(trade ? 0.5 : 0.25)) return; // Un pueblo mercantil tiene menos soldados propios: prefiere pagar.
+ 
+  const count = (ids: number[]) => ids.reduce((n, id) => n + sim.livingSetts(id).reduce((m, s) => m + sim.mem(s.id).filter((p) => !p.dead && p.job === 'soldado').length, 0) + alive(sim).filter((b) => b.boss === id).reduce((m, b) => m + b.men.length, 0), 0), ours = w.a.includes(k.id), gap = count(ours ? w.d : w.a) - count(ours ? w.a : w.d), can = Math.floor(purse(sim, k) / (SIGN + 0.04 * 6)); if (gap > (trade ? -6 : 0) && can >= 5) hire(sim, k, cap, Math.min(16, can, Math.max(5, gap)));
 }
 /** Se terminó el trato, por las buenas o por las malas. */
 export function leave(sim: Sim, b: Band, k: Kingdom | undefined, bad: boolean): void {
