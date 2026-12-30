@@ -2,7 +2,6 @@ import { TPY } from '../core/calendar';
 import { GOLD } from '../law/legal';
 import { fullName } from '../entities/life';
 import { prose } from '../history/prose';
-import { relOf } from '../politics/diplomacy';
 import type { Sim } from '../sim/sim';
 import { P, S, type Army, type Band, type Kingdom, type Person, type Settlement, type Unit } from '../sim/state';
 import { disburse, purse } from './chest';
@@ -35,7 +34,7 @@ export function disband(sim: Sim, b: Band, why: string): void { b.dead = sim.tic
 
 /** Lo que pide una compañía por persona y por mes. Sube con la fama, con quien está en apuros y con lo que ya le deben; baja con un buen negociador del otro lado. */
 export function ask(sim: Sim, b: Band, k: Kingdom): { fee: number; parts: [string, number][] } {
-  const r = sim.person(k.ruler), wars = sim.st.wars.filter((w) => !w.end && (w.a.includes(k.id) || w.d.includes(k.id))).length, parts: [string, number][] = [['Tarifa de base', 0.024], ['Por su fama', (b.rep / 100) * 0.024], ['Porque hay apuro', wars ? 0.006 * wars : 0], ['Mala relación', Math.max(0, -(relOf(k, sim.sett(b.seat)?.kingdom ?? 0)?.op ?? 0)) / 6250], ['Regateo', r ? -Math.max(0, temper(r)[9] - 35) / 6500 : 0]]; return { fee: Math.max(0.016, Math.round(parts.reduce((n, [, v]) => n + v, 0) * 10000) / 10000), parts: parts.filter(([, v]) => Math.abs(v) > 0.0002) };
+  const r = sim.person(k.ruler), wars = sim.st.wars.filter((w) => !w.end && (w.a.includes(k.id) || w.d.includes(k.id))).length, parts: [string, number][] = [['Tarifa de base', 0.024], ['Por su fama', (b.rep / 100) * 0.024], ['Porque hay apuro', wars ? 0.006 * wars : 0], ['Mala relación', Math.max(0, -(k.rel[sim.sett(b.seat)?.kingdom ?? 0]?.op ?? 0)) / 6250], ['Regateo', r ? -Math.max(0, temper(r)[9] - 35) / 6500 : 0]]; return { fee: Math.max(0.016, Math.round(parts.reduce((n, [, v]) => n + v, 0) * 10000) / 10000), parts: parts.filter(([, v]) => Math.abs(v) > 0.0002) };
 }
 /** Por qué una compañía no firma. '' si acepta. */
 export function refuse(sim: Sim, b: Band, k: Kingdom): string {
