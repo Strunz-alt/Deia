@@ -19,6 +19,7 @@ import { TPY, roman } from '../core/calendar';
 import { feedGroup, follow, goTo, stepToward, walk } from '../ai/move';
 import { fullName, hurt, kill } from '../entities/life';
 import { ANIMALS, SPECIES } from '../entities/species';
+import { canRide, classOf } from '../military/classes';
 import type { Sim } from '../sim/sim';
 import { P, R, S, type Army, type Battle, type Kingdom, type Person, type Settlement, type Unit, type War } from '../sim/state';
 import { B, isDeepWater } from '../world/biomes';
@@ -148,10 +149,13 @@ export function muster(sim: Sim, k: Kingdom, w: War, foes: number[], aid?: Settl
   a.food = 0; for (const [s] of from) a.food += take(s, R.FOOD, Math.min(s.stock[R.FOOD] * 0.3, men.length * 2.2 - a.food)); // Primero la base; después, los demás.
   if (target.walls > 0 && !aid) buildTrain(sim, a, k, base);
   const mounts = hasTech(k, 'equitacion') ? sim.st.animals.filter((x) => x.owner && !x.rider && x.hp > 0 && ANIMALS[x.sp].tame === 'montura' && sim.setts.get(x.owner)?.kingdom === k.id) : [];
-  if (!aid) Object.assign(a, strategy(sim, k, w, target, gen, men.length, a.engine)); for (const p of men) { p.army = a.id; if (amph && !paid.includes(p)) p.ford = 1; else p.ford = undefined; } deploy(sim, a, k, men); const hired = new Set(paid);
-  men.forEach((p, i) => {
-    dropAll(sim, p); p.task = null; p.path = null; p.cd = 0; const u = sim.squad.get(p.id), role = u && u.role !== 'milicia' && !hired.has(p) ? ROLE[u.role] : undefined;
-    p.unit = hired.has(p) ? (ranged(p) ? 1 : 0) : role && role.unit !== 0 ? (role.unit !== 2 ? role.unit : mounts.length ? ((mounts.pop()!.rider = p.id), 2) : u!.role === 'cab_arquera' ? 1 : 0) : role ? (hasTech(k, 'acero') && p.skills[S.COMBAT] > 55 ? 3 : 0) : hasTech(k, 'acero') && p.skills[S.COMBAT] > 55 ? 3 : u?.levy && ROLE[u.role]?.unit === 1 ? 1 : mounts.length > 0 && SPECIES[p.sp].key !== 'centauro' && p.skills[S.COMBAT] > 18 ? ((mounts.pop()!.rider = p.id), 2) : hasTech(k, 'arqueria') && (i % 3 === 0 || (p.sp === 1 && i % 2 === 0)) ? 1 : 0;
+  // Los caballos que no usa la tropa de carrera los montan vecinos, si son bastantes para cabalgar juntos.
+  const riders = new Set<Person>(); { let left = mounts.length - men.filter((p) => p.job === 'soldado' && canRide(p) && classOf(sim, p)?.unit === 2).length; for (const s of setts) { if (left < 4) break; const l = men.filter((p) => p.set === s.id && p.job !== 'soldado' && !p.band && !p.res && canRide(p) && p.skills[S.COMBAT] > 18 && p !== gen).sort((x, y) => y.skills[S.COMBAT] - x.skills[S.COMBAT] || x.id - y.id).slice(0, Math.min(left, 12)); if (l.length >= 4) { for (const p of l) riders.add(p); left -= l.length; } } }
+  if (!aid) Object.assign(a, strategy(sim, k, w, target, gen, men.length, a.engine)); for (const p of men) { p.army = a.id; if (amph && !paid.includes(p)) p.ford = 1; else p.ford = undefined; } deploy(sim, a, k, men, riders); const hired = new Set(paid);
+  men.forEach((p) => {
+    dropAll(sim, p); p.task = null; p.path = null; p.cd = 0; const u = sim.squad.get(p.id), cls = hired.has(p) ? undefined : classOf(sim, p), pro = hasTech(k, 'acero') && p.skills[S.COMBAT] > 55;
+    // El puesto sale de la clase, y de nada más: quien es jinete y no tiene caballo forma a pie, con los lanceros de su compañía.
+    if (cls?.unit === 2 && u) { const h = canRide(p) ? mounts.pop() : undefined; if (h) { h.rider = p.id; p.unit = 2; } else { p.unit = 0; if (!u.sub || u.sub === 'lanceros') { u.sub = 'lanceros'; if (!u.subs.includes(p.id)) u.subs.push(p.id); } } } else p.unit = hired.has(p) ? (ranged(p) ? 1 : 0) : cls?.unit === 1 ? 1 : cls?.unit === 3 || pro ? 3 : 0;
     if (!hired.has(p)) { arm(sim, p, sim.sett(p.set) ?? base); outfit(sim, k, p, u); } p.charge = 0;
     if (p.bio.length < 45) sim.bio(p, `Marchó a la ${w.name}${p === gen ? ', al mando de la hueste' : ''}.`);
   });

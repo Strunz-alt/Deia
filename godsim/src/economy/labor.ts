@@ -1,3 +1,4 @@
+import { wildHorse } from './horses';
 import { tends } from './yield';
 import { artsOf } from '../lore/arts';
 import { lore } from '../lore/learn';
@@ -58,7 +59,7 @@ export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, 
   const herd = sim.herd(s.id), cattle = herd.filter((a) => ANIMALS[a.sp].tame === 'ganado').length, room = cattle < herdCap(sim, s) * 0.8 || herd.length - cattle < mountCap(sim, s) * 0.6;
   const diet = SPECIES[s.sp].food, hunt = diet === 'carne' ? 1.8 : diet === 'planta' ? 0.35 : 1; let wild = 0; sim.agrid.near(s.x, s.y, s.radius + 9, (a) => { if (!a.owner && a.hp > 0 && onLand(sim, a) && ANIMALS[a.sp].meat > 6) wild++; });
   j.pastor = cattle ? Math.min(Math.ceil(food * 0.3 * Math.max(1, hunt)), Math.ceil(cattle / 4)) : 0;
-  j.cazador = Math.min(Math.round(food * 0.22 * hunt), Math.ceil(wild / 3)) + (room && wild && hasTech(k, 'domesticacion') && A > 8 ? 1 : 0);
+  j.cazador = Math.min(Math.round(food * 0.22 * hunt), Math.ceil(wild / 3)) + (hasTech(k, 'domesticacion') && A > 8 && ((room && wild) || (herd.length - cattle < Math.min(6, mountCap(sim, s)) && wildHorse(sim, s))) ? 1 : 0);
   j.pescador = Math.min(Math.round(food * (hasBuilding(sim, s, 'puerto') ? 0.35 : 0.25) * (SPECIES[s.sp].swim ? 1.8 : hunt)), Math.floor(s.near.fish.length / 5));
   let ripe = 0; for (const i of s.fields) if (w.crop[i] >= 200) ripe++;
   const fields = s.fields.length ? Math.max(Math.ceil(s.fields.length / (s.radius > 18 ? Math.min(tends(sim, s) * 0.7, 5) : fy < 0.8 && s.eco.un > 0.08 ? 4 : tends(sim, s))), Math.ceil(ripe / 2.4)) : 0;

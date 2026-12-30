@@ -1,3 +1,4 @@
+import { horseLand } from './horses';
 import { cultFort, fortGoals } from '../siege/fortify';
 import { pressed } from '../econ/market';
 import { RIPE } from '../culture/cosmos';
@@ -77,7 +78,7 @@ export function planWorks(sim: Sim, s: Settlement): void {
   add('deposito', Math.max(sat(R.WOOD), sat(R.STONE)) > 0.85 || s.next.length ? 46 : count('deposito') < Math.floor(P / 90) + (P > 45 ? 1 : 0) ? 36 : 0);
   add('almacen', count('almacen') < Math.floor(P / 110) + (P > 20 ? 1 : 0) ? 41 : Math.max(sat(R.TOOLS), sat(R.PLANKS), sat(R.CLOTH)) > 0.93 && count('almacen') < P / 40 ? 34 : 0);
   add('granja', s.fields.length > 12 && count('granja') < s.fields.length / 45 ? 33 + (fy < 0.5 ? 14 : 0) : 0);
-  add('corral', P > 14 && !count('corral') ? 37 : 0); add('establo', P > 30 && count('establo') < 1 + Math.floor(P / 400) ? 20 + (front ? 14 : 0) : 0);
+  add('corral', P > 14 && !count('corral') ? 37 : 0); add('establo', P > 30 && count('establo') < 1 + Math.floor(P / 400) && horseLand(sim, s) ? 24 + (front ? 14 : 0) : 0);
   add('aserradero', P > 16 && count('aserradero') < 1 + Math.floor(P / 500) ? 43 : 0);
   add('horno', P > 18 && count('horno') < 1 + Math.floor(P / 350) && knows(sim, s, R.CLAY) ? 38 + (mines ? 8 : 0) : 0);
   add('herreria', P > 14 && count('herreria') < 1 + Math.floor(P / 350) && (mineable(sim, s).some((r) => (r === R.IRON || r === R.COPPER) && knows(sim, s, r)) || s.stock[R.IRON] + s.stock[R.INGOTS] > 6) ? 42 + (mines ? 6 : 0) + (war ? 10 : 0) : 0);

@@ -193,7 +193,7 @@ export interface Unit {
   lead: number; aide: number; sign: number; /** Quien juega eligió a quien manda. */ leadFix: boolean; /** Formación que fijó quien juega; -1 si decide su jefe. */ formFix: number; /** Plana mayor de la legión: explorador, intendente, ingeniero y médico. */ staff: number[]; men: number[]; /** Milicia que se convoca y se disuelve. */ levy: boolean;
   /** Experiencia, disciplina, cohesión, ánimo, cansancio y orden de la formación, 0 a 100. */ xp: number; disc: number; coh: number; mor: number; fat: number; ord: number; rep: number;
   trad: string[]; log: { t: number; s: string }[]; fights: number; wins: number; lost: number; fresh: number;
-  /** En campaña: ejército, formación, puesto, hacia dónde mira y órdenes. */ army: number; form: number; x: number; y: number; fx: number; fy: number; cmd: Order | null; next: Order | null; /** Efectivos al empezar el combate. */ n0: number; /** Días sin que llegue otra orden. */ hold: number;
+  /** En campaña: ejército, formación, puesto, hacia dónde mira y órdenes. */ army: number; form: number; x: number; y: number; fx: number; fy: number; cmd: Order | null; next: Order | null; /** Efectivos al empezar el combate. */ n0: number; /** Días sin que llegue otra orden. */ hold: number; /** Segunda clase de una compañía mixta ('' si no la tiene) y quiénes la forman. */ sub: string; subs: number[]; /** Oficio de armas que está aprendiendo y cuándo termina. */ shift: { to: string; until: number } | null;
 }
 /** Campamento o puesto militar en el mapa. */
 export interface Camp { id: number; kingdom: number; name: string; x: number; y: number; lvl: number; prog: number; born: number; last: number; dead: number; by: number }

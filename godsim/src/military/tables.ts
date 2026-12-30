@@ -38,6 +38,7 @@ export const ROLES: Role[] = [
   T('espadachines', 'Espadachines', 0, 'linea', ['espada', 'hacha'], 'Rompen una línea que ya perdió el orden.', { tech: 'metalurgia', hit: 1.05 }),
   T('piqueros', 'Piqueros', 0, 'linea', ['pica', 'dori', 'ge'], 'Con el frente cerrado no hay quien se acerque; de costado no pueden girar.', { tech: 'estrategia', pace: 0.9, hit: 1.12 }),
   T('hostigadores', 'Hostigadores', 1, 'van', ['honda', 'arco'], 'Tiran, se corren y vuelven a tirar.', { eat: 0.95, pace: 1.15, keep: 1.08 }),
+  T('cazadores', 'Arqueros cazadores', 1, 'atras', ['arco'], 'Gente de monte con el arco de todos los días. Hieren de lejos, pero no saben tirar juntos ni sostener el lugar.', { hit: 0.9, keep: 1.06, pace: 1.08, nerve: 0.92, eat: 0.95 }),
   T('arqueros', 'Arqueros', 1, 'atras', ['arco_recurvo', 'arco'], 'Hieren de lejos mientras tengan flechas.', { tech: 'arqueria' }),
   T('ballesteros', 'Ballesteros', 1, 'atras', ['ballesta'], 'Atraviesan la armadura. Cargan despacio.', { tech: 'ingenieria' }),
   T('cab_ligera', 'Caballería ligera', 2, 'ala', ['lanza'], 'Rodea, persigue y avisa.', { tech: 'equitacion', eat: 1.35, pace: 1.25, craft: 'vista' }),

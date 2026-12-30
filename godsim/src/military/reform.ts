@@ -30,7 +30,7 @@ const low = (s: string) => s[0].toLowerCase() + s.slice(1);
 /** La doctrina nueva entra en vigor: la vieja no desaparece, queda como costumbre de una parte de la tropa. */
 export function adopt(sim: Sim, k: Kingdom, id: string, quiet = false): void {
   const old = docOf(k), d = DOC[id]; k.mil.mix = old.id !== 'tribal' && old.id !== id ? old.id : ''; k.mil.doc = id; k.mil.docT = sim.tick; k.mil.reform = null; let n = 0;
-  for (const u of living(sim, k.id)) if (!u.kind && !u.levy) { const keep = d.mix.some(([r]) => r === u.role) && u.fights > 0; if (!keep) { const r = roleFor(sim, k, u); if (r !== u.role) { u.role = r; n++; } } if (!quiet) { u.disc = clamp(u.disc - 14); u.coh = clamp(u.coh - 8); note(sim, u, `Aprende a pelear de otra manera: ${low(d.name)}.`); } }
+  for (const u of living(sim, k.id)) if (!u.kind && !u.levy) { const keep = d.mix.some(([r]) => r === u.role) && u.fights > 0; if (!keep) { const r = roleFor(sim, k, u); if (r !== u.role) { u.role = r; n++; if (u.sub && (ROLE[r].unit === 2 || (ROLE[u.sub]?.unit === 1) === (ROLE[r].unit === 1))) { u.sub = ''; u.subs = []; } } u.shift = null; } if (!quiet) { u.disc = clamp(u.disc - 14); u.coh = clamp(u.coh - 8); note(sim, u, `Aprende a pelear de otra manera: ${low(d.name)}.`); } }
   if (!quiet) { const e = sim.log('guerra', `${k.name} pelea ahora con otra doctrina: ${d.name}.${n ? ` ${n} ${n === 1 ? 'unidad cambia' : 'unidades cambian'} de armas.` : ''}`, 3, { k: [k.id], set: k.capital }); mark(sim, k, e.s); }
 }
 

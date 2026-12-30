@@ -27,7 +27,7 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
   granja: { name: 'Granja', fem: true, cost: [[R.WOOD, 15], [R.STONE, 5]], need: 35, hp: 70, tech: 'agricultura', rustic: true, desc: 'Guarda aperos y semillas: los campos a 6 pasos rinden un 20 % más.' },
   granero: { name: 'Granero', cost: [[R.WOOD, 25], [R.STONE, 10]], need: 45, hp: 90, tech: 'agricultura', rustic: true, desc: 'Guarda alimento y pan. Si se pierde, se pierde lo que tenía.' },
   corral: { name: 'Corral', cost: [[R.WOOD, 20]], need: 35, hp: 60, tech: 'domesticacion', desc: 'Permite criar ovejas, uros, cerdos y gallinas.' },
-  establo: { name: 'Establo', cost: [[R.WOOD, 30], [R.STONE, 5]], need: 50, hp: 80, tech: 'equitacion', rustic: true, desc: 'Aloja 14 monturas. Sin caballos no hay caballería.' },
+  establo: { name: 'Establo', cost: [[R.WOOD, 30], [R.STONE, 5]], need: 50, hp: 80, tech: 'domesticacion', rustic: true, desc: 'Aloja 10 monturas. Sin caballos no hay carros ni caballería.' },
   almacen: { name: 'Almacén', cost: [[R.WOOD, 30], [R.STONE, 8]], need: 50, hp: 90, rustic: true, desc: 'Guarda de todo un poco: herramientas, tablas, telas, lingotes.' },
   deposito: { name: 'Depósito de materiales', cost: [[R.WOOD, 24], [R.STONE, 4]], need: 40, hp: 80, rustic: true, desc: 'Acopio de madera, piedra, arcilla y minerales.' },
   armeria: { name: 'Armería', fem: true, cost: [[R.WOOD, 20], [R.STONE, 15]], need: 50, hp: 120, tech: 'metalurgia', desc: 'Guarda armas y armaduras para la guardia y el ejército.' },

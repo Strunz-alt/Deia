@@ -1,3 +1,4 @@
+import { horsesMonth } from './horses';
 import { practised } from '../lore/arts';
 import { eduMonth } from '../lore/index';
 import { adaptMonth } from '../entities/adapt';
@@ -71,7 +72,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
   epidemics(sim, s, m); updateCrises(sim, s, thirsty); updateStage(sim, s);
   if (month === 0) { if (s.left >= 10) sim.log('migracion', `${s.left} habitantes abandonan ${s.name}${s.hungry > 25 ? ' empujados por el hambre' : ''}.`, 2, { set: s.id, why: s.hungry > 25 ? [lastOf(sim, TPY * 2, (e) => e.type === 'economia' && e.set === s.id && e.s.startsWith('El hambre'))] : [] }); s.left = 0; }
   settlementPolitics(sim, s, m);
-  if (!s.dead) { tryExpand(sim, s); growMonth(sim, s, m); }
+  if (!s.dead) { horsesMonth(sim, s); tryExpand(sim, s); growMonth(sim, s, m); }
 }
 
 function epidemics(sim: Sim, s: Settlement, m: Person[]): void {

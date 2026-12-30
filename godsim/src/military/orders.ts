@@ -18,7 +18,9 @@ import { strength, trainOf } from '../siege/engines';
 import { fieldBuild } from '../siege/machines';
 import { turret } from '../siege/walls';
 import { LEVEL } from './muster';
-import { clamp, docOf, headName, note, present, soldiersOf } from './units';
+import { clamp, docOf, headName, note, present, shiftCost, soldiersOf, startShift } from './units';
+import { purse } from './chest';
+import { RIDERS, spareMounts } from './classes';
 
 /** Órdenes de quien juega sobre el ejército. `id` es un reino, una unidad, una hueste o, para montar una balista, una ciudad. */
 export type ArmsOp = 'reformar' | 'imponer' | 'postura' | 'mandar' | 'nombre' | 'clase' | 'mision' | 'plan' | 'formar' | 'partir' | 'unir' | 'maquina' | 'blanco' | 'balista' | 'estrategia' | 'general' | 'puesto' | 'movilizar' | 'contratar' | 'despedir' | 'guarnicion' | 'soltar' | 'cuanta';
@@ -37,7 +39,7 @@ export const NOT_OURS = 'es de otra gente';
 export function formLock(sim: Sim, u: Unit, f: number): string { const k = sim.king(u.kingdom), d = FORMS[f]; if (!k || !d) return 'no se puede'; const l = soldiersOf(sim, u); if (bodily(l).includes(f)) return ''; if (d.kin === 'monta' && l.filter((p) => cavalry(p)).length < l.length * 0.6) return 'hacen falta jinetes'; if (d.kin && d.kin !== 'monta') return 'su cuerpo no da para eso'; return known(k).includes(f) ? '' : 'su gente no la conoce'; }
 /** Por qué una unidad no puede cambiar de clase; '' si puede. */
 export function roleLock(sim: Sim, u: Unit, role: string): string {
-  const r = ROLE[role], k = sim.king(u.kingdom); if (!r || !k || u.dead || u.kind) return 'no se puede'; if (u.levy) return 'la milicia se arma con lo que tiene'; if (u.army) return 'está en campaña'; if (OWNED.includes(role) || u.corps) return 'no es tropa de carrera'; if (r.kin && !r.kin.includes(SPECIES[sim.person(k.ruler)?.sp ?? k.sp].key) && !k.mil.arts.includes(`r:${r.id}`)) return NOT_OURS; return r.tech && !hasTech(k, r.tech) ? 'el reino no sabe cómo' : '';
+  const r = ROLE[role], k = sim.king(u.kingdom); if (!r || !k || u.dead || u.kind) return 'no se puede'; if (u.levy) return 'la milicia se arma con lo que tiene'; if (u.army) return 'está en campaña'; if (OWNED.includes(role) || u.corps) return 'no es tropa de carrera'; if (r.kin && !r.kin.includes(SPECIES[sim.person(k.ruler)?.sp ?? k.sp].key) && !k.mil.arts.includes(`r:${r.id}`)) return NOT_OURS; if (r.tech && !hasTech(k, r.tech)) return 'el reino no sabe cómo'; if (u.role === role) return ''; if (u.shift) return 'ya está aprendiendo otro oficio'; if (r.unit === 2 && !r.folk && spareMounts(sim, k) + (ROLE[u.role]?.unit === 2 ? u.men.length : 0) < Math.max(RIDERS, u.men.length * 0.6)) return 'faltan caballos'; return purse(sim, k) < shiftCost(u).gold ? 'no alcanza el oro' : '';
 }
 /** Por qué una hueste no puede dividirse; '' si puede. */
 export function splitLock(sim: Sim, a: Army): string { const l = line(sim, a); return a.state !== 'marcha' && a.state !== 'asedio' ? 'ahora no' : a.bat ? 'está peleando' : a.men.length < 24 || l.length < 2 ? 'hacen falta 24 combatientes en dos unidades' : ''; }
@@ -83,7 +85,7 @@ export function armsCommand(sim: Sim, c: ArmsCommand): void {
       const p = sim.person(c.n ?? 0); if (!u || u.dead || !p || p.dead || u.lead === p.id || !soldiersOf(sim, u).includes(p)) break; const old = sim.person(u.lead); u.lead = p.id; u.leadFix = true; if (u.aide === p.id) u.aide = 0; if (u.sign === p.id) u.sign = 0; note(sim, u, `${fullName(p)} toma el mando como ${headName(sim, u)}${old ? ` en lugar de ${fullName(old)}` : ''}.`); sim.bio(p, `Quedó al mando de ${u.name}.`); if (old) { old.loyal = clamp(old.loyal - 12); relate(old, p.id, -15); } p.loyal = clamp(p.loyal + 6); break;
     }
     case 'nombre': { const s = v.trim().slice(0, 40); if (u && !u.dead && s && s !== u.name) { note(sim, u, `Antes se llamaba ${u.name}.`); u.name = s; } break; }
-    case 'clase': if (u && u.role !== v && !roleLock(sim, u, v)) { u.role = v; u.disc = clamp(u.disc - 12); u.coh = clamp(u.coh - 6); note(sim, u, `Cambia de armas: ${ROLE[v].name.toLowerCase()}.`); } break;
+    case 'clase': { const o = u && sim.king(u.kingdom); if (u && o && u.role !== v && !roleLock(sim, u, v)) startShift(sim, o, u, v, 'así lo ordena el gobierno'); break; }
     case 'mision': if (a && a.state !== 'golpe' && a.state !== 'retirada' && v in GOALS && v !== 'socorro' && a.goal !== v) { a.aid = undefined; setGoal(sim, a, v as Goal, `${GOALS[v as Goal][0].toLowerCase()}, por orden del gobierno`); } break;
     case 'plan': if (a?.bat && v in PLANS) forcePlan(sim, a, v as Plan); break;
     case 'formar': if (u && u.army && !u.dead) { u.formFix = c.n !== undefined && FORMS[c.n] && !formLock(sim, u, c.n) ? c.n : -1; if (u.formFix >= 0) u.form = u.formFix; } break;

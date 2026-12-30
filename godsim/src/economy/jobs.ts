@@ -1,3 +1,4 @@
+import { wildHorse } from './horses';
 import { mastered } from '../lore/arts';
 import { lesson, lore } from '../lore/index';
 import { PAGES, desk } from '../lore/tomes';
@@ -16,7 +17,7 @@ import { cradle } from '../culture/ancient';
 import { giftOf } from '../culture/culture';
 import { openTrial } from '../player/ballots';
 import { manual } from '../player/me';
-import { arm } from '../entities/gear';
+import { arm, ranged } from '../entities/gear';
 import { MONTH_TEMP, monthOf, seasonOf } from '../core/calendar';
 import { ANIMALS, SPECIES, oneOf } from '../entities/species';
 import { convert, hurt } from '../entities/life';
@@ -147,7 +148,7 @@ export function waterSource(sim: Sim, s: Settlement, x: number, y: number): numb
 export function equip(sim: Sim, p: Person, s: Settlement): void {
   if (p.tool <= 0 && s.stock[R.TOOLS] >= 1 && !['sacerdote', 'soldado', 'gobernante', 'juez', 'funcionario', 'jurista', 'filósofo', 'hechicero', 'aventurero'].includes(p.job)) { take(s, R.TOOLS, 1); p.tool = 40; pay(p, s, 0.05); }
   if (p.cloth <= 0 && s.stock[R.CLOTH] >= 1 && (p.tab < 2.5 || p.master > 0)) { take(s, R.CLOTH, 1); p.cloth = 40; pay(p, s, 0.05); }
-  if ((p.job === 'soldado' || p.job === 'guardia') && (!p.weapon || !p.armor || (p.weapon === 1 && sim.tick % 40 === p.id % 40))) arm(sim, p, s, p.job === 'soldado' ? 'todo' : 'arma');
+  if ((p.job === 'soldado' || p.job === 'guardia') && (!p.weapon || !p.armor || (p.weapon === 1 && sim.tick % 40 === p.id % 40) || (p.job === 'soldado' && sim.tick % 20 === p.id % 20 && (p.unit === 1) !== ranged(p)))) arm(sim, p, s, p.job === 'soldado' ? 'todo' : 'arma');
 }
 const pay = (p: Person, s: Settlement, n: number) => { const m = Math.min(n, p.gold); p.gold -= m; s.stock[R.GOLD] += m; };
 
@@ -487,6 +488,8 @@ export function hunt(sim: Sim, p: Person, s: Settlement): void {
     if (a.hp <= 0 || a.owner || wild.n[a.sp] <= SCARCE || !onLand(sim, a)) return; const def = ANIMALS[a.sp], tame = wantTame(a.sp); if ((taboo || full(s, R.FOOD)) && !tame) return;
     const sc = def.meat * 1.35 - d * 1.2 - def.dmg * 0.8 + (tame ? 30 : 0) + (def.diet === 'c' && d < 7 ? 14 : 0) + (wild.n[a.sp] < wild.q[a.sp] * 0.6 ? -30 : 24) - Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)); if (sc > bs) { bs = sc; best = a.id; }
   });
+  // Por un caballo se camina varios días: quien falta es el primero de la cría.
+  if (tameM && horses < 6 && (!best || !ANIMALS[sim.animals.get(best)!.sp].tame) && !sim.mem(s.id).some((o) => o !== p && o.task?.k === 'cazar' && o.task.t > 70)) { const h = wildHorse(sim, s); if (h) { p.task = mkTask('cazar', h.x, h.y, 190, h.id, 1); return; } }
   if (best) { const a = sim.animals.get(best)!; if (sim.regions()[sim.idx(a.x, a.y)] === sim.regions()[sim.idx(p.x, p.y)]) { p.task = mkTask('cazar', a.x, a.y, 70, best, wantTame(a.sp) ? 1 : 0); return; } }
   gather(sim, p, s);
 }
@@ -494,7 +497,7 @@ export function stepHunt(sim: Sim, p: Person, t: Task, s?: Settlement): void {
   const quit = () => { p.task = null; p.path = null; }; if (!s) return quit();
   const a = sim.animals.get(t.id); if (!a || a.hp <= 0 || a.owner || --t.t <= 0 || p.hunger > 95) return quit();
   const d = Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)), k = sim.king(s.kingdom), def = ANIMALS[a.sp], range = hasTech(k, 'arqueria') ? 5 : 3;
-  if (d > (t.a ? 1 : range)) { if (d > 26 || !stepToward(sim, p, a.x, a.y, t.a ? 1.3 : 1.15) || isDeepWater(sim.w.biome[sim.idx(p.x, p.y)])) { if (++t.b > 6) quit(); } return; }
+  if (d > (t.a ? 1 : range)) { if (d > (t.a && def.tame === 'montura' ? 75 : 26) || !stepToward(sim, p, a.x, a.y, t.a ? 1.3 : 1.15) || isDeepWater(sim.w.biome[sim.idx(p.x, p.y)])) { if (++t.b > 6) quit(); } return; }
   if (p.cd) return; p.cd = 4; learn(sim, p, S.COMBAT, 5); practice(sim, p, 'caza', 0.6); p.energy -= 1;
   if (t.a) { if (sim.rng.chance(0.3 * (1 + p.skills[S.FIELD] / 130))) { a.owner = s.id; a.cd = sim.tick + 60; a.ripe = sim.tick + 40; quit(); } return; }
   if (d > 1) sim.fx.push({ k: 'flecha', x: p.x, y: p.y, x2: a.x, y2: a.y });

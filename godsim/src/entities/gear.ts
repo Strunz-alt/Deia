@@ -72,7 +72,7 @@ export function arm(sim: Sim, p: Person, s: Settlement, lvl: 'todo' | 'arma' = '
   const make = (i: number) => has(ARMS[i].cost), fine = (w: ArmDef) => (w.mat ? hasTech(k, 'ingenieria') && !!hasBuilding(sim, s, 'taller') : steel) ? 2 : 1;
   if (p.arm !== A.baston) {
     const cur = ARMS[p.arm]; if (!p.weapon) { const best = chooseArm(sim, p, k, make), w = ARMS[best]; if (w.cost.length && pay(w.cost)) { p.weapon = fine(w); p.arm = best; p.wear = undefined; } else p.arm = p.unit === 1 ? A.arco : A.garrote; }
-    else if (p.army && !fits(p, cur)) { const best = chooseArm(sim, p, k, make); if (best !== p.arm && fits(p, ARMS[best]) && pay(ARMS[best].cost)) { for (const [r, n] of cur.cost) if (r === R.WEAPONS) back(r, n * 0.8); p.arm = best; p.weapon = fine(ARMS[best]); p.wear = undefined; } } // Al formar se cambia el arma por la que pide el puesto.
+    else if ((p.army || p.job === 'soldado') && !fits(p, cur)) { const best = chooseArm(sim, p, k, make); if (best !== p.arm && fits(p, ARMS[best]) && pay(ARMS[best].cost)) { for (const [r, n] of cur.cost) if (r === R.WEAPONS) back(r, n * 0.8); p.arm = best; p.weapon = fine(ARMS[best]); p.wear = undefined; } } // Al formar se cambia el arma por la que pide el puesto.
     else if (p.weapon === 1 && fine(cur) > 1 && stock[R.WEAPONS] >= 4 && pay(cur.cost)) p.weapon = 2;
     // Los oficiales y los tiradores llevan además algo corto en el cinto, si su pueblo lo hace.
     if (lvl === 'todo' && p.weapon && !p.alt && (p.unit === 1 || p.unit === 3 || p.rank >= 2)) { const b = arsenalOf(sim, p, k).find((i) => ARMS[i].duty === 'cinto'); if (b && b !== p.arm && stock[R.WEAPONS] >= 3 && pay(ARMS[b].cost)) p.alt = { arm: b, weapon: fine(ARMS[b]) }; }

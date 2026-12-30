@@ -214,5 +214,9 @@ export function migrate(st: State): State {
     // La versión 33 anota reservistas y cuánta tropa quiere cada ciudad.
     for (const p of [...st.people, ...st.graves]) p.res ??= 0; for (const s of st.settlements) s.troop ??= 0; st.version = 33;
   }
+  if (st.version === 33) {
+    // La versión 34 deja que una compañía tenga dos clases de tropa y que se reconvierta con tiempo.
+    for (const u of st.units ?? []) { u.sub ??= ''; u.subs ??= []; u.shift ??= null; } st.version = 34;
+  }
   return st;
 }

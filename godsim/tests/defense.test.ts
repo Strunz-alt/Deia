@@ -29,7 +29,7 @@ test('una ciudad grande no se toma en dos semanas ni con tres hombres', () => { 
 
 test('reforzar sube la guarnición, y la orden sobrevive al guardado', () => {
   const a = legalCase('republica', 9), b = legalCase('republica', 9), n = (s: Sim) => sum(s); const k = a.king(capOf(a).kingdom)!; a.send({ k: 'defensa', s: 0, r: k.id, on: true }); a.flush(); for (const s of a.livingSetts(k.id)) expect(s.fort).toBe(true);
-  run(a, TPY); run(b, TPY); expect(n(a)).toBeGreaterThan(n(b)); expect(restore(snapshot(a)).sett(capOf(a).id)!.fort).toBe(true);
+  let x = 0, y = 0; for (let m = 0; m < 24; m++) { run(a, TPY / 12); run(b, TPY / 12); x += n(a); y += n(b); } expect(x).toBeGreaterThan(y * 1.1); /* Se mira la guarnición de dos años, no la de un día. */ expect(restore(snapshot(a)).sett(capOf(a).id)!.fort).toBe(true);
   function sum(s: Sim): number { return s.livingSetts(k.id).reduce((t, q) => t + s.mem(q.id).filter((p) => !p.dead && p.job === 'soldado').length, 0); }
 }, 60000);
 
