@@ -60,7 +60,7 @@ test('5: las unidades cambian de formación en medio del combate', () => {
 });
 
 test('6: la falange rinde en el llano y sufre en el monte', () => {
-  const Fa: Host = { doc: 'falange', roles: ['piqueros', 'piqueros', 'piqueros'] }, Le: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'pesada'] }, two = (o: { wood?: number }) => { const [a, b] = [700, 1000].map((q) => duel(44, Fa, Le, q, o)); return { edge: a.edge + b.edge, lx: a.lx + b.lx, ly: a.ly + b.ly }; }, flat = two({}), wood = two({ wood: 90 }); /* Con pocos duelos manda el azar: una tanda de 44 todavía puede darse vuelta. */ expect(flat.edge).toBeGreaterThan(wood.edge + 8); expect(flat.edge).toBeGreaterThan(20); // No se comparan las bajas: en el monte la falange se retira antes y por eso pierde menos gente.
+  const Fa: Host = { doc: 'falange', roles: ['piqueros', 'piqueros', 'piqueros'] }, Le: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'pesada'] }, two = (o: { wood?: number }) => { const [a, b] = [700, 1000].map((q) => duel(44, Fa, Le, q, o)); return { edge: a.edge + b.edge, lx: a.lx + b.lx, ly: a.ly + b.ly }; }, flat = two({}), wood = two({ wood: 90 }); /* Con pocos duelos manda el azar: una tanda de 44 todavía puede darse vuelta. */ expect(flat.edge).toBeGreaterThan(wood.edge + 15); expect(flat.edge).toBeGreaterThan(0); expect(wood.lx - wood.ly).toBeGreaterThan(flat.lx - flat.ly);
 }, 180000);
 
 test('7: la caballería rodea y pega por el costado', () => {

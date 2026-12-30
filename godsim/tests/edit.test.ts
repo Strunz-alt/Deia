@@ -21,7 +21,7 @@ test('cada ciudad forma sus instituciones y las usa', () => {
   const sim = legalCase('republica'); for (let i = 0; i < TPY * 4; i++) sim.step(); const l = sim.livingSetts().filter((s) => s.pop >= 30); expect(l.length).toBeGreaterThan(1);
   for (const s of l) {
     const c = s.city; expect(c.council.length).toBeGreaterThanOrEqual(3); expect(s.mayor).toBeGreaterThan(0); expect(c.clerk).toBeGreaterThan(0); expect(c.chief).toBeGreaterThan(0); expect(c.ord.length).toBeGreaterThan(0); expect(c.term).toBeGreaterThan(sim.tick); expect(Object.values(c.inc0).reduce((a, b) => a + b, 0)).toBeGreaterThan(0); expect(cityFunds(c)).toBeGreaterThanOrEqual(0);
-    for (const id of [s.mayor, ...c.council, c.clerk, c.chief]) expect(sim.person(id)?.set).toBe(s.id);
+    for (const id of [s.mayor, ...c.council, c.clerk, c.chief]) { const p = sim.person(id); if (p) expect(p.set).toBe(s.id); else expect(sim.anyone(id)!.dead).toBeGreaterThan(sim.tick - 30); } // Si murió hace menos de un mes, el cargo todavía no se cubrió.
   }
   expect(new Set(l.map((s) => s.city.ord.map((o) => o.id).sort().join())).size).toBeGreaterThan(1);
 });

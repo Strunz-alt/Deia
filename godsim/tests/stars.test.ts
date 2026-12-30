@@ -26,9 +26,10 @@ it('el mínimo sale del promedio: el doble, y sube con el nivel de los demás', 
   for (let i = 0; i < 6; i++) add(sim, l[i], 6, 6); expect(measure(sim, 'general').min).toBeGreaterThan(9); expect(best(sim, 'general')).toHaveLength(0);
 });
 it('una batalla de verdad le cuenta al general y no a sus capitanes', () => {
-  const h: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'arqueros'], n: 14 }, q = arena(11, { ...h, gen: 80, xp: 60 }, { ...h, gen: 25 }), ids = [q.a.general, q.b.general]; q.sim.st.stars = blankStars(); fight(q); for (let i = 0; i < 90; i++) { run(q.sim, 1); for (const a of q.sim.st.armies) if (!ids.includes(a.general)) ids.push(a.general); } // La guerra sigue: otra hueste puede pelear con su propio general.
-  const g = q.sim.st.stars.general; for (const id of ids.slice(0, 2)) expect(g[id]).toBeTruthy(); expect(g[q.a.general].w).toBeGreaterThan(0); for (const id of Object.keys(g)) expect(ids).toContain(+id); expect(Object.values(g).reduce((a, r) => a + r.w, 0)).toBeLessThanOrEqual(q.sim.st.battles.length);
-}, 60000);
+  const h: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'arqueros'], n: 14 }, won: [number, number] = [0, 0]; for (const seed of [11, 12, 13, 14, 15]) { const q = arena(seed, { ...h, gen: 80, xp: 60 }, { ...h, gen: 25 }), ids = [q.a.general, q.b.general]; q.sim.st.stars = blankStars(); fight(q); for (let i = 0; i < 90; i++) { run(q.sim, 1); for (const a of q.sim.st.armies) if (!ids.includes(a.general)) ids.push(a.general); } // La guerra sigue: otra hueste puede pelear con su propio general.
+  const g = q.sim.st.stars.general; for (const id of ids.slice(0, 2)) expect(g[id]).toBeTruthy(); won[0] += g[ids[0]].w; won[1] += g[ids[1]].w; for (const id of Object.keys(g)) expect(ids).toContain(+id); expect(Object.values(g).reduce((a, r) => a + r.w, 0)).toBeLessThanOrEqual(q.sim.st.battles.length); }
+  expect(won[0]).toBeGreaterThan(0); expect(won[1]).toBeGreaterThan(0); // En cinco guerras los dos ganan alguna, y cada victoria queda a nombre de quien mandaba.
+}, 120000);
 it('las partes pagan a sus abogados, el alegato pesa según lo que saben y el juicio les queda anotado', () => {
   const { sim, k, s, l } = town(), [judge, acc, sus, A, B] = l; for (const p of l) if (p.job === 'jurista') p.job = 'ninguno'; A.job = B.job = 'jurista'; A.skills[S.LORE] = 90; B.skills[S.LORE] = 30; acc.grain = sus.grain = 40; sim.st.stars = blankStars();
   expect(plead(A)).toBeGreaterThan(plead(B)); expect(plead(undefined)).toBe(0);

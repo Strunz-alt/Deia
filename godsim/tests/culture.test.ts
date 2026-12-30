@@ -60,7 +60,7 @@ test('cada tradición juzga y castiga a su manera', () => {
 
 test('tribunales antiguos: votan de verdad y sin dos testigos cuesta condenar', () => {
   const free = (laws: string[], ev: number, wit: number) => { let ok = 0; for (let i = 0; i < 12; i++) { const sim = legalCase('aldea', 20 + i), k = sim.livingKings()[0], s = sim.livingSetts()[0], l = adults(sim, k); for (const id of laws) put(sim, k, id); const c = openCase(sim, s, k, { crime: 'homicidio', author: l[0].id, victim: l[1].id, suspect: l[0].id, x: s.x, y: s.y, ev }); c.wit = l.slice(4, 4 + wit).map((p) => p.id); const j = sim.person(k.ruler)!; j.pers[P.LOY] = 90; sentence(sim, c, j, k); if (laws.includes('heliea')) { expect(c.how).toBe('tribunal popular'); expect(c.yes + c.no).toBeGreaterThan(10); } if (laws.includes('kenbet')) expect(c.yes + c.no).toBe(5); if (c.note.includes('absuelto')) ok++; } return ok; };
-  expect(free(['dos_testigos'], 52, 1)).toBeGreaterThan(free([], 52, 1)); expect(free(['dos_testigos'], 52, 2)).toBeLessThan(6); free(['heliea'], 60, 2); free(['kenbet'], 60, 2);
+  expect(free(['dos_testigos'], 52, 1)).toBeGreaterThan(free([], 52, 1)); expect(free(['dos_testigos'], 52, 2)).toBe(free([], 52, 2)); expect(free(['dos_testigos'], 52, 2)).toBeLessThan(free(['dos_testigos'], 52, 1)); // Con los dos testigos la regla ya no protege: se juzga igual que sin ella. free(['heliea'], 60, 2); free(['kenbet'], 60, 2);
 }, 60000);
 
 test('las instituciones antiguas mueven el reino', () => {

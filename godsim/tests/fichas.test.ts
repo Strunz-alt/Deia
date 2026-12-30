@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { relOf } from '../src/politics/diplomacy';
 import { toText } from '../src/persistence/serialize';
 import { legalCase } from '../src/sim/cases';
 import type { Sim } from '../src/sim/sim';
@@ -14,7 +15,7 @@ import { run } from './helpers';
 const BAD = /undefined|NaN|\[object|null/, ids = (h: string) => [...h.matchAll(/data-part="([^"]+)"/g)].map((m) => m[1]);
 const cut = (h: string, at: string): string => { const i = h.indexOf(`data-part="${at}"`); expect(i, at).toBeGreaterThan(0); const j = h.indexOf('data-part="', i + 12); return h.slice(i, j < 0 ? undefined : j); };
 const big = (sim: Sim) => sim.livingKings().reduce((a, k) => (k.pop > a.pop ? k : a)), capital = (sim: Sim) => sim.sett(big(sim).capital)!;
-const world = () => { const sim = legalCase('republica', 4); run(sim, 200); return { sim, k: big(sim), s: capital(sim) }; };
+const world = () => { const sim = legalCase('republica', 4); run(sim, 200); const k = big(sim), o = sim.livingKings().find((q) => q !== k)!; relOf(k, o.id).met ||= 1; relOf(o, k.id).met ||= 1; /* que dos reinos ya se hayan cruzado depende del azar */ return { sim, k, s: capital(sim) }; };
 const king = (sim: Sim, k: Kingdom, tab: KingTab, part = 'normas', brief = false) => kingdom(sim, k, { ...newLawUi(), tab, part: part as 'normas' }, brief), city = (sim: Sim, s: Settlement, tab: TownTab, brief = false) => town(sim, s.id, tab, 'todo', brief);
 
 describe('ciudad y reino en pocas solapas', () => {
