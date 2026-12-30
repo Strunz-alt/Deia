@@ -1,11 +1,23 @@
 import type { SaveMeta } from '../persistence/storage';
+import { copiesOf, worldOf } from '../persistence/copies';
 import { ACTIONS, keyName, keyOf, prefs } from './prefs';
 import { esc } from './html';
 
-export const savesHtml = (list: SaveMeta[] | null, armed: string) => `<h2>Partidas</h2>
+const when = (at: number) => new Date(at).toLocaleString('es', { dateStyle: 'short', timeStyle: 'short' });
+/** Las automáticas van juntas por mundo: la última copia adelante y las anteriores al lado. */
+export function savesHtml(list: SaveMeta[] | null, armed: string): string {
+  const worlds = new Set<string>(), row = (m: SaveMeta): string => {
+    if (!m.auto) return `<li><div><b>${esc(m.name)}</b><small>Año ${m.year}, ${m.pop} habitantes. ${when(m.at)}</small></div><button data-act="load" data-id="${esc(m.id)}">Cargar</button><button data-act="over" data-id="${esc(m.id)}">${armed === 'o' + m.id ? '¿Reemplazar?' : 'Reemplazar'}</button><button data-act="del" data-id="${esc(m.id)}">${armed === 'd' + m.id ? '¿Borrar?' : 'Borrar'}</button></li>`;
+    const w = worldOf(m); if (worlds.has(w)) return ''; worlds.add(w); const old = copiesOf(list!, w).slice(1);
+    return `<li><div><b>${esc(m.name)}</b><em>automática</em><small>Año ${m.year}, ${m.pop} habitantes. ${when(m.at)}</small>${old.length ? `<small>Copias anteriores: ${old.map((o) => `<button class="lk" data-act="load" data-id="${esc(o.id)}">año ${o.year}, ${when(o.at)}</button>`).join(' ')}</small>` : ''}</div><button data-act="load" data-id="${esc(m.id)}">Cargar</button><button data-act="del-world" data-id="${esc(w)}">${armed === 'w' + w ? '¿Borrar?' : 'Borrar'}</button></li>`; };
+  return `<h2>Partidas</h2>
 <div class="acts"><button data-act="save-new"${list ? '' : ' disabled'}>Guardar en una ranura nueva</button><button data-act="export">Exportar a un archivo</button><button data-act="import">Abrir un archivo</button></div>
-${list ? list.length ? `<ul class="saves">${list.map((m) => `<li><div><b>${esc(m.name)}</b>${m.auto ? '<em>automática</em>' : ''}<small>Año ${m.year}, ${m.pop} habitantes. ${new Date(m.at).toLocaleString('es')}</small></div><button data-act="load" data-id="${esc(m.id)}">Cargar</button>${m.auto ? '' : `<button data-act="over" data-id="${esc(m.id)}">${armed === 'o' + m.id ? '¿Reemplazar?' : 'Reemplazar'}</button>`}<button data-act="del" data-id="${esc(m.id)}">${armed === 'd' + m.id ? '¿Borrar?' : 'Borrar'}</button></li>`).join('')}</ul>` : '<p class="mute">Todavía no guardaste ninguna partida.</p>' : '<p class="warn">Este navegador no permite guardar aquí. Exportá la partida a un archivo para conservarla.</p>'}
+${list ? list.length ? `<ul class="saves">${list.map(row).join('')}</ul><p class="mute">Cada mundo guarda solo sus tres últimas copias. Si falta lugar, se borran primero las repetidas de los mundos más viejos.</p>` : '<p class="mute">Todavía no guardaste ninguna partida.</p>' : '<p class="warn">Este navegador no permite guardar aquí. Exportá la partida a un archivo para conservarla.</p>'}
 <footer><button data-act="close">Cerrar</button></footer>`;
+}
+export const brokenHtml = (m: SaveMeta | undefined, prev: SaveMeta | undefined): string => `<h2>Esa copia no se pudo abrir</h2>
+<p>${m ? `«${esc(m.name)}», del año ${m.year}, está dañada o incompleta.` : 'La partida está dañada o ya no existe.'} ${prev ? `Hay una anterior, del año ${prev.year}, guardada el ${when(prev.at)}.` : 'No queda otra copia de ese mundo.'}</p>
+<footer>${prev ? `<button data-act="load" data-id="${esc(prev.id)}" class="go">Abrir la anterior</button>` : ''}<button data-act="saves">Ver las partidas</button><button data-act="new">Mundo nuevo</button></footer>`;
 
 export const helpHtml = () => `<h2>Cómo se juega</h2>
 <p>Moldeás la tierra, soltás pueblos y animales, y mirás qué historia hacen. Cada persona del mapa tiene necesidades, familia y biografía: tocala para conocerla.</p>

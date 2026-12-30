@@ -24,8 +24,9 @@ import type { BillOp, Branch, FactionKind, Seat } from '../law/types';
 import { Renderer, type Pick } from '../render/renderer';
 import { TS } from '../render/terrain';
 import * as store from '../persistence/storage';
+import { before, branches } from '../persistence/copies';
 import { Guard, beat, crashHtml, report, type Where } from './crash';
-import { helpHtml, savesHtml } from './dialogs';
+import { brokenHtml, helpHtml, savesHtml } from './dialogs';
 import { newTab, newWorldHtml, racePack, raceSync, randomGod, randomSeed, readNewWorld, type NewWorld, type Pack } from './newworld';
 import { $, esc } from './html';
 import { Input } from './input';
@@ -67,7 +68,9 @@ const RATE = 6;
 const SPEEDS = [0.5, 1, 2, 5, 10, 30];
 /** Milisegundos por cuadro que la simulación puede ocupar antes de ceder al dibujo. */
 const BUDGET = 22;
-const AUTOSAVE_MS = 30_000, REFRESH_MS = 600, AUTO = 'auto', FAULTS = 'godsim-fallas', CRASH_VERSION = '0.2.0';
+const AUTOSAVE_MS = 30_000, REFRESH_MS = 600, FAULTS = 'godsim-fallas', CRASH_VERSION = '0.2.0';
+/** Nombre propio de cada mundo entre los guardados. No entra en la simulación. */
+const newWorld = (): string => `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /** Une simulación, dibujo e interfaz. Es el único lugar que conoce a los tres. */
 /** Título de la ventana según lo que muestra. */
@@ -94,20 +97,20 @@ export class App {
     follow: (id) => { if (this.tool) this.drop(); this.shut(); if (this.follow !== id) { this.follow = id; const c = this.r.cam; c.tz = Math.max(c.tz, 3.2); } }, changed: () => this.marks() });
   /** Cuánto corre el centro del mapa visible lo que tapan las barras, en píxeles. */ private shade = 0;
   private savedAt = 0; private saving = false; private canSave = true; private armed = ''; private slots: store.SaveMeta[] | null = null;
-  private guard = new Guard();
+  private guard = new Guard(); /** Mundo en curso entre los guardados, y copias que no abrieron. */ private world = newWorld(); private bad = new Set<string>();
 
   async start(): Promise<void> {
     this.buildChrome(); this.bind();
-    let sim: Sim | null = null; try { if ((await store.list()).some((m) => m.id === AUTO)) sim = await store.load(AUTO); } catch { this.canSave = await store.list().then(() => true, () => false); }
-    if (sim) { this.use(sim); this.setPaused(true); this.recap(soFar(sim)); }
-    else { this.use(genesis({ name: 'Mundo de prueba', seed: Math.floor(Math.random() * 2 ** 32), w: 128, h: 96, shape: 'continentes', land: 0.45, warmth: 0, popCap: 1200 }, []), true); this.openDialog(newWorldHtml(false)); raceSync(); }
+    let sim: Sim | null = null, last: store.SaveMeta | undefined; try { last = (await store.list()).find((m) => m.auto); } catch { this.canSave = false; } if (last) try { sim = await store.load(last.id); } catch { this.bad.add(last.id); }
+    if (sim && last) { this.use(sim, false, store.worldOf(last)); this.setPaused(true); this.recap(soFar(sim)); }
+    else { this.use(genesis({ name: 'Mundo de prueba', seed: Math.floor(Math.random() * 2 ** 32), w: 128, h: 96, shape: 'continentes', land: 0.45, warmth: 0, popCap: 1200 }, []), true); if (last) await this.broken(last.id); else { this.openDialog(newWorldHtml(false)); raceSync(); } }
     this.last = performance.now(); requestAnimationFrame(this.frame);
   }
 
   /** Cambia de mundo. `preview`: es sólo el fondo del diálogo inicial y no debe guardarse. */
   private preview = false; private cn = '';
-  private use(sim: Sim, preview = false): void {
-    this.guard.reset(); this.showCrash();
+  private use(sim: Sim, preview = false, world = newWorld()): void {
+    this.world = world; this.guard.reset(); this.showCrash();
     const old = this.r as Renderer | undefined; this.preview = preview; this.sim = sim; this.r = new Renderer($<HTMLCanvasElement>('#map'), sim);
     if (old) { this.r.layer = old.layer; this.r.night = old.night; this.r.labels = old.labels; this.r.weather = old.weather; this.r.bonds = old.bonds; this.r.everyone = old.everyone; this.r.forms = old.forms; }
     this.mini.reset(); this.acc = 0; this.follow = 0; this.asking = null; this.hov.clear(); for (const w of [this.wins[1], this.wins[0]]) { this.w = w; this.show(null); } this.seen = sim.st.events.length; this.seenNews = sim.st.press.news.length; this.pending = []; this.missed = 0; $('#feed').textContent = ''; this.savedAt = performance.now();
@@ -171,7 +174,7 @@ export class App {
 
   private async autosave(): Promise<void> {
     if (this.preview || this.saving || !this.canSave || this.guard.tainted) return; try { this.sim.finish(); } catch (e) { this.fail('simulación', e); return; } this.saving = true; this.savedAt = performance.now();
-    try { await store.save(this.sim, AUTO, true); } catch { this.canSave = false; this.toast('No se pudo guardar automáticamente. Exportá la partida desde Partidas.'); }
+    try { await store.autosave(this.sim, this.world, this.bad); } catch { this.canSave = false; this.toast('No se pudo guardar automáticamente. Exportá la partida desde Partidas.'); }
     this.saving = false; this.savedAt = performance.now();
   }
 
@@ -366,7 +369,15 @@ this.group = 'mundo'; this.apply();
     const { species, how, lone, god, ...g } = o, sim = await this.busy(() => genesis(g, species, how)); if (!sim) return; sim.send({ k: 'dios', v: god }); sim.flush(); if (lone) { sim.send({ k: 'norma', id: 'colonias', on: false }); sim.flush(); } this.use(sim); this.closeDialog(); this.setPaused(false); void this.autosave();
     if (species.length && sim.st.people.length < (how.civs ?? 0) * 10) this.toast('Alguno de los pueblos no encontró dónde vivir. Podés soltarlo a mano desde Vida.'); else if (!species.length) { this.setGroup('vida', false); this.toast('El mundo está vacío. Soltá un pueblo donde quieras.'); }
   }
-  private async open(f: () => Promise<Sim>): Promise<void> { const sim = await this.busy(f); if (!sim) return; this.use(sim); this.closeDialog(); this.setPaused(true); void this.autosave(); this.recap(soFar(sim)); }
+  /** Abre algo guardado. Volver a una copia vieja abre una rama aparte, para no pisar lo que vino después. */
+  private async openSave(id: string): Promise<void> {
+    const l = await store.list().catch(() => [] as store.SaveMeta[]), m = l.find((q) => q.id === id); let sim: Sim | null = null; $('#busy').hidden = false; await new Promise((ok) => setTimeout(ok, 40));
+    try { sim = await store.load(id); } catch { this.bad.add(id); } $('#busy').hidden = true; this.last = performance.now(); if (!sim) { await this.broken(id); return; }
+    const s = sim; await this.open(async () => s, m && !branches(l, m, this.bad) ? store.worldOf(m) : undefined);
+  }
+  /** Una copia no abre: se ofrece la anterior. */
+  private async broken(id: string): Promise<void> { const l = await store.list().catch(() => [] as store.SaveMeta[]); this.openDialog(brokenHtml(l.find((q) => q.id === id), before(l, id, this.bad))); }
+  private async open(f: () => Promise<Sim>, world?: string): Promise<void> { const sim = await this.busy(f); if (!sim) return; this.use(sim, false, world); this.closeDialog(); this.setPaused(true); void this.autosave(); this.recap(soFar(sim)); }
 
   // ---------------------------------------------------------------- acciones
   private go(v: string): void {
@@ -462,12 +473,13 @@ case 'pact': { const op = id as Treaty, x = +b.dataset.a!, y = +b.dataset.b!, no
       case 'tropa': this.troops({ k: 'tropa', op: b.dataset.op as ArmsOp, id: +id, n: b.dataset.n === undefined ? undefined : +b.dataset.n, v: b.dataset.v }); break;
       case 'army': { const set = +b.dataset.n!; sim.send({ k: 'ejercito', id: +id, op: set ? 'objetivo' : 'retirar', set }); sim.flush(); this.drawBody(true); break; }
       case 'valley': void this.busy(() => valley(+id, { seed: Math.floor(Math.random() * 1e6) })).then((v) => { if (!v) return; this.use(v); this.closeDialog(); this.setPaused(false); const c = v.livingSetts()[0]; if (c) this.show({ target: { kind: 'asentamiento', id: c.id } }); void this.autosave(); }); break;
-      case 'save-new': void this.busy(() => store.save(sim, 'm' + Date.now())).then(() => this.openSaves()); break;
-      case 'over': twice('o' + id, () => store.save(sim, id)); break;
+      case 'save-new': void this.busy(() => store.save(sim, 'm' + Date.now(), this.world)).then(() => this.openSaves()); break;
+      case 'over': twice('o' + id, () => store.save(sim, id, this.world)); break;
+      case 'del-world': twice('w' + id, () => store.removeWorld(id)); break;
       case 'fault-save': void this.busy(() => store.exportText(`godsim-falla-${sim.st.tick}.txt`, report(this.guard.faults, this.about()))); break;
       case 'fault-ok': this.guard.faults = []; this.guard.resume(); this.showCrash(); break;
       case 'del': twice('d' + id, () => store.remove(id)); break;
-      case 'load': void this.open(() => store.load(id)); break;
+      case 'load': void this.openSave(id); break;
       case 'export': void this.busy(() => store.exportFile(sim)); break;
       case 'import': $<HTMLInputElement>('#file').click(); break;
     }
