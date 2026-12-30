@@ -6,6 +6,7 @@ import { hasBuilding } from '../economy/buildings';
 import { take } from '../economy/storage';
 import { formFx } from '../military/forms';
 import { RIPE } from '../culture/cosmos';
+import { ROLE } from '../military/tables';
 import { hasTech } from '../politics/tech';
 import type { Sim } from '../sim/sim';
 import { A, ARMS, ARMORS, SUITS, armsOf, letsIn, suitOf, suitsOf, type ArmDef, type Cost, type Duty } from './arsenal';
@@ -52,11 +53,13 @@ export function chooseArm(sim: Sim, p: Person, k: Kingdom | undefined, can: (i: 
   return c > 30 && ok('espada') ? A.espada : n < 7 ? A.lanza : ok('maza') && n === 7 ? A.maza : A.hacha;
 }
 /** Qué clase de armadura pide el puesto: los tiradores, ligera; la fila, intermedia; oficiales, jinetes de fama y élite, pesada. */
-export const wantCls = (p: Person): number => (p.unit === 3 || p.rank >= 2 || p.fame > 60 ? 3 : p.unit === 1 && p.rank < 1 ? 1 : 2);
+export const wantCls = (p: Person, mail?: number): number => (p.unit === 3 || p.rank >= 2 || p.fame > 60 ? 3 : mail ?? (p.unit === 1 && p.rank < 1 ? 1 : 2));
+/** La armadura que pide su clase de tropa, si está encuadrado. */
+const mailOf = (sim: Sim, p: Person): number | undefined => { const u = sim.squad.get(p.id); return u && ROLE[u.subs?.includes(p.id) ? u.sub : u.role]?.mail; };
 /** La mejor armadura que se le puede hacer hoy, hasta la clase que pide su puesto. Devuelve [clase, índice de SUITS]. */
 export function chooseSuit(sim: Sim, p: Person, k: Kingdom | undefined, can: (c: Cost) => boolean): [number, number] {
   const c = sim.culture(p.culture), own = c && c.ripe >= CUSTOM ? suitsOf(c.cosmos) : [];
-  for (let v = wantCls(p); v > p.armor; v--) { const i = own.find((q) => SUITS[q].cls === v && knows(k, SUITS[q].tech) && can(SUITS[q].cost)); if (i) return [v, i]; if (knows(k, ARMORS[v].tech) && can(ARMORS[v].cost)) return [v, 0]; } return [p.armor, p.suit];
+  for (let v = wantCls(p, mailOf(sim, p)); v > p.armor; v--) { const i = own.find((q) => SUITS[q].cls === v && knows(k, SUITS[q].tech) && can(SUITS[q].cost)); if (i) return [v, i]; if (knows(k, ARMORS[v].tech) && can(ARMORS[v].cost)) return [v, 0]; } return [p.armor, p.suit];
 }
 /** ¿Sirve para su puesto lo que ya empuña? */
 const fits = (p: Person, w: ArmDef): boolean => { const d = dutyOf(p); return w.id !== 'garrote' && (d === 'tiro' ? w.reach > 2 : d === 'jinete' ? w.reach < 2 || w.duty === 'jinete' : w.reach < 3 || w.duty === 'asta') && w.duty !== 'cinto'; };
@@ -78,7 +81,7 @@ export function arm(sim: Sim, p: Person, s: Settlement, lvl: 'todo' | 'arma' = '
     if (lvl === 'todo' && p.weapon && !p.alt && (p.unit === 1 || p.unit === 3 || p.rank >= 2)) { const b = arsenalOf(sim, p, k).find((i) => ARMS[i].duty === 'cinto'); if (b && b !== p.arm && stock[R.WEAPONS] >= 3 && pay(ARMS[b].cost)) p.alt = { arm: b, weapon: fine(ARMS[b]) }; }
   }
   if (lvl === 'arma') return;
-  if (p.armor < wantCls(p) && (p.armor < 2 || wantCls(p) > 2)) { const [v, i] = chooseSuit(sim, p, k, has); if (v > p.armor) { for (const [r, n] of suitOf(p).cost) if (r === R.ARMOR) back(r, n * 0.7); pay(i ? SUITS[i].cost : ARMORS[v].cost); p.armor = v; p.suit = i; } }
+  const cls = wantCls(p, mailOf(sim, p)); if (p.armor < cls && (p.armor < 2 || cls > 2)) { const [v, i] = chooseSuit(sim, p, k, has); if (v > p.armor) { for (const [r, n] of suitOf(p).cost) if (r === R.ARMOR) back(r, n * 0.7); pay(i ? SUITS[i].cost : ARMORS[v].cost); p.armor = v; p.suit = i; } }
   if (p.armor >= 2 && !p.helm && (p.unit === 3 || p.rank > 0 || p.fame > 30 || p.job === 'guardia') && use(R.ARMOR, 0.4)) p.helm = 1; if (p.armor >= 2 && !p.limb && (p.unit === 3 || p.rank > 1) && use(R.ARMOR, 0.4)) p.limb = 1; if ((p.wear ?? 0) > 45 && (use(R.INGOTS, 0.15) || use(R.IRON, 0.25))) p.wear = undefined;
   if (ARMS[p.arm].two) p.shield = 0; else if (!p.shield && stock[R.PLANKS] > 6 && use(R.PLANKS, 0.6)) p.shield = 1;
 }

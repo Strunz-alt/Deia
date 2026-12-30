@@ -51,7 +51,7 @@ export function wants(sim: Sim, k: Kingdom, s: Settlement | undefined, cosmos: s
   const out = new Map<string, number>(), d: Doctrine = DOC[k.mil.doc] ?? DOC.tribal, can = (id: string) => (id === 'milicia' && d.id !== 'tribal' ? 'no es tropa de carrera' : formWhy(sim, k, s, id, horses)), add = (id: string, v: number): void => { for (const q of [id, ...(EARLY[id] ?? [])]) if (!can(q)) { out.set(q, (out.get(q) ?? 0) + v); return; } };
   for (const [id, v] of d.mix) add(id, v); for (const [id, v] of DOC[k.mil.mix]?.mix ?? []) add(id, v * 0.3); for (const [id, v] of TASTE[cosmos] ?? TASTE[PEOPLE[cosmos]?.way ?? ''] ?? []) add(id, v * 1.4);
   add('lanceros', 0.12); if (s) {
-    const l = lay(sim, s), iron = hasTech(k, 'metalurgia') && s.stock[R.WEAPONS] + s.stock[R.INGOTS] + s.stock[R.IRON] > 4; add('arqueros', 0.1 + l.wood * 0.35); if (l.wood > 0.4) add('exploradores', 0.06); add('honderos', l.hill * 0.3); if (horses >= RIDERS) { add('cab_ligera', 0.12 + l.plain * 0.3); if (hasTech(k, 'arqueria')) add('cab_arquera', l.plain * 0.12); }
+    const l = lay(sim, s), iron = hasTech(k, 'metalurgia') && s.stock[R.WEAPONS] + s.stock[R.INGOTS] + s.stock[R.IRON] > 4; add('arqueros', 0.1 + l.wood * 0.35); if (l.wood > 0.4) add('exploradores', 0.06); add('honderos', l.hill * 0.3); if (horses >= RIDERS) { add('cab_ligera', 0.3 + l.plain * 0.4) /* Quien tiene caballos los usa: con dos o tres monturas ya vale la pena una partida. */; if (hasTech(k, 'arqueria')) add('cab_arquera', l.plain * 0.12); }
     if (iron) { add('pesada', 0.18); add('espadachines', 0.08); } if (!formWhy(sim, k, s, 'marina', horses)) add('marina', 0.16); if (s.walls > 0) add('escuderos', 0.05); if (hasBuilding(sim, s, 'herreria')) add('ingenieros', 0.04);
   }
   let t = 0; for (const v of out.values()) t += v; for (const [q, v] of out) out.set(q, v / t); return out;
@@ -78,4 +78,4 @@ export function ranks(u: Unit, l: Person[]): Person[] { if (!u.subs.length) retu
 /** ¿El arma va con el puesto? El tirador lleva con qué tirar y el infante, con qué chocar. */
 export const armed = (r: Role | undefined, p: Person): boolean => !r || (r.unit === 1 ? ranged(p) : r.unit === 2 ? true : ARMS[p.arm].reach <= 2);
 /** Lo que cuesta sostener a una persona de cada clase frente a un infante común: comida, armadura y montura. Para comparar gastos iguales. */
-export const cost = (r: Role): number => r.eat + (r.unit === 2 ? 0.55 : r.unit === 1 ? -0.15 : r.unit === 3 ? 0.2 : 0);
+export const cost = (r: Role): number => r.eat + (r.unit === 2 ? 0.4 : r.unit === 3 ? 0.2 : 0) + ((r.mail ?? (r.unit === 1 ? 1 : r.unit === 3 ? 3 : 2)) - 2) * 0.08;

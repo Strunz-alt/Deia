@@ -19,7 +19,8 @@ import { TPY, roman } from '../core/calendar';
 import { feedGroup, follow, goTo, stepToward, walk } from '../ai/move';
 import { fullName, hurt, kill } from '../entities/life';
 import { ANIMALS, SPECIES } from '../entities/species';
-import { canRide, classOf } from '../military/classes';
+import { canRide, classIn, classOf } from '../military/classes';
+import { slips } from '../military/clash';
 import type { Sim } from '../sim/sim';
 import { P, R, S, type Army, type Battle, type Kingdom, type Person, type Settlement, type Unit, type War } from '../sim/state';
 import { B, isDeepWater } from '../world/biomes';
@@ -294,6 +295,11 @@ function ambush(sim: Sim, a: Army, gen: Person, own: Settlement, men: Person[], 
   if (n) sim.log('batalla', `Emboscada en los bosques de ${own.name}: ${garrison.length} soldados sorprenden a la columna de ${sim.king(a.kingdom)!.name}.`, 3, { x: gen.x, y: gen.y, k: [own.kingdom, a.kingdom] });
 }
 
+/** Quien hostiga retrocede mientras vuelve a cargar, si tiene por dónde. */
+function slip(sim: Sim, p: Person, a: Army): boolean {
+  if (!ranged(p) || a.ammo <= 0) return false; const u = sim.squad.get(p.id); if (!u || u.army !== a.id || !slips(ROLE[classIn(u, p.id)], u)) return false; let fx = 0, fy = 0, bd = p.unit === 2 ? 4 : 3;
+  sim.pgrid.near(p.x, p.y, bd - 1, (q, d) => { if (d >= bd || q.dead) return; const s = sideOf(sim, q); if (s && sim.atWar(s, a.kingdom)) { bd = d; fx = q.x; fy = q.y; } }); if (bd >= (p.unit === 2 ? 4 : 3) || (p.cd <= 0 && bd > 1)) return false; const x = p.x + Math.sign(p.x - fx) * 3, y = p.y + Math.sign(p.y - fy) * 3; p.path = null; return (x !== p.x || y !== p.y) && stepToward(sim, p, x, y, 1.15);
+}
 // ================================================================== combate individual
 export function soldierStep(sim: Sim, p: Person): void {
   const a = sim.st.armies.find((q) => q.id === p.army); if (!a) { p.army = 0; p.unit = 0; return; }
@@ -303,7 +309,7 @@ export function soldierStep(sim: Sim, p: Person): void {
   if (a.state === 'reunion') { if (home && Math.max(Math.abs(p.x - home.x), Math.abs(p.y - home.y)) > 2) { if (!p.path && !goTo(sim, p, home.x, home.y)) { p.army = 0; return; } walk(sim, p); } return; }
   const m = sim.crews.get(p.id); if (m && m.army === a.id && crewStep(sim, p, a, m, t)) return;
   if (a.bat && a.state !== 'retirada' && a.state !== 'golpe') { // Desplegados: cada uno en su lugar, a la distancia que permite la orden de su unidad.
-    const far = leash(sim, p, a); if (!far) { p.charge = 0; if (home && (p.path || goTo(sim, p, home.x, home.y))) walk(sim, p, 1.1); return; } if (fightStep(sim, p, a.kingdom, far, undefined, a.state === 'asedio' ? t : undefined)) { p.path = null; return; }
+    const far = leash(sim, p, a); if (!far) { p.charge = 0; if (home && (p.path || goTo(sim, p, home.x, home.y))) walk(sim, p, 1.1); return; } if (slip(sim, p, a)) return; const away = p.unit === 2 && sim.squad.get(p.id)?.cmd?.k === 'retirarse'; /* Un jinete que se retira no se queda a cambiar golpes. */ if (!away && fightStep(sim, p, a.kingdom, far, undefined, a.state === 'asedio' ? t : undefined)) { p.path = null; return; }
     const q = place(sim, p, a); if (q) { const d = Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)); if (d > 2) p.charge = 0; if (!d) return; if (d > 9 && !p.path && (sim.tick + p.id) % 4 === 0) goTo(sim, p, q.x, q.y); if (p.path && d > 4) walk(sim, p, 1.3); else { p.path = null; stepToward(sim, p, q.x, q.y, d > 2 ? 1.4 : 1.1); } /* Para formar se corre. */ return; }
   }
   if (a.state === 'retirada' && a.orderly && fightStep(sim, p, a.kingdom, 1)) return;
@@ -359,7 +365,7 @@ export function fightStep(sim: Sim, p: Person, kid: number, range: number, home?
   if (bd <= reach) { if (p.cd <= 0) { strike(sim, p, f, dry ? 0.5 : walled && reach === 4 ? 0.6 : 1); p.cd = Math.max(1, (SPECIES[p.sp].line === 'elfo' ? 2 : 3) + ARMS[p.arm].slow); if (bd > 2) sim.fx.push({ k: 'flecha', x: p.x, y: p.y, x2: f.x, y2: f.y }); } return true; }
   if (walled) return true; // Tras la muralla se resiste, no se sale.
   if (siege && siege.walls > 0 && inside(sim, siege, f) && !inside(sim, siege, p)) return false;
-  if (!stepToward(sim, p, f.x, f.y, 1.1 * suitOf(p).slow)) return false;
+  if (!stepToward(sim, p, f.x, f.y, 1.1 * suitOf(p).slow)) return false; if (p.unit === 2 && p.mp >= 1 && Math.max(Math.abs(p.x - f.x), Math.abs(p.y - f.y)) > 1) stepToward(sim, p, f.x, f.y, 0); // Un caballo cubre en un día lo que un infante en dos.
   return true;
 }
 

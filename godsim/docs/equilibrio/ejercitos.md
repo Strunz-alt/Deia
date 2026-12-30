@@ -113,3 +113,147 @@ Qué frena a cada clase, en e1b (de cada cien miradas a un reino):
 - La caballería pesada, los piqueros y la guardia de élite siguen sin verse antes del año 110: les falta saber, y no se regaló.
 - Los hacheros no aparecen en estos cuatro mundos: compiten con otras tres clases de línea y dependen de pocas culturas.
 - Hay menos tiradores en campaña que antes, porque ya no se reparte un arco a uno de cada tres sin mirar quién es.
+
+## Etapa 2: que cada una importe
+
+Cada clase contra cada clase, con el mismo gasto en víveres, monturas y armadura (`scripts/duelos.ts`). Seis encuentros por par y por suelo, la mitad con los lugares cambiados. El número es cuántos de cada cien gana, en promedio contra las otras quince. **Nunca**: ni en su mejor suelo llega a 40. **Siempre**: ni en el peor baja de 60.
+
+| Clase | Antes: llano, monte, paso | | Ahora: llano, monte, paso | |
+|---|---|---|---|---|
+| Lanceros | 68, 40, 57 |  | 72, 48, 65 |  |
+| Inf. pesada | 44, 34, 34 |  | 59, 54, 34 |  |
+| Inf. ligera | 40, 79, 36 |  | 40, 86, 49 |  |
+| Hacheros | 44, 74, 40 |  | 40, 87, 39 |  |
+| Escuderos | 67, 42, 64 |  | 68, 49, 75 |  |
+| Espadachines | 56, 57, 41 |  | 63, 61, 50 |  |
+| Piqueros | 41, 29, 45 |  | 42, 35, 38 |  |
+| Hostigadores | 71, 67, 72 | siempre | 29, 26, 42 |  |
+| Honderos | 94, 82, 93 | siempre | 51, 40, 61 |  |
+| Cazadores | 69, 76, 77 | siempre | 39, 68, 41 |  |
+| Arqueros | 77, 84, 75 | siempre | 35, 42, 39 |  |
+| Ballesteros | 86, 83, 88 | siempre | 64, 57, 73 |  |
+| Cab. ligera | 16, 11, 28 | nunca | 42, 37, 44 |  |
+| Cab. pesada | 14, 15, 20 | nunca | 59, 45, 61 |  |
+| Arq. a caballo | 0, 12, 12 | nunca | 52, 37, 41 |  |
+| Carros | 13, 17, 18 | nunca | 45, 28, 49 |  |
+
+Antes, los cinco tipos de tirador ganaban siempre y las cuatro caballerías no servían nunca. Ahora no queda ninguna clase en ninguno de los dos extremos.
+
+### Qué se corrigió
+
+- Los tiradores pegaban igual con el enemigo encima. Ahora, trabados, pelean mal; de lejos la armadura los frena, la honda rebota en el hierro y la ballesta lo atraviesa.
+- Quien hostiga cansa y desordena más de lo que mata, y retrocede mientras le quede aire.
+- La caballería llegaba de a un paso, veía que eran menos y se iba antes de pegar. Ahora cubre el doble de terreno, el general cuenta a quien monta como más que a quien va a pie, y una hueste sólo de jinetes carga. De frente contra lanzas en orden sigue perdiendo; por el costado y contra tiradores, gana.
+- Una unidad a caballo podía formar un muro de escudos. Ya no. Los piqueros forman su cuadro aunque la doctrina no lo traiga.
+- Quien recibía flechas sin poder contestar se quedaba quieto. Ahora el general lo nota, antes o después según lo capaz que sea, y sale a buscarlos.
+- Cada clase usa la armadura que le toca y la paga. Una tropa liviana sale más barata, así que son más.
+
+### Matriz completa
+
+**Llano.** De cada cien encuentros, cuántos gana la fila contra la columna.
+
+| | Lanceros | Inf. pesada | Inf. ligera | Hacheros | Escuderos | Espadachines | Piqueros | Hostigadores | Honderos | Cazadores | Arqueros | Ballesteros | Cab. ligera | Cab. pesada | Arq. a caballo | Carros | Media |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Lanceros (24) | · | 50 | 67 | 67 | 33 | 33 | 33 | 83 | 100 | 100 | 83 | 50 | 100 | 100 | 75 | 100 | **72** |
+| Inf. pesada (20) | 50 | · | 67 | 17 | 100 | 50 | 83 | 67 | 54 | 83 | 100 | 0 | 83 | 17 | 67 | 50 | **59** |
+| Inf. ligera (28) | 33 | 33 | · | 50 | 50 | 0 | 17 | 50 | 50 | 50 | 17 | 17 | 83 | 33 | 21 | 100 | **40** |
+| Hacheros (25) | 33 | 83 | 50 | · | 50 | 25 | 33 | 67 | 33 | 0 | 17 | 33 | 67 | 33 | 25 | 50 | **40** |
+| Escuderos (24) | 67 | 0 | 50 | 50 | · | 50 | 67 | 67 | 100 | 83 | 83 | 50 | 100 | 100 | 50 | 100 | **68** |
+| Espadachines (24) | 67 | 50 | 100 | 75 | 50 | · | 50 | 67 | 83 | 67 | 83 | 17 | 83 | 17 | 42 | 100 | **63** |
+| Piqueros (24) | 67 | 17 | 83 | 67 | 33 | 50 | · | 0 | 0 | 0 | 0 | 0 | 100 | 100 | 13 | 100 | **42** |
+| Hostigadores (28) | 17 | 33 | 50 | 33 | 33 | 33 | 100 | · | 0 | 33 | 29 | 0 | 0 | 0 | 67 | 0 | **29** |
+| Honderos (29) | 0 | 46 | 50 | 67 | 0 | 17 | 100 | 100 | · | 88 | 100 | 100 | 0 | 0 | 100 | 0 | **51** |
+| Cazadores (28) | 0 | 17 | 50 | 100 | 17 | 33 | 100 | 67 | 13 | · | 67 | 67 | 0 | 0 | 58 | 0 | **39** |
+| Arqueros (26) | 17 | 0 | 83 | 83 | 17 | 17 | 100 | 71 | 0 | 33 | · | 58 | 0 | 0 | 42 | 0 | **35** |
+| Ballesteros (26) | 50 | 100 | 83 | 67 | 50 | 83 | 100 | 100 | 0 | 33 | 42 | · | 50 | 33 | 67 | 100 | **64** |
+| Cab. ligera (14) | 0 | 17 | 17 | 33 | 0 | 17 | 0 | 100 | 100 | 100 | 100 | 50 | · | 50 | 21 | 33 | **42** |
+| Cab. pesada (12) | 0 | 83 | 67 | 67 | 0 | 83 | 0 | 100 | 100 | 100 | 100 | 67 | 50 | · | 75 | 0 | **59** |
+| Arq. a caballo (14) | 25 | 33 | 79 | 75 | 50 | 58 | 88 | 33 | 0 | 42 | 58 | 33 | 79 | 25 | · | 96 | **52** |
+| Carros (12) | 0 | 50 | 0 | 50 | 0 | 0 | 0 | 100 | 100 | 100 | 100 | 0 | 67 | 100 | 4 | · | **45** |
+
+**Monte.** De cada cien encuentros, cuántos gana la fila contra la columna.
+
+| | Lanceros | Inf. pesada | Inf. ligera | Hacheros | Escuderos | Espadachines | Piqueros | Hostigadores | Honderos | Cazadores | Arqueros | Ballesteros | Cab. ligera | Cab. pesada | Arq. a caballo | Carros | Media |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Lanceros (24) | · | 33 | 13 | 0 | 54 | 17 | 83 | 67 | 67 | 0 | 17 | 17 | 100 | 100 | 50 | 100 | **48** |
+| Inf. pesada (20) | 67 | · | 54 | 0 | 79 | 50 | 100 | 67 | 17 | 0 | 17 | 0 | 100 | 100 | 63 | 100 | **54** |
+| Inf. ligera (28) | 88 | 46 | · | 50 | 100 | 33 | 100 | 83 | 100 | 100 | 100 | 100 | 100 | 100 | 83 | 100 | **86** |
+| Hacheros (25) | 100 | 100 | 50 | · | 100 | 25 | 100 | 100 | 92 | 100 | 100 | 100 | 100 | 100 | 42 | 100 | **87** |
+| Escuderos (24) | 46 | 21 | 0 | 0 | · | 21 | 92 | 83 | 83 | 0 | 33 | 17 | 100 | 100 | 42 | 100 | **49** |
+| Espadachines (24) | 83 | 50 | 67 | 75 | 79 | · | 100 | 33 | 50 | 17 | 0 | 0 | 100 | 100 | 58 | 100 | **61** |
+| Piqueros (24) | 17 | 0 | 0 | 0 | 8 | 0 | · | 67 | 83 | 0 | 38 | 0 | 100 | 100 | 13 | 100 | **35** |
+| Hostigadores (28) | 33 | 33 | 17 | 0 | 17 | 67 | 33 | · | 4 | 0 | 42 | 46 | 0 | 0 | 100 | 0 | **26** |
+| Honderos (29) | 33 | 83 | 0 | 8 | 17 | 50 | 17 | 96 | · | 63 | 83 | 75 | 0 | 0 | 79 | 0 | **40** |
+| Cazadores (28) | 100 | 100 | 0 | 0 | 100 | 83 | 100 | 100 | 38 | · | 88 | 83 | 50 | 0 | 96 | 83 | **68** |
+| Arqueros (26) | 83 | 83 | 0 | 0 | 67 | 100 | 63 | 58 | 17 | 13 | · | 42 | 33 | 0 | 38 | 33 | **42** |
+| Ballesteros (26) | 83 | 100 | 0 | 0 | 83 | 100 | 100 | 54 | 25 | 17 | 58 | · | 50 | 67 | 71 | 50 | **57** |
+| Cab. ligera (14) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 100 | 100 | 50 | 67 | 50 | · | 33 | 58 | 100 | **37** |
+| Cab. pesada (12) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 100 | 100 | 100 | 100 | 33 | 67 | · | 88 | 83 | **45** |
+| Arq. a caballo (14) | 50 | 38 | 17 | 58 | 58 | 42 | 88 | 0 | 21 | 4 | 63 | 29 | 42 | 13 | · | 29 | **37** |
+| Carros (12) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 100 | 100 | 17 | 67 | 50 | 0 | 17 | 71 | · | **28** |
+
+**Paso.** De cada cien encuentros, cuántos gana la fila contra la columna.
+
+| | Lanceros | Inf. pesada | Inf. ligera | Hacheros | Escuderos | Espadachines | Piqueros | Hostigadores | Honderos | Cazadores | Arqueros | Ballesteros | Cab. ligera | Cab. pesada | Arq. a caballo | Carros | Media |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Lanceros (24) | · | 50 | 58 | 42 | 50 | 67 | 83 | 50 | 67 | 50 | 67 | 17 | 100 | 100 | 71 | 100 | **65** |
+| Inf. pesada (20) | 50 | · | 17 | 0 | 8 | 17 | 17 | 50 | 50 | 67 | 33 | 17 | 96 | 0 | 38 | 50 | **34** |
+| Inf. ligera (28) | 42 | 83 | · | 58 | 33 | 8 | 67 | 33 | 33 | 0 | 17 | 17 | 100 | 100 | 50 | 100 | **49** |
+| Hacheros (25) | 58 | 100 | 42 | · | 17 | 83 | 33 | 50 | 33 | 17 | 33 | 0 | 67 | 0 | 13 | 33 | **39** |
+| Escuderos (24) | 50 | 92 | 67 | 83 | · | 50 | 67 | 83 | 83 | 83 | 83 | 17 | 100 | 100 | 63 | 100 | **75** |
+| Espadachines (24) | 33 | 83 | 92 | 17 | 50 | · | 67 | 33 | 17 | 50 | 54 | 0 | 83 | 33 | 33 | 100 | **50** |
+| Piqueros (24) | 17 | 83 | 33 | 67 | 33 | 33 | · | 0 | 0 | 0 | 0 | 0 | 100 | 100 | 4 | 100 | **38** |
+| Hostigadores (28) | 50 | 50 | 67 | 50 | 17 | 67 | 100 | · | 0 | 50 | 83 | 17 | 0 | 0 | 83 | 0 | **42** |
+| Honderos (29) | 33 | 50 | 67 | 67 | 17 | 83 | 100 | 100 | · | 100 | 100 | 96 | 0 | 0 | 100 | 0 | **61** |
+| Cazadores (28) | 50 | 33 | 100 | 83 | 17 | 50 | 100 | 50 | 0 | · | 63 | 33 | 0 | 0 | 33 | 0 | **41** |
+| Arqueros (26) | 33 | 67 | 83 | 67 | 17 | 46 | 100 | 17 | 0 | 38 | · | 38 | 17 | 0 | 67 | 0 | **39** |
+| Ballesteros (26) | 83 | 83 | 83 | 100 | 83 | 100 | 100 | 83 | 4 | 67 | 63 | · | 29 | 50 | 100 | 67 | **73** |
+| Cab. ligera (14) | 0 | 4 | 0 | 33 | 0 | 17 | 0 | 100 | 100 | 100 | 83 | 71 | · | 50 | 46 | 50 | **44** |
+| Cab. pesada (12) | 0 | 100 | 0 | 100 | 0 | 67 | 0 | 100 | 100 | 100 | 100 | 50 | 50 | · | 100 | 50 | **61** |
+| Arq. a caballo (14) | 29 | 63 | 50 | 88 | 38 | 67 | 96 | 17 | 0 | 67 | 33 | 0 | 54 | 0 | · | 17 | **41** |
+| Carros (12) | 0 | 50 | 0 | 67 | 0 | 0 | 0 | 100 | 100 | 100 | 100 | 33 | 50 | 50 | 83 | · | **49** |
+
+### Huestes combinadas
+
+Lo que más importa en el juego: si, con el mismo gasto, mezclar sirve. Seis encuentros por casilla.
+
+| Hueste combinada | Contra | Llano | Monte | Paso |
+|---|---|---|---|---|
+| Lanceros con Arqueros | Lanceros | 67 | 100 | 100 |
+| Lanceros con Arqueros | Arqueros | 83 | 8 | 67 |
+| Infantería pesada con Arqueros | Infantería pesada | 25 | 67 | 25 |
+| Lanceros con Caballería ligera | Lanceros | 8 | 17 | 8 |
+| Infantería pesada con Caballería pesada | Infantería pesada | 58 | 0 | 33 |
+| Lanceros con Caballería ligera | Arqueros | 100 | 33 | 0 |
+| Escuderos con Ballesteros | Espadachines | 75 | 75 | 100 |
+| Lanceros con Arqueros con Caballería ligera | Infantería pesada | 33 | 17 | 50 |
+| Lanceros con Arqueros | Caballería pesada | 100 | 100 | 100 |
+
+### El mundo, con las mismas semillas
+
+| | hoy | e1b | e2b |
+|---|---|---|---|
+| Clases distintas vistas | 22 | 22 | 24 |
+| Reinos con 30 o más en armas que tienen 3 clases | 98 % de 60 | 100 % de 65 | 100 % de 65 |
+| Clase más común desde el año 80 | Lanceros, 26 % | Lanceros, 19 % | Lanceros, 15 % |
+| Peor mundo: la más común desde el 80 | 37 % | 35 % | 23 % |
+| Reinos con tiradores | 41 % | 64 % | 63 % |
+| Reinos con caballos y llanura que tienen jinetes | — de 0 | — de 0 | 87 % de 53 |
+| Reinos con jinetes | 0 % | 7 % | 15 % |
+| En campaña: a pie, tiradores, jinetes, élite | 68 %, 28 %, 5 %, 0 % | 72 %, 21 %, 7 %, 0 % | 65 %, 25 %, 9 %, 1 % |
+| En campaña: puesto y arma coinciden | 90 % | 100 % | 100 % |
+| En campaña: quien figura a caballo tiene montura | 100 % | 100 % | 100 % |
+| Paladines, alquimistas y círculos, de la tropa | 0 % | 0 % | 0 % |
+| Guerras por mundo | 8.0 | 9.3 | 7.5 |
+| Población final | 2027 | 1712 | 1708 |
+| Milisegundos por año | 1263 | 1495 | 1325 |
+
+Sumar monturas no alcanzaba: con las reglas de arriba, sólo 12 % de los reinos con caballos y llanura tenía jinetes. Se le dio más peso a la caballería donde ya hay monturas y subió a la cifra de la tabla. Las historias son distintas en cada columna, así que guerras, población y tiempo no se comparan uno a uno.
+
+### Qué quedó flojo
+
+- Lanceros con caballería ligera pierden contra lanceros solos: los jinetes no llegan a rodear una línea que ya está formada.
+- Sumar arqueros a la infantería pesada no le gana a la pesada sola en el llano ni en el paso.
+- La honda le gana al arco en casi todos los cruces, y la infantería ligera y los hacheros dominan el monte.
+- Los carros valen lo mismo en el paso angosto que en el llano, cuando ahí deberían estorbarse.
+- Son seis encuentros por par: una diferencia de quince puntos puede ser azar.

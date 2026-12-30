@@ -55,7 +55,7 @@ export const ARMS: ArmDef[] = [
   N('gladio', 'Gladio', 'espada', 'Espada corta de estocada: entra por los huecos de la armadura.', { dmg: 1.08, pierce: 0.32, split: 0.05, kind: 'punta', acc: 0.05, wt: 1, cult: 'roma' }),
   N('gada', 'Gada', 'maza', 'Maza de cabeza esférica, pesada y lenta. Casi ninguna armadura la detiene.', { ...F, dmg: 1.4, slow: 1, pierce: 0.6, split: 0.12, wt: 4, acc: -0.04, cult: 'india' }),
   N('ge', 'Ge', 'asta', 'Hoja en ángulo sobre un asta larga: descabalga jinetes desde la segunda fila.', { dmg: 1.22, slow: 1, cav: 0.75, pierce: 0.15, duty: 'linea', kind: 'corte', cult: 'china' }),
-  N('honda', 'Honda', 'honda', 'Lanza piedras que aturden a través del casco y deja una mano para el escudo.', { ...F, dmg: 0.72, reach: 6, pierce: 0.4, mat: 'cuero', cult: 'hebrea' }),
+  N('honda', 'Honda', 'honda', 'Lanza piedras que aturden a través del casco y deja una mano para el escudo.', { ...F, dmg: 0.72, reach: 6, pierce: 0.25, mat: 'cuero', cult: 'hebrea' }),
   N('arco_recurvo', 'Arco recurvo', 'arco', 'De cuerno y tendón: tira más lejos y más fuerte que cualquier otro arco.', { dmg: 0.84, reach: 8, cav: 0.1, pierce: 0.1, cost: [[PL, 1], [LE, 1]], mat: 'cuerno y tendón', cult: 'persia' }),
   N('francisca', 'Francisca', 'hacha', 'Hacha de cabeza curva. Destroza escudos casi golpe por medio.', { ...F, dmg: 1.12, pierce: 0.05, split: 0.45, wt: 1.4, cult: 'germania' }),
   N('macuahuitl', 'Macuahuitl', 'espada', 'Madera con filos de obsidiana. Corta como nada la carne y se quiebra contra el metal.', { dmg: 1.42, cav: 0.3, pierce: -0.3, split: 0.05, acc: 0, wt: 2.2, dur: 0.6, cost: [[PL, 1], [ST, 1]], mat: 'madera y obsidiana', cult: 'mexica' }),
