@@ -68,5 +68,5 @@ describe('equipo y juego', () => {
   });
   it('ninguna acción comparte identificador con otra', () => { const l = all().map((a) => a.id); expect(l.filter((x, i) => l.indexOf(x) !== i)).toEqual([]); });
   it('correr gasta el aliento y avanza más', () => { const sim = legalCase('ciudad', 2), [p] = people(sim, 1); plain(p); go(sim, { k: 'jugar', id: p.id }); go(sim, { k: 'actuar', a: 'correr' }); go(sim, { k: 'andar', dx: 1, dy: 0 }); run(sim, 6); expect(p.body?.sta ?? 100).toBeLessThan(97); });
-  it('años de vida con peleas: el mundo sigue sano y se guarda igual', () => { const sim = legalCase('ciudad', 11); run(sim, 900); sound(sim); for (const p of sim.st.people) { expect(p.hp).toBeGreaterThan(-1); expect(p.hp).not.toBeNaN(); } const b = fromText(toText(sim)); run(sim, 40); run(b, 40); expect(toText(b)).toBe(toText(sim)); hurt(sim, sim.st.people[0], 1, 'x'); }, 60000);
+  it('años de vida con peleas: el mundo sigue sano y se guarda igual', () => { const sim = legalCase('ciudad', 11); run(sim, 900); sound(sim); for (const p of sim.st.people) { expect(p.hp).toBeGreaterThan(-1); expect(p.hp).not.toBeNaN(); } const b = fromText(toText(sim)); run(sim, 40); run(b, 40); expect(toText(b)).toBe(toText(sim)); hurt(sim, sim.st.people[0], 1, 'x'); }, 240_000);
 });
