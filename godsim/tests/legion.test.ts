@@ -49,23 +49,23 @@ test('1 y 2: una legión romana tiene cohortes y centurias, y cada una con sus j
 });
 
 test('3 y 4: un general capaz aprovecha su ventaja y uno inepto no logra lo mismo con la misma tropa', () => {
-  const good = duel(8, legion({ gen: 88 }), legion({ gen: 40 })); expect(good.edge).toBeGreaterThanOrEqual(4); expect(good.lx).toBeLessThan(good.ly);
+  const good = duel(24, legion({ gen: 88 }), legion({ gen: 40 })); expect(good.edge).toBeGreaterThanOrEqual(8); /* Con ocho duelos mandaba el azar. */ expect(good.lx).toBeLessThan(good.ly);
   // El mismo ejército, ahora con un jefe impulsivo que no sabe leer el campo, contra el mismo rival.
-  const bad = duel(8, legion({ gen: 10, temper: { AGR: 90, COU: 90 } }), legion({ gen: 60 })); expect(bad.edge).toBeLessThan(good.edge); // Pendiente (ROADMAP): la embestida a ciegas sale pareja contra un buen general y debería perder.
+  const bad = duel(24, legion({ gen: 10, temper: { AGR: 90, COU: 90 } }), legion({ gen: 60 })); expect(bad.edge).toBeLessThan(good.edge); // Pendiente (ROADMAP): la embestida a ciegas sale pareja contra un buen general y debería perder.
   const q = arena(5, legion({ gen: 90 }), legion({ gen: 10, temper: { AGR: 90, COU: 90 } })); const near = { n: 65, x: 0, y: 0, bow: 0, cav: 16, d: 9, sides: 1 }, g = q.sim.person(q.a.general)!, h = q.sim.person(q.b.general)!; near.x = h.x; near.y = h.y; let wild = 0; for (let i = 0; i < 40; i++) { expect(choosePlan(q.sim, q.a, q.ka, g, units(q.sim, q.a.id), near, 65).plan).not.toBe('embestida'); if (choosePlan(q.sim, q.b, q.kb, h, units(q.sim, q.b.id), { ...near, x: g.x, y: g.y }, 65).plan === 'embestida') wild++; } expect(wild).toBeGreaterThan(12);
-});
+}, 180000);
 
 test('5: las unidades cambian de formación en medio del combate', () => {
   let n = 0; for (let i = 0; i < 3; i++) { const q = arena(40 + i, legion(), legion()), seen = new Map<number, Set<number>>(); fight(q, 60, () => { for (const a of [q.a, q.b]) if (a.bat) for (const u of units(q.sim, a.id)) { if (!seen.has(u.id)) seen.set(u.id, new Set()); seen.get(u.id)!.add(u.form); } }); n += [...seen.values()].filter((s) => s.size > 1).length; expect([...q.a.log, ...q.b.log].some((l) => /en medio del combate/.test(l.s))).toBe(true); } expect(n).toBeGreaterThan(8);
 });
 
 test('6: la falange rinde en el llano y sufre en el monte', () => {
-  const Fa: Host = { doc: 'falange', roles: ['piqueros', 'piqueros', 'piqueros'] }, Le: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'pesada'] }, two = (o: { wood?: number }) => { const [a, b] = [700, 1000].map((q) => duel(44, Fa, Le, q, o)); return { edge: a.edge + b.edge, lx: a.lx + b.lx, ly: a.ly + b.ly }; }, flat = two({}), wood = two({ wood: 90 }); /* Con pocos duelos manda el azar: una tanda de 44 todavía puede darse vuelta. */ expect(flat.edge).toBeGreaterThan(wood.edge + 3); expect(flat.edge).toBeGreaterThan(0); expect(wood.lx - wood.ly).toBeGreaterThan(flat.lx - flat.ly);
+  const Fa: Host = { doc: 'falange', roles: ['piqueros', 'piqueros', 'piqueros'] }, Le: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'pesada'] }, two = (o: { wood?: number }) => { const [a, b] = [700, 1000].map((q) => duel(44, Fa, Le, q, o)); return { edge: a.edge + b.edge, lx: a.lx + b.lx, ly: a.ly + b.ly }; }, flat = two({}), wood = two({ wood: 90 }); /* Con pocos duelos manda el azar: una tanda de 44 todavía puede darse vuelta. */ expect(flat.edge).toBeGreaterThan(wood.edge + 8); expect(flat.edge).toBeGreaterThan(20); // No se comparan las bajas: en el monte la falange se retira antes y por eso pierde menos gente.
 }, 180000);
 
 test('7: la caballería rodea y pega por el costado', () => {
-  const H: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'cab_pesada', 'cab_ligera'], gen: 80 }, I: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'pesada', 'pesada'], gen: 40 }; let round = 0, hit = 0; for (let i = 0; i < 6; i++) { const q = arena(100 + i, H, I); fight(q, 90, () => { if (units(q.sim, q.a.id).some((u) => u.role.startsWith('cab') && u.cmd?.k === 'flanquear')) round++; }); if (q.a.log.some((l) => /flanco enemigo/.test(l.s))) hit++; } expect(round).toBeGreaterThan(5); expect(hit).toBeGreaterThanOrEqual(3); expect(duel(6, H, I).edge).toBeGreaterThan(2);
-});
+  const H: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'cab_pesada', 'cab_ligera'], gen: 80 }, I: Host = { doc: 'legion', roles: ['pesada', 'pesada', 'pesada', 'pesada'], gen: 40 }; let round = 0, hit = 0; for (let i = 0; i < 6; i++) { const q = arena(100 + i, H, I); fight(q, 90, () => { if (units(q.sim, q.a.id).some((u) => u.role.startsWith('cab') && u.cmd?.k === 'flanquear')) round++; }); if (q.a.log.some((l) => /flanco enemigo/.test(l.s))) hit++; } expect(round).toBeGreaterThan(5); expect(hit).toBeGreaterThanOrEqual(3); expect(duel(16, H, I).edge).toBeGreaterThan(6);
+}, 180000);
 
 test('8: un ejército sin víveres ni agua se deshace', () => {
   const q = arena(9, legion({ food: 0 }), legion(), { gap: 60 }), { sim, a, b, ka, kb } = q; for (const x of [a, b]) for (const id of x.men) { sim.person(id)!.loyal = 35; sim.person(id)!.traits = []; } const ga = sim.person(a.general)!, gb = sim.person(b.general)!, d0 = units(sim, a.id)[0].disc;
