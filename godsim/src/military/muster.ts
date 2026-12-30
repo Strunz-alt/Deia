@@ -40,9 +40,9 @@ export function musterOf(sim: Sim, s: Settlement, k: Kingdom, A: number, busy: n
   const top = war ? TOP.war : martial ? TOP.martial : TOP.peace; if (want > top) { parts.push(['Tope', top - want]); want = top; }
   // Con qué: la despensa, el arca del reino y si la tropa que hay cobra.
   const food = Math.max(0.25, Math.min(1, fy / 0.45)), late = arrears(sim.mem(s.id)), pay = means(sim, k) * (late > 5 ? 0.6 : late > 2 ? 0.8 : 1) * (squeeze(sim, k) === 2 ? 0.8 : 1), up = Math.min(top, want * food * pay);
-  // Las manos que sobran se alistan si hay pan y paga: la mitad, como mucho, y nunca más de cinco de cada cien.
-  const spare = Math.max(0, A - busy - A * up), lift = fy > 0.35 && pay >= 0.8 && s.hungry < 8 ? Math.min(spare * 0.5, A * (war ? 0.05 : 0.04)) : 0;
-  let n = Math.max(0, standingFor(sim, k, s, A, up, Math.min(top, common) * pay)) + Math.floor(lift); const draft = rate(k, 'serv_militar'); if (draft && A > 8) n = Math.max(n, Math.round(A * draft * Math.max(0.5, food)));
+  // Las manos que sobran se alistan si hay pan y paga: la mitad, como mucho, y nunca más de seis de cada cien.
+  const spare = Math.max(0, A - busy - A * up), lift = fy > 0.35 && pay >= 0.8 && s.hungry < 8 ? Math.min(spare * 0.5, A * 0.06, A * ((war ? TOP.war : TOP.martial) - up)) : 0;
+  let n = Math.max(0, standingFor(sim, k, s, A, up, Math.min(top, common) * pay)) + Math.round(lift); const draft = rate(k, 'serv_militar'); if (draft && A > 8) n = Math.max(n, Math.round(A * draft * Math.max(0.5, food)));
   return { n, want, lift, food, pay, lim: food < 0.95 && food <= pay ? 'comida' : pay < 0.95 ? 'plata' : '', parts };
 }
 /** Por qué alguien sin oficio se alista. '' si no le interesa. */

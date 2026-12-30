@@ -58,8 +58,8 @@ interface Project { t: string; score: number; cost: Cost; run: () => boolean }
 export function planWorks(sim: Sim, s: Settlement): void {
   const k = sim.king(s.kingdom)!, all = buildingsOf(sim, s), open = all.filter(working).length, fy = foodYears(s), w = sim.w;
   if (hasTech(k, 'agricultura') && sim.tick - s.alarm > 20) {
-    const goal = Math.round(s.pop * (fy < 0.4 ? 0.8 : fy < 1 ? 0.65 : 0.5) * (s.pop > 300 ? 1.35 : 1) * (rule(k, 'ec_agro') ? 1.15 : 1) * (hasIn(sim, s, 'barbecho') ? 0.9 : 1)), step = 5 + Math.floor(s.pop / 60);
-    for (const i of findFields(sim, s, Math.min(step, Math.ceil(goal - s.fields.length)))) { w.crop[i] = 1; w.trees[i] = 0; w.grass[i] = 0; w.berry[i] = 0; s.fields.push(i); sim.touch(i); }
+    const goal = Math.round(s.pop * (fy < 0.4 ? 0.8 : fy < 1 ? 0.65 : 0.5) * (s.pop > 300 ? 1.35 : 1) * (rule(k, 'ec_agro') ? 1.15 : 1) * (fy < 1.5 ? 1 + Math.min(0.5, Math.max(0, s.eco.un - 0.06) * 2) : 1) /* si sobran brazos y falta pan, se rotura más */ * (hasIn(sim, s, 'barbecho') ? 0.9 : 1)), step = 5 + Math.floor(s.pop / 60);
+    for (const i of findFields(sim, s, Math.min(step, Math.ceil(goal - s.fields.length)), fy < 1.5 && s.eco.un > 0.08)) { w.crop[i] = 1; w.trees[i] = 0; w.grass[i] = 0; w.berry[i] = 0; s.fields.push(i); sim.touch(i); }
   }
   s.next = []; if (sim.tick - s.alarm < 20) return;
   const count = (t: BuildingType) => { let n = 0; for (const b of all) if (b.type === t) n++; return n; }, can = (t: BuildingType) => !BUILDINGS[t].tech || hasTech(k, BUILDINGS[t].tech!), list: Project[] = [];

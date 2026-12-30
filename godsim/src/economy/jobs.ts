@@ -33,6 +33,7 @@ import { blockaded, freeShips, pier, waters } from '../sea/ships';
 import { PER_BERRY, PER_FISH, PER_WOOD } from '../world/deposits';
 import { ORE, inMap } from '../world/world';
 import { droughtAt } from '../world/environment';
+import { SKILLED, draught, gearing, haulCap, soil } from './yield';
 import { buildingsOf, finishBuilding, hasBuilding, maxHp, nearestBuilding, supplied, working } from './buildings';
 import { ORE_RES, bankOf, campFor, campToEmpty, cheb, discover, findBush, findOre, findShoal, findTree, knows } from './sources';
 import { CART, carryCap, depot, drop, dropAll, free, full, laden, load, put, take, unload } from './storage';
@@ -76,7 +77,7 @@ export function days(sim: Sim, p: Person, base: number, k: number, out = false):
   return Math.max(1, Math.round(d));
 }
 /** Carga hasta su límite; el resto queda en el suelo para otro viaje. */
-function heap(sim: Sim, p: Person, r: number, n: number): void { const room = Math.max(0, carryCap(p, r) - (p.carry === r ? p.carryN : 0)), m = Math.min(n, room); load(p, r, m); if (n - m > 0.3) drop(sim, p.x, p.y, r, n - m); }
+function heap(sim: Sim, p: Person, r: number, n: number, cap = carryCap(p, r)): void { const room = Math.max(0, cap - (p.carry === r ? p.carryN : 0)), m = Math.min(n, room); load(p, r, m); if (n - m > 0.3) drop(sim, p.x, p.y, r, n - m); }
 
 // ------------------------------------------------------------------ talleres
 export interface Recipe { a: number; at: BuildingType; alt?: BuildingType; job: Job; in: [number, number][]; fuel: number; out: [number, number]; days: number }
@@ -175,13 +176,13 @@ export function startWork(sim: Sim, p: Person, s: Settlement): void {
     case 'pescador': if (fish(sim, p, s)) return; return gather(sim, p, s);
     case 'leñador': {
       if (cart(sim, p, s)) return;
-      if (!full(s, R.WOOD)) { const i = findTree(sim, s, p); if (i >= 0 && at(sim, p, i, W.CHOP, days(sim, p, 13, S.CRAFT, true))) return; }
+      if (!full(s, R.WOOD)) { const i = findTree(sim, s, p); if (i >= 0 && at(sim, p, i, W.CHOP, days(sim, p, 11.5, S.CRAFT, true))) return; }
       return gather(sim, p, s);
     }
     case 'minero': {
       if (cart(sim, p, s)) return;
       const wants = mineable(sim, s).map((r) => ({ r, v: shortage(s, r) * (0.7 + rng.next() * 0.6) })).filter((q) => q.v > 0).sort((a, b) => b.v - a.v);
-      for (const q of wants) { const i = findOre(sim, s, q.r, p); if (i >= 0 && at(sim, p, i, W.MINE, days(sim, p, q.r === R.STONE || q.r === R.CLAY ? 10 : 13, S.CRAFT, true))) return; }
+      for (const q of wants) { const i = findOre(sim, s, q.r, p); if (i >= 0 && at(sim, p, i, W.MINE, days(sim, p, q.r === R.STONE || q.r === R.CLAY ? 9 : 11.5, S.CRAFT, true))) return; }
       return gather(sim, p, s);
     }
     case 'albañil': if (startBuild(sim, p, s) || startCraft(sim, p, s)) return; return gather(sim, p, s);
@@ -280,23 +281,24 @@ function yieldWork(sim: Sim, p: Person, t: Task, s: Settlement): 'mas' | 'suelo'
       if (++t.b < 3 && p.carryN < 7 && w.fish[j] > 30) { t.ph = PH.WORK; t.t = days(sim, p, 7, S.FIELD); return 'mas'; } return 'fin';
     }
     case W.SOW: case W.HARVEST: {
+      const oxen = draught(sim, s), more = gearing(sim, s); // Con animales se siembra y se cosecha más surco antes de volver.
       if (w.crop[i] === 1) w.crop[i] = 2;
       else if (w.crop[i] >= 200) {
         const farm = nearestBuilding(sim, s, 'granja', p.x, p.y), bonus = (hasTech(k, 'irrigacion') ? 1.25 : 1) * (k && sim.culture(s.culture)?.values.includes('agraria') ? 1.12 : 1) * (farm && Math.max(Math.abs(farm.x - p.x), Math.abs(farm.y - p.y)) <= 6 ? 1.2 : 1);
-        const had = p.carry === R.FOOD ? p.carryN : 0; heap(sim, p, R.FOOD, (1.1 + w.fert[i] / 34) * Math.min(1.9, pace(sim, p, S.FIELD)) * bonus);
+        const had = p.carry === R.FOOD ? p.carryN : 0; heap(sim, p, R.FOOD, soil(w.fert[i]) * Math.min(SKILLED, pace(sim, p, S.FIELD)) * bonus * (1 + 0.12 * oxen), carryCap(p, R.FOOD) * more);
         const got = Math.max(0, (p.carry === R.FOOD ? p.carryN : 0) - had); reap(sim, p, s, i, got); accrue(sim, p, s, R.FOOD, got, 'cosecha');
         w.crop[i] = 1; w.fert[i] = Math.max(15, w.fert[i] - (rng.chance(0.25) ? 1 : 0));
       }
       sim.touch(i); learn(sim, p, S.FIELD, 3);
-      if (p.carryN < 9 && ++t.b < 5) { const f = nextField(sim, s, p, seasonOf(sim.tick) < 2), b = t.b; if (f >= 0 && at(sim, p, f, w.crop[f] >= 200 ? W.HARVEST : W.SOW, 2)) { p.task!.b = b; return 'mas'; } }
+      if (p.carryN < 9 * more && ++t.b < 4 * more + 1) { const f = nextField(sim, s, p, seasonOf(sim.tick) < 2), b = t.b; if (f >= 0 && at(sim, p, f, w.crop[f] >= 200 ? W.HARVEST : W.SOW, 2)) { p.task!.b = b; return 'mas'; } }
       return 'fin';
     }
     case W.CHOP: {
-      if (w.trees[i] < 40) return 'fin'; const n = Math.min(Math.floor(carryCap(p, R.WOOD)), Math.floor(w.trees[i] / PER_WOOD)); const left = w.trees[i] - n * PER_WOOD; w.trees[i] = left < 45 ? 6 : left; if (left < 45) { felled(sim, i); trespass(sim, i, sim.kingOf(p)?.id ?? 0, 1.2); } sim.touch(i); learn(sim, p, S.CRAFT, 12);
+      if (w.trees[i] < 40) return 'fin'; const n = Math.min(Math.floor(haulCap(sim, s, p, R.WOOD)), Math.floor(w.trees[i] / PER_WOOD)); const left = w.trees[i] - n * PER_WOOD; w.trees[i] = left < 45 ? 6 : left; if (left < 45) { felled(sim, i); trespass(sim, i, sim.kingOf(p)?.id ?? 0, 1.2); } sim.touch(i); learn(sim, p, S.CRAFT, 12);
       drop(sim, p.x, p.y, R.WOOD, n); rent(sim, p, s, i, R.WOOD, n); return 'suelo';
     }
     case W.MINE: {
-      const r = ORE_RES[w.ore[i]] ?? -1; if (r < 0 || !w.oreN[i]) return 'fin'; const n = Math.min(w.oreN[i], r === R.GOLD ? 2 : Math.max(3, Math.floor(carryCap(p, r)))), before = w.oreN[i] >> 5; w.oreN[i] -= n; if (!w.oreN[i]) w.ore[i] = ORE.PIT; if (w.oreN[i] >> 5 !== before || !w.oreN[i]) sim.touch(i);
+      const r = ORE_RES[w.ore[i]] ?? -1; if (r < 0 || !w.oreN[i]) return 'fin'; const n = Math.min(w.oreN[i], r === R.GOLD ? 2 : Math.max(3, Math.floor(haulCap(sim, s, p, r)))), before = w.oreN[i] >> 5; w.oreN[i] -= n; if (!w.oreN[i]) w.ore[i] = ORE.PIT; if (w.oreN[i] >> 5 !== before || !w.oreN[i]) sim.touch(i);
       learn(sim, p, S.CRAFT, 12); drop(sim, p.x, p.y, r, n); accrue(sim, p, s, r, n, 'mineral'); rent(sim, p, s, i, r, n); return 'suelo';
     }
     case W.WATER: load(p, R.WATER, carryCap(p, R.WATER)); return 'fin';
@@ -368,7 +370,7 @@ export function stepWork(sim: Sim, p: Person, t: Task, s?: Settlement): void {
     }
     case PH.PICK: {
       if (--t.t > 0) return;
-      for (let n = 0; n < 3; n++) { const d = sim.dropAt(p.x, p.y); if (!d) break; const m = Math.min(d.n, Math.max(0, carryCap(p, d.r) - (p.carry === d.r ? p.carryN : 0))); if (m <= 0 || (p.carry >= 0 && p.carry !== d.r && p.carryN > 0)) break; load(p, d.r, m); d.n -= m; }
+      for (let n = 0; n < 3; n++) { const d = sim.dropAt(p.x, p.y); if (!d) break; const m = Math.min(d.n, Math.max(0, haulCap(sim, s, p, d.r) - (p.carry === d.r ? p.carryN : 0))); if (m <= 0 || (p.carry >= 0 && p.carry !== d.r && p.carryN > 0)) break; load(p, d.r, m); d.n -= m; }
       break;
     }
     case PH.HAUL: t.ph = PH.UNLOAD; t.t = 1 + Math.round(p.carryN / 12); return;

@@ -33,7 +33,7 @@ import { nearestFresh } from '../world/world';
 import { manual } from '../player/me';
 import { BUILDINGS, hasBuilding, HOUSE_CAP, buildingsOf, burnBuilding, destroyBuilding, maxHp, working } from './buildings';
 import { claimLand, leaveRuin, growMonth, releaseLand, tryExpand } from './expansion';
-import { assignJobs, payWages } from './labor';
+import { assignJobs, foodYears, payWages } from './labor';
 import { updatePrices } from '../econ/market';
 import { econMonth } from '../econ/town';
 import { assess, planWorks, setGoals } from './planning';
@@ -55,7 +55,7 @@ export function settlementMonth(sim: Sim, s: Settlement): void {
   const adults = m.filter((p) => sim.adult(p)), month = monthOf(sim.tick);
   s.pop = m.length; s.adults = adults.length; s.peak = Math.max(s.peak, s.pop);
   adaptMonth(sim, s, m); broodMonth(sim, s, m);
-  s.radius = Math.max(s.radius, Math.min(60, Math.round(4.5 + Math.sqrt(s.pop) * 0.85)));
+  s.radius = Math.max(s.radius, Math.min(60, Math.round(4.5 + Math.sqrt(s.pop) * 0.85 + (s.eco.un > 0.1 && foodYears(s) < 1.5 ? 3 : 0) /* con brazos de sobra y poco pan se ocupa tierra más lejos */)));
   if (month % 3 === 0) claimLand(sim, s); if (month === 4) { loreYear(sim, s, m); for (const p of adults) if (p.skills[3] >= 42) memoirs(sim, p, s); }
   s.water = nearestFresh(sim.w, s.x, s.y, 18);
   const starving = m.reduce((a, p) => a + (p.hunger > 85 ? 1 : 0), 0) / m.length * 100, thirsty = m.reduce((a, p) => a + (p.thirst > 105 ? 1 : 0), 0) / m.length;

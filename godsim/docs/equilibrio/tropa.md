@@ -74,3 +74,46 @@ Lo que muestra:
 
 
 El cupo sale ahora de `src/military/muster.ts`. En paz se pasa de 8,3 a 11,9 % de los adultos y en guerra de 11,9 a 13,6. Los soldados por ciudad suben poco (2,6 a 3,0) porque las ciudades siguen siendo chicas. El primer intento no movió nada: el recorte por plata se activaba con menos de cinco meses de reserva, y casi ningún reino tiene tanto. Ahora recorta con menos de dos, o si la tropa lleva meses sin cobrar.
+
+## Etapa 3: rendimiento
+
+| | base | etapa 2 | etapa 3 |
+|---|---|---|---|
+| Soldados por ciudad | 2,6 | 3,0 | 4,2 |
+| Soldados, de los adultos | 9,5 % | 12,5 % | 12,3 % |
+| En paz | 8,3 % | 11,9 % | 11,3 % |
+| En guerra | 11,9 % | 13,6 % | 16,2 % |
+| Guardias | 3,8 % | 4,7 % | 3,8 % |
+| Ciudad de 40 a 60 adultos: soldados en paz | 4,1 | 4,5 | 5,4 |
+| Movilizables, de los aptos (al final) | 36,6 % | 40,8 % | 43,7 % |
+| Sin oficio, contando ancianos | 10,0 % | 8,1 % | 14,9 % |
+| Desocupados sanos | 8,1 % | 7,1 % | 13,4 % |
+| Ancianos | 3,7 % | 1,8 % | 3,2 % |
+| Agricultores | 16,6 % | 18,0 % | 14,5 % |
+| Toda la comida | 28,6 % | 30,2 % | 24,0 % |
+| Leña y minería | 17,2 % | 16,5 % | 14,5 % |
+| Talleres y obra | 10,2 % | 10,0 % | 8,8 % |
+| Saber, culto, comercio y gobierno | 14,0 % | 12,6 % | 15,3 % |
+| Aventureros | 6,7 % | 5,4 % | 6,5 % |
+| Tiempo de quien cultiva: labor, viaje, otra cosa, nada | 22 / 46 / 22 / 10 | 22 / 46 / 22 / 10 | 23 / 45 / 24 / 9 |
+| Años de comida guardada | 2,3 | 1,6 | 2,0 |
+| Adultos en la ciudad mediana | 23,7 | 21,6 | 32,7 |
+| Adultos en la mayor de cada reino | 31,0 | 38,9 | 44,1 |
+| Ciudades al final | 31,5 | 31,5 | 32,5 |
+| Población final | 1704 | 1532 | 1872 |
+| Muertes por hambre, de todas | 17,2 % | 13,7 % | 10,7 % |
+| Guerras y años que duran | 19,0 y 3,1 | 14,3 y 3,2 | 15,0 y 3,2 |
+| Milisegundos por año | 1241 | 1239 | 1437 |
+
+
+Rendimiento medido aparte, desde las mismas partidas del año 100 y durante ocho años con cada versión:
+
+| | etapa 2 | etapa 3 |
+|---|---|---|
+| Comida al año por quien la produce | 14,8 | 17,0 (+15 %) |
+| Madera y piedra al año por quien las saca | 9,2 | 11,3 (+23 %) |
+| Milisegundos por año | 3306 | 3317 |
+
+De dónde sale (`src/economy/yield.ts`): la buena tierra rinde más, el techo de la pericia pasa de 1,9 a 2,3, y los animales de tiro, las bolsas y las carretillas aumentan lo que se trae por viaje. Cargar más por viaje no crea nada: el monte y la mina pierden lo mismo que gana el depósito. Quien viaja menos atiende más campos, y donde sobran brazos y falta pan se rotura tierra más lejana.
+
+Queda flojo: el viaje sigue siendo el 45 % del tiempo de quien cultiva. Y en `delta`, un reino élfico con ciudades de 130 a 230 adultos se queda sin tierra y tiene a un tercio de la gente sin trabajo. En los otros tres mundos los desocupados son entre 4 y 8 %.

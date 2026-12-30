@@ -1,3 +1,4 @@
+import { tends } from './yield';
 import { artsOf } from '../lore/arts';
 import { lore } from '../lore/learn';
 import { desk } from '../lore/tomes';
@@ -53,14 +54,14 @@ export function demand(sim: Sim, s: Settlement, A: number): Partial<Record<Job, 
   const k = sim.king(s.kingdom)!, fy = foodYears(s), val = sim.culture(s.culture)?.values ?? [], war = atWarAny(sim, s.kingdom), j: Partial<Record<Job, number>> = {};
   const alarm = sim.tick - s.alarm < 240, w = sim.w;
   // Sustento: la parte del trabajo que se lleva la comida depende de la reserva.
-  const share = full(s, R.FOOD) ? 0.2 : fy < 0.2 ? 0.76 : fy < 0.45 ? 0.6 : fy < 0.8 ? 0.47 : 0.34, food = Math.max(1, Math.round(A * share));
+  const share = full(s, R.FOOD) ? 0.2 : fy > 1.4 ? 0.28 : fy < 0.2 ? 0.76 : fy < 0.45 ? 0.6 : fy < 0.8 ? 0.47 : 0.34, food = Math.max(1, Math.round(A * share));
   const herd = sim.herd(s.id), cattle = herd.filter((a) => ANIMALS[a.sp].tame === 'ganado').length, room = cattle < herdCap(sim, s) * 0.8 || herd.length - cattle < mountCap(sim, s) * 0.6;
   const diet = SPECIES[s.sp].food, hunt = diet === 'carne' ? 1.8 : diet === 'planta' ? 0.35 : 1; let wild = 0; sim.agrid.near(s.x, s.y, s.radius + 9, (a) => { if (!a.owner && a.hp > 0 && onLand(sim, a) && ANIMALS[a.sp].meat > 6) wild++; });
   j.pastor = cattle ? Math.min(Math.ceil(food * 0.3 * Math.max(1, hunt)), Math.ceil(cattle / 4)) : 0;
   j.cazador = Math.min(Math.round(food * 0.22 * hunt), Math.ceil(wild / 3)) + (room && wild && hasTech(k, 'domesticacion') && A > 8 ? 1 : 0);
   j.pescador = Math.min(Math.round(food * (hasBuilding(sim, s, 'puerto') ? 0.35 : 0.25) * (SPECIES[s.sp].swim ? 1.8 : hunt)), Math.floor(s.near.fish.length / 5));
   let ripe = 0; for (const i of s.fields) if (w.crop[i] >= 200) ripe++;
-  const fields = s.fields.length ? Math.max(Math.ceil(s.fields.length / (s.radius > 18 ? 3.5 : 5)), Math.ceil(ripe / 2)) : 0;
+  const fields = s.fields.length ? Math.max(Math.ceil(s.fields.length / (s.radius > 18 ? Math.min(tends(sim, s) * 0.7, 5) : fy < 0.8 && s.eco.un > 0.08 ? 4 : tends(sim, s))), Math.ceil(ripe / 2.4)) : 0;
   j.agricultor = Math.max(0, Math.min(food - j.pastor - j.cazador - j.pescador, fields + Math.ceil(s.near.berries.length / 7)));
   // Materias primas: tantas manos como falte respecto de la meta, y sólo si hay de dónde sacarlas.
   const camp = buildingsOf(sim, s, 'campamento').filter((b) => b.lvl), haul = camp.filter((b) => campLoad(b) > 14).length;

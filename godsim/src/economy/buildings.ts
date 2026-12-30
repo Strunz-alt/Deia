@@ -119,7 +119,7 @@ export function findSite(sim: Sim, s: Settlement, type: BuildingType): number {
   const w = sim.w, max = Math.min(s.radius, Math.max(13, Math.round(s.radius * 0.8))), inner = townCore(s) * 1.3;
   let ox = s.x, oy = s.y;
   if (type === 'granja' && s.fields.length) { const f = sim.rng.pick(s.fields); ox = f % w.w; oy = (f / w.w) | 0; }
-  else if ((type === 'granero' || type === 'pozo' || (type === 'casa' && s.pop > 1500 && sim.rng.chance(0.5))) && s.pop > 400 && s.fields.length) {
+  else if ((type === 'granero' || type === 'pozo' || (type === 'casa' && s.pop > 1500 && sim.rng.chance(0.5))) && s.pop > (type === 'granero' ? 110 : 400) && s.fields.length) {
     // Ciudad grande: graneros, pozos y caseríos se acercan a los campos peor servidos, para no cruzar todo el ejido cargando.
     const near = buildingsOf(sim, s, type); let bd = -1;
     for (let n = 0; n < 10; n++) { const f = sim.rng.pick(s.fields), x = f % w.w, y = (f / w.w) | 0; let d = Math.max(Math.abs(x - s.x), Math.abs(y - s.y)); for (const b of near) d = Math.min(d, Math.max(Math.abs(b.x - x), Math.abs(b.y - y))); if (d > bd) { bd = d; ox = x; oy = y; } }
@@ -207,7 +207,7 @@ export function burnBuilding(sim: Sim, id: number, dmg: number, cause = 'fuego')
 }
 
 /** Los `n` mejores tiles para campos nuevos: fértiles, llanos, cercanos y pegados a otros campos. */
-export function findFields(sim: Sim, s: Settlement, n: number): number[] {
+export function findFields(sim: Sim, s: Settlement, n: number, /** Con brazos de sobra se acepta tierra peor o más lejana. */ far0 = false): number[] {
   const w = sim.w, core = townCore(s), far = Math.min(3.2, 48 / s.radius), at: number[] = [], sc: number[] = [], where = new Map<number, number>(), out: number[] = [], art = new Set(s.deco.map((q) => q.i));
   for (let dy = -s.radius; dy <= s.radius; dy++) for (let dx = -s.radius; dx <= s.radius; dx++) {
     const x = s.x + dx, y = s.y + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (d < core || (d < core * 1.6 && isLot(dx, dy)) || !inMap(w, x, y)) continue;
@@ -218,7 +218,7 @@ export function findFields(sim: Sim, s: Settlement, n: number): number[] {
   }
   // Cada campo elegido mejora a sus vecinos: así crecen en parcelas y no salpicados.
   while (out.length < n) {
-    let k = -1, bs = 20; for (let j = 0; j < sc.length; j++) if (sc[j] > bs) { bs = sc[j]; k = j; } if (k < 0) break;
+    let k = -1, bs = far0 ? 4 : 20; for (let j = 0; j < sc.length; j++) if (sc[j] > bs) { bs = sc[j]; k = j; } if (k < 0) break;
     const i = at[k], x = i % w.w; sc[k] = -1e9; out.push(i);
     for (const q of [x > 0 ? i - 1 : -1, x < w.w - 1 ? i + 1 : -1, i - w.w, i + w.w]) { const j = where.get(q); if (j !== undefined) sc[j] += 7; }
   }
