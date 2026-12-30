@@ -158,3 +158,42 @@ Una fila en 0,0 en una columna vieja quiere decir que esa versión todavía no l
 Cada ciudad tiene vecinos anotados (`src/military/reserve.ts`) con otro oficio, arma propia y su unidad. Al empezar una guerra sale primero una tanda de dos tercios, y el resto si la guerra se alarga o va mal. Quien sale deja su puesto, y no figura a la vez como soldado y como reservista.
 
 Queda flojo: los movilizables son el 42,5 % de los aptos, por encima del 25 a 35 % que se buscaba. Bajarlos dejaba a la ciudad de cincuenta adultos por debajo de los doce que puede poner en el campo, y se prefirió esa meta. Hay más guerras (24 contra 19), de la misma duración. La población final sube 20 % porque muere menos gente de hambre.
+
+## Etapa 5: ciudades más grandes
+
+| | base | etapa 4 | etapa 5 |
+|---|---|---|---|
+| Soldados por ciudad | 2,6 | 3,6 | 6,0 |
+| Soldados, de los adultos | 9,5 % | 10,9 % | 9,8 % |
+| En paz | 8,3 % | 10,4 % | 9,3 % |
+| En guerra | 11,9 % | 11,5 % | 12,2 % |
+| Guardias | 3,8 % | 4,2 % | 3,8 % |
+| Ciudad de 40 a 60 adultos: soldados en paz | 4,1 | 4,6 | 4,8 |
+| La misma ciudad: soldados y vecinos que puede poner en el campo | — | 12,9 | 16,8 |
+| Reservistas, de los adultos | 0,0 % | 11,3 % | 11,1 % |
+| Movilizables, de los aptos (al final) | 36,6 % | 42,5 % | 43,7 % |
+| Sin oficio, contando ancianos | 10,0 % | 10,4 % | 8,2 % |
+| Desocupados sanos | 8,1 % | 8,5 % | 6,5 % |
+| Ancianos | 3,7 % | 3,6 % | 3,8 % |
+| Agricultores | 16,6 % | 14,1 % | 15,2 % |
+| Toda la comida | 28,6 % | 25,8 % | 25,6 % |
+| Leña y minería | 17,2 % | 15,0 % | 16,4 % |
+| Talleres y obra | 10,2 % | 11,4 % | 11,3 % |
+| Saber, culto, comercio y gobierno | 14,0 % | 15,6 % | 19,5 % |
+| Aventureros | 6,7 % | 6,8 % | 5,4 % |
+| Tiempo de quien cultiva: labor, viaje, otra cosa, nada | 22 / 46 / 22 / 10 | 20 / 44 / 26 / 10 | 24 / 43 / 25 / 8 |
+| Comida al año por quien la produce | 0,0 | 17,4 | 15,9 |
+| Madera y piedra al año por quien las saca | 0,0 | 8,7 | 7,8 |
+| Años de comida guardada | 2,3 | 1,9 | 3,4 |
+| Adultos en la ciudad mediana | 23,7 | 32,9 | 46,3 |
+| Adultos en la mayor de cada reino | 31,0 | 45,6 | 73,7 |
+| Ciudades al final | 31,5 | 33,8 | 21,8 |
+| Población final | 1704 | 2038 | 2099 |
+| Muertes por hambre, de todas | 17,2 % | 9,6 % | 7,5 % |
+| Guerras y años que duran | 19,0 y 3,1 | 24,3 y 3,0 | 6,0 y 3,2 |
+| Milisegundos por año | 1241 | 1699 | 1250 |
+
+
+Fundar pide 105 habitantes (75 con la ley de colonización) y un motivo medido: no entran más, sobran brazos, no queda tierra, hay pelea con el gobierno, un mineral que el reino no tiene o una frontera que cuidar. El motivo queda en la crónica. Una aldea de menos de 24 personas que en catorce años no creció, sin fuerte ni mineral, se junta con una vecina que tenga comida y trabajo, con sus víveres y con lo que recordaba.
+
+Queda flojo: las guerras bajan de 24 a 6 por mundo, por debajo de las 19 del comienzo. Hay menos pueblos y por eso menos fronteras que se tocan. El comienzo también es más lento: hacia el año 80 hay menos gente que antes, y recién se iguala cerca del 120.

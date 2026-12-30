@@ -55,7 +55,9 @@ it('el amor y el temor cambian los ritos y empujan leyes distintas', () => {
   for (const p of m) { p.religion = r.id; p.awe = { f: 80, l: 5, m: 70, a: 0, s: 0, t: 0 }; } const fear = devotion(sim, k); expect(fear.of('deberes_rel')).toBeGreaterThan(4); expect(fear.of('tolerancia')).toBeLessThan(0); beliefsYear(sim); expect(r.tone).toBe('temor'); const rite = r.rite;
   for (const p of m) p.awe = { f: 80, l: 70, m: 5, a: 0, s: 0, t: 0 }; const love = devotion(sim, k); expect(love.of('hospitalidad')).toBeGreaterThan(4); expect(love.of('pena_muerte')).toBeLessThan(0); beliefsYear(sim); expect(r.tone).toBe('amor'); expect(r.rite).not.toBe(rite);
 });
-it('la fe sin alimento se apaga', () => { const sim = open(); for (const p of sim.st.people) { p.pers[P.PIE] = 20; stir(p, 0, 0, 1, 30, 10, 10); } const was = moodOf(sim.st.people).f; run(sim, TPY * 6); expect(moodOf(sim.st.people).f).toBeLessThan(was * 0.75); });
+it('la fe sin alimento se apaga', () => { // Por persona y con tres mundos: que nazca gente no alimenta la fe, y en uno solo un rayo cualquiera puede tomarse por obra del dios.
+  let was = 0, now = 0; for (const seed of [3, 4, 5]) { const sim = open(90, seed); for (const p of sim.st.people) { p.pers[P.PIE] = 20; stir(p, 0, 0, 1, 30, 10, 10); } const l = [...sim.st.people]; was += moodOf(l).f / l.length; run(sim, TPY * 12); const o = sim.st.people; now += moodOf(o).f / o.length; } expect(now).toBeLessThan(was * 0.75);
+}, 60000);
 it('guardar en el medio y seguir da lo mismo, y la misma bitácora da el mismo mundo', () => {
   const play = () => { const sim = open(); cast(sim, 'curacion'); run(sim, 3); cast(sim, 'lluvia'); run(sim, 4); return sim; }, a = play(), b = play(), c = fromText(toText(a)); for (const s of [a, b, c]) { run(s, 130); cast(s, 'rayo', 1); run(s, 40); } expect(toText(b)).toBe(toText(a)); expect(toText(c)).toBe(toText(a));
 });
