@@ -19,7 +19,7 @@ export const CORPS: Record<Oath['k'], { role: string; name: (sim: Sim, k: Kingdo
   mesnada: { role: 'mesnaderos', name: (sim, _k, s, to) => `Mesnada de ${houseName(sim, to) || s.name}`, pay: 'las arcas de su casa' }, orden: { role: 'orden', name: (_s, _k, s) => `Orden de ${s.name}`, pay: 'el diezmo del templo' },
   real: { role: 'real', name: (_s, k) => `Guardia de ${k.gov === 'republica' || k.gov === 'democracia' || k.gov === 'ciudad-estado' ? 'la magistratura' : 'palacio'}`, pay: 'el tesoro del reino' }, plaza: { role: '', name: (_s, _k, s) => `Guarnición destacada en ${s.name}`, pay: 'el fisco' },
 };
-const houseName = (sim: Sim, id: number): string => { const h = sim.st.houses.find((q) => q.id === id); return h ? `la casa ${h.name}` : ''; };
+const houseName = (sim: Sim, id: number): string => { const h = sim.st.houses.find((q) => q.id === id); return h ? `la ${h.name}` : ''; };
 /** Monedas por mes y por persona. */
 export const KEEP_PAY = 0.02;
 export const swear = (sim: Sim, p: Person, k: Oath['k'], to: number, from?: number): void => { p.oath = from ? { k, to, from } : { k, to }; if (p.job !== 'soldado') setJob(sim, p, 'soldado'); const u = sim.squad.get(p.id); if (u && !u.army) { u.men = u.men.filter((id) => id !== p.id); sim.squad.delete(p.id); } };
@@ -37,7 +37,7 @@ export function corpsMonth(sim: Sim, k: Kingdom): void {
     for (const h of sim.st.houses) if (h.seat === s.id && !h.dead) {
       const l = sworn(sim, s, 'mesnada', h.id), head = sim.person(h.head), ok = soc === 'senorial' && !!head && !head.dead && sim.kingOf(head) === k, can = ok ? Math.min(10, Math.ceil(s.adults * 0.12), Math.floor(h.gold / (KEEP_PAY * 6))) : 0; let paid = 0;
       for (const p of l) { if (ok && h.gold >= KEEP_PAY && paid < Math.max(can, 3)) { h.gold -= KEEP_PAY; p.gold += KEEP_PAY; p.unpaid = 0; paid++; if (head) p.boss = head.id; p.loyal = clamp(p.loyal + (k.ruler && head && sim.person(k.ruler)?.house === h.id ? 0.3 : 0)); } else if (!p.army) { unswear(p); setJob(sim, p, 'ninguno'); } }
-      if (ok && calm && l.length < can && (l.length || can >= 3)) { const add = takers(sim, s, Math.min(can - l.length, l.length ? 1 : 3)); if (l.length + add.length >= 3) { for (const p of add) { swear(sim, p, 'mesnada', h.id); sim.bio(p, `Entró al servicio de armas de la casa ${h.name}.`); } if (!l.length) sim.log('guerra', `La casa ${h.name} sostiene desde ahora su propia gente de armas en ${s.name}: ${add.length} por el momento.`, 1, { set: s.id, k: [k.id], who: head ? [head.id] : [] }); } }
+      if (ok && calm && l.length < can && (l.length || can >= 3)) { const add = takers(sim, s, Math.min(can - l.length, l.length ? 1 : 3)); if (l.length + add.length >= 3) { for (const p of add) { swear(sim, p, 'mesnada', h.id); sim.bio(p, `Entró al servicio de armas de la ${h.name}.`); } if (!l.length) sim.log('guerra', `La ${h.name} sostiene desde ahora su propia gente de armas en ${s.name}: ${add.length} por el momento.`, 1, { set: s.id, k: [k.id], who: head ? [head.id] : [] }); } }
     }
     // Una orden de armas: hace falta un templo rico y una fe o una costumbre que la bendiga.
     const holy = k.gov === 'teocracia' || way === 'orden' || sim.religion(s.religion)?.virtue === 'guerra', ol = sworn(sim, s, 'orden', s.religion), oc = holy ? Math.min(12, Math.floor(s.adults * 0.12), Math.floor(s.tithe / 1.2)) : 0; let fed = 0;

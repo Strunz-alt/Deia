@@ -1,3 +1,4 @@
+import { prose } from '../history/prose';
 import { TPY } from '../core/calendar';
 import { fullName } from '../entities/life';
 import { TECHS, TECH_BY_ID, type TechDef } from '../politics/tech';
@@ -10,7 +11,7 @@ import { shelfOf } from './tomes';
 /** Meses sin que nadie la ejerza hasta que una técnica se da por olvidada. */
 export const FADE = TPY * 2;
 export const carriers = (sim: Sim, k: Kingdom, id: string): number => sim.livingSetts(k.id).reduce((n, s) => n + (s.edu.n[id] ?? 0), 0);
-export const note = (sim: Sim, k: Kingdom, s: string): void => { k.wis.hist.push({ t: sim.tick, s }); if (k.wis.hist.length > 120) k.wis.hist.splice(0, 20); };
+export const note = (sim: Sim, k: Kingdom, s: string): void => { k.wis.hist.push({ t: sim.tick, s: prose(s) }); if (k.wis.hist.length > 120) k.wis.hist.splice(0, 20); };
 
 /** Lo que la tierra, el agua o el trato con otros pueblos tienen que dar antes de que alguien pueda descubrir una técnica. */
 export function missing(sim: Sim, k: Kingdom, t: TechDef): string {

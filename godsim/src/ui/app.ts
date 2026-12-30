@@ -23,6 +23,7 @@ import { legalCase } from '../sim/cases';
 import type { BillOp, Branch, FactionKind, Seat } from '../law/types';
 import { Renderer, type Pick } from '../render/renderer';
 import { TS } from '../render/terrain';
+import { polish } from '../history/prose';
 import * as store from '../persistence/storage';
 import { before, branches } from '../persistence/copies';
 import { Guard, beat, crashHtml, report, type Where } from './crash';
@@ -303,7 +304,7 @@ this.group = 'mundo'; this.apply();
   }
   private drawBody(force: boolean): void {
     if (!this.view || this.w.min) return; const b = this.w.body, ed = this.target(), on = this.editing && !!ed, eb = this.w.part('edit'); eb.hidden = !ed; eb.setAttribute('aria-pressed', String(on)); if (!force && (this.holding || (b.contains(document.activeElement) && !!document.activeElement?.matches('select, input:not([type=range])')) || !!getSelection()?.toString() || b.querySelector('figure:hover'))) return;
-    const h = 'panel' in this.view ? panel(this.sim, this.view.panel, this.ps) : on ? editView(this.sim, ed.what, ed.id) : inspect(this.sim, this.view.target, this.tab, this.law, this.ptab, { menu: this.w.inter, brief: prefs.mode === 'basico' }); if (h === this.html) return; this.html = h; this.stars();
+    const h = polish('panel' in this.view ? panel(this.sim, this.view.panel, this.ps) : on ? editView(this.sim, ed.what, ed.id) : inspect(this.sim, this.view.target, this.tab, this.law, this.ptab, { menu: this.w.inter, brief: prefs.mode === 'basico' })); if (h === this.html) return; this.html = h; this.stars();
     const top = b.scrollTop, f = document.activeElement, all = 'button, input, select', i = f && b.contains(f) ? [...b.querySelectorAll<HTMLElement>(all)].indexOf(f as HTMLElement) : -1; b.innerHTML = `<div class="${this.layout(on)}">${h}</div>`; for (const d of b.querySelectorAll<HTMLDetailsElement>('details[data-key]')) d.open = this.w.folds.get(d.dataset.key!) ?? d.open; b.scrollTop = top; const pt = b.querySelector<HTMLElement>('.ptabs'), pq = pt?.querySelector<HTMLElement>('[aria-pressed=true]'); if (pt && pq) pt.scrollLeft = pq.offsetLeft - pt.offsetLeft - 60; if (i >= 0) b.querySelectorAll<HTMLElement>(all)[i]?.focus({ preventScroll: true });
   }
   /** La estrella de la ficha que está a la vista. */
@@ -356,7 +357,7 @@ this.group = 'mundo'; this.apply();
   private toast(s: string): void { const t = $('#toast'); t.textContent = s; t.hidden = false; clearTimeout(this.toastT); this.toastT = window.setTimeout(() => (t.hidden = true), 3800); }
 
   // ---------------------------------------------------------------- diálogos
-  private openDialog(html: string): void { const d = $<HTMLDialogElement>('#dlg'); d.innerHTML = html; if (!d.open) d.showModal(); }
+  private openDialog(html: string): void { const d = $<HTMLDialogElement>('#dlg'); d.innerHTML = polish(html); if (!d.open) d.showModal(); }
   private closeDialog(): void { if (this.preview) return; this.waiting = this.refused = ''; $<HTMLDialogElement>('#dlg').close(); this.armed = ''; }
   /** Si el menú de ajustes está abierto, se vuelve a dibujar con lo que se acaba de cambiar. */
   private refused = ''; private redoConfig(): void { const d = $<HTMLDialogElement>('#dlg'); if (d.open && d.querySelector('[data-id^="note:todo"]')) { const at = [...d.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement); const top = d.scrollTop; d.innerHTML = configHtml(this.sim, this.r, this.waiting, this.refused); d.scrollTop = top; d.querySelectorAll('button')[at]?.focus({ preventScroll: true }); } }

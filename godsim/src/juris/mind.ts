@@ -1,3 +1,4 @@
+import { prose } from '../history/prose';
 import { TPY } from '../core/calendar';
 import { hasBuilding } from '../economy/buildings';
 import { fullName } from '../entities/life';
@@ -25,7 +26,7 @@ import type { Concept, Forum, House, Influence, MindKind, Origin, Source } from 
 const clamp = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 /** Anota un hecho en la historia jurídica del reino y, si importa, en la crónica del mundo. */
 export function note(sim: Sim, k: Kingdom, kind: MindKind, s: string, imp = 0, o: { set?: number; who?: number[]; type?: EventType } = {}): void {
-  const h = k.legal.mind.hist; h.push({ t: sim.tick, k: kind, s }); if (h.length > 240) h.splice(8, 40);
+  const h = k.legal.mind.hist; h.push({ t: sim.tick, k: kind, s: prose(s) }); if (h.length > 240) h.splice(8, 40);
   if (imp) sim.log(o.type ?? 'cultura', s, imp, { k: [k.id], set: o.set ?? k.capital, who: (o.who ?? []).filter(Boolean) });
 }
 const jurists = (sim: Sim, k: Kingdom): Person[] => sim.livingSetts(k.id).flatMap((s) => sim.mem(s.id).filter((p) => !p.dead && !p.army && p.job === 'jurista'));

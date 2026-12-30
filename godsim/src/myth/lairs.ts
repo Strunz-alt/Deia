@@ -1,3 +1,4 @@
+import { prose } from '../history/prose';
 import { TPY, yearOf } from '../core/calendar';
 import { take } from '../economy/storage';
 import { hoard } from '../entities/items';
@@ -26,7 +27,7 @@ export const lairName = (l: Lair): string => `${KIND[l.kind]} ${l.name}`;
 export const theLair = (l: Lair): string => `${l.kind === 'ruina' ? 'las' : FEM.has(l.kind) ? 'la' : 'el'} ${KIND[l.kind].toLowerCase()} ${l.name}`;
 /** Peligro 0-10 de meterse ahí hoy. */
 export const danger = (sim: Sim, l: Lair): number => Math.min(10, dwellers(sim, l).reduce((a, c) => a + MYTHS[c.sp].rank * (c.lord ? 1.5 : MYTHS[c.sp].pack[1] > 2 ? 0.35 : 0.9), 0));
-const note = (sim: Sim, l: Lair, s: string) => { l.log.push({ t: sim.tick, s }); if (l.log.length > 24) l.log.splice(1, 1); };
+const note = (sim: Sim, l: Lair, s: string) => { l.log.push({ t: sim.tick, s: prose(s) }); if (l.log.length > 24) l.log.splice(1, 1); };
 
 function kindFor(sim: Sim, sp: number, x: number, y: number): Lair['kind'] {
   const d = MYTHS[sp], b = sim.w.biome[sim.idx(x, y)]; if (can(sp, 'mar')) return 'fosa'; if (sp === M.minotauro) return 'laberinto'; if (sp === M.liche || sp === M.demonio) return 'torre'; if (sim.st.ruins.some((r) => cheb(r.x, r.y, x, y) < 4)) return 'ruina';

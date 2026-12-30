@@ -292,7 +292,7 @@ function ambush(sim: Sim, a: Army, gen: Person, own: Settlement, men: Person[], 
   if (garrison.length < 3 || !sim.rng.chance(0.3 * (1.3 - talents(sim, gen)[TAL.REC] / 100) * (units.some((u) => ROLE[u.role]?.craft === 'vista') ? 0.5 : 1))) return;
   surprise(a, units); a.morale -= 14; own.alarm = sim.tick; tell(sim, a, `Emboscada en los bosques de ${own.name}.`);
   let n = 0; for (const p of garrison) { const v = sim.rng.pick(men); if (!v.dead && sim.rng.chance(0.6)) { strike(sim, p, v, 1.6); n++; } }
-  if (n) sim.log('batalla', `Emboscada en los bosques de ${own.name}: ${garrison.length} soldados sorprenden a la columna de ${sim.king(a.kingdom)!.name}.`, 3, { x: gen.x, y: gen.y, k: [own.kingdom, a.kingdom] });
+  if (n) sim.log('batalla', `Emboscada en los bosques de ${own.name}: ${garrison.length === 1 ? 'un soldado sorprende' : `${garrison.length} soldados sorprenden`} a la columna de ${sim.king(a.kingdom)!.name}.`, 3, { x: gen.x, y: gen.y, k: [own.kingdom, a.kingdom] });
 }
 
 /** Quien hostiga retrocede mientras vuelve a cargar, si tiene por dónde. */

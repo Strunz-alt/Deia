@@ -1,3 +1,4 @@
+import { the as withThe } from '../history/prose';
 import { TPY, yearOf } from '../core/calendar';
 import { fullName } from '../entities/life';
 import type { Sim } from '../sim/sim';
@@ -52,7 +53,8 @@ export function biography(sim: Sim, p: Person, role = ''): string[] {
   const wed = sim.anyone(p.spouse) ?? sim.anyone(p.children.map((c) => sim.anyone(c)).map((c) => (c ? (c.mother === p.id ? c.father : c.mother) : 0)).find(Boolean) ?? 0), kids = p.children.length, home = wed || kids ? `Formó familia${wed ? ` con ${fullName(wed)}` : ''}${kids ? ` y tuvo ${kids === 1 ? 'un descendiente' : `${kids} descendientes`}` : ''}. ` : '';
   out.push(`${home}${p.kills > 2 ? `Dio muerte a ${p.kills} enemigos. ` : ''}${p.dead ? `Murió en el año ${yearOf(p.dead)}, a los ${age} años${p.cause ? `. Causa: ${p.cause}` : ''}.` : `Hoy tiene ${age} años y sigue con vida.`}`); return out;
 }
-const the = (n: string) => (/^(República|Tribu|Ciudad|Señoría|Democracia|Teocracia|Dictadura|Confederación|Liga|Federación|Oligarquía|Aristocracia)/.test(n) ? `la ${n}` : /^(Reino|Imperio|Principado|Sultanato|Califato|Estado|Consejo)/.test(n) ? `el ${n}` : n);
+/** Un reino con cargo lleva artículo; un nombre propio, no. */
+const the = (n: string): string => (/^(República|Tribu|Ciudad|Señoría|Democracia|Teocracia|Dictadura|Confederación|Liga|Federación|Oligarquía|Aristocracia|Reino|Imperio|Principado|Sultanato|Califato|Estado|Consejo)/.test(n) ? withThe(n) : n);
 const homeKing = (sim: Sim, p: Person): number => sim.setts.get(p.set)?.kingdom ?? 0;
 /** Libro de la gente: quienes gobernaron, fundaron, vencieron, enseñaron o dieron más que hablar. */
 export function figures(sim: Sim, b: Shelf, ok: (e: HistEvent) => boolean, max = 24): Figure[] {

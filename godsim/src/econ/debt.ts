@@ -1,3 +1,4 @@
+import { prose } from '../history/prose';
 import { TPY } from '../core/calendar';
 import { cash, charge, fact, has, rate } from '../law/legal';
 import { chestOf } from '../military/chest';
@@ -58,4 +59,4 @@ function fail(sim: Sim, k: Kingdom): void {
   k.legal.trust = Math.max(0, k.legal.trust - 8); k.legit = Math.max(0, k.legit - 6); const ev = sim.log('economia', `${k.name} deja de pagar su deuda: de ${Math.round(was)} de grano reconoce ${Math.round(debtOf(k))}. Pasarán años hasta que alguien vuelva a prestarle barato.`, 4, { k: [k.id], set: k.capital }); fact(sim, k, 'crisis', ev.s); note(sim, k, 'Cesación de pagos.', false);
 }
 /** Anota una causa económica. Las grandes salen también en la crónica. */
-export function note(sim: Sim, k: Kingdom, s: string, loud = false, imp = 2): void { k.eco.log.push({ t: sim.tick, s }); if (k.eco.log.length > 80) k.eco.log.splice(0, 20); if (loud && !k.legal.hist.some((h) => h.k === 'crisis' && sim.tick - h.t < TPY && h.s.includes(s.slice(0, 18)))) sim.log('economia', `${k.name}: ${s.charAt(0).toLowerCase()}${s.slice(1)}`, imp, { k: [k.id], set: k.capital }); }
+export function note(sim: Sim, k: Kingdom, s: string, loud = false, imp = 2): void { k.eco.log.push({ t: sim.tick, s: prose(s) }); if (k.eco.log.length > 80) k.eco.log.splice(0, 20); if (loud && !k.legal.hist.some((h) => h.k === 'crisis' && sim.tick - h.t < TPY && h.s.includes(s.slice(0, 18)))) sim.log('economia', `${k.name}: ${s.charAt(0).toLowerCase()}${s.slice(1)}`, imp, { k: [k.id], set: k.capital }); }

@@ -1,3 +1,4 @@
+import { prose } from '../history/prose';
 import { TPY } from '../core/calendar';
 import { startFight } from '../combat/duel';
 import { dowry } from '../law/family';
@@ -19,7 +20,7 @@ const clamp = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 export const houseOf = (sim: Sim, id: number | undefined): House | undefined => (id ? sim.st.houses.find((h) => h.id === id) : undefined);
 export const living = (sim: Sim): House[] => sim.st.houses.filter((h) => !h.dead);
 export const bloodOf = (sim: Sim, h: House): Person[] => sim.st.people.filter((p) => p.house === h.id && !p.dead);
-export const chron = (sim: Sim, h: House, s: string): void => { h.log.push({ t: sim.tick, s }); if (h.log.length > 50) h.log.splice(3, 1); };
+export const chron = (sim: Sim, h: House, s: string): void => { h.log.push({ t: sim.tick, s: prose(s) }); if (h.log.length > 50) h.log.splice(3, 1); };
 export const standing = (h: House): string => (h.prest >= 65 ? 'casa ilustre' : h.prest >= 42 ? 'gran casa' : h.prest >= 20 ? 'casa conocida' : 'casa menor');
 export const tieWord = (v: number): string => (v >= 45 ? 'alianza' : v >= 15 ? 'amistad' : v > -15 ? 'trato distante' : v > -45 ? 'rivalidad' : 'enemistad');
 export const realmOf = (sim: Sim, h: House): Kingdom | undefined => { const s = sim.sett(h.seat); return s && sim.king(s.kingdom); };

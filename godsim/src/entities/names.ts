@@ -1,3 +1,4 @@
+import { agree as concord } from '../history/prose';
 import type { Rng } from '../core/rng';
 import { RACE_NAMES } from './racenames';
 
@@ -38,4 +39,4 @@ export const godName = (rng: Rng) => rng.pick(GOD_A) + rng.pick(GOD_B);
 
 const PLAGUE_A = ['Fiebre', 'Peste', 'Tos', 'Mal', 'Viruela', 'Sudor', 'Podredumbre'];
 const PLAGUE_B = ['gris', 'de los pantanos', 'escarlata', 'del sueño', 'negra', 'de ceniza', 'amarilla', 'silente'];
-export const plagueName = (rng: Rng) => `${rng.pick(PLAGUE_A)} ${rng.pick(PLAGUE_B)}`;
+export const plagueName = (rng: Rng): string => { const a = rng.pick(PLAGUE_A); return `${a} ${concord(a, rng.pick(PLAGUE_B))}`; };

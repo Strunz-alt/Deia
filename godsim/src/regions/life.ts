@@ -1,3 +1,4 @@
+import { prose } from '../history/prose';
 import { TPY } from '../core/calendar';
 import { take } from '../economy/storage';
 import { injure } from '../entities/body';
@@ -24,8 +25,8 @@ const holds = (g: Region, i: number): boolean => { let c = SETS.get(g); if (!c |
 export function regionAt(sim: Sim, i: number): Region | undefined { const l = sim.st.regions; if (!l.length) return undefined; const x = i % sim.w.w, y = (i / sim.w.w) | 0; for (const g of l) if (cheb(x, y, g.x, g.y) <= g.r * 2 + 2 && holds(g, i)) return g; return undefined; }
 export const lordOf = (sim: Sim, g: Region): Creature | undefined => (g.lord ? sim.st.creatures.find((c) => c.id === g.lord && c.hp > 0) : undefined);
 export const homeOf = (sim: Sim, c: Creature): Region | undefined => (c.saga ? sim.st.regions.find((g) => g.id === c.saga!.region) : undefined);
-export const note = (sim: Sim, g: Region, s: string): void => { g.log.push({ t: sim.tick, s }); if (g.log.length > 30) g.log.splice(1, 1); };
-const mark = (sim: Sim, c: Creature, s: string): void => { const l = c.saga!.log; l.push({ t: sim.tick, s }); if (l.length > 24) l.splice(1, 1); };
+export const note = (sim: Sim, g: Region, s: string): void => { g.log.push({ t: sim.tick, s: prose(s) }); if (g.log.length > 30) g.log.splice(1, 1); };
+const mark = (sim: Sim, c: Creature, s: string): void => { const l = c.saga!.log; l.push({ t: sim.tick, s: prose(s) }); if (l.length > 24) l.splice(1, 1); };
 export const tie = (c: Creature, k: number): Tie => (c.saga!.ties[k] ??= { v: 0, deal: '', since: 0 });
 export const dealt = (c: Creature, k: number): boolean => !!k && !!c.saga?.ties[k]?.deal;
 const news = (sim: Sim, g: Region, s: string, imp: number, o: { set?: number; k?: number[]; who?: number[] } = {}) => { note(sim, g, s); sim.log('criatura', s, imp, { x: g.x, y: g.y, ...o }); };

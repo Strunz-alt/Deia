@@ -1,3 +1,4 @@
+import { prose } from '../history/prose';
 import type { Sim } from '../sim/sim';
 import type { Item, Kingdom, Org, Person, Settlement } from '../sim/state';
 import { fullName } from '../entities/life';
@@ -11,7 +12,7 @@ import { creedMonth, regimeMonth } from './thinkers';
 export const orgById = (sim: Sim, id: number | undefined): Org | undefined => (id ? sim.st.orgs.find((o) => o.id === id) : undefined);
 export const living = (sim: Sim, kind: Org['kind']): Org[] => sim.st.orgs.filter((o) => o.kind === kind && !o.dead);
 export const folk = (sim: Sim, o: Org): Person[] => o.men.map((id) => sim.person(id)).filter((p): p is Person => !!p && !p.dead);
-export const chron = (sim: Sim, o: Org, s: string): void => { o.log.push({ t: sim.tick, s }); if (o.log.length > 40) o.log.splice(2, 1); };
+export const chron = (sim: Sim, o: Org, s: string): void => { o.log.push({ t: sim.tick, s: prose(s) }); if (o.log.length > 40) o.log.splice(2, 1); };
 export const like = (o: Org, id: number, d: number): number => (o.rel[id] = Math.max(-100, Math.min(100, (o.rel[id] ?? 0) + d)));
 
 export function newOrg(sim: Sim, kind: Org['kind'], name: string, set: number, head: Person, idea: string): Org {

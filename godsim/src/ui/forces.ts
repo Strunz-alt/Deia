@@ -95,5 +95,5 @@ export function station(sim: Sim, u: Unit): string { const l = sim.livingSetts(u
 /** Renglones de instrucción y servicio para la ficha de una persona. */
 export function bearing(sim: Sim, p: Person): string {
   const b = bandOf(sim, p.band), o = p.oath, d = Math.round(drilled(p)), by = p.pow ? sim.king(p.pow) : undefined, h = o?.k === 'mesnada' ? sim.st.houses.find((q) => q.id === o.to) : undefined;
-  return `${d >= 5 ? row('Instrucción militar', `${d} de 100`) : ''}${b && !b.dead ? row('Mercenario en', esc(b.name)) : ''}${o ? row('Sirve con las armas a', o.k === 'mesnada' ? `la casa ${esc(h?.name ?? 'de su señor')}` : o.k === 'orden' ? 'una orden de su fe' : o.k === 'real' ? 'quien gobierna' : 'una plaza de frontera') : ''}${by ? row('Prisionero de guerra', kingLink(by)) : ''}`;
+  return `${d >= 5 ? row('Instrucción militar', `${d} de 100`) : ''}${b && !b.dead ? row('Mercenario en', esc(b.name)) : ''}${o ? row('Sirve con las armas a', o.k === 'mesnada' ? `la ${esc(h?.name ?? 'casa de su señor')}` : o.k === 'orden' ? 'una orden de su fe' : o.k === 'real' ? 'quien gobierna' : 'una plaza de frontera') : ''}${by ? row('Prisionero de guerra', kingLink(by)) : ''}`;
 }
