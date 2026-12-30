@@ -111,6 +111,7 @@ export function unitsMonth(sim: Sim, k: Kingdom): void {
     const s = sim.sett(u.set); if (s && !s.dead && s.kingdom !== k.id && s.kingdom && !u.army && !u.kind && !(s.conquered && sim.tick - s.conquered < 30)) { const o = sim.king(s.kingdom); if (o && !o.dead) { u.kingdom = o.id; u.up = 0; note(sim, u, `Cambia de bandera junto con ${s.name}: ahora sirve a ${o.name}.`); continue; } }
     if (!s || s.kingdom !== k.id) { const to = sim.sett(k.capital); if (!to) { dissolve(sim, u, 'Se dispersa: ya no hay reino que la sostenga.'); continue; } if (u.army || u.kind || u.men.some((id) => sim.person(id))) { u.set = to.id; if (!u.kind) note(sim, u, `Pierde su plaza y pasa a ${to.name}.`); } else dissolve(sim, u, 'Se disuelve al caer su plaza.'); }
     if (!u.kind && !u.levy) u.men = u.men.filter((id) => { const p = sim.person(id), ok = p && !p.dead && (p.army ? p.army === u.army : p.job === 'soldado') && sim.kingOf(p) === k; if (!ok) sim.squad.delete(id); return ok; });
+    else if (u.corps === 'reserva' && !u.army) u.men = u.men.filter((id) => { const p = sim.person(id), ok = !!p && !p.dead && !!p.res && p.set === u.set; if (!ok) sim.squad.delete(id); return ok; });
     else if (u.levy && !u.army && u.men.length) { for (const id of u.men) sim.squad.delete(id); u.men = []; }
   }
   for (const s of setts) {
@@ -130,7 +131,7 @@ export function unitsMonth(sim: Sim, k: Kingdom): void {
   prune(sim);
 }
 function drill(sim: Sim, k: Kingdom, u: Unit, d: Doctrine, paid: number, law: number): void {
-  const p = sim.person(u.lead), t = p ? talents(sim, p) : null; if (u.levy) { u.disc += (22 + law - u.disc) * 0.05; u.coh = Math.max(20, u.coh - 0.4); u.xp = Math.max(4, u.xp - 0.25); u.mor += (58 - u.mor) * 0.2; u.fat = 0; return; }
+  const p = sim.person(u.lead), t = p ? talents(sim, p) : null; if (u.levy) { u.disc += ((u.corps === 'reserva' ? 34 : 22) + law - u.disc) * 0.05; u.coh = Math.max(20, u.coh - 0.4); u.xp = Math.max(4, u.xp - 0.25); u.mor += (58 - u.mor) * 0.2; u.fat = 0; return; }
   const goal = Math.min(d.drill + law * 0.5, 30 + (t ? t[TAL.DIS] * 0.5 : 0) + d.drill * 0.35 + u.xp * 0.15 + law) * paid; u.disc = clamp(u.disc + (goal - u.disc) * 0.06); u.coh = clamp(u.coh + (Math.min(92, 45 + u.xp * 0.5) - u.coh) * 0.05); if (u.xp < 26 + law) u.xp += 0.5; u.mor += (60 + (k.legit - 50) * 0.15 - u.mor) * 0.2; u.fat = 0;
 }
 /** Arma cohortes con las centurias y legiones con las cohortes, sin deshacer lo que ya existe. */
@@ -153,6 +154,7 @@ export function deploy(sim: Sim, a: Army, k: Kingdom, men: Person[]): void {
   const mine: Unit[] = [], odd: Person[] = [], join = new Set<Unit>(); for (const u of living(sim, k.id)) if (u.army === a.id && !u.kind) mine.push(u);
   for (const p of men) {
     let u = sim.squad.get(p.id); if (u && (u.dead || u.kingdom !== k.id)) { u.men = u.men.filter((id) => id !== p.id); sim.squad.delete(p.id); u = undefined; } if (u && u.army === a.id) continue; if (u && !u.levy && !u.army) { u.army = a.id; mine.push(u); join.add(u); continue; }
+    if (u?.corps === 'reserva' && !u.army && p.res && u.set === p.set) { u.army = a.id; mine.push(u); join.add(u); continue; }
     if (p.job === 'soldado' && sim.kingOf(p) === k && !u) { odd.push(p); continue; } if (p.id === a.general && p.job !== 'soldado') continue; odd.push(p);
   }
   const crowd = new Map<string, number>(), folk = new Map<number, string>(); for (const p of odd) if (p.job !== 'soldado' && !p.band && sim.kingOf(p) === k) { const r = folkRole(sim, k, p); folk.set(p.id, r); crowd.set(`${p.set}${r}`, (crowd.get(`${p.set}${r}`) ?? 0) + 1); }
@@ -175,7 +177,7 @@ export function keepUnits(sim: Sim, a: Army, k: Kingdom): Unit[] {
   return mine;
 }
 function fallen(sim: Sim, u: Unit): void { const n = u.men.length; u.army = 0; u.cmd = u.next = null; if (u.levy) { u.men = []; return; } if (!n) { sim.log('batalla', `${u.name} deja de existir: cayó hasta el último.`, 2, { k: [u.kingdom], set: u.set }); dissolve(sim, u, 'Aniquilada: no volvió nadie.'); } }
-export function stand(sim: Sim, a: Army): void { for (const u of sim.st.units) if (u.army === a.id) { const l = present(sim, u).length; u.army = 0; u.cmd = u.next = null; u.fat = 0; if (l && u.n0 && u.fights) { const gone = u.n0 - l; if (gone > 0) note(sim, u, `Vuelve a casa con ${gone} ${gone === 1 ? 'baja' : 'bajas'} en la campaña.`); } if (u.levy) { for (const id of u.men) if (sim.squad.get(id) === u) sim.squad.delete(id); u.men = []; if (u.corps === 'banda') { debrief(sim, u); dissolve(sim, u, 'Vuelve a ser su propia compañía.'); } } u.n0 = 0; } }
+export function stand(sim: Sim, a: Army): void { for (const u of sim.st.units) if (u.army === a.id) { const l = present(sim, u).length; u.army = 0; u.cmd = u.next = null; u.fat = 0; if (l && u.n0 && u.fights) { const gone = u.n0 - l; if (gone > 0) note(sim, u, `Vuelve a casa con ${gone} ${gone === 1 ? 'baja' : 'bajas'} en la campaña.`); } if (u.levy && u.corps !== 'reserva') { for (const id of u.men) if (sim.squad.get(id) === u) sim.squad.delete(id); u.men = []; if (u.corps === 'banda') { debrief(sim, u); dissolve(sim, u, 'Vuelve a ser su propia compañía.'); } } u.n0 = 0; } }
 
 /** Escalones por encima de una centuria: cohorte y legión. */
 export const chainOf = (sim: Sim, u: Unit): Unit[] => { const c = sim.units.get(u.up), l = c && sim.units.get(c.up); return [c, l].filter((q): q is Unit => !!q && !q.dead); };

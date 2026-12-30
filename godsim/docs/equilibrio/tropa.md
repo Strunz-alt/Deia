@@ -117,3 +117,44 @@ Rendimiento medido aparte, desde las mismas partidas del año 100 y durante ocho
 De dónde sale (`src/economy/yield.ts`): la buena tierra rinde más, el techo de la pericia pasa de 1,9 a 2,3, y los animales de tiro, las bolsas y las carretillas aumentan lo que se trae por viaje. Cargar más por viaje no crea nada: el monte y la mina pierden lo mismo que gana el depósito. Quien viaja menos atiende más campos, y donde sobran brazos y falta pan se rotura tierra más lejana.
 
 Queda flojo: el viaje sigue siendo el 45 % del tiempo de quien cultiva. Y en `delta`, un reino élfico con ciudades de 130 a 230 adultos se queda sin tierra y tiene a un tercio de la gente sin trabajo. En los otros tres mundos los desocupados son entre 4 y 8 %.
+
+## Etapa 4: reservistas
+
+| | base | etapa 2 | etapa 3 | etapa 4 |
+|---|---|---|---|---|
+| Soldados por ciudad | 2,6 | 3,0 | 4,2 | 3,6 |
+| Soldados, de los adultos | 9,5 % | 12,5 % | 12,3 % | 10,9 % |
+| En paz | 8,3 % | 11,9 % | 11,3 % | 10,4 % |
+| En guerra | 11,9 % | 13,6 % | 16,2 % | 11,5 % |
+| Guardias | 3,8 % | 4,7 % | 3,8 % | 4,2 % |
+| Ciudad de 40 a 60 adultos: soldados en paz | 4,1 | 4,5 | 5,4 | 4,6 |
+| La misma ciudad: soldados y vecinos que puede poner en el campo | — | — | — | 12,9 |
+| Reservistas, de los adultos | 0,0 % | 0,0 % | 0,0 % | 11,3 % |
+| Movilizables, de los aptos (al final) | 36,6 % | 40,8 % | 43,7 % | 42,5 % |
+| Sin oficio, contando ancianos | 10,0 % | 8,1 % | 14,9 % | 10,4 % |
+| Desocupados sanos | 8,1 % | 7,1 % | 13,4 % | 8,5 % |
+| Ancianos | 3,7 % | 1,8 % | 3,2 % | 3,6 % |
+| Agricultores | 16,6 % | 18,0 % | 14,5 % | 14,1 % |
+| Toda la comida | 28,6 % | 30,2 % | 24,0 % | 25,8 % |
+| Leña y minería | 17,2 % | 16,5 % | 14,5 % | 15,0 % |
+| Talleres y obra | 10,2 % | 10,0 % | 8,8 % | 11,4 % |
+| Saber, culto, comercio y gobierno | 14,0 % | 12,6 % | 15,3 % | 15,6 % |
+| Aventureros | 6,7 % | 5,4 % | 6,5 % | 6,8 % |
+| Tiempo de quien cultiva: labor, viaje, otra cosa, nada | 22 / 46 / 22 / 10 | 22 / 46 / 22 / 10 | 23 / 45 / 24 / 9 | 20 / 44 / 26 / 10 |
+| Comida al año por quien la produce | 0,0 | 0,0 | 18,0 | 17,4 |
+| Madera y piedra al año por quien las saca | 0,0 | 0,0 | 8,6 | 8,7 |
+| Años de comida guardada | 2,3 | 1,6 | 2,0 | 1,9 |
+| Adultos en la ciudad mediana | 23,7 | 21,6 | 32,7 | 32,9 |
+| Adultos en la mayor de cada reino | 31,0 | 38,9 | 44,1 | 45,6 |
+| Ciudades al final | 31,5 | 31,5 | 32,5 | 33,8 |
+| Población final | 1704 | 1532 | 1872 | 2038 |
+| Muertes por hambre, de todas | 17,2 % | 13,7 % | 10,7 % | 9,6 % |
+| Guerras y años que duran | 19,0 y 3,1 | 14,3 y 3,2 | 15,0 y 3,2 | 24,3 y 3,0 |
+| Milisegundos por año | 1241 | 1239 | 1437 | 1699 |
+
+
+Una fila en 0,0 en una columna vieja quiere decir que esa versión todavía no lo medía.
+
+Cada ciudad tiene vecinos anotados (`src/military/reserve.ts`) con otro oficio, arma propia y su unidad. Al empezar una guerra sale primero una tanda de dos tercios, y el resto si la guerra se alarga o va mal. Quien sale deja su puesto, y no figura a la vez como soldado y como reservista.
+
+Queda flojo: los movilizables son el 42,5 % de los aptos, por encima del 25 a 35 % que se buscaba. Bajarlos dejaba a la ciudad de cincuenta adultos por debajo de los doce que puede poner en el campo, y se prefirió esa meta. Hay más guerras (24 contra 19), de la misma duración. La población final sube 20 % porque muere menos gente de hambre.

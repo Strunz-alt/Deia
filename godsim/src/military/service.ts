@@ -19,10 +19,10 @@ import { cosmosOf, docOf } from './units';
 export type Society = 'clan' | 'ciudadana' | 'senorial' | 'estatal';
 /** Qué parte de los aptos responde como mucho a un llamado, según de quién es la guerra. Donde toda persona libre es guerrera van muchos por poco tiempo; donde pelean por un señor o por un Estado lejano, menos. */
 export const SOCIETY: Record<Society, { name: string; desc: string; call: number }> = {
-  clan: { name: 'Guerreros del clan', desc: 'Toda persona libre y sana es guerrera. Pelean con sus parientes y siguen a su jefe; no hay sueldo ni cuartel.', call: 0.42 },
-  ciudadana: { name: 'Milicia ciudadana', desc: 'Pelear por la ciudad es parte de ser vecino. Se arman, practican y vuelven a su trabajo.', call: 0.34 },
-  senorial: { name: 'Hueste de los señores', desc: 'Cada señor trae a los suyos y a parte de los vecinos de sus tierras.', call: 0.24 },
-  estatal: { name: 'Levas del Estado', desc: 'El gobierno anota, llama y manda. Los llamados preferirían estar en otro lado.', call: 0.26 },
+  clan: { name: 'Guerreros del clan', desc: 'Toda persona libre y sana es guerrera. Pelean con sus parientes y siguen a su jefe; no hay sueldo ni cuartel.', call: 0.36 },
+  ciudadana: { name: 'Milicia ciudadana', desc: 'Pelear por la ciudad es parte de ser vecino. Se arman, practican y vuelven a su trabajo.', call: 0.3 },
+  senorial: { name: 'Hueste de los señores', desc: 'Cada señor trae a los suyos y a parte de los vecinos de sus tierras.', call: 0.21 },
+  estatal: { name: 'Levas del Estado', desc: 'El gobierno anota, llama y manda. Los llamados preferirían estar en otro lado.', call: 0.23 },
 };
 export function society(sim: Sim, k: Kingdom): Society {
   const way = PEOPLE[cosmosOf(sim, k)]?.way; if (has(k, 'privilegios') || has(k, 'prop_noble') || has(k, 'timar') || way === 'feudal' || way === 'casas' || docOf(k).id === 'feudal') return 'senorial';
@@ -50,7 +50,7 @@ export function ban(sim: Sim, k: Kingdom, s: Settlement, home = false, /** Cuán
   times('Despensa', Math.max(0.35, Math.min(1, 0.35 + fy))); times('Tiempo de cosecha', reap ? 0.7 : 1); times('Lealtad y gobierno', Math.max(0.4, Math.min(1.1, 0.45 + (s.loyalty + k.legit) / 200))); times('Cansancio de la guerra', Math.max(0.3, 1 - k.exhaustion / 150)); times('La guerra está en casa', home ? 1.35 : 1); times('Estrategia', k.mil.war ? WAYS[k.mil.war.way].out : 1); share = Math.min(0.62, share);
   const able = sim.mem(s.id).filter((p) => p.job !== 'soldado' && p.job !== 'guardia' && !p.army && !p.band && fit(sim, p)), must = !!law || has(k, 'leva_extra'), size: Record<string, number> = {}, gone: Record<string, number> = {}; for (const p of able) size[p.job] = (size[p.job] ?? 0) + 1;
   // Van primero quienes saben formar y quienes se animan. Sin ley que obligue, el que no quiere se queda.
-  const val = (p: Person) => drilled(p) * 1.2 + p.pers[P.COU] * 0.6 + p.skills[S.COMBAT] * 0.6 + p.loyal * 0.25 - (small(sim, p) ? 14 : 0) - (p.sex ? 0 : 6), will = (p: Person) => must || soc === 'clan' || home || p.pers[P.COU] + (p.loyal - 50) * 0.4 + drilled(p) * 0.3 > 38, n = Math.floor(able.length * share), out: Person[] = [], took = new Set<number>(), V = new Map(able.map((p) => [p.id, val(p)]));
+  const val = (p: Person) => (p.res ? 40 : 0) + drilled(p) * 1.2 + p.pers[P.COU] * 0.6 + p.skills[S.COMBAT] * 0.6 + p.loyal * 0.25 - (small(sim, p) ? 14 : 0) - (p.sex ? 0 : 6), will = (p: Person) => must || !!p.res || soc === 'clan' || home || p.pers[P.COU] + (p.loyal - 50) * 0.4 + drilled(p) * 0.3 > 38, n = Math.floor(able.length * share), out: Person[] = [], took = new Set<number>(), V = new Map(able.map((p) => [p.id, val(p)]));
   for (const p of able.sort((a, b) => V.get(b.id)! - V.get(a.id)! || a.id - b.id)) {
     if (out.length >= n) break; if (!will(p)) continue; if (small(sim, p)) { const q = p.spouse ? sim.person(p.spouse) : undefined; if (!q || q.dead || q.army || took.has(q.id)) continue; } // Nadie deja solos a sus hijos chicos.
     const cap = KEEP[p.job]; if (cap !== undefined && (gone[p.job] ?? 0) + 1 > Math.max(size[p.job] > 1 ? 1 : 0, Math.floor(size[p.job] * (1 - cap) + (home ? size[p.job] * 0.25 : 0)))) continue; gone[p.job] = (gone[p.job] ?? 0) + 1; took.add(p.id); out.push(p);
@@ -61,13 +61,13 @@ export function ban(sim: Sim, k: Kingdom, s: Settlement, home = false, /** Cuán
   if (paid.length) parts.push(['Soldada', paid.length / Math.max(1, able.length)]); out.push(...paid); return { n: out.length, list: out, paid, share, parts };
 }
 
-export interface Roll { pop: number; adults: number; fit: number; soldiers: number; guards: number; /** Aptos que ya saben formar. */ reserve: number; /** A cuántos llamaría hoy. */ call: number; away: number; hired: number }
+export interface Roll { pop: number; adults: number; fit: number; soldiers: number; guards: number; /** Aptos que ya saben formar. */ reserve: number; /** Anotados como reservistas. */ listed: number; /** A cuántos llamaría hoy. */ call: number; away: number; hired: number }
 /** Quién es quién en un pueblo cuando se habla de guerra. */
 export function roll(sim: Sim, s: Settlement): Roll {
-  const r: Roll = { pop: 0, adults: 0, fit: 0, soldiers: 0, guards: 0, reserve: 0, call: 0, away: 0, hired: 0 }, k = sim.king(s.kingdom); for (const p of sim.mem(s.id)) { if (p.dead) continue; r.pop++; if (!sim.adult(p)) continue; r.adults++; if (p.army) { if (sim.st.armies.find((a) => a.id === p.army)?.kingdom === s.kingdom) r.away++; else r.hired++; } if (p.job === 'soldado') r.soldiers++; else if (p.job === 'guardia') r.guards++; if (!p.army && fit(sim, p)) { r.fit++; if (p.job !== 'soldado' && p.job !== 'guardia' && drilled(p) >= RESERVE) r.reserve++; } }
+  const r: Roll = { pop: 0, adults: 0, fit: 0, soldiers: 0, guards: 0, reserve: 0, listed: 0, call: 0, away: 0, hired: 0 }, k = sim.king(s.kingdom); for (const p of sim.mem(s.id)) { if (p.dead) continue; r.pop++; if (!sim.adult(p)) continue; r.adults++; if (p.army) { if (sim.st.armies.find((a) => a.id === p.army)?.kingdom === s.kingdom) r.away++; else r.hired++; } if (p.job === 'soldado') r.soldiers++; else if (p.job === 'guardia') r.guards++; else if (p.res) r.listed++; if (!p.army && fit(sim, p)) { r.fit++; if (p.job !== 'soldado' && p.job !== 'guardia' && drilled(p) >= RESERVE) r.reserve++; } }
   if (k) r.call = ban(sim, k, s).n; return r;
 }
-export function rollOf(sim: Sim, k: Kingdom): Roll { const t: Roll = { pop: 0, adults: 0, fit: 0, soldiers: 0, guards: 0, reserve: 0, call: 0, away: 0, hired: 0 }; for (const s of sim.livingSetts(k.id)) { const r = roll(sim, s); for (const q of Object.keys(t) as (keyof Roll)[]) t[q] += r[q]; } return t; }
+export function rollOf(sim: Sim, k: Kingdom): Roll { const t: Roll = { pop: 0, adults: 0, fit: 0, soldiers: 0, guards: 0, reserve: 0, listed: 0, call: 0, away: 0, hired: 0 }; for (const s of sim.livingSetts(k.id)) { const r = roll(sim, s); for (const q of Object.keys(t) as (keyof Roll)[]) t[q] += r[q]; } return t; }
 
 /** Parte de los vecinos aptos que cada mes hace práctica de armas: depende de quién pelea en esa sociedad, de lo que manda la ley y del peligro. */
 export function drillShare(sim: Sim, k: Kingdom, s: Settlement): number {
@@ -77,8 +77,8 @@ export function drillShare(sim: Sim, k: Kingdom, s: Settlement): number {
 /** Mensual: alarde de la milicia. Los citados dejan lo que hacían durante tres días: es trabajo que ese mes no se hace. En la cosecha o con hambre no se practica. */
 export function musterDays(sim: Sim, k: Kingdom, s: Settlement): void {
   const m = monthOf(sim.tick); if (foodYears(s) < 0.25 || sim.tick - s.alarm < 15 || (m >= 6 && m <= 8 && foodYears(s) < 1.2) || MONTH_TEMP[m] < -9) return; const l = sim.mem(s.id).filter((p) => p.job !== 'soldado' && p.job !== 'guardia' && !p.army && fit(sim, p) && !p.party && p.pers[P.COU] > 28 && !(sim.st.player?.id === p.id)); if (l.length < 12) return; // En un caserío nadie sobra: ahí se trabaja.
-  const n = Math.min(l.length, Math.round(l.length * drillShare(sim, k, s))); if (!n) return; const from = (sim.tick / 10 + s.id) % l.length | 0, yard = hasBuilding(sim, s, 'cuartel') ?? undefined; l.sort((a, b) => a.id - b.id);
-  for (let i = 0; i < n; i++) { const p = l[(from * 3 + i) % l.length]; if (p.task && p.task.k !== 'trabajar' && p.task.k !== 'pasear' && p.task.k !== 'socializar') continue; if (p.task?.k === 'trabajar' && p.task.ph >= 2) continue; p.path = null; p.task = mkTask('trabajar', yard?.x ?? s.x, yard?.y ?? s.y, 3, 0, W.DRILL); }
+  const n = Math.min(l.length, Math.round(l.length * drillShare(sim, k, s))); if (!n) return; const from = (sim.tick / 10 + s.id) | 0, yard = hasBuilding(sim, s, 'cuartel') ?? undefined; l.sort((a, b) => a.id - b.id); const own = l.filter((p) => p.res), rest = l.filter((p) => !p.res); // Primero practican los reservistas, por turno; después, quien quiera del vecindario.
+  for (let i = 0; i < n; i++) { const p = i < own.length ? own[(from * n + i) % own.length] : rest[(from * 3 + i) % rest.length]; if (p.task && p.task.k !== 'trabajar' && p.task.k !== 'pasear' && p.task.k !== 'socializar') continue; if (p.task?.k === 'trabajar' && p.task.ph >= 2) continue; p.path = null; p.task = mkTask('trabajar', yard?.x ?? s.x, yard?.y ?? s.y, 3, 0, W.DRILL); }
 }
 
 /**

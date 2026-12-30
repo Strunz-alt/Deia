@@ -79,7 +79,7 @@ export function craft(k: Kingdom): string {
 }
 /** Atributos de la clase de tropa de una unidad, contra lo común. */
 export function trade(u: Unit): string {
-  const r = ROLE[u.role]; if (!r || u.kind) return ''; const v = (n: number, up = true) => { const q = Math.round((n - 1) * 100); return q === 0 ? 'lo común' : `${Math.abs(q)} % ${(q > 0) === up ? 'mejor' : 'peor'}`; }, own = u.corps && u.corps !== 'banda' ? CORPS[u.corps] : undefined;
+  const r = ROLE[u.role]; if (!r || u.kind) return ''; const v = (n: number, up = true) => { const q = Math.round((n - 1) * 100); return q === 0 ? 'lo común' : `${Math.abs(q)} % ${(q > 0) === up ? 'mejor' : 'peor'}`; }, own = u.corps && u.corps !== 'banda' && u.corps !== 'reserva' ? CORPS[u.corps] : undefined;
   return sec('Atributos', `<dl>${row('Ataque', v(r.hit))}${row('Defensa', v(r.keep, false))}${row('Aguante del ánimo', v(r.nerve))}${row('Marcha', v(r.pace))}${row('Comida', r.eat === 1 ? 'lo común' : `${Math.abs(Math.round((r.eat - 1) * 100))} % ${r.eat > 1 ? 'más' : 'menos'}`)}${r.cost ? row('Paga extra en campaña', `${dec(r.cost)} de oro al mes cada uno`) : ''}${row('Alcance', r.unit === 1 ? 'tira de lejos' : 'cuerpo a cuerpo')}${r.like ? row('Ocupa el lugar de', ROLE[baseRole(r.id)].name.toLowerCase()) : ''}${own ? row('La sostiene', own.pay) : ''}</dl>`);
 }
 /** Elegir general y mandar cada unidad en plena batalla. */

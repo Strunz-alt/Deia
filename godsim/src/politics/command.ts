@@ -15,6 +15,7 @@ import { above, unitsMonth } from '../military/units';
 import { seek } from '../military/bands';
 import { corpsMonth, oathSide } from '../military/corps';
 import { policyMonth } from '../military/policy';
+import { reserveMonth } from '../military/reserve';
 import { musterDays } from '../military/service';
 import { reformMonth } from '../military/reform';
 import { civilWar, seize } from './kingdom';
@@ -110,7 +111,7 @@ export function odds(sim: Sim, k: Kingdom, head: Person, sworn: number[]): Odds 
 
 // ------------------------------------------------------------------ vida mensual
 export function militaryMonth(sim: Sim, k: Kingdom): void {
-  const m = k.mil, { rng } = sim; musterRoll(sim, k); reformMonth(sim, k); corpsMonth(sim, k); seek(sim, k); unitsMonth(sim, k); policyMonth(sim, k); for (const s of sim.livingSetts(k.id)) musterDays(sim, k, s); const r = sim.person(k.ruler), fac = k.legal.fac.find((f) => f.k === 'militares'); if (!r) { m.plot = null; return; }
+  const m = k.mil, { rng } = sim; musterRoll(sim, k); reformMonth(sim, k); corpsMonth(sim, k); seek(sim, k); unitsMonth(sim, k); policyMonth(sim, k); for (const s of sim.livingSetts(k.id)) { reserveMonth(sim, k, s); musterDays(sim, k, s); } const r = sim.person(k.ruler), fac = k.legal.fac.find((f) => f.k === 'militares'); if (!r) { m.plot = null; return; }
   const off = troops(sim, k).filter((p) => p.rank >= 2), all = off.map((p) => [p, fealty(sim, k, p)] as [Person, number]), mean = all.length ? all.reduce((a, [p, f]) => a + f * p.rank, 0) / all.reduce((a, [p]) => a + p.rank, 0) : 60;
   if (mean < 38 && purse(sim, k) > 3 && sim.tick - m.relief > TPY / 2) bonus(sim, k);
   if (sim.st.off.includes('rebeliones')) { m.plot = null; return; }

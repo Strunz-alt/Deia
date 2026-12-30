@@ -59,7 +59,7 @@ export interface Person {
   /** Grano propio guardado en casa e ingresos del año fiscal. */ grain: number; inc: number; /** Impuestos que debe, en medidas de grano. */ due: number;
   /** Parte pública de lo que produjo y todavía no entregó: [recurso, cantidad]. */ owe: [number, number][]; /** Cosecha que lleva encima, por dueño de la parcela. */ lots: [number, number][];
   /** Hasta cuándo está preso, con trabajos forzados o retenido. */ jail: number; forced: number; held: number; /** Reino que lo desterró. */ exiled: number;
-  /** Otras esposas, si la ley lo admite. */ wives: number[]; tutor: number; /** Días de prestación que debe. */ corvee: number; /** Meses sin cobrar del Estado. */ unpaid: number;
+  /** Otras esposas, si la ley lo admite. */ wives: number[]; tutor: number; /** Días de prestación que debe. */ corvee: number; /** Meses sin cobrar del Estado. */ unpaid: number; /** Día en que se anotó como reservista (military/reserve.ts). */ res: number;
   /** Grano equivalente que robó al Estado y condenas que tuvo. */ loot: number; record: number; /** Cargo público. */ office: string; /** Oficio que fijó el jugador; '' si lo reparte el pueblo. */ fix: Job | '';
   // ---- Escalafón militar (politics/command.ts) ----
   /** 0 tropa, 1 sargento, 2 capitán, 3 comandante de plaza, 4 general. */ rank: number; /** Superior inmediato. */ boss: number; /** 1: el jugador fijó su grado; -1: no vuelve a ascender. */ rankFix: number;
@@ -189,7 +189,7 @@ export interface Band { id: number; name: string; born: number; dead: number; le
   /** Contrato: reino, guerra, monedas por persona y por mes, desde y hasta cuándo, meses que le deben. */ boss: number; war: number; fee: number; from: number; until: number; owed: number; /** Reinos con los que no vuelve a tratar. */ shun: number[]; fights: number; wins: number; idle: number; log: { t: number; s: string }[] }
 /** Unidad militar con vida propia (military/units.ts): 0 centuria, 1 cohorte, 2 legión. Sólo la centuria tiene gente; las demás la suman por `up`. */
 export interface Unit {
-  id: number; kingdom: number; kind: 0 | 1 | 2; up: number; num: number; name: string; role: string; set: number; born: number; dead: number; /** Cuerpo aparte ('' si es tropa común; 'banda' si es una compañía contratada) y de quién es. */ corps: '' | Oath['k'] | 'banda'; own: number;
+  id: number; kingdom: number; kind: 0 | 1 | 2; up: number; num: number; name: string; role: string; set: number; born: number; dead: number; /** Cuerpo aparte ('' si es tropa común; 'banda' si es una compañía contratada) y de quién es. */ corps: '' | Oath['k'] | 'banda' | 'reserva'; own: number;
   lead: number; aide: number; sign: number; /** Quien juega eligió a quien manda. */ leadFix: boolean; /** Formación que fijó quien juega; -1 si decide su jefe. */ formFix: number; /** Plana mayor de la legión: explorador, intendente, ingeniero y médico. */ staff: number[]; men: number[]; /** Milicia que se convoca y se disuelve. */ levy: boolean;
   /** Experiencia, disciplina, cohesión, ánimo, cansancio y orden de la formación, 0 a 100. */ xp: number; disc: number; coh: number; mor: number; fat: number; ord: number; rep: number;
   trad: string[]; log: { t: number; s: string }[]; fights: number; wins: number; lost: number; fresh: number;
