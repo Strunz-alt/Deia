@@ -54,7 +54,8 @@ export const kin = (l: number[]): number[] => [...l, ...LIKE.filter(([b, of]) =>
 
 export const isSalt = (b: number) => b <= 1 || b === B.REEF;
 export const isWater = (b: number) => b <= 3 || b === B.REEF;
-export const isFresh = (b: number) => b === B.LAKE || b === B.RIVER;
+/** Donde se puede beber: lagos, ríos y la vertiente de un oasis. */
+export const isFresh = (b: number) => b === B.LAKE || b === B.RIVER || b === B.OASIS;
 /** Agua que sólo se cruza navegando. */
 export const isDeepWater = (b: number) => b <= 2 || b === B.REEF;
 export const walkable = (b: number) => BIOMES[b].cost < 99;

@@ -313,6 +313,17 @@ Pedido en `docs/pedidos/correccion.md`.
 - [ ] **B. Desequilibrios**: guerras, reino único, envejecimiento, peso de la partida y velocidad.
 - [ ] **C. Revisión por áreas** (`docs/auditoria.md`) y `npm run auditoria`.
 
+## Mapa nuevo
+
+Pedido en `docs/pedidos/mapa.md`.
+
+- [x] **1. Medición y lámina** de los mapas de antes (`docs/mapas/antes.md`, `npm run mapas`).
+- [x] **2. Agua y biomas**: masas limpias, lagos y ríos contados, provincias de biomas, costa continua, volcanes con cráter, variedad y biomas a elección. Las semillas viejas dan mapas nuevos; las partidas guardadas conservan el suyo.
+- [ ] **3. Tres variantes de estilo** de bloques, para elegir.
+- [ ] **4. Estilo elegido** en suelo, relieve, agua y minimapa. Colores que hoy se confunden: llanura con oasis y colinas, taiga con encantado, sabana con estepa, tundra con desierto frío, nieve con cumbre.
+- [ ] **5. Formas y vista previa** en Mundo nuevo.
+- [ ] **6. Regiones y nombres** de la geografía.
+
 ## Equilibrio por ajustar
 
 - Las guerras de independencia son raras: la corona suele pactar o castigar antes. Alguna ciudad todavía gana 3 alzamientos en 50 años.

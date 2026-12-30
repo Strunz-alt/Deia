@@ -4,10 +4,17 @@ import { SPECIES } from '../entities/species';
 import { fitness } from '../entities/adapt';
 import { bandSize, roster, type Peopling } from './peopling';
 import { Sim } from './sim';
+import { inMap, nearestFresh } from '../world/world';
 import type { GenOptions } from '../world/worldgen';
 
 /** Cuánto vale, en puntos de sitio, cada tile de separación entre pueblos fundadores. */
 const APART = 0.7, APART_MAX = 70, TRIES = 700;
+
+/** ¿Hay agua y comida a mano para esa raza? Nadie nace lejos de las dos si hay otro lugar. */
+export function livable(sim: Sim, sp: number, x: number, y: number): boolean {
+  const { w } = sim, d = SPECIES[sp]; if (d.drink && nearestFresh(w, x, y, 9) < 0) return false; if (!d.eat) return true;
+  let n = 0, food = 0; for (let v = -6; v <= 6; v += 2) for (let u = -6; u <= 6; u += 2) { if (!inMap(w, x + u, y + v)) continue; const i = sim.idx(x + u, y + v); n++; if (w.fert[i] >= 20 || w.berry[i] > 40 || w.fish[i] > 60) food++; } return food >= n * 0.35;
+}
 
 /** Elige cunas aptas y alejadas entre sí. Usa un azar propio derivado de la semilla: no altera el de la simulación. */
 export function cradles(sim: Sim, species: number[], near = false): { sp: number; x: number; y: number }[] {
@@ -16,7 +23,7 @@ export function cradles(sim: Sim, species: number[], near = false): { sp: number
     const home = near ? out[0] : undefined;
     let best: { x: number; y: number } | null = null, top = -Infinity;
     for (let k = 0; k < TRIES; k++) {
-      const x = rng.int(sim.w.w), y = rng.int(sim.w.h), s = siteScore(sim, sp, x, y); if (s <= 0) continue;
+      const x = rng.int(sim.w.w), y = rng.int(sim.w.h); let s = siteScore(sim, sp, x, y); if (s <= 0) continue; if (!livable(sim, sp, x, y)) s -= 260;
       if (home) { const d = Math.hypot(home.x - x, home.y - y), gap = Math.min(...out.map((o) => Math.hypot(o.x - x, o.y - y))), v = s - Math.max(0, d - 20) * 2.2 - (gap < 13 ? 400 : 0); if (v > top) { top = v; best = { x, y }; } continue; }
       const near = Math.min(APART_MAX, ...out.map((o) => Math.hypot(o.x - x, o.y - y))), v = s + near * APART - (near < 22 ? 200 : 0);
       if (v > top) { top = v; best = { x, y }; }

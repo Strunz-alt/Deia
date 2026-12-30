@@ -107,7 +107,7 @@ export class Sim {
   static create(opts: GenOptions & { name?: string; popCap?: number }, map?: WorldData): Sim {
     const w = map ?? generateWorld(opts);
     const st: State = {
-      version: VERSION, opts: { seed: opts.seed, w: opts.w, h: opts.h, shape: opts.shape, land: opts.land, warmth: opts.warmth }, name: opts.name ?? 'Mundo sin nombre',
+      version: VERSION, opts: { seed: opts.seed, w: opts.w, h: opts.h, shape: opts.shape, land: opts.land, warmth: opts.warmth, ...(opts.variety !== undefined && { variety: opts.variety }), ...(opts.mix && { mix: opts.mix }) }, name: opts.name ?? 'Mundo sin nombre',
       tick: 0, rng: hashSeed('godsim:' + opts.seed), nextId: 1, popCap: opts.popCap ?? 2200, w,
       people: [], graves: [], animals: [], buildings: [], settlements: [], kingdoms: [], cultures: [], religions: [],
       units: [], camps: [], brass: {}, stars: blankStars(), machines: [], armies: [], battles: [], wars: [], expeditions: [], diseases: [], storms: [], droughts: [], fires: [], lava: [], press: blankPress(), events: [], routes: [], drops: [], ruins: [], cases: [], debts: [],

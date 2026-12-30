@@ -101,7 +101,7 @@ function vegetation(sim: Sim): void {
     if (climatic(b) && rng.chance(0.02) && Math.abs(sim.st.climate) > 1.2) {
       const nb = climateBiome(w.temp[i] + sim.st.climate, w.moist[i]);
       if (nb !== w.base[i] && !poison) sim.setBiome(i, nb);
-    } else if (b === B.WASTE && !poison && rng.chance(0.05)) sim.setBiome(i, climateBiome(w.temp[i], w.moist[i]));
+    } else if (b === B.WASTE && w.base[i] !== B.WASTE && !poison && rng.chance(0.05)) sim.setBiome(i, climateBiome(w.temp[i], w.moist[i]));
     if (w.grass[i] >> 5 !== g0 || w.trees[i] >> 5 !== t0 || w.berry[i] > 60 !== r0) sim.touch(i);
   }
 }

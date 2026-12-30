@@ -268,6 +268,19 @@ La muralla no es un edificio: es el conjunto de tramos de `Settlement.ring` (`t`
 - **Favoritos**: `news/favs.ts` (`State.favs`, orden `favorito`) y `ui/favs.ts`. Nada de la simulación los lee.
 - `ai/animals.ts` reparte un cupo por especie (`wildQuota`). Por debajo de `SCARCE` ejemplares nadie la caza.
 
+## El mapa se hace de lo grande a lo chico
+
+`world/worldgen.ts` ordena los pasos y ninguno decide casilla por casilla:
+
+- `coast.ts`: cada forma (`FIELDS`) es un campo suave con pocas masas. El nivel del mar se busca por tanteo hasta que el mapa, **ya limpio** (`tidy`: sin aguas encerradas, islotes ni istmos de una casilla), tiene la tierra pedida.
+- `relief.ts`: cordilleras con pasos, lagos compactos y pocos ríos elegidos entre todos los caminos al mar. En un archipiélago, cada isla recibe primero su propia agua.
+- `provinces.ts`: provincias con un bioma principal, uno secundario y franjas puente entre climas que no van juntos. `merge` funde las manchas chicas con su vecino. `fitClimate` acomoda temperatura y humedad para que `climateBiome` diga lo mismo que se ve: si se agrega un bioma climático, hay que sumarlo a `CLIME`.
+- `habitats.ts`: lo raro (volcanes con cráter, oasis, encantados, yermos, arrecifes) y `assure`, que garantiza lo que un mundo no puede no tener.
+- `GenOptions.variety` y `mix` (0 apaga, 2 refuerza) salen de Mundo nuevo y viajan con la partida.
+- `patches.ts` agrupa casillas y `measure.ts` tiene las metas (`GOAL`). `npm run mapas` dibuja la lámina y avisa si un mapa no cumple.
+- La limpieza es **sólo al generar**: ni las partidas guardadas ni lo pintado a mano se tocan.
+- Un oasis es la vertiente misma: `isFresh` lo cuenta como agua dulce y no lleva charco.
+
 ## Biomas y ecosistemas
 
 - `world/biomes.ts` nombra los terrenos y `kin()` agrupa los parecidos. `world/ecology.ts` tiene la tabla `ECO`: suelo, aire, enfermedad, hierbas, costo de obra, estorbo y en qué se convierte cada uno al gastarse. **Todo sistema que quiera saber cuánto pesa la tierra le pregunta a `ECO` o a `landOf(sim, s)`**; no se repiten listas de biomas en otros archivos.

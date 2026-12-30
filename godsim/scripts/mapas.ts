@@ -26,7 +26,7 @@ const avg = (l: number[]) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length
 function faults(s: MapStats, shape: Shape, dry: number, homes: number): string[] {
   const f: string[] = [], area = (W * H) / (192 * 144), big = Math.max(1, area);
   if (s.lakes.some((q) => q < GOAL.lake)) f.push(`${s.lakes.filter((q) => q < GOAL.lake).length} lagos chicos`); if (s.one) f.push(`${s.one} aguas de una casilla`); if (s.inland >= GOAL.inland * big) f.push(`${s.inland} aguas interiores`);
-  if (s.crumbs >= GOAL.crumbs) f.push(`${pct(s.crumbs)} de la tierra en manchas chicas`); if (s.islets) f.push(`${s.islets} islotes`); if (s.lost) f.push(`${s.lost} ríos que no llegan`); if (s.kinds.length < GOAL.kinds) f.push(`${s.kinds.length} biomas`);
+  if (s.crumbs >= GOAL.crumbs) f.push(`${pct(s.crumbs)} de la tierra en manchas chicas`); if (s.islets) f.push(`${s.islets} islotes`); if (s.rivers.length < Math.min(3, 3 * area) || s.rivers.length > 9 * big) f.push(`${s.rivers.length} ríos`); if (s.lost) f.push(`${s.lost} ríos que no llegan`); if (s.kinds.length < GOAL.kinds) f.push(`${s.kinds.length} biomas`);
   if (Math.abs(s.land - 0.45) > 0.02) f.push(`tierra ${pct(s.land)}`); if (s.masses[0] < (shape === 'archipielago' ? 500 : 2500) * area) f.push(`masa mayor de ${s.masses[0]}`); if (homes < 6) f.push(`sólo ${homes} cunas`); if (dry) f.push(`${dry} cunas sin agua cerca`); return f;
 }
 mkdirSync(out, { recursive: true }); const rows: string[] = [], figs: string[] = [], notes: string[] = [], md: string[] = []; let bad = 0;

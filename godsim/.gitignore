@@ -3,3 +3,4 @@ dist/
 *.log
 docs/equilibrio/*.json
 docs/mapas/lamina.html
+docs/mapas/medicion.md

@@ -17,3 +17,5 @@ dialog:has(#new-form){width:min(880px,var(--vw) - 20px);padding-top:0}
 @media (min-width:981px){#bar .fams~*{margin:0}#tray:has(.fams) .set.named{padding-top:0}#tray:has(.fams) .set.named h4{display:none}#tray:has(.fams) .set+.set{border-left:2px solid #c1c4c8;padding-left:10px}}
 @media (max-width:980px){.fams{display:none}#new-form h2{font-size:22px}#new-form>header{gap:6px}#new-form .go{padding-inline:12px!important;font-size:17px;min-height:44px}#new-form button,#new-form summary,#new-form input:not([type=checkbox],[type=radio],[type=range]),#new-form select{min-height:40px}#new-form input[type=range]{min-height:32px}.ptabs.three{margin:0;overflow:visible}
 .rcards{grid-template-columns:1fr 1fr}.race label,.races .line,#new-form .line{min-height:40px}#new-form .seg{flex-wrap:wrap}#new-form .seg span{min-height:40px;box-sizing:border-box}}
+#new-form .race .ground{width:22px;height:18px;flex:none}#new-form .race .ground+span{flex:1}
+#new-form .bio{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 22px}

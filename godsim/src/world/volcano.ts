@@ -4,6 +4,7 @@ import { hurt } from '../entities/life';
 import type { Sim } from '../sim/sim';
 import { B, SEA_LEVEL, climatic, isSalt, isWater } from './biomes';
 import { ignite } from './environment';
+import { around, patches } from './patches';
 
 /** Volcanes vivos: juntan presión durante años y un día la sueltan. La lava destruye; la ceniza, al asentarse, deja la mejor tierra. */
 export interface Vent { i: number; /** 0-100. */ press: number; /** Presión por mes; en 0 está dormido. */ rate: number; last: number; n: number; /** Radio de sus coladas. */ r: number }
@@ -11,8 +12,10 @@ const NAMEF = (sim: Sim, x: number, y: number) => { let b, bd = 26; for (const s
 
 export function ventsMonth(sim: Sim): void {
   const st = sim.st, { w, rng } = sim, seen = new Set<number>(); for (let i = w.biome.indexOf(B.VOLCANO); i >= 0; i = w.biome.indexOf(B.VOLCANO, i + 1)) seen.add(i);
-  if (!seen.size && !st.eco.vents.length) return; st.eco.vents = st.eco.vents.filter((v) => seen.has(v.i)); for (const v of st.eco.vents) seen.delete(v.i);
-  for (const i of seen) st.eco.vents.push({ i, press: rng.int(60), rate: rng.chance(0.3) ? 0 : rng.float(0.08, 0.3), last: 0, n: 0, r: rng.range(3, 5) });
+  if (!seen.size && !st.eco.vents.length) return; st.eco.vents = st.eco.vents.filter((v) => seen.has(v.i)); 
+  // Un cráter ocupa varias casillas y tiene una sola boca.
+  const mouths = seen.size ? patches(w.w, w.h, (i) => (seen.has(i) ? 1 : -1), around).filter((p) => !st.eco.vents.some((v) => p.t.includes(v.i))).map((p) => p.t[p.t.length >> 1]) : [];
+  for (const i of mouths) st.eco.vents.push({ i, press: rng.int(60), rate: rng.chance(0.3) ? 0 : rng.float(0.08, 0.3), last: 0, n: 0, r: rng.range(3, 5) });
   if (st.off.includes('desastres')) return;
   for (const v of st.eco.vents) {
     const was = v.press; v.press = Math.min(100, v.press + v.rate * rng.float(0.4, 1.6)); if (!v.rate && rng.chance(1 / (12 * 400))) v.rate = 0.3; const x = v.i % w.w, y = (v.i / w.w) | 0;
