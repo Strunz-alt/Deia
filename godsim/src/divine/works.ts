@@ -65,6 +65,7 @@ function borders(sim: Sim, c: Extract<WorkCommand, { k: 'lindes' }>): void {
   const w = sim.w, s = sim.sett(c.s); if (c.s && !s) return; if (s) { land(sim, s, c.x, c.y, c.r); return; }
   disc(sim, c.x, c.y, c.r, (i, _d, a, b) => { const o = sim.sett(w.owner[i]); if (w.bld[i] || !w.owner[i] || (o && cheb(o.x, o.y, a, b) < 3)) return; if (o && w.crop[i]) o.fields = o.fields.filter((f) => f !== i); w.crop[i] = 0; w.owner[i] = NOMAN; sim.touch(i); });
 }
+export const styleOf = (sim: Sim, b: Building, arq?: string): string => (arq && arq in COSMO ? arq : sim.culture(sim.sett(b.set)?.culture ?? 0)?.cosmos ?? '');
 function rework(sim: Sim, c: Extract<WorkCommand, { k: 'reformar' }>): void {
   const w = sim.w, seen = new Set<Building>(), town = new Set<Settlement>();
   disc(sim, c.x, c.y, c.r, (i, _d, x, y) => {
@@ -74,7 +75,7 @@ function rework(sim: Sim, c: Extract<WorkCommand, { k: 'reformar' }>): void {
   });
   for (const b of seen) {
     const s = sim.sett(b.set); if (!s) continue; town.add(s);
-    if (c.op === 'estilo') { b.arq = c.arq && c.arq in COSMO ? c.arq : sim.culture(s.culture)?.cosmos ?? ''; sim.touch(sim.idx(b.x, b.y)); }
+    if (c.op === 'estilo') { b.arq = styleOf(sim, b, c.arq); sim.touch(sim.idx(b.x, b.y)); }
     else if (c.op === 'arreglar') { if (b.lvl) b.hp = maxHp(b); }
     else if (working(b)) { for (const [r, n] of b.mat) sim.owe(s.id, r, -n); b.mat = []; b.prog = b.need; finishBuilding(sim, b); }
     else if (c.op === 'subir' && (b.type === 'casa' || b.type === 'puerto') && b.lvl < 3) finishBuilding(sim, b);
@@ -102,12 +103,17 @@ function supply(sim: Sim, s: Settlement, op: Extract<WorkCommand, { k: 'surtir' 
   refreshStores(sim, s); for (let r = 0; r < NRES; r++) s.stock[r] = op === 'llenar' ? Math.max(s.stock[r], s.cap[r] * 0.9) : s.stock[r] * 0.1;
   sim.log('milagro', op === 'llenar' ? `Los depósitos de ${s.name} amanecen llenos.` : `Los depósitos de ${s.name} amanecen casi vacíos y nadie vio a los ladrones.`, 2, { set: s.id });
 }
+/** ¿Le haría algo? Las mismas condiciones que usa `FOLK`, sin tocar a nadie. */
+export function canFolk(sim: Sim, op: Folk, p: Person): boolean {
+  if (op === 'joven') return sim.age(p) > Math.max(ageRange(sim, p)[0], SPECIES[p.sp].adult + 2); if (op === 'viejo') return sim.age(p) + 0.01 < ageRange(sim, p)[1]; if (!sim.adult(p)) return false; if (op !== 'reclutar') return op === 'armar' || p.skills[S.COMBAT] < 95 || p.skills[S.LEAD] < 95;
+  const s = sim.sett(p.set), k = s && sim.king(s.kingdom); return !!s && !!k && p.job !== 'soldado' && p.id !== k.ruler && !p.office && !p.master && !p.army && sim.age(p) <= SPECIES[p.sp].life * 0.75;
+}
 const FOLK: Record<Folk, (sim: Sim, p: Person) => boolean> = {
   joven: (sim, p) => { const lo = Math.max(ageRange(sim, p)[0], SPECIES[p.sp].adult + 2); if (sim.age(p) <= lo) return false; edit(sim, { k: 'editar', what: 'persona', id: p.id, f: 'age', v: lo }); p.hp = maxLife(p); return true; },
   viejo: (sim, p) => { const was = sim.age(p); edit(sim, { k: 'editar', what: 'persona', id: p.id, f: 'age', v: Math.min(was + 10, ageRange(sim, p)[1]) }); return sim.age(p) > was; },
   armar: (sim, p) => { if (!sim.adult(p)) return false; p.weapon = 2; p.armor = 3; p.wear = undefined; const c = sim.culture(p.culture); p.suit = c && c.ripe >= CUSTOM ? suitsOf(c.cosmos).find((i) => SUITS[i].cls === 3) ?? 0 : 0; if (!p.arm) p.arm = chooseArm(sim, p, sim.kingOf(p)); return true; },
   entrenar: (sim, p) => { if (!sim.adult(p)) return false; p.skills[S.COMBAT] = Math.min(95, p.skills[S.COMBAT] + 12); p.skills[S.LEAD] = Math.min(95, p.skills[S.LEAD] + 4); return true; },
-  reclutar: (sim, p) => { const s = sim.sett(p.set), k = s && sim.king(s.kingdom); if (!s || !k || !sim.adult(p) || p.job === 'soldado' || p.id === k.ruler || p.office || p.master || p.army || sim.age(p) > SPECIES[p.sp].life * 0.75) return false; s.quota.soldado = Math.max(s.quota.soldado ?? 0, sim.mem(s.id).filter((q) => !q.dead && q.job === 'soldado').length) + 1; setJob(sim, p, 'soldado'); return true; },
+  reclutar: (sim, p) => { const s = sim.sett(p.set); if (!s || !canFolk(sim, 'reclutar', p)) return false; s.quota.soldado = Math.max(s.quota.soldado ?? 0, sim.mem(s.id).filter((q) => !q.dead && q.job === 'soldado').length) + 1; setJob(sim, p, 'soldado'); return true; },
 };
 const SAID: Record<Folk, string> = { joven: 'recuperan la juventud', viejo: 'envejecen diez años de golpe', armar: 'encuentran a su lado armas y armadura de acero', entrenar: 'aprenden de golpe lo que un soldado tarda años en aprender', reclutar: 'dejan lo que hacían y toman las armas' };
 const ONE: Record<Folk, string> = { joven: 'recupera la juventud', viejo: 'envejece diez años de golpe', armar: 'encuentra a su lado armas y armadura de acero', entrenar: 'aprende de golpe lo que un soldado tarda años en aprender', reclutar: 'deja lo que hacía y toma las armas' };

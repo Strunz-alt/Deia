@@ -225,6 +225,11 @@ export function complete(sim: Sim, s: Settlement, kind: number): void {
 }
 
 /** Mano divina sobre un solo tramo: lo repara, lo termina o lo hace de algo mejor. */
+/** ¿`retouch` cambiaría algo en este tramo? */
+export function betters(s: Settlement, i: number, op: 'subir' | 'arreglar' | 'terminar'): boolean {
+  if (s.def.works.some((q) => q.i === i)) return op === 'terminar'; const j = partAt(s, i); if (j < 0 || !made(s.ring.k[j]) || op === 'terminar') return false;
+  const hole = s.holes.some((h) => h.i === i); return op === 'arreglar' ? hole : hpAt(s, i) > 0 && (hole || [0, PIEDRA, PIEDRA, TORREADA, TORREADA][s.ring.k[j]] !== s.ring.k[j]);
+}
 export function retouch(sim: Sim, s: Settlement, i: number, op: 'subir' | 'arreglar' | 'terminar'): void {
   const g = s.def.works.find((q) => q.i === i); if (g) { if (op !== 'terminar') return; for (const [r, n] of g.mat) sim.owe(s.id, r, -n); s.def.works = s.def.works.filter((q) => q !== g); raiseSeg(sim, s, g); return; }
   const j = partAt(s, i); if (j < 0 || !made(s.ring.k[j])) return; if (op === 'arreglar') { s.holes = s.holes.filter((h) => h.i !== i); tally(s); } else if (op === 'subir' && hpAt(s, i) > 0) { s.ring.k[j] = [0, PIEDRA, PIEDRA, TORREADA, TORREADA][s.ring.k[j]]; s.holes = s.holes.filter((h) => h.i !== i); tally(s); sim.touch(i); }

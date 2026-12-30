@@ -11,6 +11,7 @@ import type { Sim } from '../sim/sim';
 import { P, type Person } from '../sim/state';
 import { disc, reconcile } from '../sim/commands';
 import { climatic, B, SEA_LEVEL, isDeepWater, isSalt, isWater, walkable } from '../world/biomes';
+import { drowns, powerLock } from './locks';
 import { ORE } from '../world/world';
 import { ignite, startDrought } from '../world/environment';
 
@@ -21,7 +22,7 @@ export const POWERS: PowerDef[] = [
   { id: 'fuego', name: 'Incendio', kind: 'desastre', radius: 2, desc: 'Prende la vegetación; se propaga según humedad y viento seco.' },
   { id: 'tornado', name: 'Tornado', kind: 'desastre', radius: 2, desc: 'Vaga durante semanas arrancando casas, árboles y cosechas.' },
   { id: 'terremoto', name: 'Terremoto', kind: 'desastre', radius: 10, desc: 'Derrumba edificios y altera el relieve.' },
-  { id: 'tsunami', name: 'Tsunami', kind: 'desastre', radius: 16, desc: 'El mar cubre las costas bajas cercanas durante meses.' },
+  { id: 'tsunami', name: 'Tsunami', kind: 'desastre', radius: 16, desc: 'El mar cubre las costas bajas cercanas durante meses. Sólo cerca de la costa.' },
   { id: 'inundacion', name: 'Inundación', kind: 'desastre', radius: 7, desc: 'Anega tierras llanas; al retirarse deja limo fértil.' },
   { id: 'sequia', name: 'Sequía', kind: 'desastre', radius: 18, desc: 'Dos a cuatro años sin pasto ni cosechas.' },
   { id: 'meteorito', name: 'Meteorito', kind: 'desastre', radius: 6, desc: 'Abre un cráter, incendia los alrededores y deja hierro.' },
@@ -56,6 +57,7 @@ export function pickPerson(sim: Sim, x: number, y: number, r = 2): Person | unde
 }
 
 export function castPower(sim: Sim, id: PowerId, x: number, y: number, r: number, target?: number): void {
+  if (powerLock(sim, id, x, y, r, target)) return; // Quien juega ya leyó por qué: la herramienta lo avisa antes.
   const { w, rng } = sim, before = sim.st.counters.deaths;
   const folk = (rad: number, fn: (p: Person, d: number) => void) => { const l: [Person, number][] = []; sim.pgrid.near(x, y, rad, (p, d) => { if (!p.dead) l.push([p, d]); }); for (const [p, d] of l) fn(p, d); };
   const beasts = (rad: number, dmg: number) => sim.agrid.near(x, y, rad, (a) => { a.hp -= dmg; });
@@ -81,9 +83,8 @@ export function castPower(sim: Sim, id: PowerId, x: number, y: number, r: number
       blast(sim, x, y, r, 420);
       folk(r, (p, d) => { if (rng.chance(0.3 * (1 - d / (r + 4)))) hurt(sim, p, 30 + rng.int(100), cause); }); sim.invalidateRegions(); report('La tierra tiembla', 3); break;
     case 'tsunami': case 'inundacion': {
-      if (id === 'tsunami') { let sea = false; disc(sim, x, y, 5, (i) => { if (isSalt(w.biome[i])) sea = true; }); if (!sea) return; }
-      sim.fx.push({ k: 'ola', x, y, r }); const limit = id === 'tsunami' ? SEA_LEVEL + 22 : 165;
-      disc(sim, x, y, r, (i, d) => { if (isDeepWater(w.biome[i]) || w.elev[i] > limit - d * 0.6) return; w.flood[i] = 120 + rng.int(100); w.trees[i] >>= 1; if (w.crop[i]) w.crop[i] = 1; w.fire[i] = 0; if (w.bld[i]) burnBuilding(sim, w.bld[i], id === 'tsunami' ? 45 + rng.int(120) : 25 + rng.int(40), 'agua'); sim.touch(i); });
+      sim.fx.push({ k: 'ola', x, y, r });
+      disc(sim, x, y, r, (i, d) => { if (!drowns(sim, id, i, d)) return; w.flood[i] = 120 + rng.int(100); w.trees[i] >>= 1; if (w.crop[i]) w.crop[i] = 1; w.fire[i] = 0; if (w.bld[i]) burnBuilding(sim, w.bld[i], id === 'tsunami' ? 45 + rng.int(120) : 25 + rng.int(40), 'agua'); sim.touch(i); });
       folk(r, (p) => { if (w.flood[sim.idx(p.x, p.y)] && rng.chance(id === 'tsunami' ? 0.4 : 0.1)) hurt(sim, p, 40 + rng.int(90), cause || 'ahogamiento'); }); sim.agrid.near(x, y, r, (a) => { if (w.flood[sim.idx(a.x, a.y)] && rng.chance(0.4)) a.hp -= 70; });
       report(id === 'tsunami' ? 'El mar se levanta y cubre la costa' : 'Las aguas desbordan', 3); break;
     }
